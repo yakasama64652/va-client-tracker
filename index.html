@@ -4,12 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VA Performance Tracker</title>
+    <!-- Tailwind CSS for clean styling -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Chart.js for data visualization -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="bg-gray-50 font-sans text-gray-800">
 
     <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
         <header class="flex justify-between items-center mb-8 pb-4 border-b border-gray-200">
             <div>
                 <h1 class="text-3xl font-bold text-gray-900">Virtual Assistant Performance Dashboard</h1>
@@ -20,6 +23,7 @@
             </button>
         </header>
 
+        <!-- KPI Cards Summary -->
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Total Tasks</h3>
@@ -39,9 +43,12 @@
             </div>
         </div>
 
+        <!-- Main Content Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
             
+            <!-- Left Side: Log Entry Form & Chart -->
             <div class="lg:col-span-1 space-y-6">
+                <!-- Log Form -->
                 <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                     <h2 class="text-xl font-bold text-gray-900 mb-4">Log Daily Metrics</h2>
                     <form id="metrics-form" class="space-y-4">
@@ -50,11 +57,22 @@
                             <input type="date" id="form-date" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Tasks Assigned</label>
-                            <input type="number" id="form-assigned" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Task Category Assigned</label>
+                            <select id="form-assigned-type" required class="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="" disabled selected>Select a category...</option>
+                                <option value="Quoting">Quoting</option>
+                                <option value="Renewals">Renewals</option>
+                                <option value="COI">COI</option>
+                                <option value="EOI">EOI</option>
+                                <option value="AMS management">AMS management</option>
+                            </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Tasks Completed</label>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Volume Assigned (Count)</label>
+                            <input type="number" id="form-assigned-count" min="1" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Volume Completed (Count)</label>
                             <input type="number" id="form-completed" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         </div>
                         <div>
@@ -67,6 +85,7 @@
                     </form>
                 </div>
 
+                <!-- Visualization Chart -->
                 <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                     <h2 class="text-xl font-bold text-gray-900 mb-4">Productivity Trend</h2>
                     <div class="h-64">
@@ -75,6 +94,7 @@
                 </div>
             </div>
 
+            <!-- Right Side: History Logs Table -->
             <div class="lg:col-span-2">
                 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                     <div class="p-6 border-b border-gray-100">
@@ -85,6 +105,7 @@
                             <thead>
                                 <tr class="bg-gray-50 border-b border-gray-100">
                                     <th class="p-4 font-semibold text-gray-600 text-sm">Date</th>
+                                    <th class="p-4 font-semibold text-gray-600 text-sm">Category</th>
                                     <th class="p-4 font-semibold text-gray-600 text-sm text-center">Assigned</th>
                                     <th class="p-4 font-semibold text-gray-600 text-sm text-center">Completed</th>
                                     <th class="p-4 font-semibold text-gray-600 text-sm text-center">Rate</th>
@@ -93,7 +114,8 @@
                                 </tr>
                             </thead>
                             <tbody id="log-table-body" class="divide-y divide-gray-100">
-                                </tbody>
+                                <!-- Dynamic rows generated by JS will appear here -->
+                            </tbody>
                         </table>
                         <div id="no-data-msg" class="text-center py-8 text-gray-400 hidden">
                             No data logged yet. Fill out the form to start tracking!
@@ -105,6 +127,7 @@
         </div>
     </div>
 
+    <!-- Logic Layer -->
     <script>
         // Initialize state from LocalStorage or empty array
         let trackerData = JSON.parse(localStorage.getItem('vaTrackerData')) || [];
@@ -118,7 +141,8 @@
             e.preventDefault();
             
             const date = document.getElementById('form-date').value;
-            const assigned = parseInt(document.getElementById('form-assigned').value);
+            const category = document.getElementById('form-assigned-type').value;
+            const assigned = parseInt(document.getElementById('form-assigned-count').value);
             const completed = parseInt(document.getElementById('form-completed').value);
             const hours = parseFloat(document.getElementById('form-hours').value);
 
@@ -128,9 +152,9 @@
                 return;
             }
 
-            // Upsert mechanism (if date already exists, overwrite it)
-            const existingIndex = trackerData.findIndex(item => item.date === date);
-            const newEntry = { date, assigned, completed, hours };
+            // Save mechanism (Allows logging multiple different categories on the same date)
+            const existingIndex = trackerData.findIndex(item => item.date === date && item.category === category);
+            const newEntry = { date, category, assigned, completed, hours };
 
             if (existingIndex > -1) {
                 trackerData[existingIndex] = newEntry;
@@ -212,6 +236,7 @@
                 row.className = "hover:bg-gray-50 transition";
                 row.innerHTML = `
                     <td class="p-4 font-medium text-gray-900">${item.date}</td>
+                    <td class="p-4 text-gray-700 font-medium">${item.category || 'N/A'}</td>
                     <td class="p-4 text-center text-gray-600">${item.assigned}</td>
                     <td class="p-4 text-center text-emerald-600 font-medium">${item.completed}</td>
                     <td class="p-4 text-center">
@@ -232,9 +257,21 @@
         function renderChart() {
             const ctx = document.getElementById('performanceChart').getContext('2d');
             
-            // Extract chart properties from datasets
-            const labels = trackerData.map(item => item.date);
-            const rates = trackerData.map(item => item.assigned > 0 ? Math.round((item.completed / item.assigned) * 100) : 0);
+            // Consolidate data by date for the line graph (combines entries if multiple categories were logged on the same day)
+            const dailyData = {};
+            trackerData.forEach(item => {
+                if (!dailyData[item.date]) {
+                    dailyData[item.date] = { assigned: 0, completed: 0 };
+                }
+                dailyData[item.date].assigned += item.assigned;
+                dailyData[item.date].completed += item.completed;
+            });
+
+            const labels = Object.keys(dailyData);
+            const rates = labels.map(date => {
+                const day = dailyData[date];
+                return day.assigned > 0 ? Math.round((day.completed / day.assigned) * 100) : 0;
+            });
 
             if (performanceChart) {
                 performanceChart.destroy(); // Prevent memory leaks and ghost charts
@@ -245,7 +282,7 @@
                 data: {
                     labels: labels,
                     datasets: [{
-                        label: 'Completion Rate (%)',
+                        label: 'Overall Daily Completion Rate (%)',
                         data: rates,
                         borderColor: '#2563eb', // Blue-600
                         backgroundColor: 'rgba(37, 99, 235, 0.1)',
