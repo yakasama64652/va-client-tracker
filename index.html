@@ -503,8 +503,8 @@ function clone(o){ return JSON.parse(JSON.stringify(o)); }
 
 /* ============ Supabase cloud sync ============ */
 /* 1) Paste your project values below.  2) Run the SQL from the setup guide once. */
-const SUPABASE_URL      = https://esjxzcmfxtestkettdyp.supabase.co;
-const SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0;
+const SUPABASE_URL      = 'https://YOUR-PROJECT-REF.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR-PUBLIC-ANON-KEY';
 const TABLES = { client:'client_check_ins', agency:'agency_accountability' };
 let supa=null, CLOUD=false;
 
@@ -533,9 +533,10 @@ async function seedCloud(obj){
   await insertChunked('agency', obj.agency.map((r,i)=>({...stripMeta(r),pos:i})));
 }
 async function replaceCloud(obj){ await deleteAll('client'); await deleteAll('agency'); await seedCloud(obj); }
+const SEED_FLAG = 'lava_seeded_v1';
 async function reloadAll(seedIfEmpty){
   const [c,a]=await Promise.all([dbSelect('client'),dbSelect('agency')]);
-  if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2}; }
+  if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); try{localStorage.setItem(SEED_FLAG,'1');}catch(e){} const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2}; }
   else { store={client:c,agency:a}; }
 }
 let _reloadTimer=null;
@@ -551,7 +552,7 @@ async function boot(){
   if(!window.supabase){ toast('Supabase library did not load'); return; }
   try{
     supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    await reloadAll(true);
+    await reloadAll(!localStorage.getItem(SEED_FLAG));
     CLOUD = true;
     subscribeRealtime();
     refreshUI();
