@@ -202,6 +202,11 @@
   .sb-win button{flex:1;font-family:var(--mono);font-size:11px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure);border-radius:6px;padding:6px 0;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .sb-win button:hover{color:var(--snow)}
   .sb-win button.on{color:var(--gold);border-color:rgba(255,193,94,.4);background:rgba(255,193,94,.08)}
+  .sb-eyebrow{font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);margin-top:14px;position:relative;font-weight:600}
+  .sb-poc{display:flex;gap:5px;margin-top:7px;position:relative;flex-wrap:wrap}
+  .sb-poc button{flex:1 1 auto;font-family:var(--body);font-size:11px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure);border-radius:6px;padding:6px 8px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+  .sb-poc button:hover{color:var(--snow)}
+  .sb-poc button.on{color:var(--magma);border-color:rgba(255,90,31,.45);background:rgba(255,90,31,.1)}
   .sb-list{overflow-y:auto;flex:1;padding:10px}
   .sb-group{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);padding:12px 8px 6px;font-weight:600}
   .alert{
@@ -328,6 +333,13 @@
       <button data-d="14" class="on">14d</button>
       <button data-d="30">30d</button>
       <button data-d="60">60d</button>
+    </div>
+    <div class="sb-eyebrow">Point of contact</div>
+    <div class="sb-poc" id="alertPocSel">
+      <button data-poc="all" class="on">All</button>
+      <button data-poc="Alicia">Alicia</button>
+      <button data-poc="Niccole">Niccole</button>
+      <button data-poc="Karla">Karla</button>
     </div>
   </div>
   <div class="sb-list" id="alertList"></div>
@@ -696,6 +708,7 @@ function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('sh
 
 /* ============ must-contact alerts ============ */
 let alertWindow=14;
+let alertPoc='all';
 const TODAY=(()=>{const d=new Date();d.setHours(0,0,0,0);return d;})();
 function extractDates(str){
   const out=[]; const re=/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/g; let m;
@@ -725,6 +738,7 @@ function renderAlerts(){
   const list=[];
   store.agency.forEach((r,i)=>{
     if(/cancel/i.test(r.poc||'')) return;
+    if(alertPoc!=='all' && (r.poc||'')!==alertPoc) return;
     const t=targetDate(r.mustContact||''); if(!t) return;
     const days=Math.round((t-TODAY)/86400000);
     if(days<=alertWindow){ const key=alertKey(r,t); list.push({i,r,date:t,days,key,read:reads.has(key)}); }
@@ -795,6 +809,11 @@ document.getElementById('sideScrim').onclick=closeSidebar;
 document.getElementById('alertWin').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   alertWindow=+b.dataset.d;
   document.querySelectorAll('#alertWin button').forEach(x=>x.classList.toggle('on',x===b));
+  renderAlerts();
+});
+document.getElementById('alertPocSel').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  alertPoc=b.dataset.poc;
+  document.querySelectorAll('#alertPocSel button').forEach(x=>x.classList.toggle('on',x===b));
   renderAlerts();
 });
 window.addEventListener('resize',moveSeam);
