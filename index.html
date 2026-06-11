@@ -312,6 +312,29 @@
     *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   }
   input[type="file"]{display:none}
+  input[type="date"]{color-scheme:dark}
+
+  /* ---------- agency VA sub-table ---------- */
+  .agency-cell{cursor:pointer;user-select:none}
+  .agency-cell .chev{display:inline-block;color:var(--ash-dim);font-size:9px;margin-right:8px;transition:transform .18s,color .18s}
+  .agency-cell .chev.open{transform:rotate(90deg);color:var(--magma)}
+  .agency-cell:hover .chev{color:var(--magma)}
+  .va-pill{margin-left:9px;font-family:var(--mono);font-size:10px;color:var(--ash-dim);background:var(--basalt-2);border:1px solid var(--fissure);padding:1px 8px;border-radius:20px;white-space:nowrap}
+  tr.va-detail>td{padding:0;background:rgba(8,9,12,.55);border-bottom:1px solid var(--fissure)}
+  .va-wrap{padding:14px 16px 18px}
+  .va-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .va-head span{font-family:var(--display);font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash)}
+  .va-add{padding:7px 12px;font-size:12px}
+  .va-add svg{width:14px;height:14px}
+  .va-scroll{overflow-x:auto}
+  .va-table{width:100%;min-width:760px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);overflow:hidden;box-shadow:none}
+  .va-table thead th{position:static;background:var(--basalt-3);font-size:10.5px;padding:9px 12px;cursor:default}
+  .va-table thead th:hover{color:var(--ash)}
+  .va-table tbody td{padding:9px 12px;font-size:12.5px;border-bottom:1px solid var(--fissure-soft)}
+  .va-table tbody tr:last-child td{border-bottom:0}
+  .va-table tbody tr:hover{background:rgba(255,90,31,.05)}
+  .va-tag{font-family:var(--mono);font-size:11px;color:var(--gold);background:rgba(255,193,94,.1);border:1px solid rgba(255,193,94,.25);padding:2px 8px;border-radius:6px;white-space:nowrap}
+  .va-empty{color:var(--ash-dim);text-align:center;padding:20px}
 </style>
 </head>
 <body>
@@ -324,10 +347,10 @@
   <div class="sb-head">
     <div class="sb-title">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>
-      Must-Contact Alerts
+      Check-in Alerts
       <span class="ct zero" id="alertCount">0</span>
     </div>
-    <div class="sb-sub">Agency accounts</div>
+    <div class="sb-sub">Upcoming VA check-ins</div>
     <div class="sb-win" id="alertWin">
       <button data-d="7">7d</button>
       <button data-d="14" class="on">14d</button>
@@ -484,19 +507,40 @@ const badgeClass = {
 };
 const colLabel = (tab,k)=> SCHEMA[tab].fields.find(f=>f.k===k).label;
 
+/* VA (per-agency) schema */
+const VA_SCHEMA = {
+  label:'VA · Check-in',
+  fields:[
+    {k:'name',label:'VA Name'},
+    {k:'checkinStatus',label:'Check-in Status',type:'select',opts:['','Week 1','Week 2','Week 3','Week 4','Week 5','Week 6','Month 3','Month 4','Month 5','Month 6','Month 7','Month 8','Month 9','Month 10','Month 11','Month 12','Check in as Needed']},
+    {k:'onboardDate',label:'First Onboarding Date',type:'date'},
+    {k:'nextCheckin',label:'Next Check-in Date',type:'date'},
+    {k:'retention',label:'Retention',type:'select',opts:['','Client Concern','VA Concern','Red Flag']},
+    {k:'status',label:'Status',type:'select',opts:['','Email','Cancelled','Zoom','Phone call']},
+    {k:'notes',label:'Notes',type:'textarea'},
+  ]
+};
+const vaStatusBadge = {Email:'b-blue',Zoom:'b-green','Phone call':'b-amber',Cancelled:'b-ash'};
+
 /* ============ state ============ */
 const SEED = JSON.parse(document.getElementById('seed').textContent || '{"client":[],"agency":[]}');
 const KEY = 'lava_tracker_v1';
 let store = load();
 let tab='client', sortKey=null, sortDir=1, search='', filters={};
 let editIndex=null; // null=add
+let expandedAgencies=new Set();
 
 function load(){
   try{
     const raw = localStorage.getItem(KEY);
-    if(raw) return JSON.parse(raw);
+    if(raw) return normalize(JSON.parse(raw));
   }catch(e){}
-  return clone(SEED);
+  return normalize(clone(SEED));
+}
+function normalize(o){
+  o.client=o.client||[]; o.agency=o.agency||[]; o.vas=o.vas||[];
+  [o.client,o.agency,o.vas].forEach(arr=>arr.forEach(r=>{ if(!r.id) r.id=genId(); }));
+  return o;
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){ toast('Could not save (storage blocked in preview)'); } renderAlerts(); }
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
@@ -505,7 +549,8 @@ function clone(o){ return JSON.parse(JSON.stringify(o)); }
 /* 1) Paste your project values below.  2) Run the SQL from the setup guide once. */
 const SUPABASE_URL      = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
-const TABLES = { client:'client_check_ins', agency:'agency_accountability' };
+const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas' };
+function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.random().toString(36).slice(2)+Date.now().toString(36); } }
 let supa=null, CLOUD=false;
 
 function cloudConfigured(){
@@ -535,9 +580,9 @@ async function seedCloud(obj){
 async function replaceCloud(obj){ await deleteAll('client'); await deleteAll('agency'); await seedCloud(obj); }
 const SEED_FLAG = 'lava_seeded_v1';
 async function reloadAll(seedIfEmpty){
-  const [c,a]=await Promise.all([dbSelect('client'),dbSelect('agency')]);
-  if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); try{localStorage.setItem(SEED_FLAG,'1');}catch(e){} const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2}; }
-  else { store={client:c,agency:a}; }
+  const [c,a,v]=await Promise.all([dbSelect('client'),dbSelect('agency'),dbSelect('vas')]);
+  if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); try{localStorage.setItem(SEED_FLAG,'1');}catch(e){} const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2,vas:[]}; }
+  else { store={client:c,agency:a,vas:v}; }
 }
 let _reloadTimer=null;
 function onRemote(){ clearTimeout(_reloadTimer); _reloadTimer=setTimeout(async()=>{ try{ await reloadAll(false); refreshUI(); }catch(e){console.error(e);} },200); }
@@ -545,6 +590,7 @@ function subscribeRealtime(){
   supa.channel('lava-sync')
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.client}, onRemote)
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.agency}, onRemote)
+    .on('postgres_changes',{event:'*',schema:'public',table:TABLES.vas}, onRemote)
     .subscribe();
 }
 async function boot(){
@@ -641,19 +687,63 @@ function render(){
     const tds=cols.map(k=>{
       const f=SCHEMA[tab].fields.find(x=>x.k===k);
       const v=r[k]||'';
+      if(tab==='agency' && k==='agency'){
+        const open=expandedAgencies.has(r.id);
+        const n=(store.vas||[]).filter(x=>x.agency_id===r.id).length;
+        return `<td class="primary agency-cell" data-expand="${esc(r.id)}"><span class="chev ${open?'open':''}">▶</span>${esc(v)||'—'}<span class="va-pill">${n} VA${n===1?'':'s'}</span></td>`;
+      }
       if(f.badge && v){ const cls=badgeClass[f.badge][v]||'b-ash'; return `<td><span class="badge ${cls}">${esc(v)}</span></td>`; }
       if(f.note) return `<td class="note" title="${esc(v)}"><div class="clip">${esc(v)||'—'}</div></td>`;
       let cls=f.mono?'mono':''; if(f.primary)cls+=' primary';
       return `<td class="${cls}">${esc(v)||'<span style="color:var(--ash-dim)">—</span>'}</td>`;
     }).join('');
-    return `<tr>${tds}<td class="actions">
+    let row=`<tr>${tds}<td class="actions">
       <button class="icon-btn" data-edit="${r._i}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
       <button class="icon-btn del" data-del="${r._i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
     </td></tr>`;
+    if(tab==='agency' && expandedAgencies.has(r.id)){
+      row += `<tr class="va-detail"><td colspan="${cols.length+1}">${renderVaSubtable(r)}</td></tr>`;
+    }
+    return row;
   }).join('');
 
   tbody.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openDrawer(+b.dataset.edit));
   tbody.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>confirmDelete(+b.dataset.del,e));
+  tbody.querySelectorAll('.agency-cell[data-expand]').forEach(c=>c.onclick=()=>{
+    const id=c.dataset.expand;
+    if(expandedAgencies.has(id)) expandedAgencies.delete(id); else expandedAgencies.add(id);
+    render();
+  });
+  tbody.querySelectorAll('[data-va-add]').forEach(b=>b.onclick=()=>openVaDrawer(b.dataset.vaAdd,null));
+  tbody.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
+  tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
+}
+
+function renderVaSubtable(agency){
+  const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id).sort((a,b)=>(a.pos||0)-(b.pos||0));
+  const body = vas.length ? vas.map(v=>{
+    const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    return `<tr>
+      <td class="primary">${esc(v.name||'—')}</td>
+      <td>${cs}</td>
+      <td class="mono">${fmtDisp(v.onboardDate)}</td>
+      <td class="mono">${fmtDisp(v.nextCheckin)}</td>
+      <td>${ret}</td>
+      <td>${st}</td>
+      <td class="note" title="${esc(v.notes||'')}"><div class="clip">${esc(v.notes||'')||'—'}</div></td>
+      <td class="actions">
+        <button class="icon-btn" data-va-edit="${esc(v.id)}" title="Edit VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
+        <button class="icon-btn del" data-va-del="${esc(v.id)}" title="Remove VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+      </td></tr>`;
+  }).join('') : `<tr><td colspan="8" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
+  return `<div class="va-wrap">
+    <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
+    <div class="va-scroll"><table class="va-table"><thead><tr>
+      <th>VA Name</th><th>Check-in Status</th><th>Onboarding</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Notes</th><th></th>
+    </tr></thead><tbody>${body}</tbody></table></div>
+  </div>`;
 }
 
 function renderStats(){
@@ -678,7 +768,9 @@ $('#cnt-agency').textContent=store.agency.length;
 
 /* ============ drawer (add/edit) ============ */
 const drawer=$('#drawer'), scrim=$('#scrim');
+let drawerMode='record', vaCtx={agencyId:null,id:null};
 function openDrawer(i){
+  drawerMode='record';
   editIndex = (i===undefined||i===null)?null:i;
   const rec = editIndex===null?{}:store[tab][editIndex];
   $('#drawerSub').textContent = editIndex===null?'New record':'Editing';
@@ -695,8 +787,70 @@ function openDrawer(i){
   drawer.classList.add('open'); scrim.classList.add('open'); drawer.setAttribute('aria-hidden','false');
   setTimeout(()=>drawer.querySelector('input,select,textarea')?.focus(),120);
 }
-function closeDrawer(){ drawer.classList.remove('open'); scrim.classList.remove('open'); drawer.setAttribute('aria-hidden','true'); }
+function closeDrawer(){ drawer.classList.remove('open'); scrim.classList.remove('open'); drawer.setAttribute('aria-hidden','true'); drawerMode='record'; }
+
+/* ---- VA editor (reuses the drawer) ---- */
+function toISO(s){ if(!s) return ''; s=String(s).trim(); if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const d=parseAnyDate(s); if(!d) return ''; return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function fmtDisp(s){ const d=parseAnyDate(s); return d?fmtDate(d):'<span style="color:var(--ash-dim)">—</span>'; }
+
+function openVaDrawer(agencyId,id){
+  drawerMode='va'; vaCtx={agencyId, id:id||null};
+  const rec = id ? ((store.vas||[]).find(v=>v.id===id)||{}) : {};
+  const ag = (store.agency||[]).find(a=>a.id===agencyId);
+  $('#drawerSub').textContent = (id?'Editing VA':'New VA') + (ag&&ag.agency?(' · '+ag.agency):'');
+  $('#drawerTitle').textContent = VA_SCHEMA.label;
+  $('#drawerBody').innerHTML = VA_SCHEMA.fields.map(f=>{
+    const v = rec[f.k]||'';
+    let input;
+    if(f.type==='textarea') input=`<textarea data-k="${f.k}">${esc(v)}</textarea>`;
+    else if(f.type==='select') input=`<select data-k="${f.k}">`+f.opts.map(o=>`<option value="${esc(o)}"${v===o?' selected':''}>${esc(o)||'— none —'}</option>`).join('')+`</select>`;
+    else if(f.type==='date') input=`<input type="date" data-k="${f.k}" value="${esc(toISO(v))}">`;
+    else input=`<input type="text" data-k="${f.k}" value="${esc(v)}">`;
+    return `<div class="field"><label>${f.label}</label>${input}</div>`;
+  }).join('');
+  drawer.classList.add('open'); scrim.classList.add('open'); drawer.setAttribute('aria-hidden','false');
+  setTimeout(()=>drawer.querySelector('input,select,textarea')?.focus(),120);
+}
+async function saveVa(){
+  const rec={};
+  drawer.querySelectorAll('[data-k]').forEach(el=>rec[el.dataset.k]=el.value.trim());
+  if(!rec.name){ toast('Enter a VA name'); return; }
+  const payload={agency_id:vaCtx.agencyId, name:rec.name, checkinStatus:rec.checkinStatus||'', onboardDate:rec.onboardDate||'', nextCheckin:rec.nextCheckin||'', retention:rec.retention||'', status:rec.status||'', notes:rec.notes||''};
+  if(CLOUD){
+    try{
+      if(!vaCtx.id){ payload.pos=Date.now(); const {error}=await supa.from(TABLES.vas).insert(payload); if(error) throw error; toast('VA added'); }
+      else { const {error}=await supa.from(TABLES.vas).update(payload).eq('id',vaCtx.id); if(error) throw error; toast('VA updated'); }
+      await reloadAll(false); refreshUI(); closeDrawer();
+    }catch(e){ console.error(e); toast('Save failed — check connection & table policies'); }
+    return;
+  }
+  if(!vaCtx.id){ store.vas.push({id:genId(), pos:Date.now(), ...payload}); toast('VA added'); }
+  else { const i=store.vas.findIndex(v=>v.id===vaCtx.id); if(i>=0) store.vas[i]={...store.vas[i],...payload}; toast('VA updated'); }
+  save(); refreshUI(); closeDrawer();
+}
+function confirmDeleteVa(id,e){
+  removeConfirm();
+  const el=document.createElement('div'); el.className='confirm';
+  el.innerHTML=`<p>Remove this VA? This can't be undone.</p>
+    <div class="row"><button class="btn ghost" data-no>Cancel</button><button class="btn danger" data-yes>Delete</button></div>`;
+  document.body.appendChild(el);
+  const r=e.currentTarget.getBoundingClientRect();
+  el.style.top=Math.min(r.bottom+6,innerHeight-120)+'px';
+  el.style.left=Math.max(10,r.right-210)+'px';
+  el.querySelector('[data-no]').onclick=removeConfirm;
+  el.querySelector('[data-yes]').onclick=async ()=>{
+    if(CLOUD){
+      try{ const {error}=await supa.from(TABLES.vas).delete().eq('id',id); if(error) throw error; await reloadAll(false); refreshUI(); removeConfirm(); toast('VA removed'); }
+      catch(err){ console.error(err); removeConfirm(); toast('Delete failed'); }
+      return;
+    }
+    store.vas=store.vas.filter(v=>v.id!==id); save(); refreshUI(); removeConfirm(); toast('VA removed');
+  };
+  confirmEl=el;
+  setTimeout(()=>document.addEventListener('click',outside),0);
+}
 async function saveDrawer(){
+  if(drawerMode==='va') return saveVa();
   const rec={};
   drawer.querySelectorAll('[data-k]').forEach(el=>rec[el.dataset.k]=el.value.trim());
   if(!Object.values(rec).some(v=>v)){ toast('Add at least one value'); return; }
@@ -763,7 +917,7 @@ function importJson(file){
       const obj=JSON.parse(r.result);
       if(!obj.client||!obj.agency) throw 0;
       if(CLOUD){
-        if(!confirm('This REPLACES the shared data for everyone with this backup. Continue?')) return;
+        if(!confirm('This REPLACES the shared data for everyone with this backup, and clears all VA check-in records. Continue?')) return;
         await replaceCloud(obj); await reloadAll(false); refreshUI(); toast('Shared data replaced from backup');
       } else {
         store=obj; save(); $('#cnt-client').textContent=store.client.length; $('#cnt-agency').textContent=store.agency.length;
@@ -800,6 +954,12 @@ function targetDate(str){
   const fut=ds.filter(d=>d>=TODAY).sort((a,b)=>a-b);
   return fut.length?fut[0]:ds.sort((a,b)=>b-a)[0];
 }
+function parseAnyDate(s){
+  if(!s) return null; s=String(s).trim();
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if(m){ const d=new Date(+m[1],+m[2]-1,+m[3]); d.setHours(0,0,0,0); return isNaN(d)?null:d; }
+  const ds=extractDates(s); return ds.length?ds.sort((a,b)=>a-b)[0]:null;
+}
 function fmtDate(d){ return ('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2)+'/'+d.getFullYear(); }
 function urgency(days){ return days<0?'ov':days===0?'today':days<=7?'soon':'up'; }
 function whenLabel(days){ return days<0?`${-days}d overdue`:days===0?'Due today':days===1?'Tomorrow':`In ${days}d`; }
@@ -813,14 +973,18 @@ function alertKey(r,date){ return (r.agency||'')+'|'+fmtDate(date); }
 function toggleRead(key){ if(reads.has(key)) reads.delete(key); else reads.add(key); saveReads(); renderAlerts(); }
 let _alerts=[];
 
+function agencyById(id){ return (store.agency||[]).find(a=>a.id===id); }
+
 function renderAlerts(){
   const list=[];
-  store.agency.forEach((r,i)=>{
-    if(/cancel/i.test(r.poc||'')) return;
-    if(alertPoc!=='all' && (r.poc||'')!==alertPoc) return;
-    const t=targetDate(r.mustContact||''); if(!t) return;
+  (store.vas||[]).forEach(v=>{
+    const ag=agencyById(v.agency_id); if(!ag) return;
+    if(/cancel/i.test(ag.poc||'')) return;
+    if((v.status||'')==='Cancelled') return;
+    if(alertPoc!=='all' && (ag.poc||'')!==alertPoc) return;
+    const t=parseAnyDate(v.nextCheckin); if(!t) return;
     const days=Math.round((t-TODAY)/86400000);
-    if(days<=alertWindow){ const key=alertKey(r,t); list.push({i,r,date:t,days,key,read:reads.has(key)}); }
+    if(days<=alertWindow){ const key=(v.id||v.name)+'|'+fmtDate(t); list.push({v,ag,date:t,days,key,read:reads.has(key)}); }
   });
   list.sort((a,b)=>a.date-b.date);
   _alerts=list;
@@ -832,7 +996,7 @@ function renderAlerts(){
 
   const box=document.getElementById('alertList');
   if(!list.length){
-    box.innerHTML=`<div class="sb-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>No must-contact dates due within ${alertWindow} days. You're all caught up.</div>`;
+    box.innerHTML=`<div class="sb-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>No VA check-ins due within ${alertWindow} days. You're all caught up.</div>`;
     return;
   }
   const od=unread.filter(a=>a.days<0), up=unread.filter(a=>a.days>=0);
@@ -842,11 +1006,12 @@ function renderAlerts(){
     const rid=_alerts.indexOf(a);
     const markTip=a.read?'Mark as unread':'Mark as read';
     const mark=`<span class="mark ${a.read?'done':''}" data-rid="${rid}" role="button" tabindex="0" title="${markTip}" aria-label="${markTip}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg></span>`;
-    return `<div class="alert ${u}${a.read?' read':''}" data-i="${a.i}" data-open="1">
+    const cs=a.v.checkinStatus?' · '+esc(a.v.checkinStatus):'';
+    return `<div class="alert ${u}${a.read?' read':''}" data-ai="${rid}" data-open="1">
       ${mark}
-      <div class="name">${pulse}${esc(a.r.agency||'(unnamed)')}</div>
+      <div class="name">${pulse}${esc(a.v.name||'(VA)')}</div>
       <div class="meta"><span class="dt">${fmtDate(a.date)}</span><span class="when ${u}">${whenLabel(a.days)}</span></div>
-      <div class="poc">POC · ${esc(a.r.poc||'—')}${a.r.contact?' · '+esc(a.r.contact):''}</div>
+      <div class="poc">${esc(a.ag.agency||'—')} · POC ${esc(a.ag.poc||'—')}${cs}</div>
     </div>`;
   };
   let html='';
@@ -863,10 +1028,12 @@ function renderAlerts(){
   });
   box.querySelectorAll('.alert[data-open]').forEach(b=>b.onclick=ev=>{
     if(ev.target.closest('.mark')) return;
-    const i=+b.dataset.i;
+    const a=_alerts[+b.dataset.ai]; if(!a) return;
     if(tab!=='agency') setTab('agency');
+    expandedAgencies.add(a.ag.id);
+    render();
     closeSidebar();
-    openDrawer(i);
+    openVaDrawer(a.ag.id, a.v.id);
   });
 }
 function openSidebar(){ document.getElementById('sidebar').classList.add('show'); document.getElementById('sideScrim').classList.add('open'); }
@@ -883,7 +1050,7 @@ $('#importBtn').onclick=()=>$('#importFile').click();
 $('#importFile').onchange=e=>{ if(e.target.files[0]) importJson(e.target.files[0]); e.target.value=''; };
 $('#resetBtn').onclick=async ()=>{
   if(CLOUD){
-    if(!confirm('This REPLACES the shared data for everyone with the original snapshot. Continue?')) return;
+    if(!confirm('This REPLACES the shared data for everyone with the original snapshot, and clears all VA check-in records. Continue?')) return;
     try{ await replaceCloud(SEED); await reloadAll(false); refreshUI(); toast('Shared data restored to original'); }
     catch(e){ console.error(e); toast('Restore failed'); }
     return;
