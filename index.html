@@ -333,6 +333,8 @@
   .va-table tbody td{padding:9px 12px;font-size:12.5px;border-bottom:1px solid var(--fissure-soft)}
   .va-table tbody tr:last-child td{border-bottom:0}
   .va-table tbody tr:hover{background:rgba(255,90,31,.05)}
+  .va-table tbody tr.va-hit td{background:rgba(255,193,94,.12)}
+  .va-table tbody tr.va-hit td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
   .va-tag{font-family:var(--mono);font-size:11px;color:var(--gold);background:rgba(255,193,94,.1);border:1px solid rgba(255,193,94,.25);padding:2px 8px;border-radius:6px;white-space:nowrap}
   .va-empty{color:var(--ash-dim);text-align:center;padding:20px}
 </style>
@@ -529,6 +531,7 @@ let store = load();
 let tab='client', sortKey=null, sortDir=1, search='', filters={};
 let editIndex=null; // null=add
 let expandedAgencies=new Set();
+let searchExpand=new Set();
 
 function load(){
   try{
@@ -615,6 +618,7 @@ const tbody=$('#tbody'), thead=$('#thead');
 function setTab(t){
   tab=t; sortKey=null; search=''; filters={};
   $('#search').value='';
+  $('#search').placeholder = t==='agency' ? 'Search agencies, contacts, or VA names…' : 'Search clients, companies, or VA names…';
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
   moveSeam();
   buildFilters();
@@ -646,10 +650,32 @@ function buildFilters(){
   });
 }
 
+const VA_SEARCH_KEYS=['name','checkinStatus','onboardDate','nextCheckin','retention','status','notes'];
+function normName(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
 function rows(){
   let data=store[tab].map((r,i)=>({...r,_i:i}));
   const q=search.toLowerCase().trim();
-  if(q) data=data.filter(r=>SCHEMA[tab].fields.some(f=>(r[f.k]||'').toLowerCase().includes(q)));
+  searchExpand=new Set();
+  if(q){
+    // On the agency tab, collect companies whose client check-in lists a matching VA
+    let vaCompanies=[];
+    if(tab==='agency'){
+      (store.client||[]).forEach(c=>{
+        if((c.va||'').toLowerCase().includes(q)){ const comp=normName(c.company); if(comp.length>=4) vaCompanies.push(comp); }
+      });
+    }
+    data=data.filter(r=>{
+      const own=SCHEMA[tab].fields.some(f=>(r[f.k]||'').toLowerCase().includes(q));
+      if(tab!=='agency') return own;
+      // a VA tracked under this agency matches
+      const vaHit=(store.vas||[]).some(v=>v.agency_id===r.id && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q)));
+      if(vaHit) searchExpand.add(r.id);
+      // a VA listed on a client check-in, linked by company/agency name
+      const an=normName(r.agency);
+      const crossHit=an.length>=4 && vaCompanies.some(comp=>an.includes(comp)||comp.includes(an));
+      return own||vaHit||crossHit;
+    });
+  }
   Object.entries(filters).forEach(([k,v])=>{ if(v) data=data.filter(r=>(r[k]||'').trim()===v); });
   if(sortKey) data.sort((a,b)=>{
     const x=(a[sortKey]||'').toString(), y=(b[sortKey]||'').toString();
@@ -690,7 +716,7 @@ function render(){
       const f=SCHEMA[tab].fields.find(x=>x.k===k);
       const v=r[k]||'';
       if(tab==='agency' && k==='agency'){
-        const open=expandedAgencies.has(r.id);
+        const open=expandedAgencies.has(r.id)||searchExpand.has(r.id);
         const n=(store.vas||[]).filter(x=>x.agency_id===r.id).length;
         return `<td class="primary agency-cell" data-expand="${esc(r.id)}"><span class="chev ${open?'open':''}">▶</span>${esc(v)||'—'}<span class="va-pill">${n} VA${n===1?'':'s'}</span></td>`;
       }
@@ -703,7 +729,7 @@ function render(){
       <button class="icon-btn" data-edit="${r._i}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
       <button class="icon-btn del" data-del="${r._i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
     </td></tr>`;
-    if(tab==='agency' && expandedAgencies.has(r.id)){
+    if(tab==='agency' && (expandedAgencies.has(r.id)||searchExpand.has(r.id))){
       row += `<tr class="va-detail"><td colspan="${cols.length+1}">${renderVaSubtable(r)}</td></tr>`;
     }
     return row;
@@ -722,12 +748,14 @@ function render(){
 }
 
 function renderVaSubtable(agency){
+  const q=search.toLowerCase().trim();
   const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id).sort((a,b)=>(a.pos||0)-(b.pos||0));
   const body = vas.length ? vas.map(v=>{
+    const hit=q && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q));
     const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    return `<tr>
+    return `<tr class="${hit?'va-hit':''}">
       <td class="primary">${esc(v.name||'—')}</td>
       <td>${cs}</td>
       <td class="mono">${fmtDisp(v.onboardDate)}</td>
