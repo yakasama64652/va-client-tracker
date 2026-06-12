@@ -490,7 +490,7 @@ const SCHEMA = {
       {k:'lastContact',label:'Last Contact',mono:true},
       {k:'mustContact',label:'Must Contact',mono:true},
       {k:'retention',label:'Retention',type:'select',opts:['','Red Flag','VA Concern','Client Concern'],badge:'retention'},
-      {k:'status',label:'Status',type:'select',opts:['','DONE','Email','VM','Cancelled'],badge:'status'},
+      {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Cancelled'],badge:'status'},
       {k:'notes',label:'Notes',type:'textarea',note:true},
       {k:'update',label:'Update',type:'textarea',note:true},
     ],
@@ -540,6 +540,7 @@ function load(){
 function normalize(o){
   o.client=o.client||[]; o.agency=o.agency||[]; o.vas=o.vas||[];
   [o.client,o.agency,o.vas].forEach(arr=>arr.forEach(r=>{ if(!r.id) r.id=genId(); }));
+  (o.agency||[]).forEach(r=>{ if(r.status==='DONE') r.status='Active'; });
   return o;
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){ toast('Could not save (storage blocked in preview)'); } renderAlerts(); }
@@ -583,6 +584,7 @@ async function reloadAll(seedIfEmpty){
   const [c,a,v]=await Promise.all([dbSelect('client'),dbSelect('agency'),dbSelect('vas')]);
   if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); try{localStorage.setItem(SEED_FLAG,'1');}catch(e){} const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2,vas:[]}; }
   else { store={client:c,agency:a,vas:v}; }
+  (store.agency||[]).forEach(r=>{ if(r.status==='DONE') r.status='Active'; });
 }
 let _reloadTimer=null;
 function onRemote(){ clearTimeout(_reloadTimer); _reloadTimer=setTimeout(async()=>{ try{ await reloadAll(false); refreshUI(); }catch(e){console.error(e);} },200); }
