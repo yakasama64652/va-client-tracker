@@ -490,7 +490,7 @@ const SCHEMA = {
       {k:'poc',label:'POC',type:'select',opts:['Alicia','Karla','Niccole','Cancelled'],badge:'poc'},
       {k:'obDate',label:'OB Date (1st VA)',mono:true},
       {k:'lastContact',label:'Last Contact',mono:true},
-      {k:'mustContact',label:'Must Contact',mono:true},
+      {k:'mustContact',label:'Agency Contact e-mail',mono:true},
       {k:'retention',label:'Retention',type:'select',opts:['','Red Flag','VA Concern','Client Concern'],badge:'retention'},
       {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Cancelled'],badge:'status'},
       {k:'notes',label:'Notes',type:'textarea',note:true},
@@ -515,6 +515,7 @@ const VA_SCHEMA = {
   fields:[
     {k:'name',label:'VA Name'},
     {k:'checkinStatus',label:'Check-in Status',type:'select',opts:['','Week 1','Week 2','Week 3','Week 4','Week 5','Week 6','Month 3','Month 4','Month 5','Month 6','Month 7','Month 8','Month 9','Month 10','Month 11','Month 12','Check in as Needed']},
+    {k:'typeOfVa',label:'Type of VA',type:'select',opts:['','General VA','Combo']},
     {k:'onboardDate',label:'First Onboarding Date',type:'date'},
     {k:'nextCheckin',label:'Next Check-in Date',type:'date'},
     {k:'retention',label:'Retention',type:'select',opts:['','Client Concern','VA Concern','Red Flag']},
@@ -650,7 +651,7 @@ function buildFilters(){
   });
 }
 
-const VA_SEARCH_KEYS=['name','checkinStatus','onboardDate','nextCheckin','retention','status','notes'];
+const VA_SEARCH_KEYS=['name','checkinStatus','typeOfVa','onboardDate','nextCheckin','retention','status','notes'];
 function normName(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
 function rows(){
   let data=store[tab].map((r,i)=>({...r,_i:i}));
@@ -755,11 +756,12 @@ function renderVaSubtable(agency){
     const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     return `<tr class="${hit?'va-hit':''}">
       <td class="primary">${esc(v.name||'—')}</td>
       <td>${cs}</td>
+      <td>${tv}</td>
       <td class="mono">${fmtDisp(v.onboardDate)}</td>
-      <td class="mono">${fmtDisp(v.nextCheckin)}</td>
       <td>${ret}</td>
       <td>${st}</td>
       <td class="note" title="${esc(v.notes||'')}"><div class="clip">${esc(v.notes||'')||'—'}</div></td>
@@ -767,11 +769,11 @@ function renderVaSubtable(agency){
         <button class="icon-btn" data-va-edit="${esc(v.id)}" title="Edit VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
         <button class="icon-btn del" data-va-del="${esc(v.id)}" title="Remove VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
       </td></tr>`;
-  }).join('') : `<tr><td colspan="8" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
+  }).join('') : `<tr><td colspan="9" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
   return `<div class="va-wrap">
     <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
     <div class="va-scroll"><table class="va-table"><thead><tr>
-      <th>VA Name</th><th>Check-in Status</th><th>Onboarding</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Notes</th><th></th>
+      <th>VA Name</th><th>Check-in Status</th><th>Type of VA</th><th>Onboarding</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Notes</th><th></th>
     </tr></thead><tbody>${body}</tbody></table></div>
   </div>`;
 }
@@ -845,8 +847,7 @@ async function saveVa(){
   const rec={};
   drawer.querySelectorAll('[data-k]').forEach(el=>rec[el.dataset.k]=el.value.trim());
   if(!rec.name){ toast('Enter a VA name'); return; }
-  const payload={agency_id:vaCtx.agencyId, name:rec.name, checkinStatus:rec.checkinStatus||'', onboardDate:rec.onboardDate||'', nextCheckin:rec.nextCheckin||'', retention:rec.retention||'', status:rec.status||'', notes:rec.notes||''};
-  if(CLOUD){
+const payload={agency_id:vaCtx.agencyId, name:rec.name, checkinStatus:rec.checkinStatus||'', typeOfVa:rec.typeOfVa||'', onboardDate:rec.onboardDate||'', nextCheckin:rec.nextCheckin||'', retention:rec.retention||'', status:rec.status||'', notes:rec.notes||''};  if(CLOUD){
     try{
       if(!vaCtx.id){ payload.pos=Date.now(); const {error}=await supa.from(TABLES.vas).insert(payload); if(error) throw error; toast('VA added'); }
       else { const {error}=await supa.from(TABLES.vas).update(payload).eq('id',vaCtx.id); if(error) throw error; toast('VA updated'); }
