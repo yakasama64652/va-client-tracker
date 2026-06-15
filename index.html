@@ -314,6 +314,46 @@
   input[type="file"]{display:none}
   input[type="date"]{color-scheme:dark}
 
+  /* ---------- login gate ---------- */
+  .login-overlay{
+    position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:24px;
+    background:radial-gradient(70% 55% at 50% -5%,rgba(255,90,31,.16),transparent 60%),var(--obsidian);
+  }
+  .login-overlay.hidden{display:none}
+  .login-card{
+    width:100%;max-width:380px;background:var(--basalt);border:1px solid var(--fissure-soft);
+    border-radius:16px;box-shadow:var(--shadow);padding:34px 30px 30px;text-align:center;position:relative;overflow:hidden;
+  }
+  .login-card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--magma),var(--gold))}
+  .login-logo{
+    width:62px;height:62px;border-radius:16px;margin:0 auto 16px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#1f2029,#101117);border:1px solid var(--fissure);
+    box-shadow:0 0 0 1px rgba(255,90,31,.12),0 10px 28px -12px rgba(255,90,31,.6);overflow:hidden;
+  }
+  .login-logo img{width:100%;height:100%;object-fit:contain}
+  .login-logo .drop{width:30px;height:38px}
+  .login-title{font-family:var(--display);font-weight:700;font-size:21px;margin:0 0 6px;letter-spacing:.3px}
+  .login-sub{font-size:12.5px;color:var(--ash-dim);margin:0 0 22px}
+  .login-label{display:block;text-align:left;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ash);margin-bottom:6px;font-weight:600}
+  .login-input{
+    width:100%;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);
+    color:var(--snow);font-family:var(--body);font-size:14px;padding:11px 13px;margin-bottom:14px;
+  }
+  .login-input::placeholder{color:var(--ash-dim)}
+  .login-btn{width:100%;justify-content:center;padding:12px;font-size:14px}
+  .login-err{
+    display:none;text-align:left;color:var(--red);background:rgba(255,77,94,.1);border:1px solid rgba(255,77,94,.3);
+    border-radius:var(--r-sm);padding:9px 11px;font-size:12.5px;margin-bottom:14px;line-height:1.45;
+  }
+  .login-err.show{display:block}
+  .login-foot{margin-top:18px;font-size:11px;color:var(--ash-dim);line-height:1.5}
+  .who-chip{
+    display:inline-flex;align-items:center;font-family:var(--mono);font-size:11.5px;color:var(--ash);
+    background:var(--basalt-2);border:1px solid var(--fissure);padding:8px 11px;border-radius:var(--r-sm);max-width:200px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  @media (max-width:760px){ .who-chip{display:none} }
+
   /* ---------- agency VA sub-table ---------- */
   .agency-cell{cursor:pointer;user-select:none}
   .agency-cell .chev{display:inline-block;color:var(--ash-dim);font-size:9px;margin-right:8px;transition:transform .18s,color .18s}
@@ -369,6 +409,27 @@
   </div>
   <div class="sb-list" id="alertList"></div>
 </aside>
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card">
+    <div class="login-logo">
+      <img src="LAVA Icon (2).png" alt="LAVA Automation"
+           onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+      <svg class="drop" style="display:none" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#lglogin)"/>
+        <defs><linearGradient id="lglogin" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
+      </svg>
+    </div>
+    <h1 class="login-title">LAVA Tracker Console</h1>
+    <p class="login-sub">Sign in with your authorized email to continue</p>
+    <div class="login-err" id="loginErr"></div>
+    <label class="login-label" for="loginEmail">Email address</label>
+    <input type="email" id="loginEmail" class="login-input" placeholder="you@lavaautomation.com" autocomplete="email" autocapitalize="none" spellcheck="false">
+    <button class="btn primary login-btn" id="loginBtn">Sign in</button>
+    <div class="login-foot">Access is limited to approved LAVA Automation team members.</div>
+  </div>
+</div>
+
 <div class="wrap">
   <header>
     <div class="brand">
@@ -400,6 +461,10 @@
       <button class="btn ghost danger" id="resetBtn" title="Restore original spreadsheet data">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>
         <span class="lbl-txt">Reset</span></button>
+      <span class="who-chip" id="whoami" title="Signed in"></span>
+      <button class="btn ghost" id="signOutBtn" title="Sign out">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+        <span class="lbl-txt">Sign out</span></button>
     </div>
   </header>
 
@@ -556,6 +621,68 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas' };
 function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.random().toString(36).slice(2)+Date.now().toString(36); } }
 let supa=null, CLOUD=false;
+function ensureSupa(){
+  if(supa) return supa;
+  if(!cloudConfigured() || !window.supabase) return null;
+  try{ supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }catch(e){ console.error(e); supa=null; }
+  return supa;
+}
+
+/* ============ login gate ============ */
+/* Approved emails live in the Supabase table `allowed_users` (see setup SQL).
+   This hardcoded list is the offline fallback when the cloud can't be reached. */
+const AUTH_TABLE = 'allowed_users';
+const AUTH_KEY   = 'lava_auth_user';
+const ALLOWED_FALLBACK = [
+  'andy@lavaautomation.com',
+  'alicia@lavaautomation.com',
+  'niccole@lavaautomation.com',
+  'gell@lavaautomation.com',
+  'karla@lavaautomation.com',
+  'allyza@lavaautomation.com',
+  'jonas@lavaautomation.com',
+  'austin@lavaautomation.com',
+];
+let allowedEmails = new Set(ALLOWED_FALLBACK);
+let _dashStarted = false;
+function normEmail(e){ return String(e||'').trim().toLowerCase(); }
+function savedUser(){ try{ return normEmail(localStorage.getItem(AUTH_KEY)); }catch(e){ return ''; } }
+async function fetchAllowed(){
+  const c=ensureSupa(); if(!c) return null;
+  try{
+    const {data,error}=await c.from(AUTH_TABLE).select('email');
+    if(error) throw error;
+    const list=(data||[]).map(r=>normEmail(r.email)).filter(Boolean);
+    return list.length?list:null;
+  }catch(e){ console.error('allowed_users fetch failed; using fallback list', e); return null; }
+}
+function showLoginError(msg){ const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); }
+function clearLoginError(){ const el=document.getElementById('loginErr'); el.textContent=''; el.classList.remove('show'); }
+function attemptLogin(){
+  const email=normEmail(document.getElementById('loginEmail').value);
+  if(!email){ showLoginError('Please enter your email address.'); return; }
+  if(!allowedEmails.has(email)){ showLoginError('This email is not authorized to access the console.'); return; }
+  try{ localStorage.setItem(AUTH_KEY, email); }catch(e){}
+  clearLoginError();
+  enterApp(email);
+}
+function enterApp(email){
+  const who=document.getElementById('whoami'); if(who) who.textContent=email;
+  document.getElementById('loginOverlay').classList.add('hidden');
+  if(!_dashStarted){ _dashStarted=true; setTab('agency'); renderAlerts(); boot(); moveSeam(); }
+}
+function showLogin(){
+  document.getElementById('loginOverlay').classList.remove('hidden');
+  setTimeout(()=>{ const i=document.getElementById('loginEmail'); if(i) i.focus(); },80);
+}
+function signOut(){ try{ localStorage.removeItem(AUTH_KEY); }catch(e){} location.reload(); }
+async function authInit(){
+  const cloudList=await fetchAllowed();
+  if(cloudList) allowedEmails=new Set(cloudList);
+  const u=savedUser();
+  if(u && allowedEmails.has(u)) enterApp(u);
+  else { try{ localStorage.removeItem(AUTH_KEY); }catch(e){} showLogin(); }
+}
 
 function cloudConfigured(){
   return /^https:\/\/.+\.supabase\.co/.test(SUPABASE_URL)
@@ -602,7 +729,7 @@ async function boot(){
   if(!cloudConfigured()){ toast('Running locally — add Supabase keys to enable sync'); return; }
   if(!window.supabase){ toast('Supabase library did not load'); return; }
   try{
-    supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    ensureSupa();
     await reloadAll(!localStorage.getItem(SEED_FLAG));
     CLOUD = true;
     subscribeRealtime();
@@ -1102,9 +1229,13 @@ document.getElementById('alertPocSel').querySelectorAll('button').forEach(b=>b.o
 });
 window.addEventListener('resize',moveSeam);
 
-setTab('agency');
-renderAlerts();
-boot();
+/* login wiring */
+document.getElementById('loginBtn').onclick=attemptLogin;
+document.getElementById('loginEmail').addEventListener('keydown',e=>{ if(e.key==='Enter') attemptLogin(); });
+document.getElementById('loginEmail').addEventListener('input',clearLoginError);
+document.getElementById('signOutBtn').onclick=signOut;
+
+authInit();
 window.addEventListener('load',moveSeam);
 </script>
 </body>
