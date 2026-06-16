@@ -341,6 +341,12 @@
   }
   .login-input::placeholder{color:var(--ash-dim)}
   .login-btn{width:100%;justify-content:center;padding:12px;font-size:14px}
+  .login-btn:disabled{opacity:.6;cursor:default}
+  .login-code{font-family:var(--mono);letter-spacing:6px;text-align:center;font-size:20px;padding:13px}
+  .login-links{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px}
+  .login-link{background:none;border:0;color:var(--ember);font-family:var(--body);font-size:12px;cursor:pointer;padding:2px 4px}
+  .login-link:hover{color:var(--gold);text-decoration:underline}
+  .login-dot{color:var(--ash-dim);font-size:12px}
   .login-err{
     display:none;text-align:left;color:var(--red);background:rgba(255,77,94,.1);border:1px solid rgba(255,77,94,.3);
     border-radius:var(--r-sm);padding:9px 11px;font-size:12.5px;margin-bottom:14px;line-height:1.45;
@@ -421,12 +427,12 @@
       </svg>
     </div>
     <h1 class="login-title">LAVA Tracker Console</h1>
-    <p class="login-sub">Sign in with your authorized email to continue</p>
     <div class="login-err" id="loginErr"></div>
-    <label class="login-label" for="loginEmail">Email address</label>
-    <input type="email" id="loginEmail" class="login-input" placeholder="you@lavaautomation.com" autocomplete="email" autocapitalize="none" spellcheck="false">
-    <button class="btn primary login-btn" id="loginBtn">Sign in</button>
-    <div class="login-foot">Access is limited to approved LAVA Automation team members.</div>
+    <p class="login-sub">Enter the team passcode to access the console.</p>
+    <label class="login-label" for="loginPass">Team passcode</label>
+    <input type="password" id="loginPass" class="login-input" placeholder="••••••••" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+    <button class="btn primary login-btn" id="unlockBtn">Unlock</button>
+    <div class="login-foot">Access is limited to approved LAVA Automation team members. Keep this passcode private.</div>
   </div>
 </div>
 
@@ -470,6 +476,7 @@
 
   <div class="tabs" id="tabs">
     <button class="tab active" data-tab="agency">Agency Accountability <span class="count" id="cnt-agency">0</span></button>
+    <button class="tab" data-tab="notes">Client Notes/Records <span class="count" id="cnt-notes">0</span></button>
     <div class="seam" id="seam"></div>
   </div>
 
@@ -562,6 +569,19 @@ const SCHEMA = {
     ],
     cols:['agency','contact','number','state','poc','lastContact','mustContact','retention','status','notes'],
     filters:['poc','state','retention','status'],
+  },
+  notes: {
+    label:'Client Note / Record',
+    fields:[
+      {k:'date',label:'Date',type:'date',mono:true},
+      {k:'agency',label:'Agency',type:'select',dynamic:'agencies'},
+      {k:'notes',label:'Important Notes',type:'textarea',note:true},
+      {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Week 1 check-in','Week 2 check-in','Week 3 check-in','Week 4 check-in','Week 5 check-in','Week 6 check-in','Month 3 check-in','Month 4 check-in','Month 5 check-in','Month 6 check-in','Month 7 check-in','Month 8 check-in','Month 9 check-in','Month 10 check-in','Month 11 check-in','Month 12 check-in','Quarterly meeting','Onboarding','Other Meetings']},
+      {k:'score',label:'Score',mono:true},
+      {k:'status',label:'Status',type:'select',opts:['','Show','No show','Skip','Rescheduled'],badge:'noteStatus'},
+    ],
+    cols:['date','agency','notes','checkinType','score','status'],
+    filters:['agency','checkinType','status'],
   }
 };
 
@@ -570,6 +590,7 @@ const badgeClass = {
   poc:{Alicia:'b-poc',Karla:'b-poc',Niccole:'b-poc',Cancelled:'b-ash'},
   retention:{'Red Flag':'b-red','VA Concern':'b-amber','Client Concern':'b-orange'},
   status:{Active:'b-green',Email:'b-blue',VM:'b-ash',Cancelled:'b-red'},
+  noteStatus:{'Show':'b-green','No show':'b-red','Skip':'b-ash','Rescheduled':'b-amber'},
 };
 const colLabel = (tab,k)=> SCHEMA[tab].fields.find(f=>f.k===k).label;
 
@@ -606,8 +627,8 @@ function load(){
   return normalize(clone(SEED));
 }
 function normalize(o){
-  o.client=o.client||[]; o.agency=o.agency||[]; o.vas=o.vas||[];
-  [o.client,o.agency,o.vas].forEach(arr=>arr.forEach(r=>{ if(!r.id) r.id=genId(); }));
+  o.client=o.client||[]; o.agency=o.agency||[]; o.vas=o.vas||[]; o.notes=o.notes||[];
+  [o.client,o.agency,o.vas,o.notes].forEach(arr=>arr.forEach(r=>{ if(!r.id) r.id=genId(); }));
   (o.agency||[]).forEach(r=>{ if(r.status==='DONE') r.status='Active'; });
   return o;
 }
@@ -618,7 +639,7 @@ function clone(o){ return JSON.parse(JSON.stringify(o)); }
 /* 1) Paste your project values below.  2) Run the SQL from the setup guide once. */
 const SUPABASE_URL      = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
-const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas' };
+const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas', notes:'client_notes' };
 function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.random().toString(36).slice(2)+Date.now().toString(36); } }
 let supa=null, CLOUD=false;
 function ensureSupa(){
@@ -628,60 +649,111 @@ function ensureSupa(){
   return supa;
 }
 
-/* ============ login gate ============ */
-/* Approved emails live in the Supabase table `allowed_users` (see setup SQL).
-   This hardcoded list is the offline fallback when the cloud can't be reached. */
-const AUTH_TABLE = 'allowed_users';
-const AUTH_KEY   = 'lava_auth_user';
-const ALLOWED_FALLBACK = [
-  'andy@lavaautomation.com',
-  'alicia@lavaautomation.com',
-  'niccole@lavaautomation.com',
-  'gell@lavaautomation.com',
-  'karla@lavaautomation.com',
-  'allyza@lavaautomation.com',
-  'jonas@lavaautomation.com',
-  'austin@lavaautomation.com',
-];
-let allowedEmails = new Set(ALLOWED_FALLBACK);
+/* ============ login gate (shared team passcode) ============ */
+/* The passcode is never stored in plain text. Only its SHA-256 hash lives here
+   (offline fallback) and in the Supabase table `app_access` (so it can be changed
+   without editing this file). To change it, hash the new passcode and update the
+   table — open this page, run lavaHash('NewPasscode') in the browser console to
+   get the hex, then: update app_access set passcode_hash='<hex>' where id='tracker'; */
+const ACCESS_TABLE = 'app_access';
+const ACCESS_ROW   = 'tracker';
+const AUTH_FLAG    = 'lava_auth_ok';
+/* SHA-256 of the default passcode "LavaTeam2026!" — CHANGE THIS in Supabase. */
+const FALLBACK_HASH = '7bf37ce7472e39c03ae80c7f8443c8480e203aeb01b59d4efbd9f4f5c6f5f7fe';
+let accessHash = FALLBACK_HASH;
 let _dashStarted = false;
-function normEmail(e){ return String(e||'').trim().toLowerCase(); }
-function savedUser(){ try{ return normEmail(localStorage.getItem(AUTH_KEY)); }catch(e){ return ''; } }
-async function fetchAllowed(){
+
+/* compact SHA-256 (returns lowercase hex) — works in any context, no HTTPS needed */
+function sha256(ascii){
+  function rightRotate(value,amount){ return (value>>>amount)|(value<<(32-amount)); }
+  var mathPow=Math.pow, maxWord=mathPow(2,32), result='';
+  var words=[], asciiBitLength=ascii.length*8;
+  var hash=sha256.h=sha256.h||[]; var k=sha256.k=sha256.k||[];
+  var primeCounter=k.length; var isComposite={};
+  for(var candidate=2; primeCounter<64; candidate++){
+    if(!isComposite[candidate]){
+      for(var i=0;i<313;i+=candidate){ isComposite[i]=candidate; }
+      hash[primeCounter]=(mathPow(candidate,.5)*maxWord)|0;
+      k[primeCounter++]=(mathPow(candidate,1/3)*maxWord)|0;
+    }
+  }
+  ascii+='\x80';
+  while(ascii.length%64-56) ascii+='\x00';
+  for(i=0;i<ascii.length;i++){ var j=ascii.charCodeAt(i); if(j>>8) return; words[i>>2]|=j<<((3-i)%4)*8; }
+  words[words.length]=((asciiBitLength/maxWord)|0);
+  words[words.length]=(asciiBitLength);
+  for(j=0;j<words.length;){
+    var w=words.slice(j,j+=16); var oldHash=hash; hash=hash.slice(0,8);
+    for(i=0;i<64;i++){
+      var w15=w[i-15], w2=w[i-2]; var a=hash[0], e=hash[4];
+      var temp1=hash[7]
+        +(rightRotate(e,6)^rightRotate(e,11)^rightRotate(e,25))
+        +((e&hash[5])^((~e)&hash[6]))
+        +k[i]
+        +(w[i]=(i<16)?w[i]:(
+            w[i-16]
+            +(rightRotate(w15,7)^rightRotate(w15,18)^(w15>>>3))
+            +w[i-7]
+            +(rightRotate(w2,17)^rightRotate(w2,19)^(w2>>>10))
+          )|0
+        );
+      var temp2=(rightRotate(a,2)^rightRotate(a,13)^rightRotate(a,22))
+        +((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(temp1+temp2)|0].concat(hash); hash[4]=(hash[4]+temp1)|0;
+    }
+    for(i=0;i<8;i++){ hash[i]=(hash[i]+oldHash[i])|0; }
+  }
+  for(i=0;i<8;i++){
+    for(j=3;j+1;j--){ var b=(hash[i]>>(j*8))&255; result+=((b<16)?0:'')+b.toString(16); }
+  }
+  return result;
+}
+window.lavaHash = sha256; /* console helper for generating a new passcode hash */
+
+async function fetchAccessHash(){
   const c=ensureSupa(); if(!c) return null;
   try{
-    const {data,error}=await c.from(AUTH_TABLE).select('email');
+    const {data,error}=await c.from(ACCESS_TABLE).select('passcode_hash').eq('id',ACCESS_ROW).maybeSingle();
     if(error) throw error;
-    const list=(data||[]).map(r=>normEmail(r.email)).filter(Boolean);
-    return list.length?list:null;
-  }catch(e){ console.error('allowed_users fetch failed; using fallback list', e); return null; }
+    const h=(data && data.passcode_hash) ? String(data.passcode_hash).trim().toLowerCase() : '';
+    return h||null;
+  }catch(e){ console.error('passcode fetch failed; using fallback', e); return null; }
 }
 function showLoginError(msg){ const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); }
 function clearLoginError(){ const el=document.getElementById('loginErr'); el.textContent=''; el.classList.remove('show'); }
-function attemptLogin(){
-  const email=normEmail(document.getElementById('loginEmail').value);
-  if(!email){ showLoginError('Please enter your email address.'); return; }
-  if(!allowedEmails.has(email)){ showLoginError('This email is not authorized to access the console.'); return; }
-  try{ localStorage.setItem(AUTH_KEY, email); }catch(e){}
+function setBtnBusy(id,busy,labelBusy,labelIdle){ const b=document.getElementById(id); if(!b) return; b.disabled=busy; b.textContent=busy?labelBusy:labelIdle; }
+
+function unlock(){
+  const pass=document.getElementById('loginPass').value;
+  if(!pass){ showLoginError('Please enter the team passcode.'); return; }
   clearLoginError();
-  enterApp(email);
+  setBtnBusy('unlockBtn',true,'Checking…','Unlock');
+  try{
+    const h=sha256(pass);
+    if(h===accessHash){ try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} enterApp(); }
+    else showLoginError('Incorrect passcode. Please try again.');
+  }catch(e){ console.error(e); showLoginError('Could not verify the passcode.'); }
+  finally{ setBtnBusy('unlockBtn',false,'Checking…','Unlock'); }
 }
-function enterApp(email){
-  const who=document.getElementById('whoami'); if(who) who.textContent=email;
+function enterApp(){
+  const who=document.getElementById('whoami'); if(who) who.textContent='Team access';
   document.getElementById('loginOverlay').classList.add('hidden');
   if(!_dashStarted){ _dashStarted=true; setTab('agency'); renderAlerts(); boot(); moveSeam(); }
 }
 function showLogin(){
   document.getElementById('loginOverlay').classList.remove('hidden');
-  setTimeout(()=>{ const i=document.getElementById('loginEmail'); if(i) i.focus(); },80);
+  const i=document.getElementById('loginPass'); if(i) i.value='';
+  setTimeout(()=>{ const p=document.getElementById('loginPass'); if(p) p.focus(); },80);
 }
-function signOut(){ try{ localStorage.removeItem(AUTH_KEY); }catch(e){} location.reload(); }
+function signOut(){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} location.reload(); }
 async function authInit(){
-  const cloudList=await fetchAllowed();
-  if(cloudList) allowedEmails=new Set(cloudList);
-  const u=savedUser();
-  if(u && allowedEmails.has(u)) enterApp(u);
-  else { try{ localStorage.removeItem(AUTH_KEY); }catch(e){} showLogin(); }
+  const cloudHash=await fetchAccessHash();
+  if(cloudHash) accessHash=cloudHash;
+  let saved=''; try{ saved=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
+  /* a remembered unlock is only honoured if it still matches the current passcode,
+     so changing the passcode in Supabase signs everyone out on their next load */
+  if(saved && saved===accessHash) enterApp();
+  else { if(saved){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} } showLogin(); }
 }
 
 function cloudConfigured(){
@@ -691,12 +763,13 @@ function cloudConfigured(){
 }
 function stripMeta(r){ const o={...r}; delete o.id; delete o.pos; delete o.created_at; delete o._i; return o; }
 function fieldsOnly(t,r){ const o={}; SCHEMA[t].fields.forEach(f=>o[f.k]=r[f.k]||''); return o; }
-function refreshUI(){ $('#cnt-agency').textContent=store.agency.length; buildFilters(); renderStats(); render(); renderAlerts(); }
+function refreshUI(){ $('#cnt-agency').textContent=store.agency.length; const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length; buildFilters(); renderStats(); render(); renderAlerts(); }
 
 async function dbSelect(t){
   const {data,error}=await supa.from(TABLES[t]).select('*').order('pos',{ascending:true});
   if(error) throw error; return data||[];
 }
+async function dbSelectSafe(t){ try{ return await dbSelect(t); }catch(e){ console.warn('Optional table '+TABLES[t]+' unavailable; using local-only for now.', e); return []; } }
 async function insertChunked(t,rows){
   for(let i=0;i<rows.length;i+=200){
     const {error}=await supa.from(TABLES[t]).insert(rows.slice(i,i+200));
@@ -711,9 +784,9 @@ async function seedCloud(obj){
 async function replaceCloud(obj){ await deleteAll('client'); await deleteAll('agency'); await seedCloud(obj); }
 const SEED_FLAG = 'lava_seeded_v1';
 async function reloadAll(seedIfEmpty){
-  const [c,a,v]=await Promise.all([dbSelect('client'),dbSelect('agency'),dbSelect('vas')]);
-  if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); try{localStorage.setItem(SEED_FLAG,'1');}catch(e){} const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2,vas:[]}; }
-  else { store={client:c,agency:a,vas:v}; }
+  const [c,a,v,n]=await Promise.all([dbSelect('client'),dbSelect('agency'),dbSelect('vas'),dbSelectSafe('notes')]);
+  if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); try{localStorage.setItem(SEED_FLAG,'1');}catch(e){} const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2,vas:[],notes:n}; }
+  else { store={client:c,agency:a,vas:v,notes:n}; }
   (store.agency||[]).forEach(r=>{ if(r.status==='DONE') r.status='Active'; });
 }
 let _reloadTimer=null;
@@ -723,6 +796,7 @@ function subscribeRealtime(){
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.client}, onRemote)
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.agency}, onRemote)
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.vas}, onRemote)
+    .on('postgres_changes',{event:'*',schema:'public',table:TABLES.notes}, onRemote)
     .subscribe();
 }
 async function boot(){
@@ -745,7 +819,7 @@ const tbody=$('#tbody'), thead=$('#thead');
 function setTab(t){
   tab=t; sortKey=null; search=''; filters={};
   $('#search').value='';
-  $('#search').placeholder = t==='agency' ? 'Search agencies, contacts, or VA names…' : 'Search clients, companies, or VA names…';
+  $('#search').placeholder = t==='agency' ? 'Search agencies, contacts, or VA names…' : t==='notes' ? 'Search notes, agencies, or meeting types…' : 'Search clients, companies, or VA names…';
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
   moveSeam();
   buildFilters();
@@ -764,15 +838,44 @@ function distinct(key){
   store[tab].forEach(r=>{ const v=(r[key]||'').trim(); if(v) s.add(v); });
   return [...s].sort((a,b)=>a.localeCompare(b));
 }
+function agencyNames(){
+  return [...new Set((store.agency||[]).map(a=>(a.agency||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+}
+/* business week (Mon–Fri) that a date falls in; key sorts, label matches the sheet style */
+function weekInfo(s){
+  const d=parseAnyDate(s); if(!d) return null;
+  const day=d.getDay(); const diff=(day===0?-6:1-day);
+  const mon=new Date(d); mon.setDate(d.getDate()+diff); mon.setHours(0,0,0,0);
+  const fri=new Date(mon); fri.setDate(mon.getDate()+4);
+  const z=n=>('0'+n).slice(-2);
+  const key=mon.getFullYear()+'-'+z(mon.getMonth()+1)+'-'+z(mon.getDate());
+  const label=(mon.getMonth()===fri.getMonth())
+    ? z(mon.getMonth()+1)+'/'+z(mon.getDate())+'-'+z(fri.getDate())+'/'+mon.getFullYear()
+    : z(mon.getMonth()+1)+'/'+z(mon.getDate())+'-'+z(fri.getMonth()+1)+'/'+z(fri.getDate())+'/'+fri.getFullYear();
+  return {key,label};
+}
+function distinctWeeks(){
+  const m=new Map();
+  (store.notes||[]).forEach(r=>{ const w=weekInfo(r.date); if(w) m.set(w.key,w.label); });
+  return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([key,label])=>({key,label}));
+}
 
 function buildFilters(){
   const box=$('#filters'); box.innerHTML='';
+  if(tab==='notes'){
+    const wsel=document.createElement('select'); wsel.className='filter';
+    const weeks=distinctWeeks();
+    wsel.innerHTML=`<option value="">Week: All</option>`+
+      weeks.map(w=>`<option value="${esc(w.key)}"${filters.__week===w.key?' selected':''}>${esc(w.label)}</option>`).join('');
+    wsel.onchange=()=>{ filters.__week=wsel.value; renderStats(); render(); };
+    box.appendChild(wsel);
+  }
   SCHEMA[tab].filters.forEach(key=>{
     const sel=document.createElement('select'); sel.className='filter';
     const opts=distinct(key);
     sel.innerHTML=`<option value="">${colLabel(tab,key)}: All</option>`+
       opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');
-    sel.onchange=()=>{ filters[key]=sel.value; render(); };
+    sel.onchange=()=>{ filters[key]=sel.value; if(tab==='notes') renderStats(); render(); };
     box.appendChild(sel);
   });
 }
@@ -803,7 +906,8 @@ function rows(){
       return own||vaHit||crossHit;
     });
   }
-  Object.entries(filters).forEach(([k,v])=>{ if(v) data=data.filter(r=>(r[k]||'').trim()===v); });
+  Object.entries(filters).forEach(([k,v])=>{ if(v && !k.startsWith('__')) data=data.filter(r=>(r[k]||'').trim()===v); });
+  if(tab==='notes' && filters.__week){ data=data.filter(r=>{ const w=weekInfo(r.date); return w && w.key===filters.__week; }); }
   if(sortKey) data.sort((a,b)=>{
     const x=(a[sortKey]||'').toString(), y=(b[sortKey]||'').toString();
     const nx=parseDate(x), ny=parseDate(y);
@@ -848,6 +952,7 @@ function render(){
         return `<td class="primary agency-cell" data-expand="${esc(r.id)}"><span class="chev ${open?'open':''}">▶</span>${esc(v)||'—'}<span class="va-pill">${n} VA${n===1?'':'s'}</span></td>`;
       }
       if(f.badge && v){ const cls=badgeClass[f.badge][v]||'b-ash'; return `<td><span class="badge ${cls}">${esc(v)}</span></td>`; }
+      if(f.type==='date') return `<td class="mono">${v?fmtDisp(v):'<span style="color:var(--ash-dim)">—</span>'}</td>`;
       if(f.note) return `<td class="note" title="${esc(v)}"><div class="clip">${esc(v)||'—'}</div></td>`;
       let cls=f.mono?'mono':''; if(f.primary)cls+=' primary';
       return `<td class="${cls}">${esc(v)||'<span style="color:var(--ash-dim)">—</span>'}</td>`;
@@ -872,6 +977,7 @@ function render(){
   tbody.querySelectorAll('[data-va-add]').forEach(b=>b.onclick=()=>openVaDrawer(b.dataset.vaAdd,null));
   tbody.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
   tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
+  if(tab==='notes'){ const sb=$('#stats'); if(sb) renderStats(); }
 }
 
 function renderVaSubtable(agency){
@@ -913,6 +1019,22 @@ function renderStats(){
     const c=d.filter(r=>r.vaType==='Combo').length;
     const annual=d.filter(r=>/annual/i.test(r.action||'')).length;
     chips=[['Total clients',d.length,''],['General VAs',g,''],['Combo VAs',c,' g2'],['Annual reviews',annual,' g3']];
+  }else if(tab==='notes'){
+    const data=rows();   /* respects the Week filter, search and dropdowns */
+    const isShow=r=>(r.status||'').trim().toLowerCase()==='show';
+    const isWeekly=r=>/^week\s/i.test(r.checkinType||'');
+    const isMonthly=r=>/^month\s/i.test(r.checkinType||'');
+    const pct=(num,den)=>den?Math.round(num/den*100)+'%':'—';
+    const wk=data.filter(isWeekly), mo=data.filter(isMonthly);
+    const wkRate=pct(wk.filter(isShow).length, wk.length);
+    const moRate=pct(mo.filter(isShow).length, mo.length);
+    const allRate=pct(data.filter(isShow).length, data.length);
+    chips=[
+      ['Entries (filtered)', data.length, ''],
+      ['Weekly check-in show rate', wkRate, ' g2'],
+      ['Monthly check-in show rate', moRate, ' g3'],
+      ['Overall show rate', allRate, ' g4'],
+    ];
   }else{
     const cancelled=d.filter(r=>r.poc==='Cancelled'||/cancel/i.test(r.poc||'')).length;
     const active=d.length-cancelled;
@@ -923,6 +1045,7 @@ function renderStats(){
 }
 
 $('#cnt-agency').textContent=store.agency.length;
+(function(){ const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length; })();
 
 /* ============ drawer (add/edit) ============ */
 const drawer=$('#drawer'), scrim=$('#scrim');
@@ -937,8 +1060,10 @@ function openDrawer(i){
     const v=esc(rec[f.k]||'');
     let input;
     if(f.type==='textarea') input=`<textarea data-k="${f.k}">${v}</textarea>`;
+    else if(f.type==='date') input=`<input type="date" data-k="${f.k}" value="${esc(toISO(rec[f.k]||''))}">`;
     else if(f.type==='select'){
-      input=`<select data-k="${f.k}">`+f.opts.map(o=>`<option value="${esc(o)}"${rec[f.k]===o?' selected':''}>${esc(o)||'— none —'}</option>`).join('')+`</select>`;
+      const opts = f.dynamic==='agencies' ? ['',...agencyNames()] : f.opts;
+      input=`<select data-k="${f.k}">`+opts.map(o=>`<option value="${esc(o)}"${rec[f.k]===o?' selected':''}>${esc(o)||'— none —'}</option>`).join('')+`</select>`;
     } else input=`<input type="text" data-k="${f.k}" class="${f.mono?'mono':''}" value="${v}">`;
     return `<div class="field"><label>${f.label}</label>${input}</div>`;
   }).join('');
@@ -1230,9 +1355,9 @@ document.getElementById('alertPocSel').querySelectorAll('button').forEach(b=>b.o
 window.addEventListener('resize',moveSeam);
 
 /* login wiring */
-document.getElementById('loginBtn').onclick=attemptLogin;
-document.getElementById('loginEmail').addEventListener('keydown',e=>{ if(e.key==='Enter') attemptLogin(); });
-document.getElementById('loginEmail').addEventListener('input',clearLoginError);
+document.getElementById('unlockBtn').onclick=unlock;
+document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
+document.getElementById('loginPass').addEventListener('input',clearLoginError);
 document.getElementById('signOutBtn').onclick=signOut;
 
 authInit();
