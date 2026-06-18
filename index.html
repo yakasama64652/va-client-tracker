@@ -577,8 +577,7 @@ const SCHEMA = {
       {k:'agency',label:'Agency',type:'select',dynamic:'agencies'},
       {k:'accountManager',label:'Account Manager',type:'select',opts:['','Alicia','Niccole','Karla'],badge:'accountManager'},
       {k:'notes',label:'Important Notes',type:'textarea',note:true},
-      {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Weekly','Monthly','Quarterly meeting','Onboarding','Other Meetings']},
-      {k:'score',label:'Score',mono:true},
+      {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Week 1 check-in','Week 2 check-in','Week 3 check-in','Week 4 check-in','Week 5 check-in','Week 6 check-in','Month 3 check-in','Month 4 check-in','Month 5 check-in','Month 6 check-in','Month 7 check-in','Month 8 check-in','Month 9 check-in','Month 10 check-in','Month 11 check-in','Month 12 check-in','Quarterly meeting','Onboarding','Other Meetings']},      {k:'score',label:'Score',mono:true},
       {k:'status',label:'Status',type:'select',opts:['','Show','No show','Skip','Rescheduled'],badge:'noteStatus'},
     ],
     cols:['date','agency','accountManager','notes','checkinType','score','status'],
@@ -1024,8 +1023,8 @@ function renderStats(){
   }else if(tab==='notes'){
     const data=rows();   /* respects the Week filter, search and dropdowns */
     const isShow=r=>(r.status||'').trim().toLowerCase()==='show';
-    const isWeekly=r=>/^week/i.test(r.checkinType||'');
-    const isMonthly=r=>/^month/i.test(r.checkinType||'');
+    const isWeekly=r=>/^week\s/i.test(r.checkinType||'');
+    const isMonthly=r=>/^month\s/i.test(r.checkinType||'');
     const pct=(num,den)=>den?Math.round(num/den*100)+'%':'—';
     const wk=data.filter(isWeekly), mo=data.filter(isMonthly);
     const wkRate=pct(wk.filter(isShow).length, wk.length);
