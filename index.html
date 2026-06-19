@@ -3,313 +3,668 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LAVA Automation · Access Gate</title>
+<title>LAVA Automation · Tracker Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{
-  --obsidian:#0B0C10;
-  --basalt:#14151D;
-  --basalt-2:#1B1D27;
-  --basalt-3:#222531;
-  --fissure:#2C2F3D;
-  --magma:#FF5A1F;
-  --ember:#FF8A3D;
-  --gold:#FFC15E;
-  --ash:#9BA0AE;
-  --ash-dim:#6A6F7D;
-  --snow:#F4F5F8;
-  --red:#FF4D5E;
-  --green:#36D399;
-  --display:'Space Grotesk',system-ui,sans-serif;
-  --body:'Inter',system-ui,sans-serif;
-  --mono:'JetBrains Mono',ui-monospace,monospace;
-}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{
-  margin:0;background:var(--obsidian);color:var(--snow);
-  font-family:var(--body);overflow:hidden;
-  -webkit-font-smoothing:antialiased;
-}
+  :root{
+    --obsidian:#0B0C10;
+    --basalt:#14151D;
+    --basalt-2:#1B1D27;
+    --basalt-3:#222531;
+    --fissure:#2C2F3D;
+    --fissure-soft:#23252F;
+    --magma:#FF5A1F;
+    --ember:#FF8A3D;
+    --gold:#FFC15E;
+    --ash:#9BA0AE;
+    --ash-dim:#6A6F7D;
+    --snow:#F4F5F8;
+    --red:#FF4D5E;
+    --amber:#FFB02E;
+    --orange:#FF7A33;
+    --green:#36D399;
+    --blue:#5BA4FF;
+    --r:12px;
+    --r-sm:8px;
+    --shadow:0 18px 50px -18px rgba(0,0,0,.7);
+    --display:'Space Grotesk',system-ui,sans-serif;
+    --body:'Inter',system-ui,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--obsidian);color:var(--snow);
+    font-family:var(--body);font-size:14px;line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* ambient lava glow behind header */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(60% 40% at 18% -8%, rgba(255,90,31,.16), transparent 60%),
+      radial-gradient(50% 35% at 95% -5%, rgba(255,193,94,.08), transparent 60%);
+  }
+  .wrap{position:relative;z-index:1;max-width:1480px;margin:0 auto;padding:0 22px 80px}
 
-/* ---------- ambient molten field ---------- */
-.stage{position:fixed;inset:0;display:grid;place-items:center;padding:24px;z-index:2}
-.bg{position:fixed;inset:0;z-index:0;overflow:hidden}
-.bg .glow{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;mix-blend-mode:screen}
-.bg .g1{width:60vw;height:60vw;left:-18vw;top:-22vw;background:radial-gradient(circle,rgba(255,90,31,.55),transparent 62%);animation:drift1 22s ease-in-out infinite}
-.bg .g2{width:46vw;height:46vw;right:-14vw;top:-8vw;background:radial-gradient(circle,rgba(255,193,94,.4),transparent 60%);animation:drift2 28s ease-in-out infinite}
-.bg .g3{width:54vw;height:54vw;left:30vw;bottom:-30vw;background:radial-gradient(circle,rgba(255,122,51,.34),transparent 62%);animation:drift3 26s ease-in-out infinite}
-@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(8vw,6vw) scale(1.12)}}
-@keyframes drift2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-6vw,7vw) scale(1.08)}}
-@keyframes drift3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-7vw,-8vw) scale(1.14)}}
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:16px;padding:26px 2px 22px}
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  .logo{
+    width:46px;height:46px;border-radius:13px;flex:none;display:grid;place-items:center;
+    background:linear-gradient(145deg,#1f2029,#101117);border:1px solid var(--fissure);
+    box-shadow:0 0 0 1px rgba(255,90,31,.12),0 8px 24px -10px rgba(255,90,31,.5);overflow:hidden;
+  }
+  .logo img{width:100%;height:100%;object-fit:contain}
+  .logo .drop{width:22px;height:28px}
+  .brand-txt h1{
+    font-family:var(--display);font-weight:700;font-size:20px;margin:0;letter-spacing:.3px;
+    line-height:1;
+  }
+  .brand-txt h1 b{color:var(--magma);font-weight:700}
+  .brand-txt span{font-size:11px;letter-spacing:3.5px;text-transform:uppercase;color:var(--ash-dim)}
+  .head-actions{margin-left:auto;display:flex;gap:9px;flex-wrap:wrap}
 
-/* fine fissure grid — the "console floor" */
-.grid{position:fixed;inset:0;z-index:0;opacity:.5;
-  background-image:
-    linear-gradient(rgba(255,138,61,.05) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(255,138,61,.05) 1px,transparent 1px);
-  background-size:46px 46px;
-  -webkit-mask-image:radial-gradient(120% 80% at 50% 42%,#000 30%,transparent 75%);
-          mask-image:radial-gradient(120% 80% at 50% 42%,#000 30%,transparent 75%);
-}
-/* vignette */
-.bg::after{content:"";position:absolute;inset:0;background:radial-gradient(130% 100% at 50% 30%,transparent 40%,rgba(5,6,9,.86) 100%)}
+  /* ---------- buttons ---------- */
+  .btn{
+    font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--snow);
+    background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);
+    padding:9px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+    transition:border-color .15s,background .15s,transform .08s,color .15s;white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--ash-dim);background:var(--basalt-3)}
+  .btn:active{transform:translateY(1px)}
+  .btn svg{width:15px;height:15px}
+  .btn.ghost{background:transparent}
+  .btn.primary{
+    background:linear-gradient(135deg,var(--magma),var(--ember));border-color:transparent;color:#1a0d05;
+    box-shadow:0 8px 22px -10px rgba(255,90,31,.8);
+  }
+  .btn.primary:hover{filter:brightness(1.06);background:linear-gradient(135deg,var(--magma),var(--ember))}
+  .btn.danger{color:var(--red);border-color:rgba(255,77,94,.3)}
+  .btn.danger:hover{background:rgba(255,77,94,.1);border-color:var(--red)}
 
-/* rising embers */
-.embers{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-.ember{position:absolute;bottom:-12px;width:3px;height:3px;border-radius:50%;
-  background:radial-gradient(circle,var(--gold),var(--magma));
-  box-shadow:0 0 8px 1px rgba(255,138,61,.7);
-  animation:rise linear infinite;opacity:0}
-@keyframes rise{
-  0%{transform:translateY(0) translateX(0) scale(.6);opacity:0}
-  12%{opacity:.9}
-  80%{opacity:.7}
-  100%{transform:translateY(-104vh) translateX(var(--sway,14px)) scale(1.15);opacity:0}
-}
+  /* ---------- tabs + molten seam ---------- */
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--fissure-soft);margin-top:6px}
+  .tab{
+    position:relative;font-family:var(--display);font-weight:600;font-size:15px;color:var(--ash);
+    background:none;border:0;padding:14px 18px 16px;cursor:pointer;transition:color .18s;
+  }
+  .tab .count{
+    font-family:var(--mono);font-size:11px;color:var(--ash-dim);margin-left:8px;
+    background:var(--basalt-2);border:1px solid var(--fissure);padding:1px 7px;border-radius:20px;
+  }
+  .tab:hover{color:var(--snow)}
+  .tab.active{color:var(--snow)}
+  .tab.active .count{color:var(--gold);border-color:rgba(255,193,94,.3)}
+  .seam{
+    position:absolute;bottom:-1px;height:2px;border-radius:2px;
+    background:linear-gradient(90deg,var(--magma),var(--gold));
+    box-shadow:0 0 12px 1px rgba(255,90,31,.7);
+    transition:left .32s cubic-bezier(.5,0,.2,1),width .32s cubic-bezier(.5,0,.2,1);
+  }
+  .seam::after{
+    content:"";position:absolute;inset:0;border-radius:2px;
+    background:linear-gradient(90deg,var(--magma),var(--gold));
+    animation:pulse 2.6s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
 
-/* ---------- the console card ---------- */
-.card{
-  position:relative;z-index:3;width:100%;max-width:392px;
-  background:linear-gradient(165deg,rgba(27,29,39,.78),rgba(15,16,22,.86));
-  border:1px solid rgba(255,138,61,.14);border-radius:20px;
-  padding:38px 34px 30px;text-align:center;
-  backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);
-  box-shadow:0 40px 90px -30px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.02) inset;
-  animation:cardIn .8s cubic-bezier(.2,.7,.2,1) both;
-}
-@keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+  /* ---------- stat chips ---------- */
+  .stats{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 18px}
+  .stat{
+    flex:1 1 150px;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);
+    padding:14px 16px;position:relative;overflow:hidden;
+  }
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--magma);opacity:.8}
+  .stat.g2::before{background:var(--gold)}
+  .stat.g3::before{background:var(--blue)}
+  .stat.g4::before{background:var(--red)}
+  .stat .num{font-family:var(--display);font-size:26px;font-weight:700;line-height:1}
+  .stat .lbl{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);margin-top:7px}
 
-/* molten top seam */
-.card::before{content:"";position:absolute;left:18px;right:18px;top:0;height:2px;border-radius:2px;
-  background:linear-gradient(90deg,transparent,var(--magma),var(--gold),var(--magma),transparent);
-  background-size:200% 100%;box-shadow:0 0 14px 1px rgba(255,90,31,.6);animation:seam 4s linear infinite}
-@keyframes seam{0%{background-position:0% 0}100%{background-position:200% 0}}
+  /* ---------- toolbar ---------- */
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .search{position:relative;flex:1 1 260px;min-width:200px}
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ash-dim)}
+  .search input{
+    width:100%;background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);
+    color:var(--snow);font-family:var(--body);font-size:13.5px;padding:10px 12px 10px 36px;
+  }
+  .search input::placeholder{color:var(--ash-dim)}
+  select.filter{
+    background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);
+    font-family:var(--body);font-size:13px;padding:10px 30px 10px 12px;cursor:pointer;
+    appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239BA0AE' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 10px center;
+  }
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--magma);outline-offset:1px;border-color:transparent}
 
-/* boot scan line — one sweep on load */
-.scan{position:absolute;inset:0;border-radius:20px;overflow:hidden;pointer-events:none}
-.scan::after{content:"";position:absolute;left:0;right:0;height:34%;top:-40%;
-  background:linear-gradient(180deg,transparent,rgba(255,193,94,.12),transparent);
-  animation:sweep 1.5s ease-out .35s 1 forwards}
-@keyframes sweep{from{top:-40%}to{top:130%}}
+  /* ---------- table ---------- */
+  .panel{background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+  .tbl-meta{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--fissure-soft);font-size:12px;color:var(--ash)}
+  .tbl-meta b{color:var(--snow);font-family:var(--mono)}
+  .tbl-scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;min-width:880px}
+  thead th{
+    position:sticky;top:0;background:var(--basalt-2);font-family:var(--display);font-weight:600;
+    font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--ash);text-align:left;
+    padding:11px 14px;border-bottom:1px solid var(--fissure);cursor:pointer;user-select:none;white-space:nowrap;z-index:2;
+  }
+  thead th:hover{color:var(--snow)}
+  thead th .arr{color:var(--magma);font-size:10px;margin-left:3px}
+  tbody td{padding:11px 14px;border-bottom:1px solid var(--fissure-soft);vertical-align:top;font-size:13px}
+  tbody tr{transition:background .12s}
+  tbody tr:hover{background:rgba(255,90,31,.045)}
+  tbody tr:last-child td{border-bottom:0}
+  td.mono{font-family:var(--mono);font-size:12px;color:var(--ash)}
+  td.primary{font-weight:600;color:var(--snow)}
+  td.note{max-width:230px;color:var(--ash);font-size:12px}
+  td.note .clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  td.actions{white-space:nowrap;text-align:right}
+  .icon-btn{background:none;border:0;cursor:pointer;color:var(--ash-dim);padding:5px;border-radius:6px;transition:color .12s,background .12s}
+  .icon-btn:hover{color:var(--snow);background:var(--basalt-3)}
+  .icon-btn.del:hover{color:var(--red)}
+  .icon-btn svg{width:15px;height:15px;display:block}
 
-/* HUD corner brackets */
-.corner{position:absolute;width:16px;height:16px;border:1.5px solid rgba(255,138,61,.45);z-index:4}
-.corner.tl{top:10px;left:10px;border-right:0;border-bottom:0;border-radius:5px 0 0 0}
-.corner.tr{top:10px;right:10px;border-left:0;border-bottom:0;border-radius:0 5px 0 0}
-.corner.bl{bottom:10px;left:10px;border-right:0;border-top:0;border-radius:0 0 0 5px}
-.corner.br{bottom:10px;right:10px;border-left:0;border-top:0;border-radius:0 0 5px 0}
+  /* badges */
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap;font-family:var(--body)}
+  .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .b-general{color:var(--blue);background:rgba(91,164,255,.12)}
+  .b-combo{color:var(--gold);background:rgba(255,193,94,.13)}
+  .b-red{color:var(--red);background:rgba(255,77,94,.13)}
+  .b-amber{color:var(--amber);background:rgba(255,176,46,.13)}
+  .b-orange{color:var(--orange);background:rgba(255,122,51,.13)}
+  .b-green{color:var(--green);background:rgba(54,211,153,.13)}
+  .b-ash{color:var(--ash);background:rgba(155,160,174,.12)}
+  .b-poc{color:var(--ember);background:rgba(255,138,61,.12)}
 
-/* ---------- the living seal (signature) ---------- */
-.seal{width:96px;height:96px;margin:2px auto 18px;position:relative}
-.seal .ring{position:absolute;inset:-7px;border-radius:50%;
-  background:conic-gradient(from 0deg,rgba(255,90,31,0),var(--magma),var(--gold),rgba(255,90,31,0));
-  -webkit-mask:radial-gradient(closest-side,transparent 70%,#000 72%);
-          mask:radial-gradient(closest-side,transparent 70%,#000 72%);
-  animation:spin 7s linear infinite;opacity:.9}
-@keyframes spin{to{transform:rotate(360deg)}}
-.seal svg{position:relative;width:100%;height:100%;display:block;filter:drop-shadow(0 6px 18px rgba(255,90,31,.45))}
-.seal .core{transform-origin:center;animation:beat 2.6s ease-in-out infinite}
-@keyframes beat{0%,100%{opacity:.55}50%{opacity:1}}
-.seal .bub{animation:bub 3.2s ease-in infinite}
-.seal .bub.b2{animation-duration:2.4s;animation-delay:.7s}
-.seal .bub.b3{animation-duration:3.8s;animation-delay:1.3s}
-@keyframes bub{0%{transform:translateY(6px);opacity:0}20%{opacity:.9}100%{transform:translateY(-9px);opacity:0}}
+  .empty{padding:60px 20px;text-align:center;color:var(--ash-dim)}
+  .empty svg{width:38px;height:38px;margin-bottom:10px;opacity:.5}
 
-.brand{font-family:var(--display);font-weight:700;font-size:23px;letter-spacing:.4px;margin:0 0 4px}
-.brand b{color:var(--magma)}
-.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:4px;text-transform:uppercase;color:var(--ash-dim);margin-bottom:22px}
+  /* ---------- alerts sidebar ---------- */
+  .sidebar{
+    position:fixed;left:0;top:0;bottom:0;width:300px;z-index:35;background:var(--basalt);
+    border-right:1px solid var(--fissure-soft);display:flex;flex-direction:column;
+    transform:translateX(-102%);transition:transform .3s cubic-bezier(.5,0,.2,1)
+  }
+  .sidebar.show{transform:none}
+  .sb-head{padding:22px 18px 16px;border-bottom:1px solid var(--fissure-soft);position:relative;overflow:hidden}
+  .sb-head::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(85% 60% at 0% 0%,rgba(255,90,31,.15),transparent 70%)}
+  .sb-title{display:flex;align-items:center;gap:9px;font-family:var(--display);font-weight:600;font-size:15px;position:relative}
+  .sb-title svg{width:17px;height:17px;color:var(--magma);flex:none}
+  .sb-title .ct{font-family:var(--mono);font-size:11px;color:#1a0d05;background:linear-gradient(135deg,var(--magma),var(--ember));padding:1px 8px;border-radius:20px;margin-left:auto}
+  .sb-title .ct.zero{background:var(--basalt-3);color:var(--ash-dim)}
+  .sb-sub{font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--ash-dim);margin-top:5px;position:relative}
+  .sb-win{display:flex;gap:5px;margin-top:13px;position:relative}
+  .sb-win button{flex:1;font-family:var(--mono);font-size:11px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure);border-radius:6px;padding:6px 0;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+  .sb-win button:hover{color:var(--snow)}
+  .sb-win button.on{color:var(--gold);border-color:rgba(255,193,94,.4);background:rgba(255,193,94,.08)}
+  .sb-eyebrow{font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);margin-top:14px;position:relative;font-weight:600}
+  .sb-poc{display:flex;gap:5px;margin-top:7px;position:relative;flex-wrap:wrap}
+  .sb-poc button{flex:1 1 auto;font-family:var(--body);font-size:11px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure);border-radius:6px;padding:6px 8px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+  .sb-poc button:hover{color:var(--snow)}
+  .sb-poc button.on{color:var(--magma);border-color:rgba(255,90,31,.45);background:rgba(255,90,31,.1)}
+  .sb-list{overflow-y:auto;flex:1;padding:10px}
+  .sb-group{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);padding:12px 8px 6px;font-weight:600}
+  .alert{
+    width:100%;text-align:left;display:block;background:var(--basalt-2);border:1px solid var(--fissure-soft);
+    border-left:3px solid var(--ash-dim);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:8px;cursor:pointer;
+    color:var(--snow);font-family:var(--body);transition:border-color .15s,background .15s,transform .08s
+  }
+  .alert:hover{background:var(--basalt-3);transform:translateX(2px)}
+  .alert:active{transform:translateX(0)}
+  .alert.ov{border-left-color:var(--red)}
+  .alert.today{border-left-color:var(--orange)}
+  .alert.soon{border-left-color:var(--amber)}
+  .alert.up{border-left-color:var(--gold)}
+  .alert .name{font-weight:600;font-size:13px;line-height:1.3;display:flex;align-items:center;gap:7px}
+  .alert .meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px}
+  .alert .dt{font-family:var(--mono);font-size:11px;color:var(--ash)}
+  .alert .when{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap}
+  .when.ov{color:var(--red);background:rgba(255,77,94,.14)}
+  .when.today{color:var(--orange);background:rgba(255,122,51,.14)}
+  .when.soon{color:var(--amber);background:rgba(255,176,46,.14)}
+  .when.up{color:var(--gold);background:rgba(255,193,94,.13)}
+  .alert .poc{font-size:10.5px;color:var(--ash-dim);margin-top:6px}
+  .alert .pulse{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none;animation:ring 1.8s infinite}
+  @keyframes ring{0%{box-shadow:0 0 0 0 rgba(255,77,94,.5)}70%{box-shadow:0 0 0 7px rgba(255,77,94,0)}100%{box-shadow:0 0 0 0 rgba(255,77,94,0)}}
+  .alert{position:relative}
+  .alert.read{opacity:.5}
+  .alert.read .pulse{animation:none;background:var(--ash-dim)}
+  .alert.read .name{color:var(--ash)}
+  .alert .mark{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--fissure);background:var(--basalt);color:var(--ash-dim);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+  .alert .mark:hover{color:var(--green);border-color:var(--green)}
+  .alert .mark:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
+  .alert .mark svg{width:13px;height:13px}
+  .alert .mark.done{background:rgba(54,211,153,.16);border-color:var(--green);color:var(--green)}
+  .alert .name{padding-right:28px}
+  .sb-allclear{display:flex;align-items:center;gap:8px;color:var(--green);font-size:12px;padding:8px 8px 4px}
+  .sb-allclear svg{width:16px;height:16px}
+  .sb-empty{padding:42px 18px;text-align:center;color:var(--ash-dim);font-size:12.5px;line-height:1.6}
+  .sb-empty svg{width:34px;height:34px;opacity:.55;margin-bottom:10px;color:var(--green)}
+  .bell-fab{position:fixed;left:18px;bottom:18px;z-index:36;width:52px;height:52px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;background:linear-gradient(135deg,var(--magma),var(--ember));box-shadow:0 12px 28px -10px rgba(255,90,31,.9)}
+  .bell-fab svg{width:22px;height:22px;color:#1a0d05}
+  .bell-fab .dot{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:var(--red);color:#fff;font-family:var(--mono);font-size:11px;font-weight:700;display:grid;place-items:center;border:2px solid var(--obsidian)}
+  .bell-fab .dot.zero{display:none}
+  .side-scrim{position:fixed;inset:0;background:rgba(5,6,9,.6);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:34}
+  .side-scrim.open{opacity:1;pointer-events:auto}
+  @media (min-width:1080px){
+    .sidebar{transform:none}
+    .wrap{margin-left:300px}
+    .bell-fab,.side-scrim{display:none}
+  }
 
-/* status line */
-.status{display:flex;align-items:center;justify-content:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--ash);margin-bottom:20px}
-.status .led{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold);animation:blink 2s ease-in-out infinite}
-@keyframes blink{0%,100%{opacity:.35}50%{opacity:1}}
+  /* ---------- drawer ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(5,6,9,.6);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .drawer{
+    position:fixed;top:0;right:0;height:100%;width:min(480px,100%);background:var(--basalt);
+    border-left:1px solid var(--fissure);transform:translateX(102%);transition:transform .3s cubic-bezier(.5,0,.2,1);
+    z-index:50;display:flex;flex-direction:column;box-shadow:-30px 0 60px -30px rgba(0,0,0,.8)
+  }
+  .drawer.open{transform:none}
+  .drawer-head{display:flex;align-items:center;justify-content:space-between;padding:20px 22px;border-bottom:1px solid var(--fissure-soft)}
+  .drawer-head h2{font-family:var(--display);font-size:17px;margin:0}
+  .drawer-head .sub{font-size:11px;color:var(--ash-dim);letter-spacing:1.5px;text-transform:uppercase}
+  .drawer-body{padding:18px 22px;overflow-y:auto;flex:1}
+  .field{margin-bottom:15px}
+  .field label{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ash);margin-bottom:6px;font-weight:600}
+  .field input,.field select,.field textarea{
+    width:100%;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);
+    color:var(--snow);font-family:var(--body);font-size:13.5px;padding:9px 11px;resize:vertical;
+  }
+  .field textarea{min-height:64px;line-height:1.5}
+  .field input.mono{font-family:var(--mono)}
+  .drawer-foot{padding:16px 22px;border-top:1px solid var(--fissure-soft);display:flex;gap:10px}
+  .drawer-foot .btn{flex:1;justify-content:center}
 
-/* ---------- field ---------- */
-.field{text-align:left;margin-bottom:6px}
-.field label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--ash);margin-bottom:9px}
-.input-shell{position:relative;border-radius:12px;padding:1px;
-  background:linear-gradient(135deg,rgba(255,138,61,.18),rgba(255,193,94,.05));transition:background .25s}
-.input-shell.focus{background:linear-gradient(135deg,var(--magma),var(--gold));box-shadow:0 0 0 3px rgba(255,90,31,.16),0 0 28px -6px rgba(255,90,31,.6)}
-.input-row{display:flex;align-items:center;background:rgba(11,12,16,.92);border-radius:11px;padding:0 6px 0 13px}
-.input-row svg{width:16px;height:16px;color:var(--ash-dim);flex:none}
-#pass{flex:1;background:none;border:0;color:var(--snow);font-family:var(--mono);
-  font-size:15px;letter-spacing:3px;padding:13px 10px;outline:none}
-#pass::placeholder{color:var(--ash-dim);letter-spacing:4px}
-.peek{background:none;border:0;color:var(--ash-dim);cursor:pointer;padding:8px;border-radius:8px;display:grid;place-items:center;transition:color .15s}
-.peek:hover{color:var(--ash)}
-.peek svg{width:17px;height:17px}
+  /* toast */
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);
+    background:var(--basalt-3);border:1px solid var(--fissure);border-left:3px solid var(--magma);
+    padding:12px 18px;border-radius:var(--r-sm);font-size:13px;box-shadow:var(--shadow);
+    z-index:60;opacity:0;transition:transform .3s,opacity .3s;max-width:90vw
+  }
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
 
-/* heat meter — fills as characters are typed */
-.heat{display:flex;gap:4px;margin:12px 2px 0;height:4px}
-.heat i{flex:1;border-radius:3px;background:var(--basalt-3);transition:background .2s,box-shadow .2s}
-.heat i.on{background:linear-gradient(90deg,var(--magma),var(--gold));box-shadow:0 0 8px rgba(255,138,61,.6)}
+  /* confirm popover */
+  .confirm{
+    position:fixed;z-index:55;background:var(--basalt-3);border:1px solid var(--fissure);
+    border-radius:var(--r-sm);padding:12px;box-shadow:var(--shadow);width:210px;font-size:12.5px
+  }
+  .confirm p{margin:0 0 10px}
+  .confirm .row{display:flex;gap:8px}
+  .confirm .btn{flex:1;justify-content:center;padding:7px}
 
-/* error */
-.err{display:none;align-items:flex-start;gap:8px;text-align:left;color:#ffb3ba;
-  background:rgba(255,77,94,.1);border:1px solid rgba(255,77,94,.32);
-  border-radius:11px;padding:10px 12px;font-size:12.5px;line-height:1.45;margin-top:16px}
-.err.show{display:flex;animation:shake .4s}
-.err svg{width:15px;height:15px;flex:none;margin-top:1px;color:var(--red)}
-@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+  footer{margin-top:34px;text-align:center;color:var(--ash-dim);font-size:11.5px;letter-spacing:.3px}
+  footer .seam-line{height:1px;background:linear-gradient(90deg,transparent,var(--fissure),transparent);margin-bottom:16px}
 
-/* ---------- unlock button ---------- */
-.unlock{position:relative;width:100%;margin-top:18px;border:0;cursor:pointer;overflow:hidden;
-  border-radius:12px;padding:14px;font-family:var(--display);font-weight:600;font-size:15px;color:#1a0d05;
-  background:linear-gradient(135deg,var(--magma),var(--ember),var(--gold));
-  background-size:180% 180%;background-position:0% 50%;
-  box-shadow:0 14px 30px -12px rgba(255,90,31,.85);
-  transition:background-position .5s,transform .08s,filter .2s;
-  display:flex;align-items:center;justify-content:center;gap:9px}
-.unlock:hover{background-position:100% 50%;filter:brightness(1.05)}
-.unlock:active{transform:translateY(1px)}
-.unlock:disabled{cursor:default;filter:grayscale(.15) brightness(.95)}
-.unlock svg{width:17px;height:17px}
-.unlock .spin{display:none;width:16px;height:16px;border:2px solid rgba(26,13,5,.35);border-top-color:#1a0d05;border-radius:50%;animation:rot .7s linear infinite}
-@keyframes rot{to{transform:rotate(360deg)}}
-.unlock.busy .spin{display:block}
-.unlock.busy .lbl,.unlock.busy .lock{display:none}
-/* sheen sweep */
-.unlock::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-50%;
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);
-  transform:skewX(-18deg);animation:sheen 3.4s ease-in-out infinite}
-@keyframes sheen{0%{left:-60%}55%{left:140%}100%{left:140%}}
+  @media (max-width:760px){
+    .stat{flex-basis:calc(50% - 6px)}
+    .head-actions .lbl-txt{display:none}
+    .head-actions .btn{padding:9px}
+    table{min-width:680px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+  input[type="file"]{display:none}
+  input[type="date"]{color-scheme:dark}
 
-.foot{margin-top:20px;font-size:11px;color:var(--ash-dim);line-height:1.55}
-.kbd{font-family:var(--mono);font-size:10.5px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure);border-radius:5px;padding:1px 6px}
+  /* ---------- login gate ---------- */
+  .login-overlay{
+    position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:24px;
+    background:radial-gradient(70% 55% at 50% -5%,rgba(255,90,31,.16),transparent 60%),var(--obsidian);
+  }
+  .login-overlay.hidden{display:none}
+  .login-card{
+    width:100%;max-width:380px;background:var(--basalt);border:1px solid var(--fissure-soft);
+    border-radius:16px;box-shadow:var(--shadow);padding:34px 30px 30px;text-align:center;position:relative;overflow:hidden;
+  }
+  .login-card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--magma),var(--gold))}
+  .login-logo{
+    width:62px;height:62px;border-radius:16px;margin:0 auto 16px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#1f2029,#101117);border:1px solid var(--fissure);
+    box-shadow:0 0 0 1px rgba(255,90,31,.12),0 10px 28px -12px rgba(255,90,31,.6);overflow:hidden;
+  }
+  .login-logo img{width:100%;height:100%;object-fit:contain}
+  .login-logo .drop{width:30px;height:38px}
+  .login-title{font-family:var(--display);font-weight:700;font-size:21px;margin:0 0 6px;letter-spacing:.3px}
+  .login-sub{font-size:12.5px;color:var(--ash-dim);margin:0 0 22px}
+  .login-label{display:block;text-align:left;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ash);margin-bottom:6px;font-weight:600}
+  .login-input{
+    width:100%;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);
+    color:var(--snow);font-family:var(--body);font-size:14px;padding:11px 13px;margin-bottom:14px;
+  }
+  .login-input::placeholder{color:var(--ash-dim)}
+  .login-btn{width:100%;justify-content:center;padding:12px;font-size:14px}
+  .login-btn:disabled{opacity:.6;cursor:default}
+  .login-code{font-family:var(--mono);letter-spacing:6px;text-align:center;font-size:20px;padding:13px}
+  .login-links{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px}
+  .login-link{background:none;border:0;color:var(--ember);font-family:var(--body);font-size:12px;cursor:pointer;padding:2px 4px}
+  .login-link:hover{color:var(--gold);text-decoration:underline}
+  .login-dot{color:var(--ash-dim);font-size:12px}
+  .login-err{
+    display:none;text-align:left;color:var(--red);background:rgba(255,77,94,.1);border:1px solid rgba(255,77,94,.3);
+    border-radius:var(--r-sm);padding:9px 11px;font-size:12.5px;margin-bottom:14px;line-height:1.45;
+  }
+  .login-err.show{display:block}
+  .login-foot{margin-top:18px;font-size:11px;color:var(--ash-dim);line-height:1.5}
+  .who-chip{
+    display:inline-flex;align-items:center;font-family:var(--mono);font-size:11.5px;color:var(--ash);
+    background:var(--basalt-2);border:1px solid var(--fissure);padding:8px 11px;border-radius:var(--r-sm);max-width:200px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  @media (max-width:760px){ .who-chip{display:none} }
 
-/* success overlay */
-.granted{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:rgba(5,6,9,.55);backdrop-filter:blur(6px)}
-.granted.show{display:grid;animation:fade .3s}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-.granted .seal-ok{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(circle,rgba(54,211,153,.18),transparent 70%);margin:0 auto 16px}
-.granted .seal-ok svg{width:56px;height:56px;color:var(--green)}
-.granted .check{stroke-dasharray:48;stroke-dashoffset:48;animation:draw .5s .15s ease-out forwards}
-@keyframes draw{to{stroke-dashoffset:0}}
-.granted h2{font-family:var(--display);font-size:20px;margin:0 0 6px}
-.granted p{font-family:var(--mono);font-size:12px;color:var(--ash);margin:0}
-
-@media (max-width:440px){
-  .card{padding:32px 22px 26px}
-  .brand{font-size:20px}
-}
-@media (prefers-reduced-motion:reduce){
-  *{animation-duration:.001ms!important;animation-iteration-count:1!important}
-  .ember{display:none}
-}
+  /* ---------- agency VA sub-table ---------- */
+  .agency-cell{cursor:pointer;user-select:none}
+  .agency-cell .chev{display:inline-block;color:var(--ash-dim);font-size:9px;margin-right:8px;transition:transform .18s,color .18s}
+  .agency-cell .chev.open{transform:rotate(90deg);color:var(--magma)}
+  .agency-cell:hover .chev{color:var(--magma)}
+  .va-pill{margin-left:9px;font-family:var(--mono);font-size:10px;color:var(--ash-dim);background:var(--basalt-2);border:1px solid var(--fissure);padding:1px 8px;border-radius:20px;white-space:nowrap}
+  tr.va-detail>td{padding:0;background:rgba(8,9,12,.55);border-bottom:1px solid var(--fissure)}
+  .va-wrap{padding:14px 16px 18px}
+  .va-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .va-head span{font-family:var(--display);font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash)}
+  .va-add{padding:7px 12px;font-size:12px}
+  .va-add svg{width:14px;height:14px}
+  .va-scroll{overflow-x:auto}
+  .va-table{width:100%;min-width:760px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);overflow:hidden;box-shadow:none}
+  .va-table thead th{position:static;background:var(--basalt-3);font-size:10.5px;padding:9px 12px;cursor:default}
+  .va-table thead th:hover{color:var(--ash)}
+  .va-table tbody td{padding:9px 12px;font-size:12.5px;border-bottom:1px solid var(--fissure-soft)}
+  .va-table tbody tr:last-child td{border-bottom:0}
+  .va-table tbody tr:hover{background:rgba(255,90,31,.05)}
+  .va-table tbody tr.va-hit td{background:rgba(255,193,94,.12)}
+  .va-table tbody tr.va-hit td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+  .va-tag{font-family:var(--mono);font-size:11px;color:var(--gold);background:rgba(255,193,94,.1);border:1px solid rgba(255,193,94,.25);padding:2px 8px;border-radius:6px;white-space:nowrap}
+  .va-empty{color:var(--ash-dim);text-align:center;padding:20px}
 </style>
 </head>
 <body>
-
-<div class="bg">
-  <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
-</div>
-<div class="grid"></div>
-<div class="embers" id="embers"></div>
-
-<div class="stage">
-  <div class="card">
-    <span class="corner tl"></span><span class="corner tr"></span>
-    <span class="corner bl"></span><span class="corner br"></span>
-    <div class="scan"></div>
-
-    <!-- signature: living lava seal -->
-    <div class="seal">
-      <div class="ring"></div>
-      <svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#FFC15E"/>
-            <stop offset=".55" stop-color="#FF8A3D"/>
-            <stop offset="1" stop-color="#FF5A1F"/>
-          </linearGradient>
-          <radialGradient id="molten" cx="50%" cy="62%" r="48%">
-            <stop offset="0" stop-color="#FFE6B0"/>
-            <stop offset=".5" stop-color="#FFB02E"/>
-            <stop offset="1" stop-color="#FF5A1F" stop-opacity="0"/>
-          </radialGradient>
-          <clipPath id="clip">
-            <path d="M48 12C48 12 74 40 74 58a26 26 0 11-52 0C22 40 48 12 48 12z"/>
-          </clipPath>
-        </defs>
-        <path d="M48 12C48 12 74 40 74 58a26 26 0 11-52 0C22 40 48 12 48 12z" fill="url(#drop)"/>
-        <g clip-path="url(#clip)">
-          <ellipse class="core" cx="48" cy="60" rx="22" ry="20" fill="url(#molten)"/>
-          <circle class="bub"  cx="42" cy="62" r="2.4" fill="#FFE6B0"/>
-          <circle class="bub b2" cx="55" cy="58" r="1.8" fill="#FFE6B0"/>
-          <circle class="bub b3" cx="49" cy="66" r="1.5" fill="#FFD98A"/>
-        </g>
-        <path d="M40 30c-5 6-9 13-9 20" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2.4" stroke-linecap="round"/>
+<button class="bell-fab" id="bellFab" aria-label="Show must-contact alerts">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>
+  <span class="dot zero" id="bellDot">0</span>
+</button>
+<div class="side-scrim" id="sideScrim"></div>
+<aside class="sidebar" id="sidebar" aria-label="Must-contact alerts">
+  <div class="sb-head">
+    <div class="sb-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>
+      Check-in Alerts
+      <span class="ct zero" id="alertCount">0</span>
+    </div>
+    <div class="sb-sub">Upcoming VA check-ins</div>
+    <div class="sb-win" id="alertWin">
+      <button data-d="7">7d</button>
+      <button data-d="14" class="on">14d</button>
+      <button data-d="30">30d</button>
+      <button data-d="60">60d</button>
+    </div>
+    <div class="sb-eyebrow">Point of contact</div>
+    <div class="sb-poc" id="alertPocSel">
+      <button data-poc="all" class="on">All</button>
+      <button data-poc="Alicia">Alicia</button>
+      <button data-poc="Niccole">Niccole</button>
+      <button data-poc="Karla">Karla</button>
+    </div>
+  </div>
+  <div class="sb-list" id="alertList"></div>
+</aside>
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card">
+    <div class="login-logo">
+      <img src="LAVA Icon (2).png" alt="LAVA Automation"
+           onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+      <svg class="drop" style="display:none" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#lglogin)"/>
+        <defs><linearGradient id="lglogin" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
       </svg>
     </div>
+    <h1 class="login-title">LAVA Tracker Console</h1>
+    <div class="login-err" id="loginErr"></div>
+    <p class="login-sub">Enter the team passcode to access the console.</p>
+    <label class="login-label" for="loginPass">Team passcode</label>
+    <input type="password" id="loginPass" class="login-input" placeholder="••••••••" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+    <button class="btn primary login-btn" id="unlockBtn">Unlock</button>
+    <div class="login-foot">Access is limited to approved LAVA Automation team members. Keep this passcode private.</div>
+  </div>
+</div>
 
-    <h1 class="brand"><b>LAVA</b> Automation</h1>
-    <div class="eyebrow">Tracker Console</div>
-
-    <div class="status"><span class="led"></span><span id="statusTxt">System armed · awaiting passcode</span></div>
-
-    <div class="field">
-      <label for="pass">Team passcode</label>
-      <div class="input-shell" id="shell">
-        <div class="input-row">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-          <input id="pass" type="password" placeholder="••••••••" autocomplete="current-password" autocapitalize="none" spellcheck="false">
-          <button class="peek" id="peek" type="button" aria-label="Show passcode">
-            <svg id="peekIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-        </div>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <img src="LAVA Icon (2).png" alt="LAVA Automation"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+        <svg class="drop" style="display:none" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#lg)"/>
+          <defs><linearGradient id="lg" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
+        </svg>
       </div>
-      <div class="heat" id="heat"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="brand-txt">
+        <h1><b>LAVA</b> Automation</h1>
+        <span>Tracker Console</span>
+      </div>
     </div>
-
-    <div class="err" id="err">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
-      <span id="errTxt"></span>
+    <div class="head-actions">
+      <button class="btn ghost" id="importBtn" title="Import JSON backup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        <span class="lbl-txt">Import</span></button>
+      <input type="file" id="importFile" accept="application/json">
+      <button class="btn ghost" id="exportJson" title="Download full backup (JSON)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg>
+        <span class="lbl-txt">Backup</span></button>
+      <button class="btn ghost" id="exportCsv" title="Export current view to CSV">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
+        <span class="lbl-txt">CSV</span></button>
+      <button class="btn ghost danger" id="resetBtn" title="Restore original spreadsheet data">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>
+        <span class="lbl-txt">Reset</span></button>
+      <span class="who-chip" id="whoami" title="Signed in"></span>
+      <button class="btn ghost" id="signOutBtn" title="Sign out">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+        <span class="lbl-txt">Sign out</span></button>
     </div>
+  </header>
 
-    <button class="unlock" id="unlock">
-      <span class="spin"></span>
-      <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 11V7a7 7 0 0114 0"/><rect x="3" y="11" width="18" height="11" rx="2"/></svg>
-      <span class="lbl">Unlock console</span>
-    </button>
-
-    <div class="foot">Access is limited to approved LAVA Automation team members.<br>
-      Demo passcode: <span class="kbd">LavaTeam2026!</span></div>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-tab="agency">Agency Accountability <span class="count" id="cnt-agency">0</span></button>
+    <button class="tab" data-tab="notes">Client Notes/Records <span class="count" id="cnt-notes">0</span></button>
+    <div class="seam" id="seam"></div>
   </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input type="text" id="search" placeholder="Search records…">
+    </div>
+    <div id="filters" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+    <button class="btn primary" id="addBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+      Add record</button>
+  </div>
+
+  <div class="panel">
+    <div class="tbl-meta">
+      <span>Showing <b id="shownCount">0</b> of <b id="totalCount">0</b> records</span>
+      <span id="filterNote" style="color:var(--ash-dim)"></span>
+    </div>
+    <div class="tbl-scroll">
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <div class="seam-line"></div>
+    LAVA Automation · Tracker Console — data stored locally in your browser. Use <b>Backup</b> to export a copy.
+  </footer>
 </div>
 
-<!-- success state -->
-<div class="granted" id="granted">
-  <div style="text-align:center">
-    <div class="seal-ok">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path class="check" d="M20 6L9 17l-5-5"/></svg>
-    </div>
-    <h2>Access granted</h2>
-    <p>Loading tracker console…</p>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div><div class="sub" id="drawerSub">New</div><h2 id="drawerTitle">Record</h2></div>
+    <button class="icon-btn" id="drawerClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
   </div>
-</div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-foot">
+    <button class="btn ghost" id="drawerCancel">Cancel</button>
+    <button class="btn primary" id="drawerSave">Save record</button>
+  </div>
+</aside>
 
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script id="seed" type="application/json">{"client": [], "agency": [{"agency": "Sutkay Insurance", "contact": "Paul Sutkay", "number": "312.725.9778 x101", "state": "IL - CST", "poc": "Alicia", "obDate": "02/10/2025", "lastContact": "04/23/2026", "mustContact": "07/23/2026", "retention": "", "status": "", "notes": "no reply from 12/9 email", "update": "***UPDATE*** Onboarding Dianne Nicole P. Manalo and Omnejay"}, {"agency": "360 Insurance Solutions, Inc", "contact": "Jason Armogida", "number": "804-944-2660", "state": "VA - EST", "poc": "Alicia", "obDate": "02/14/2024", "lastContact": "12/22/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "Andre is nothing short of incredible – a hard worker, very committed, and continuing to grow in his time here.  - Jason Armogida", "update": "9/23/25 - met with Jason and he is extremely happy with Andre. Andre is very valuable to his agency. Jason wants to allow for more flexibility in Andre's schedule. Clarise removed his set hours in Hubstaff."}, {"agency": "3R Insurance Agency", "contact": "Andy Roy", "number": "(303) 421-5123", "state": "CO - MDT", "poc": "Alicia", "obDate": "05/26/2025", "lastContact": "05/11/2026", "mustContact": "06/01/2026", "retention": "", "status": "Active", "notes": "Special Check in meeting for VA Francis", "update": "- 5 month check in / 11/18/25   redflag client - VA reaches out to them everyday and no one responds to him.  They make excuses for not having more work for him and are not even open to finding tasks for him to help them with."}, {"agency": "ACG Insure", "contact": "Chris Shepherd", "number": "913-318-8646", "state": "KS - CST", "poc": "Alicia", "obDate": "07/28/2025", "lastContact": "05/11/2026", "mustContact": "5/12/26 - 06/04/26", "retention": "", "status": "Active", "notes": "month 9 check in / month 4 check-in no show. / weel 1 check in", "update": ""}, {"agency": "Advantage Auto Tag and Insurance", "contact": "Gregory Kramer", "number": "215-778-6731", "state": "PA - EST", "poc": "Alicia", "obDate": "07/15/2025", "lastContact": "04/23/2026", "mustContact": "05/21/2026", "retention": "", "status": "Active", "notes": "11th month check in VA Fe/ month 7 no show", "update": "POTENTIAL CROSS SELL"}, {"agency": "All American Insurance Services", "contact": "Damon Hamons", "number": "405-663-2107", "state": "OK - CST", "poc": "Alicia", "obDate": "11/03/2025", "lastContact": "05/14/2026", "mustContact": "06/18/2026", "retention": "", "status": "Active", "notes": "month 7", "update": ""}, {"agency": "Agency Automate", "contact": "Bill Jenkins", "number": "(952) 314-2318", "state": "MN - CST", "poc": "Niccole", "obDate": "10/19/2021", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Allco Fullerton Insurance Agency", "contact": "Andrew Kadera", "number": "7149922390", "state": "CA - PST", "poc": "Alicia", "obDate": "07/01/2024", "lastContact": "12/12/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "12/12 - (email) All good on this end!  Nothing major. Quick question.  Based on the hubstaff numbers, is below 50% activity typical?", "update": ""}, {"agency": "Aspen Insurance Agency", "contact": "Jon Goldenberg", "number": "(303) 777-2991", "state": "CO - MDT", "poc": "Alicia", "obDate": "07/08/2020", "lastContact": "02/03/2026", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "email sent on 2/3/26 for check in", "update": "SOP Review with Tami & Cham"}, {"agency": "Barber Insurance Agency", "contact": "Cheryl Fessenden", "number": "707-526-7900", "state": "CA - PST", "poc": "Alicia", "obDate": "11/18/2024", "lastContact": "05/21/2026", "mustContact": "08/13/2026", "retention": "", "status": "Active", "notes": "email sent on 2/3/26 for check in", "update": "12/12 - (email) Awaiting for reply"}, {"agency": "America Insurance Agency", "contact": "Nathan Breece", "number": "215-331-7400", "state": "PA - EST", "poc": "Cancelled", "obDate": "12/17/2024", "lastContact": "05/07/2025", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "***UPDATE*** 6/20 DIDNT RECEIVE ANY SCHEDULED MEETING BUT ALREADY  SCORED VA"}, {"agency": "Apex Insurance & Investment Group LLC", "contact": "Paul Jacques", "number": "561-441-9695", "state": "FL - EST", "poc": "Cancelled", "obDate": "02/07/2024", "lastContact": "06/19/2025", "mustContact": "", "retention": "", "status": "Email", "notes": "Account cancelled due to downsizing the agency", "update": ""}, {"agency": "Best Insurance Group", "contact": "Brian Smith", "number": "205-655-2128", "state": "AL - CST", "poc": "Alicia", "obDate": "06/25/2025", "lastContact": "02/19/2026", "mustContact": "05/21/2026", "retention": "", "status": "Active", "notes": "Email for check-ins month 11", "update": ""}, {"agency": "Bradley Insurance", "contact": "Jack Jones", "number": "423-472-3344", "state": "TN - EST", "poc": "Alicia", "obDate": "07/01/2025", "lastContact": "05/14/2026", "mustContact": "06/18/2026", "retention": "Red Flag", "status": "", "notes": "month 12", "update": "Raz averaged 9% in March. He is constantly on YouTube. Jack has reached out about an application that Raz was supposed to enter in Jan that was never entered. Will be meeting with Jack to discuss this issue. Will issue an NTE to Raz."}, {"agency": "Bull Insurance", "contact": "Kevin Bull - Valley Group", "number": "(417) 682-2998", "state": "MO - CST", "poc": "Alicia", "obDate": "05/06/2024", "lastContact": "03/10/2026", "mustContact": "", "retention": "", "status": "", "notes": "as per meeting, 3/10 schedule for another meeting", "update": ""}, {"agency": "Business Insurers of the Carolinas", "contact": "Keith Pearsall", "number": "(919)6181438", "state": "NC - EST", "poc": "Alicia", "obDate": "03/09/2026", "lastContact": "05/19/2026", "mustContact": "06/22/2026", "retention": "", "status": "Active", "notes": "month 4 check in", "update": ""}, {"agency": "Centennial Insurance Group, INC", "contact": "Tami Birkes", "number": "(405) 286-5025", "state": "OK - CST", "poc": "Alicia", "obDate": "01/13/2025", "lastContact": "05/21/2026", "mustContact": "08/20/2026", "retention": "", "status": "", "notes": "2/3 - (email) will send an emai -", "update": ""}, {"agency": "Choice+ Insurance Services, Inc.", "contact": "Zach Davis/Chaz Grunder", "number": "(714) 695-1127", "state": "CA - PST", "poc": "Alicia", "obDate": "12/09/2024", "lastContact": "02/03/2026", "mustContact": "05/05/2026", "retention": "", "status": "Email", "notes": "email sent on 2/3/26 for check in", "update": ""}, {"agency": "Classic Coverage Group", "contact": "Michael Arkin", "number": "516-997-9292", "state": "NY - EST", "poc": "Alicia", "obDate": "11/10/2025", "lastContact": "05/19/2026", "mustContact": "7/7/26 / 6 - 16-2026", "retention": "", "status": "Active", "notes": "Month 7  week 6 check it", "update": ""}, {"agency": "Community Insurance", "contact": "Melissa Blenker", "number": "715-824-4467 ext. 301", "state": "WI - CST", "poc": "Alicia", "obDate": "04/28/2025", "lastContact": "04/30/2026", "mustContact": "05/28/2026", "retention": "VA Concern", "status": "Email", "notes": "Melody is wanting a higher raise. She is contemplating resigning over the pay.", "update": "Everything is going good! Melody started blogs for next week so that’s good! We are working on a few other things with Austin so all positive."}, {"agency": "Cook Insurance Agency", "contact": "Luke Cook", "number": "870-931-1005", "state": "AR- CST", "poc": "Alicia", "obDate": "08/29/2022", "lastContact": "12/19/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "CT3 Insurance Group", "contact": "Tommy Sellars", "number": "(919) 414-9487", "state": "NC - EST", "poc": "Alicia", "obDate": "05/15/2023", "lastContact": "12/30/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "will send email on 3/24 for check in", "update": "***UPDATE***5TH CHECK IN MEETING WILL BE SKIPPED"}, {"agency": "Direct Insurance Services", "contact": "Michael Spence", "number": "720-640-2272", "state": "CO - MST", "poc": "Alicia", "obDate": "01/19/2026", "lastContact": "05/06/2026", "mustContact": "06/10/2026", "retention": "", "status": "Active", "notes": "month 4 VA Josep", "update": ""}, {"agency": "Dulles Insurance", "contact": "Nick Landavere", "number": "703-771-4036", "state": "VA - EST", "poc": "Alicia", "obDate": "08/11/2025", "lastContact": "05/19/2026", "mustContact": "06/23/2026", "retention": "", "status": "Active", "notes": "month 11 check in", "update": ""}, {"agency": "Family Insurance Services", "contact": "Nick Mesaros", "number": "260-415-0541", "state": "IN - EST", "poc": "Alicia", "obDate": "05/22/2023", "lastContact": "12/19/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "One Group", "contact": "Janeaka Lindsay", "number": "239-301-4434", "state": "FL - EST", "poc": "Alicia", "obDate": "07/13/2024", "lastContact": "03/24/2025", "mustContact": "07/16/2026", "retention": "", "status": "Email", "notes": "will send email on 2/10 for check in", "update": "FHC Insurance (OLD AGENCY NAME) - 813 288 0326"}, {"agency": "Gannon Coyne & Associates, Inc.", "contact": "Chris Coyne / Emma Coyne", "number": "(215) 574-9080", "state": "PA - EST", "poc": "Alicia", "obDate": "08/19/2024", "lastContact": "01/06/2026", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "will send email on 4/07 for check in", "update": ""}, {"agency": "Garcia Agency", "contact": "Jonathan Garcia", "number": "864-990-8802", "state": "CA - PST", "poc": "Cancelled", "obDate": "10/01/2025", "lastContact": "02/09/2026", "mustContact": "NEEDED", "retention": "Red Flag", "status": "", "notes": "month 6th check in VA Alex / 5- month check in VA Shan", "update": "5th weekly Check-in meeting"}, {"agency": "Gartman Insurance Agency", "contact": "Nick Gartman", "number": "601-829-6084", "state": "MS - CST", "poc": "Alicia", "obDate": "10/30/2023", "lastContact": "05/05/2026", "mustContact": "06/11/2026", "retention": "", "status": "Active", "notes": "8- month check-in VA Mary ann (month 7 no show)", "update": ""}, {"agency": "Glenn S Caldwell Insurance Services Inc", "contact": "Candice Myers", "number": "209-532-5102", "state": "CA - PST", "poc": "Alicia", "obDate": "05/19/2025", "lastContact": "05/21/2026", "mustContact": "06/25/2026", "retention": "", "status": "Active", "notes": "/ VA John month 4 / VA zeke month 10", "update": ""}, {"agency": "Graves Insurance Group", "contact": "Robert Graves - Valley Group", "number": "(314) 394-2121", "state": "MO - CST", "poc": "Alicia", "obDate": "05/14/2024", "lastContact": "12/09/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": "11/13/25 - emailed client for check-in meeting"}, {"agency": "Hardenbergh Insurance Group", "contact": "Jon Sharp / Tracey Smith /Heather Pinard", "number": "(856) 489-9100", "state": "PA - EST", "poc": "Alicia", "obDate": "03/31/2025", "lastContact": "05/27/2026", "mustContact": "6/18/26 - 6/04 6/10", "retention": "", "status": "Active", "notes": "month 5 VA nikka and fhaira/ month 12 VA jan and james / / month 3  /in VA Cariela EA /week 4 VA Ryan", "update": ""}, {"agency": "Cavalry Insurance Services", "contact": "Nicole Wu", "number": "650-287-2688", "state": "CA - PST", "poc": "Cancelled", "obDate": "01/06/2025", "lastContact": "11/07/2025", "mustContact": "12/12/2025", "retention": "Client Concern", "status": "", "notes": "Client is cancelling the contract 12/31/25 due to client finances.", "update": ""}, {"agency": "Haymes Insurance Agency", "contact": "Jennie Haymes", "number": "4177253808", "state": "MO - CST", "poc": "Alicia", "obDate": "12/16/2024", "lastContact": "02/03/2026", "mustContact": "07/23/2026", "retention": "", "status": "Email", "notes": "email sent on 2/3/26 for check in", "update": "10/8/25 - Tami responded to my email that Cham is amazing. She is asking for more tasks to help the agency out."}, {"agency": "Jackie Dees Insurance", "contact": "Jackie Dee", "number": "919-809-7618", "state": "NC- EST", "poc": "Alicia", "obDate": "08/11/2025", "lastContact": "06/05/2026", "mustContact": "07/10/2026", "retention": "", "status": "Email", "notes": "month 12 check in", "update": ""}, {"agency": "Jennings Bryan-Chappell Insurance Agency", "contact": "Josh Chappell", "number": "336-227-7458", "state": "NC- EST", "poc": "Alicia", "obDate": "04/21/2025", "lastContact": "03/18/2026", "mustContact": "07/16/2026", "retention": "VA Concern", "status": "Active", "notes": "email 12th month check in for chan and niel", "update": "9/17/25 -\"All is good!\" - Zach Davis"}, {"agency": "Kilgo Insurance", "contact": "Jason Kilgo", "number": "540-834-6149", "state": "VA - EST", "poc": "Alicia", "obDate": "05/19/2023", "lastContact": "11/17/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Kowalewski Jawork Insurance Agency Inc", "contact": "Sandy Kowalewski", "number": "215-880-1544", "state": "PA - EST", "poc": "Alicia", "obDate": "03/31/2024", "lastContact": "11/13/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Lafaro Insurance Agency", "contact": "Robert Lafaro", "number": "(814) 866-5528", "state": "PA - EST", "poc": "Alicia", "obDate": "06/21/2024", "lastContact": "01/14/2026", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "will send a followup email to LAFARO on 1/21/26", "update": ""}, {"agency": "LH&W Insurance", "contact": "Michael Whitcraft", "number": "(610) 358-3805", "state": "PA - EST", "poc": "Alicia", "obDate": "01/27/2025", "lastContact": "02/18/2026", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Email", "notes": "email sent on3/17/26 for check in", "update": ""}, {"agency": "Manna Insurance Group", "contact": "Daniel Vander Kooi", "number": "(360) 922-0149", "state": "WA - PST", "poc": "Cancelled", "obDate": "11/12/2024", "lastContact": "01/13/2026", "mustContact": "4/28/26 - 6/4/26", "retention": "", "status": "Email", "notes": "2/18/26 -check HubSpot for Aled's note update", "update": ""}, {"agency": "Matt Roberts Agency", "contact": "Matt Roberts", "number": "(919) 302-7392", "state": "NC- EST", "poc": "Cancelled", "obDate": "08/12/2024", "lastContact": "11/13/2025", "mustContact": "11/19/2025", "retention": "Client Concern", "status": "", "notes": "Client is cancelling 1/1/26 due to finances. He needed a licensed agent to do tasks Aya can't do and now has realized he cannot afford both. He needs to keep the licensed agent.", "update": ""}, {"agency": "McGlothin Insurance & Financial", "contact": "Brock McGlothin", "number": "937-657-0987", "state": "OH - EST", "poc": "Alicia", "obDate": "08/21/2023", "lastContact": "11/14/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Meyer Insurance", "contact": "Eric Meyer/Lisa Peterson", "number": "605-753-5698", "state": "SD - CST", "poc": "Alicia", "obDate": "10/16/2023", "lastContact": "05/07/2026", "mustContact": "06/11/2026", "retention": "", "status": "Active", "notes": "month 10 check in jayson", "update": "Suspected they only want a build / 10/7/25 - sent check-in email to Tommy"}, {"agency": "Millennium Brokers Insurance Group", "contact": "Brandon Thompson", "number": "417-536-4417", "state": "MO - CST", "poc": "Alicia", "obDate": "12/04/2023", "lastContact": "05/07/2026", "mustContact": "08/13/2026", "retention": "", "status": "Email", "notes": "will send email on 8/13", "update": "They would like to replace Mady and have an overlap between the new VA and Mady"}, {"agency": "Murphy Business", "contact": "Joe Chiarello", "number": "856-595-9010", "state": "FL - EST", "poc": "Alicia", "obDate": "03/17/2025", "lastContact": "02/18/2026", "mustContact": "08/20/2026", "retention": "VA Concern", "status": "Active", "notes": "Dolly having internet issues, Joe wants her to switch internet server", "update": ""}, {"agency": "Neverman Insurance", "contact": "John Horvath", "number": "440-871-5620", "state": "OH - EST", "poc": "Alicia", "obDate": "10/01/2025", "lastContact": "05/14/2026", "mustContact": "06/18/2026", "retention": "", "status": "", "notes": "9- month c/in", "update": ""}, {"agency": "Dillehay Insurance", "contact": "Kyle Dillehay - Valley Group", "number": "314-915-5804", "state": "MO - CST", "poc": "Cancelled", "obDate": "05/06/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "New Buffalo Insurance Agency", "contact": "Liz Benz", "number": "716-316-0088", "state": "NY - EST", "poc": "Cancelled", "obDate": "11/17/2025", "lastContact": "03/25/2026", "mustContact": "04/22/2026", "retention": "", "status": "Active", "notes": "month 6 (month 5 no show)", "update": ""}, {"agency": "Nowlin Insurance Group LLC", "contact": "Lance Nowlin", "number": "(713) 213-8740", "state": "TX - CST", "poc": "Alicia", "obDate": "12/30/2024", "lastContact": "06/04/2026", "mustContact": "09/03/2026", "retention": "Client Concern", "status": "Active", "notes": "Lance is looking at possibly merging with another company and if he does, he wants to buy his VA out.", "update": ""}, {"agency": "Planstin Administration", "contact": "Rodrigo Chavez", "number": "435-215-2540", "state": "NV - PST", "poc": "Alicia", "obDate": "05/20/2024", "lastContact": "03/30/2026", "mustContact": "06/04/2026", "retention": "", "status": "", "notes": "will send email on 6/26", "update": "So in the event that you need to reach out to someone in the future, rodrigochavez@planstin.com would be a good resource as the HR leader for Planstin."}, {"agency": "Ovation Insurance", "contact": "Joel Dunham", "number": "260-749-4970", "state": "IN - EST", "poc": "Alicia", "obDate": "11/11/2024", "lastContact": "03/19/2026", "mustContact": "06/25/2026", "retention": "", "status": "Active", "notes": "month 4 VA Irig", "update": ""}, {"agency": "Paducah Insurance Agency LLC", "contact": "Jared Morgan", "number": "239-301-4434", "state": "KY - EST", "poc": "Cancelled", "obDate": "07/10/2024", "lastContact": "", "mustContact": "10/21/2025", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Prime West Insurance", "contact": "Gabby Rodriguez / Chris Rodriguez", "number": "(818) 920-2200", "state": "CA - PST", "poc": "Alicia", "obDate": "01/06/2025", "lastContact": "02/24/2026", "mustContact": "06/09/2026", "retention": "", "status": "", "notes": "Check in as needed", "update": ""}, {"agency": "Rock Island Insurance, LLC", "contact": "Erik Svoboda - Valley Group", "number": "(573) 557-9888", "state": "MO - CST", "poc": "Alicia", "obDate": "05/15/2024", "lastContact": "11/13/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "", "notes": "", "update": "Sent check-in email to Amber"}, {"agency": "Flathead Insurance", "contact": "James Entzi", "number": "(406) 499-2747", "state": "ID - MDT", "poc": "Cancelled", "obDate": "05/27/2025", "lastContact": "06/02/2025", "mustContact": "06/10/2025", "retention": "", "status": "", "notes": "first check in scheduled. Martin found out that the company has other VAs and that they are watching our training.", "update": "Schedule SOP review with Jodi & Armon"}, {"agency": "Fort Collins Insurance", "contact": "Ryan Jackson", "number": "(970) 204-4553", "state": "CO - MDT", "poc": "Cancelled", "obDate": "01/13/2025", "lastContact": "09/17/2025", "mustContact": "", "retention": "Red Flag", "status": "Email", "notes": "CANCELLED ACCOUNT", "update": "12/5/25 - received cancellation email from Ryan stating he is cancelling due to VA performance, VA having personal issues affecting his work, and the time difference causing a problem for them. I have reached out to him asking for check-ins and he never responds. He also gave his VA a bonus in November."}, {"agency": "Scheier Insurance Agency", "contact": "Allison Scheier", "number": "(916) 505-8413", "state": "CA - PST", "poc": "Alicia", "obDate": "05/07/2025", "lastContact": "04/17/2026", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "week 6 check in VA Xyrelle", "update": ""}, {"agency": "Snyder Insurance Agency", "contact": "Katie Bruch", "number": "610-861-0422", "state": "PA - EST", "poc": "Alicia", "obDate": "08/03/2023", "lastContact": "11/18/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Southern Insurance Group", "contact": "David Ashton", "number": "864-561-1429", "state": "NC- EST", "poc": "Alicia", "obDate": "04/08/2024", "lastContact": "02/24/2026", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": "10/7/25 checked in with Emma via email - John is doing great. They are very happy with him."}, {"agency": "Southwestern Insurance Group", "contact": "David Stuart", "number": "407-496-2986", "state": "TN - CST", "poc": "Alicia", "obDate": "08/11/2025", "lastContact": "05/21/2026", "mustContact": "06/25/2026", "retention": "", "status": "Active", "notes": "8  month check in va harold", "update": "SOP Review Zoom meeting scheduled with Grant & Noreen"}, {"agency": "Stacks Insurance Brokerage", "contact": "Amber Stockert/Taylor Stacks", "number": "(954) 520-8055", "state": "FL - EST", "poc": "Alicia", "obDate": "02/10/2025", "lastContact": "03/30/2026", "mustContact": "06/11/2026", "retention": "", "status": "Email", "notes": "will send email on 6/11/26", "update": ""}, {"agency": "Legacy Lines Insurance & Financial", "contact": "Kacey Thomas", "number": "(702) 568-6601", "state": "NV - PST", "poc": "Cancelled", "obDate": "03/10/2025", "lastContact": "10/06/2025", "mustContact": "", "retention": "", "status": "", "notes": "10/6/25 - met with Kacey. She will be cancelling her account on 11/6/25 due to not having any work for Shan since the book roll is complete. She will pay Shan for the 30 days, but will let her finish up this week and give her a few weeks to find a new account.", "update": ""}, {"agency": "Green Planet Insurance", "contact": "Daniel Ahluwailia", "number": "(602) 368-2124", "state": "AZ - MDT", "poc": "Cancelled", "obDate": "09/17/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "POTENTIAL CROSS SELL"}, {"agency": "Stevens Investments & Insurance\"", "contact": "Jodi Stevens", "number": "513.755.0200 ext.20", "state": "OH - EST", "poc": "Alicia", "obDate": "01/20/2025", "lastContact": "03/30/2026", "mustContact": "06/11/2026", "retention": "", "status": "Email", "notes": "will send email on 6/11/26", "update": "NO  OB DATE INFO"}, {"agency": "Terral Insurance, LLC", "contact": "Richard Davis", "number": "601-776-2173", "state": "Ms - CST", "poc": "Alicia", "obDate": "08/11/2025", "lastContact": "05/28/2026", "mustContact": "06/25/2026", "retention": "", "status": "Active", "notes": "Email check in on 05/28 for month 10", "update": ""}, {"agency": "The Zac Group", "contact": "Zac Abell", "number": "573-400-0400", "state": "MO - CST", "poc": "Alicia", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "NO INFO YET", "update": ""}, {"agency": "TrustPoint Services LLC", "contact": "Kristina Reiling", "number": "(620) 364-8811", "state": "KS - CST", "poc": "Alicia", "obDate": "04/08/2024", "lastContact": "10/23/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": "11/13/25 - emailed client for a check-in meeting / 3rd check-in (Francis Anthony Gabriento) / send email to kahled  to reschedule"}, {"agency": "Varde Insurance Group", "contact": "Grant Johnson", "number": "(405) 757-1237", "state": "OK - CST", "poc": "Alicia", "obDate": "02/24/2025", "lastContact": "", "mustContact": "05/07/2026", "retention": "", "status": "Active", "notes": "will send email on 2/17 for check in", "update": "11/4/25 - All good here. We've had a few issues with some attention to detail with Noreen, but we continue to catch and address it. Sometimes there's quotes that she does that just have missing or incorrect information. It happens to everyone but some of it is on the \"staples\" of coverage like building codes always at 5% and she has 25% or something like that."}, {"agency": "Direct Work Comp", "contact": "Sarah Denney", "number": "515-868-0496", "state": "IA - CST", "poc": "Alicia", "obDate": "02/12/2024", "lastContact": "03/24/2026", "mustContact": "05/21/2026", "retention": "Client Concern", "status": "", "notes": "will send email on 2/17 for check in", "update": "11/10/25 - Ryan is terminating Dianne. This is due to his agency being acquired. He gave a heads up that the new agency may not want to keep any of the VAs, but for now they are keeping 3. Ryan is hoping Jefer, Art, and Marce will sell the new agency on VAs and they will want to keep all 3."}, {"agency": "Wiley Insurance Agency", "contact": "Traci Wiley - Valley Group", "number": "417-256-3372", "state": "MO - CST", "poc": "Alicia", "obDate": "05/06/2024", "lastContact": "12/02/2025", "mustContact": "CHECK-IN AS  NEEDED", "retention": "", "status": "Active", "notes": "", "update": "***UPDATE 6/25**** SENT AN EMAIL FOR MISSING THE CHECK-IN NO REPLY YET"}, {"agency": "Worthen Insurance Group", "contact": "Caroline Johnson", "number": "281-845-2770", "state": "TX - CST", "poc": "Alicia", "obDate": "02/10/2025", "lastContact": "03/24/2026", "mustContact": "05/21/2026", "retention": "", "status": "Active", "notes": "EMAIL CHECK IN: MONTH 6 JOREN", "update": "will send email on 2/24for check in //month 5 Joren and Month 12 Jake ( skipped the month 4 joren / month 8 jake)"}, {"agency": "Innovators Insurance Group LLC", "contact": "Daniel Dieterlen", "number": "812-671-9345", "state": "IN - EST", "poc": "Alicia", "obDate": "04/29/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "CANCELLED", "update": "***UPDATE*** WEEKLY CHECK-IN EVERY TUESDAY @10 UNTIL AUG 5TH FOR WILTER"}, {"agency": "Insurance Plus LLC", "contact": "Jared Brawner", "number": "660-665-1687", "state": "MO - CST", "poc": "Cancelled", "obDate": "03/27/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Duncan & Associates Insurance Brokers", "contact": "Heidi Duncan", "number": "360-352-7588", "state": "CA - PST", "poc": "Alicia", "obDate": "01/05/2026", "lastContact": "04/24/2026", "mustContact": "06/01/2026 - 5/25/26", "retention": "", "status": "Active", "notes": "month 6  lynzette / month 4 ronald email", "update": ""}, {"agency": "Sentinel Insurance Agency", "contact": "Chrishan De Silva", "number": "818-809-9488", "state": "PST", "poc": "Cancelled", "obDate": "12/15/2025", "lastContact": "03/30/2026", "mustContact": "04/27/2026", "retention": "Client Concern", "status": "", "notes": "Client is cancelling 4/30/26 due to financial issues", "update": ""}, {"agency": "Welsh Insurance Agency", "contact": "Jeffrey Welsh", "number": "970-663-5404", "state": "CO - MDT", "poc": "Alicia", "obDate": "01/26/2026", "lastContact": "05/06/2026", "mustContact": "06/10/2026", "retention": "", "status": "Active", "notes": "4-month check in", "update": ""}, {"agency": "Amicum Financial", "contact": "John Mitchell", "number": "440-570-6238", "state": "OH - EST", "poc": "Alicia", "obDate": "04/13/2026", "lastContact": "05/27/2026", "mustContact": "06/24/2026", "retention": "", "status": "Active", "notes": "Month 3 check in", "update": ""}, {"agency": "Vault Insurance & Risk Management", "contact": "Ashley Hellbusch", "number": "402-261-3999", "state": "NE - CST", "poc": "Alicia", "obDate": "04/27/2026", "lastContact": "06/09/2026", "mustContact": "06/16 - 06/10", "retention": "", "status": "Active", "notes": "week 5 VA Jefer / Week 4 VA Jhonel (5/20)", "update": ""}, {"agency": "Bly Insurance Group", "contact": "Joseph Bly", "number": "314-996-9191", "state": "MO - CST", "poc": "Alicia", "obDate": "05/26/2026", "lastContact": "06/09/2026", "mustContact": "06/16/2026", "retention": "", "status": "Active", "notes": "week 3 VA hannah", "update": ""}, {"agency": "Crawford Butz & Associates", "contact": "Mike Ehrlich", "number": "314-881-1952", "state": "MO - CST", "poc": "Alicia", "obDate": "06/08/2026", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "4 State Insurance Agency", "contact": "Margaret Rutherford", "number": "918-864-1631", "state": "OK - CST", "poc": "Karla", "obDate": "03/01/2023", "lastContact": "05/21/2025", "mustContact": "06/21/2025", "retention": "Red Flag", "status": "VM", "notes": "12/12/25 - Gemma has been having a lot of personal issues - conversation that client sent VA money directly to have her power turned back on; has a very high amount of PTO in Hubstaff is at -176 hours", "update": ""}, {"agency": "AA Lares Insurance Services, Inc.", "contact": "Patty Lares", "number": "(714) 288-8000", "state": "CA - PST", "poc": "Karla", "obDate": "04/07/2025", "lastContact": "12/11/2025", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Allison Insurance", "contact": "Scott Nesbitt", "number": "(205) 937-0343", "state": "AL - CST", "poc": "Cancelled", "obDate": "01/20/2025", "lastContact": "", "mustContact": "01/07/2026", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "AllTrust Insurance Agency LLC", "contact": "Kelly Wang", "number": "636-675-8233", "state": "MO - CST", "poc": "Karla", "obDate": "06/02/2025", "lastContact": "09/24/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "Client prefers no check-in meetings.", "update": ""}, {"agency": "Franke Insurance Services", "contact": "Michael Franke", "number": "8304444877", "state": "TX - CST", "poc": "Cancelled", "obDate": "01/13/2025", "lastContact": "07/16/2025", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "5th check-in meeting with Franke Insurance Services"}, {"agency": "Granite Reef Insurance", "contact": "Michelle Fallen", "number": "(480) 300-6023", "state": "AZ - MDT", "poc": "Cancelled", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "NO  OB DATE INFO"}, {"agency": "Insurance Company Advisors Group", "contact": "Clay Yomtob", "number": "(803) 873-1257", "state": "SC - EST", "poc": "Cancelled", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "NO  OB DATE INFO"}, {"agency": "LeQuana Robinson Insurance Agency", "contact": "Lequana Wallace", "number": "734-585-5259", "state": "PA - EST", "poc": "Cancelled", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Hall Insurance Advisors", "contact": "Christa Hall", "number": "417-233-2237", "state": "MO - CST", "poc": "Cancelled", "obDate": "12/03/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Legacy Lines Insurance & Financial", "contact": "Michael Smith", "number": "903-212-2000", "state": "TX - CST", "poc": "Cancelled", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Glenn Harris & Associates", "contact": "Dawn Longacre", "number": "(918) 290-0042", "state": "OK - CST", "poc": "Cancelled", "obDate": "06/15/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "NavSav Holdings, LLC DBA Atlantic Insurance", "contact": "Courtney Lee", "number": "(561) 638-0030", "state": "FL - EST", "poc": "Cancelled", "obDate": "10/16/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Sterling Peaks Insurance", "contact": "Robert Bates/Bobby Bates", "number": "970-200-2205", "state": "CO - MDT", "poc": "Cancelled", "obDate": "07/05/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Wilde Wealth Insurance Services LLC", "contact": "Taylor Whatcott", "number": "480-526-3222", "state": "AZ - MDT", "poc": "Cancelled", "obDate": "04/22/2025", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "Client is cancelling account", "update": ""}, {"agency": "Fusco Orsini & Associates", "contact": "Michael Fusco", "number": "(858) 384-1507", "state": "CA - PST", "poc": "Cancelled", "obDate": "06/10/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Levitt Insurance Agency", "contact": "Robert Levitt- Valley Group (Curtis Peterson)", "number": "(435) 864-3863", "state": "UT - MDT", "poc": "Cancelled", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Agape Insurance Group", "contact": "Joseph Aiello", "number": "919-533-5358", "state": "NC- EST", "poc": "Cancelled", "obDate": "04/08/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Weer Insurance Group", "contact": "Scott Weer", "number": "847-278-1099 / (309) 303-2698", "state": "IL - CST", "poc": "Cancelled", "obDate": "11/12/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "VA Resigned/Client cancelled account as of 7/30/25 - wanted a trained commercial VA with at least 12 months experience", "update": ""}, {"agency": "Utopia Mngt. & Insurance Services, Inc.", "contact": "Grant Moseley", "number": "(858) 514-3914", "state": "CA - PST", "poc": "Cancelled", "obDate": "11/05/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "VA Resigned, Client cancelled contract", "update": ""}, {"agency": "Pentagon Group Insurance", "contact": "Chuck Wiedenhoeft", "number": "(953) 974-8878", "state": "NC- EST", "poc": "Cancelled", "obDate": "01/02/2025", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Asset Insure, Inc", "contact": "Lisa Fajgenbaum", "number": "919-624-0157", "state": "NC- EST", "poc": "Cancelled", "obDate": "07/22/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "The Thompson Group/Acrisure", "contact": "Sherri Logan", "number": "(765) 433-3186", "state": "IN - EST", "poc": "Cancelled", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Magoon Group", "contact": "Jeff Magoon", "number": "571-481-8277", "state": "CO - MDT", "poc": "Cancelled", "obDate": "11/22/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Theobald Insurance Group", "contact": "Amber Theobald", "number": "417-859-7750", "state": "MO - CST", "poc": "Cancelled", "obDate": "04/25/2025", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Dream Assurance", "contact": "Kevin Morrissy", "number": "(913) 449-0360", "state": "KS - CST", "poc": "Cancelled", "obDate": "08/19/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Black & Ramer Insurance", "contact": "Jarrod Ramer", "number": "(260) 347-8979", "state": "IN - EST", "poc": "Cancelled", "obDate": "12/03/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Fairhouse Insurance", "contact": "Asif Dhodi", "number": "901-359-6827", "state": "TN - CST", "poc": "Cancelled", "obDate": "11/20/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "McEvoy Insurance & Financial Srvs", "contact": "Rick McEvoy", "number": "571-205-8961", "state": "VA - EST", "poc": "Cancelled", "obDate": "11/01/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "Re", "update": ""}, {"agency": "Caleb Conner Insurance Agency, INC", "contact": "Caleb Conner", "number": "325-315-7255", "state": "OK - CST", "poc": "Cancelled", "obDate": "05/13/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Peacock Insurance Agency", "contact": "Jonathan Peacock", "number": "901-350-0659", "state": "TN - CST", "poc": "Cancelled", "obDate": "02/19/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Hays and Hagan Insurance", "contact": "Cory Hagan", "number": "979-417-9112", "state": "TX - CST", "poc": "Cancelled", "obDate": "09/18/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Coverland Brokerages Inc", "contact": "Frank Firriolo", "number": "302-396-0175", "state": "NY - EST", "poc": "Cancelled", "obDate": "09/18/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Wize", "contact": "Ralph Wize", "number": "(317) 581-6167", "state": "", "poc": "Cancelled", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Lipstone Insurance Group", "contact": "Joshua Lipstone", "number": "(919) 463-5300", "state": "NC- EST", "poc": "Cancelled", "obDate": "03/24/2025", "lastContact": "05/23/2025", "mustContact": "", "retention": "", "status": "Email", "notes": "Meeting scheduled with Joshua to discuss next steps with Chelsea", "update": ""}, {"agency": "Davis Insurance Associates Inc.", "contact": "Brad Davis", "number": "843-655-9302", "state": "SC - EST", "poc": "Cancelled", "obDate": "06/03/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Recruiting For Growth", "contact": "Lisa Oxenhandler", "number": "314-669-4473", "state": "MO - CST", "poc": "Cancelled", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Associated Insurance Services", "contact": "Kimberly Mathews", "number": "(317) 520-9300", "state": "IN - EST", "poc": "Cancelled", "obDate": "12/27/2021", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "April Jones Insurance", "contact": "April Jones", "number": "910-228-4234", "state": "NC- EST", "poc": "Cancelled", "obDate": "11/17/2025", "lastContact": "12/15/2025", "mustContact": "", "retention": "", "status": "", "notes": "Client wants automation only; doesn't want to meet for check-ins.", "update": ""}, {"agency": "Aspen Agency Inc", "contact": "Rob Boyd", "number": "631-471-7575", "state": "NY - EST", "poc": "Karla", "obDate": "11/12/2024", "lastContact": "06/13/2025", "mustContact": "01/14/2025", "retention": "", "status": "Active", "notes": "Reached out to check-in. Rob replied all is good on their end.", "update": ""}, {"agency": "Keystone Insurance Services", "contact": "Brent Thurman", "number": "801-885-6845", "state": "UT - MDT", "poc": "Niccole", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Barfield Insurance Agency", "contact": "James Barfield", "number": "(863) 845-2878", "state": "FL - EST", "poc": "Karla", "obDate": "04/28/2025", "lastContact": "03/24/2026", "mustContact": "04/28/2026", "retention": "", "status": "Active", "notes": "client wasn't able to join the meeting on 3/24/26 and but he did reach out via email to let me know things are okay on his end. The VA is for annual review in 04/28/26", "update": ""}, {"agency": "Batchelder Bros. Insurance", "contact": "Andrew Thayer", "number": "207-324-2060", "state": "ME - EST", "poc": "Karla", "obDate": "08/05/2025", "lastContact": "05/13/2026", "mustContact": "06/10/2026", "retention": "", "status": "", "notes": "reached out to check in, no reply yet. VA Sitty has high productivity.", "update": ""}, {"agency": "Belmont Insurance Services", "contact": "Landon Phillips", "number": "843-757-3838", "state": "SC - EST", "poc": "Karla", "obDate": "05/27/2025", "lastContact": "10/22/2025", "mustContact": "", "retention": "", "status": "", "notes": "1/30/26 | sent an email to touch base", "update": ""}, {"agency": "Browning Reagle Insurance Agency", "contact": "David Reagle", "number": "(301) 471-0594", "state": "MD - EST", "poc": "Karla", "obDate": "01/13/2025", "lastContact": "10/10/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Bucher Family Allstate", "contact": "Cass Catalano", "number": "260-305-6026", "state": "IN - EST", "poc": "Karla", "obDate": "07/14/2025", "lastContact": "12/05/2025", "mustContact": "", "retention": "", "status": "", "notes": "1/30/26 | sent an email to touch base", "update": ""}, {"agency": "Chan Wright Insurance Agency", "contact": "Chan Wright", "number": "919-622-5849", "state": "NC- EST", "poc": "Karla", "obDate": "09/20/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "1/30/26 | sent an email to touch base", "update": ""}, {"agency": "Clear View Insurance", "contact": "Jim Jennings", "number": "405-593-4909", "state": "MO - CST", "poc": "Cancelled", "obDate": "06/09/2025", "lastContact": "", "mustContact": "06/20/2025", "retention": "", "status": "Email", "notes": "scheduled meeting", "update": ""}, {"agency": "Combined Benefits Administrators", "contact": "Sidney Dahlhauser", "number": "985-705-7655", "state": "LA - CST", "poc": "Karla", "obDate": "09/16/2025", "lastContact": "05/27/2026", "mustContact": "06/24/2026", "retention": "", "status": "Active", "notes": "VA Jian has been working well and has no issues with his current set up. As of the moment, things are going alright. VA Roberto will be shifting to wfh and 90th day evaluation done.", "update": ""}, {"agency": "CSP Insurance", "contact": "Lawson Walker", "number": "843-468-9718", "state": "SC - EST", "poc": "Karla", "obDate": "12/18/2024", "lastContact": "05/21/2026", "mustContact": "06/16/2026", "retention": "", "status": "Active", "notes": "VA Jan has new tasks added which are RCEs, Auto-Owners, and insurance scores refresh. Pam notices discrepancies with home quotes so VA needs retraining on that.", "update": ""}, {"agency": "Davies Insurance Agency Inc", "contact": "Craig Davies", "number": "", "state": "CA - PST", "poc": "Karla", "obDate": "03/09/2026", "lastContact": "04/02/2026", "mustContact": "06/25/2026", "retention": "", "status": "Active", "notes": "Client highlights that VA Sydney is doing a great job, he trusts her even when he is ooo. VA does the usual tasks assigned and client gradually assigns tasks until she is used to it. Assured her that low productivity doesn't mean she's not working.", "update": ""}, {"agency": "Derek Wiley Agency", "contact": "Derek Wiley", "number": "540-529-0617", "state": "VA - EST", "poc": "Cancelled", "obDate": "06/12/2023", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "Email", "notes": "reached out to check-in. He's out of the office starting July 25th and will return on August 11th.", "update": ""}, {"agency": "Linda Meyer Insurance Brokerage LLC", "contact": "Linda Meyer", "number": "512-865-6948", "state": "TX - CST", "poc": "Alicia", "obDate": "10/16/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Eastside Insurance Services", "contact": "Matt Rubin", "number": "425-271-3101", "state": "WA - PST", "poc": "Karla", "obDate": "04/01/2024", "lastContact": "07/25/2025", "mustContact": "", "retention": "Red Flag", "status": "Active", "notes": "reached out to check-in. Below 20", "update": ""}, {"agency": "Eskew Insurance Agency", "contact": "Nic Eskew", "number": "(307) 266-6200", "state": "WY - MDT", "poc": "Karla", "obDate": "03/24/2025", "lastContact": "01/16/2026", "mustContact": "", "retention": "", "status": "Email", "notes": "reached out to check-in.", "update": ""}, {"agency": "Faith Insurance Agency, LLC", "contact": "Jordan Wilson - Valley Group", "number": "314-695-8994", "state": "MO - CST", "poc": "Karla", "obDate": "05/06/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "VA annual completed", "update": ""}, {"agency": "Foundation Insurance", "contact": "Rebecca Richardson", "number": "(303) 974-6983", "state": "CO - MDT", "poc": "Karla", "obDate": "11/08/2021", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Mappus/Crescent Insurance", "contact": "Andrew Muller", "number": "8038078999", "state": "SC - EST", "poc": "Karla", "obDate": "05/22/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Gaffney Insurance Agency & Financial Services, LLC", "contact": "Stephan Gaffney", "number": "(615) 545-4834", "state": "TN - CST", "poc": "Karla", "obDate": "09/17/2024", "lastContact": "01/20/2026", "mustContact": "", "retention": "", "status": "", "notes": "sent an email to check-in. Stephan replied, all's well on their end.", "update": "month 9 check in ( client did not show on month 8) <  11/10/25 AWAITING CLIENT TO BOOK A MEETING WITH US"}, {"agency": "Garland Insurance", "contact": "Brandon Garland", "number": "863-608-1962", "state": "FL - EST", "poc": "Cancelled", "obDate": "06/25/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "GlobalGreen Insurance Agency", "contact": "Hassan Jaafar", "number": "313-460-0321", "state": "MI - EST", "poc": "Karla", "obDate": "09/11/2025", "lastContact": "12/23/2025", "mustContact": "01/27/2026", "retention": "", "status": "", "notes": "5th-month check in", "update": ""}, {"agency": "Greco Insurance Group", "contact": "Joey Greco", "number": "402-238-8662", "state": "NE - CST", "poc": "Karla", "obDate": "04/08/2024", "lastContact": "06/01/2026", "mustContact": "06/29/2026", "retention": "", "status": "Active", "notes": "VA Hazel has been doing better with personal and commercial lines, with room for improvement. A minor issue is the attention to detail but client admits that VA gets quote requests from different channels, where she misses one of them at times, seems unintentional and in need of task management. Client appreciates VA Hazel's presence and she's always improving", "update": "Micahel has informed Ed he is planning to resign for an opportunity with more pay. 11/7/25 - I spoke with Nicole and they are restructuring their agency and will no longer need a VA. She sent cancellation to take place 12/31/25."}, {"agency": "Hifi Associates", "contact": "Ron Hirschhorn", "number": "(845) 825-0291", "state": "NJ - EST", "poc": "Karla", "obDate": "09/09/2024", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "Email", "notes": "Need to get a replacement. Ash will give him a call and try to book . Client decided not to get another VA.", "update": ""}, {"agency": "JELMS Insurance Group", "contact": "Brian Cichon", "number": "(480) 832-6666", "state": "AZ - MDT", "poc": "Karla", "obDate": "06/05/2024", "lastContact": "01/15/2026", "mustContact": "", "retention": "", "status": "Active", "notes": "reached out to check-in. Brian said they're planning to add 1-2 VAs soon.", "update": ""}, {"agency": "Jessica Liu Insurance Services", "contact": "Jessica Liu", "number": "415-386-2283", "state": "CA - PST", "poc": "Karla", "obDate": "02/10/2025", "lastContact": "01/15/2026", "mustContact": "", "retention": "", "status": "Active", "notes": "reached out to check-in", "update": ""}, {"agency": "Jordan and Jordan Insurance Group", "contact": "Linda Jordan", "number": "214-336-8604", "state": "TX - CST", "poc": "Karla", "obDate": "07/25/2024", "lastContact": "04/22/2026", "mustContact": "06/16/2026", "retention": "", "status": "", "notes": "5/19/26 skipped", "update": ""}, {"agency": "J & J Insurance", "contact": "Hassan Jaafar", "number": "313-460-0321", "state": "MI - EST", "poc": "Karla", "obDate": "01/26/2026", "lastContact": "03/13/2026", "mustContact": "03/20/2026", "retention": "", "status": "Active", "notes": "Client reached out via email. VA Allana is doing exceptional. No complaints.", "update": ""}, {"agency": "K Taylor Insurance Solutions", "contact": "Ken Taylor Jr.", "number": "562-758-3482", "state": "CA - PST", "poc": "Cancelled", "obDate": "10/28/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Kiesau Insurance services", "contact": "Jeffrey Kiesau", "number": "(619) 922-7484", "state": "CA - PST", "poc": "Karla", "obDate": "11/05/2024", "lastContact": "01/05/2026", "mustContact": "", "retention": "", "status": "Active", "notes": "reached out to check in", "update": ""}, {"agency": "Kraken Insurance - Tyler Pearson", "contact": "Tyler Pearson", "number": "281-996-6969", "state": "CA - PST", "poc": "Karla", "obDate": "01/07/2025", "lastContact": "01/09/2026", "mustContact": "", "retention": "", "status": "Email", "notes": "emailed to check-in. Everything's good on  their end.", "update": ""}, {"agency": "Kwan Insurance Services", "contact": "Karson Kwan", "number": "(925) 791-0324", "state": "CA - PST", "poc": "Karla", "obDate": "07/01/2024", "lastContact": "05/27/2026", "mustContact": "06/24/2026", "retention": "", "status": "Active", "notes": "VA Ian has been doing well and building trust to be able to do stuff. Client is confident that VA Ian can do his tasks, and speed has been improving. VA has been able to understand the process the client wants and retain information.", "update": ""}, {"agency": "Legacy Insurance Agency, Inc", "contact": "Michael Smith", "number": "(903) 212-2000", "state": "TX - CST", "poc": "Cancelled", "obDate": "11/07/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Leif Assurance", "contact": "AJ Schrage", "number": "(314) 202-4200", "state": "MO - CST", "poc": "Karla", "obDate": "06/06/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "annual review completed.", "update": ""}, {"agency": "Lock Insurance", "contact": "Don Westerfeld", "number": "(863) 289-9660", "state": "FL - EST", "poc": "Karla", "obDate": "12/18/2023", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "", "notes": "Client sold the company", "update": "8th month check in - (during the month 8, might automatically move hubspot to month 9 without meeting client since the VA received huge positive feedback from the client)"}, {"agency": "Luminary Insurance Group", "contact": "Lance Gray", "number": "770-224-8239", "state": "GA - EST", "poc": "Karla", "obDate": "10/16/2023", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "James is doing great and Lance is happy to have him", "update": ""}, {"agency": "Mainguard Insurance Partners", "contact": "Lexi Barron", "number": "425-465-5688", "state": "TX - CST", "poc": "Karla", "obDate": "10/07/2025", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "Client prefers no check-in meetings.", "update": ""}, {"agency": "Maverick Insurance", "contact": "Scott Andrew Mills", "number": "440-895-5200", "state": "OH - EST", "poc": "Karla", "obDate": "04/20/2026", "lastContact": "06/03/2026", "mustContact": "07/01/2026", "retention": "", "status": "Active", "notes": "All good from Client and it's usually just him and Vaughn. Mortgages, cancel forms, quoting but it does get a bit too long. Client thinks VA is nervous and a bit overthinking of quoting but it's getting there. Challenges are usually blackouts, often reboots, and vpn issues on some carriers (natgen). Client will give quarterly bonuses to VA.", "update": ""}, {"agency": "MaxInsurance", "contact": "Joe Luminiello", "number": "847-989-9414", "state": "TX - CST", "poc": "Karla", "obDate": "08/05/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "annual review completed.", "update": ""}, {"agency": "Meridian Investigative Group", "contact": "Shawn Rae", "number": "(727) 685-7003", "state": "FL - EST", "poc": "Karla", "obDate": "02/27/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "VA annual review completed.", "update": ""}, {"agency": "Michael Sailor Insurance", "contact": "Michael Sailor", "number": "(970) 379-9938", "state": "CO - MDT", "poc": "Karla", "obDate": "12/27/2022", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "VA annual review completed.", "update": ""}, {"agency": "P3 Insurance Solutions", "contact": "Dariet Wallace", "number": "(901) 203-2630", "state": "TN - CST", "poc": "Cancelled", "obDate": "10/14/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Morgan Management Group", "contact": "Tony Morgan", "number": "315-806-3885", "state": "NY - EST", "poc": "Karla", "obDate": "10/07/2025", "lastContact": "12/29/2025", "mustContact": "", "retention": "", "status": "Email", "notes": "reached out to check in", "update": ""}, {"agency": "Muir Insurance Group", "contact": "Mike Muir", "number": "8477968243", "state": "IL - CST", "poc": "Karla", "obDate": "12/09/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "My Compass Insurance", "contact": "Brandon Vanderbeck", "number": "631-318-0008", "state": "NY - EST", "poc": "Karla", "obDate": "08/13/2024", "lastContact": "05/22/2026", "mustContact": "06/26/2026", "retention": "", "status": "Active", "notes": "VA Ivan has been improving with his attendance except for monday due to a power interruptions or out of town due to his baby's nanny leaving immediately. No disappearing lately because he has been trying his best. VA Rona is also a really great VA, they love her. Both VAs are very good at their tasks and communicate very well.", "update": ""}, {"agency": "Neighborhood Insurance Agency", "contact": "Martin Felix", "number": "714-285-9990", "state": "CA - PST", "poc": "Karla", "obDate": "02/10/2025", "lastContact": "01/09/2026", "mustContact": "02/13/2026", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Nerissa Berry Insurance Agency", "contact": "Nerissa Berry", "number": "(405) 512-6171", "state": "OK - CST", "poc": "Karla", "obDate": "04/15/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "Annual Completed", "update": ""}, {"agency": "Nu Sure Insurance", "contact": "Michael Alvarez", "number": "833-368-7873", "state": "FL - EST", "poc": "Karla", "obDate": "05/27/2025", "lastContact": "03/18/2026", "mustContact": "04/15/2026", "retention": "", "status": "", "notes": "Client mentioned that VA Rhona is still not in her full capacity. Client's other VAs are much better but he does like Rhona. AM suggests to add more training or work. TL expressed that VA Rhona is a bit hesitant to reach out to the client to ask more tasks. TL mentioned VA Rhona reaches out to other VAs if what could she help. Client said that VA Rhona keeps an eye on other agents to tell them what to do, or sometimes she will do it since the call outs doesn't seem to work. Zainn and Jay has been called out many times due to issues.", "update": ""}, {"agency": "Optimal Insurance AZ", "contact": "Jeremy Besse", "number": "(602) 919-6028", "state": "AZ - MDT", "poc": "Karla", "obDate": "05/05/2025", "lastContact": "02/20/2026", "mustContact": "02/27/2026", "retention": "", "status": "", "notes": "Client will offboard Leo this march 20th (CANCELLED ACCOUNT)", "update": ""}, {"agency": "Partners Insurance Inc.", "contact": "Jason Wamsganz-Valley Group", "number": "(314) 919-2064", "state": "MO - CST", "poc": "Karla", "obDate": "05/06/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Powdersville Insurance", "contact": "Jeff Knight", "number": "864-430-9929", "state": "SC - EST", "poc": "Karla", "obDate": "01/15/2024", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "reached out to check-in", "update": ""}, {"agency": "Portsmouth Atlantic Insurance", "contact": "Jon Merwin", "number": "603-319-1642", "state": "NH - EST", "poc": "Karla", "obDate": "03/02/2026", "lastContact": "06/02/2026", "mustContact": "06/23/2026", "retention": "", "status": "Active", "notes": "Client declined the check-in meeting for 3rd monthly. VA JK seems to be going overseas for parent's anniversaries.", "update": ""}, {"agency": "Procare", "contact": "Filip Lundstedt", "number": "(727) 804-9210", "state": "FL - EST", "poc": "Karla", "obDate": "04/03/2023", "lastContact": "1/926", "mustContact": "", "retention": "", "status": "Active", "notes": "reached out to check in", "update": ""}, {"agency": "Rain Tree Group", "contact": "Joey Capps", "number": "405-823-5249", "state": "OK - CST", "poc": "Karla", "obDate": "04/01/2024", "lastContact": "01/15/2026", "mustContact": "02/19/2026", "retention": "", "status": "Active", "notes": "Annual Review for VA Almie done", "update": ""}, {"agency": "RMIN Consulting", "contact": "Adrian Smith", "number": "3184502330", "state": "LA - CST", "poc": "Karla", "obDate": "05/11/2026", "lastContact": "06/02/2026", "mustContact": "06/11/2026", "retention": "", "status": "Active", "notes": "Client mentioned that VA is doing the manual downloads, and it is taking a bit longer, around 20-30 manual downloads are needed a day. VA completed the COI much faster than the client, and the client worked with him on it. Client assigned tasks to him and VA has difficulty in EZLynx.", "update": ""}, {"agency": "Robertson Insurance and Risk Management", "contact": "Neil Robertson", "number": "717-330-6161", "state": "PA - EST", "poc": "Karla", "obDate": "05/13/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "1/30/26 | sent an email to touch base", "update": "?"}, {"agency": "Ryan P Conway Agency LLC", "contact": "Ryan Conway", "number": "(815) 344-1600", "state": "IL - CST", "poc": "Karla", "obDate": "12/16/2024", "lastContact": "09/05/2025", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "R. T. Thomas Insurance LLC", "contact": "Raina Walton", "number": "314-941-0264", "state": "MO - CST", "poc": "Cancelled", "obDate": "04/29/2024", "lastContact": "07/23/2025", "mustContact": "", "retention": "", "status": "", "notes": "Client is cancelling with Lava as of 9/2/25 - is buying out the VA", "update": ""}, {"agency": "Scott Loveland Insurance", "contact": "Scott Loveland", "number": "417-882-8055", "state": "MO - CST", "poc": "Cancelled", "obDate": "10/29/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "SJ Adams Insurance", "contact": "Shaun Adams", "number": "(919) 571-2598", "state": "NC- EST", "poc": "Karla", "obDate": "08/23/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "1/30/26 | sent an email to touch base.", "update": ""}, {"agency": "Ram Risk Group", "contact": "Daniel Tighe", "number": "561-309-2588", "state": "FL - EST", "poc": "Cancelled", "obDate": "03/26/2025", "lastContact": "", "mustContact": "", "retention": "Client Concern", "status": "", "notes": "VA resigned and we can't reach them.", "update": ""}, {"agency": "Ramey King Insurance", "contact": "Mandy Smith", "number": "(817) 733-5811", "state": "TX - CST", "poc": "Cancelled", "obDate": "01/06/2025", "lastContact": "09/19/2025", "mustContact": "10/17/2025", "retention": "VA Concern", "status": "Email", "notes": "Client cancelled the VA but is keeping the automations and will pay adhoc hours for assistance", "update": ""}, {"agency": "Redmon Insurance Agency", "contact": "Kai Redmon", "number": "618-344-0381", "state": "IL - CST", "poc": "Cancelled", "obDate": "08/19/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Soliman Insurance", "contact": "Max Soliman/Aimee Rodriguez", "number": "602-354-9219", "state": "AZ - MDT", "poc": "Karla", "obDate": "03/18/2024", "lastContact": "05/20/2026", "mustContact": "06/16/2026", "retention": "", "status": "Active", "notes": "VA Flame is doing well, client has no issues with her. Both VA Michael and VA Flame has been amazing to their team.", "update": ""}, {"agency": "Suncoast Insurance", "contact": "Patricia Southerland", "number": "813-522-5505", "state": "FL - EST", "poc": "Karla", "obDate": "02/26/2024", "lastContact": "07/25/2025", "mustContact": "02/05/2026", "retention": "", "status": "Active", "notes": "Annual completed. She's really happy with her VA and thinks he's wonderful!", "update": ""}, {"agency": "Synergy Insurance Advisors", "contact": "Scott Starita", "number": "(303) 995-3391", "state": "CO - MDT", "poc": "Karla", "obDate": "06/17/2024", "lastContact": "06/02/2026", "mustContact": "07/07/2026", "retention": "", "status": "Active", "notes": "Client emailed that things are great on their side. No problems at all with their VA. VA will resign and will render 30 days.", "update": ""}, {"agency": "Rod Dunlap Insurance", "contact": "Rod Dunlap", "number": "541-744-0556", "state": "OR - PST", "poc": "Karla", "obDate": "07/09/2024", "lastContact": "05/06/2026", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "TCA Insurance", "contact": "Cliff Miller", "number": "989-820-6792", "state": "MI - EST", "poc": "Karla", "obDate": "04/27/2026", "lastContact": "06/05/2026", "mustContact": "06/12/2026", "retention": "", "status": "Active", "notes": "emailed client but no response received", "update": ""}, {"agency": "The Gordon Agency", "contact": "Michael Gordon", "number": "561-988-3330", "state": "WI - CST", "poc": "Karla", "obDate": "02/24/2025", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "reached out to check in", "update": ""}, {"agency": "The Insurance Pad", "contact": "Kim Rankin", "number": "(216) 464-3333", "state": "OH - EST", "poc": "Karla", "obDate": "01/13/2025", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "Email", "notes": "reached out to check in", "update": "2 COMPANY NAME (RECRUITING FOR GROWTH / CORNER OFFICE STAFFING)"}, {"agency": "The Salvati Insurance Group, Inc", "contact": "Thomas Salvati", "number": "248-670-4892", "state": "MI - EST", "poc": "Karla", "obDate": "07/17/2024", "lastContact": "05/12/2026", "mustContact": "06/12/2026", "retention": "", "status": "", "notes": "VA Fiona has been doing well and has no issues. She has been shadowing VA Leo and learning endorsements and COIs. Client is considering to get another VA fro LAVA PH.", "update": "NO OB DATE IN SHEET"}, {"agency": "The Weikum Group", "contact": "Ken Weikum", "number": "(678) 921-3601", "state": "GA - EST", "poc": "Karla", "obDate": "10/24/2022", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": "NOT SURE IF IT IS THE SAME NAV SAV FROM SHEET"}, {"agency": "Thomas Insurance Advisors", "contact": "Gary Thomas", "number": "636-536-2229", "state": "MO - CST", "poc": "Karla", "obDate": "10/06/2025", "lastContact": "05/26/2026", "mustContact": "06/23/2026", "retention": "", "status": "Active", "notes": "The client thinks VA Yannah is doing very well. After training, the VA has been more confident with her tasks, especially with quoting. The client is now pleased with VA Yannah but would like for her to continue learning comfortably before adding more tasks.", "update": ""}, {"agency": "United Risk Insurance", "contact": "Cale Merrill", "number": "(228) 206-3853", "state": "MS - CST", "poc": "Karla", "obDate": "10/02/2023", "lastContact": "05/27/2026", "mustContact": "06/24/2026", "retention": "", "status": "", "notes": "Client Teresa mentioned that VA Brech now has most of her log ins and has a project to keep her busy, did have concerns with asking repetitive questions. All is great with VA Reyjol.", "update": ""}, {"agency": "Slaughter Insurance Agency", "contact": "Adam Slaughter", "number": "903-217-6505", "state": "TX - CST", "poc": "Cancelled", "obDate": "04/21/2025", "lastContact": "05/16/2025", "mustContact": "05/21/2025", "retention": "", "status": "VM", "notes": "***UPDATE 5/19*** Left a VM for client check-in call. Emailed client and Brandie", "update": "NO  OB DATE INFO"}, {"agency": "V.I.P. Insurance Services", "contact": "Tiffany Leone", "number": "4805883851", "state": "AZ - MDT", "poc": "Cancelled", "obDate": "04/14/2025", "lastContact": "07/25/2025", "mustContact": "", "retention": "", "status": "", "notes": "VA has 3 NTE. The client wants to see what will happen. By 9/26 SOP must be complete and scheduled. Cancelled", "update": ""}, {"agency": "Vermost Insurance Agency", "contact": "Darren Vermost", "number": "727-748-2886", "state": "FL - EST", "poc": "Karla", "obDate": "10/11/2023", "lastContact": "01/16/2026", "mustContact": "", "retention": "", "status": "Active", "notes": "reached out to check in", "update": "DUPLICATE (SAME AGENCY NAME DIFFERENT AGENT CONTACT)"}, {"agency": "Waldo Agencies", "contact": "Dellas Waldo", "number": "541-889-9181", "state": "OR - PST", "poc": "Karla", "obDate": "09/22/2025", "lastContact": "05/26/2026", "mustContact": "06/23/2026", "retention": "", "status": "Active", "notes": "VA Jayvee has been doing commercial line projects and is also doing well wth PL tasks, helping Kristie. Client Dellas expressed that he is very much pleased with VA Jayvee asking for more tasks to do. Assign commercial courses on VA so that he could just learn but only if he is comfortable. VA should get started with his SOP.", "update": "NO  OB DATE INFO"}, {"agency": "Autumn Stong", "contact": "Autumn Strong", "number": "414-640-9137", "state": "", "poc": "Cancelled", "obDate": "12/09/2025", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "VA reprofiled", "update": "NO  OB DATE INFO"}, {"agency": "Schultz Insurance Services Inc.", "contact": "Mike Schultz", "number": "847-970-5524", "state": "IL - CST", "poc": "Karla", "obDate": "09/08/2025", "lastContact": "05/27/2026", "mustContact": "09/23/2026", "retention": "", "status": "", "notes": "Quartely check ins by September 2026", "update": "DUPLICATE (SAME AGENCY NAME DIFFERENT AGENT CONTACT)"}, {"agency": "South City Insurance", "contact": "Myles Weigel", "number": "", "state": "", "poc": "Karla", "obDate": "05/04/2026", "lastContact": "05/27/2026", "mustContact": "06/03/2026", "retention": "", "status": "Active", "notes": "The client wants VAs to focus on their training as of the moment. Quality of work is a priority in the agency, things should be done. Myles will train them once traning from LAVA is done.", "update": ""}, {"agency": "Steve Pore Insurance", "contact": "Amy Butler", "number": "316-773-9710", "state": "KS - CST", "poc": "Karla", "obDate": "05/11/2026", "lastContact": "06/03/2026", "mustContact": "06/10/2026", "retention": "", "status": "Active", "notes": "VA Gab has been set up with the AMS. VA has been on calls with Trainers for training or classes. Client said they haven't had their full training on the renewal pipeline but will have that today so that VA can have stuff to do. Client said that VA will shadow on prepping stage.", "update": ""}, {"agency": "American Adventure Insurance", "contact": "Marsden Haigh", "number": "704-577-5720", "state": "NC - EST", "poc": "Karla", "obDate": "01/26/2026", "lastContact": "03/25/2026", "mustContact": "", "retention": "", "status": "Active", "notes": "(03/25/2026) emailed to check-in, no reply as of now.", "update": ""}, {"agency": "NPPW Services", "contact": "Lennix Gibson", "number": "", "state": "CA - PST", "poc": "Karla", "obDate": "05/04/2026", "lastContact": "06/05/2026", "mustContact": "06/12/2026", "retention": "", "status": "Active", "notes": "emailed client but no response received", "update": ""}, {"agency": "5 State Insurance Agency", "contact": "Mark Bailey", "number": "(217) 441-2342", "state": "IL - CST", "poc": "Niccole", "obDate": "04/04/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Beach Break Insurance Agency", "contact": "Rich Sabatowski", "number": "619-567-7227", "state": "CA - PST", "poc": "Niccole", "obDate": "04/15/2024", "lastContact": "06/06/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "Rich is very pleased with Phoebe and gave her a nice bonus", "update": "DUPLICATE BY NAME (REFER TO LINE 160)"}, {"agency": "Blackwell Insurance", "contact": "Leigh Zellmer / Ken Haraughty", "number": "949-357-6804", "state": "CA - PST", "poc": "Niccole", "obDate": "07/28/2021", "lastContact": "05/06/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "NO ACTIONS NEEDED", "update": ""}, {"agency": "Caliber One Insurance", "contact": "Vanessa Neil", "number": "954-549-4019", "state": "FL - EST", "poc": "Niccole", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Copeland Insurance Agency", "contact": "Vonda Copeland", "number": "785-313-1544", "state": "KS - CST", "poc": "Niccole", "obDate": "09/30/2024", "lastContact": "05/31/2025", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Creekside Risk Management", "contact": "Chris Badger", "number": "(713) 725-8499", "state": "TX - CST", "poc": "Niccole", "obDate": "01/22/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "VA BASH: need a replacement", "update": ""}, {"agency": "D&E Insurance Group", "contact": "Eric Newendrop", "number": "(623) 552-3248", "state": "AZ - MDT", "poc": "Niccole", "obDate": "11/01/2021", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Dickey Mccay Insurance", "contact": "Zigfred Gementiza", "number": "423-496-3366", "state": "TN - EST", "poc": "Niccole", "obDate": "09/22/2025", "lastContact": "", "mustContact": "", "retention": "Client Concern", "status": "", "notes": "", "update": ""}, {"agency": "EG Bowman", "contact": "Jelani Fenton", "number": "(917) 803-7917", "state": "NY - EST", "poc": "Niccole", "obDate": "11/13/2024", "lastContact": "05/28/2025", "mustContact": "", "retention": "", "status": "", "notes": "Bien's productivity is extremely low. Check to see if we can get new tasks for him.", "update": ""}, {"agency": "Evergreen Insurance Inc", "contact": "Jesse Villafranca", "number": "360-907-9481", "state": "WA - PST", "poc": "Niccole", "obDate": "10/09/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "The Insurance Team", "contact": "Steve Fisher", "number": "(480) 241-8751", "state": "AZ - MDT", "poc": "Cancelled", "obDate": "05/05/2025", "lastContact": "06/13/2025", "mustContact": "", "retention": "", "status": "", "notes": "***UPDATE*** INQUIRE GELL (FOR NOW, CLIENT DID NOT BOOK A SCHEDULE) date of edit: 6/17/25", "update": ""}, {"agency": "Florida Best Quotes", "contact": "Nina Mastridge", "number": "727-584-9999", "state": "FL - EST", "poc": "Niccole", "obDate": "06/21/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Guardian Insurance", "contact": "Chris Dupill", "number": "(508) 969-1980", "state": "MA - EST", "poc": "Niccole", "obDate": "08/03/2021", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "The Sterling Insurance Group", "contact": "Teresa Kitchens", "number": "214-394-2353", "state": "TX - CST", "poc": "Cancelled", "obDate": "06/10/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "?"}, {"agency": "Great Park Insurance", "contact": "Daniel Seong", "number": "949-873-3242", "state": "CA - PST", "poc": "Niccole", "obDate": "07/08/2021", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": "?"}, {"agency": "Taylor Moore Insurance Agency", "contact": "Ryan Moore", "number": "802-673-3363", "state": "VT - EST", "poc": "Alicia", "obDate": "06/23/2025", "lastContact": "11/04/2025", "mustContact": "12/09/2025", "retention": "", "status": "", "notes": "5th month check in", "update": "?"}, {"agency": "Grimes Insurance Agency", "contact": "Ryan Reynolds", "number": "806-589-9565", "state": "TX - CST", "poc": "Niccole", "obDate": "08/25/2020", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "Only wants their old vA back. Waiting to see if we can", "update": ""}, {"agency": "Grimes Insurance Agency", "contact": "Niki Saavedra", "number": "806-762-0544", "state": "TX - CST", "poc": "Niccole", "obDate": "08/25/2020", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "?"}, {"agency": "Heaton Bennett Insurance", "contact": "Ross Bennett", "number": "512-517-7751", "state": "TX - CST", "poc": "Niccole", "obDate": "04/18/2022", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "IFG Insurance", "contact": "Alan Chu", "number": "808-381-4820", "state": "HI - HST", "poc": "Niccole", "obDate": "02/26/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Integrity Insurance Group", "contact": "Michael Smith", "number": "570-565-8530", "state": "PA - EST", "poc": "Niccole", "obDate": "09/16/2025", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": "?"}, {"agency": "JWI Group, Inc", "contact": "Chris Januski", "number": "914-968-1344", "state": "NY - EST", "poc": "Niccole", "obDate": "04/11/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "NOT SURE IF THE SAME FROM PEACOCK INSURANCE"}, {"agency": "LTC Specialists, LLC", "contact": "Andrew Goetz", "number": "443-790-4449", "state": "MD - EST", "poc": "Niccole", "obDate": "02/03/2022", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Masters of Disasters", "contact": "Larry Maistros", "number": "440-781-6903", "state": "OH - EST", "poc": "Niccole", "obDate": "", "lastContact": "", "mustContact": "", "retention": "VA Concern", "status": "", "notes": "", "update": "NO  OB DATE INFO"}, {"agency": "Navigate Risk Advisors", "contact": "TJ Worsencroft", "number": "(440) 871-0110", "state": "OH - EST", "poc": "Niccole", "obDate": "09/11/2023", "lastContact": "", "mustContact": "", "retention": "Red Flag", "status": "Active", "notes": "So many red flags!!!!!", "update": ""}, {"agency": "Top Flite Insurance Agency", "contact": "Fiona Swaenepoel", "number": "(704) 243-2100", "state": "NC- EST", "poc": "Cancelled", "obDate": "10/05/2023", "lastContact": "11/13/2025", "mustContact": "", "retention": "", "status": "", "notes": "11/13/25 - emailed client for check-in meeting", "update": ""}, {"agency": "Omega Insurance Group", "contact": "Ryan Sanne", "number": "402-325-0777", "state": "NE - CST", "poc": "Niccole", "obDate": "03/31/2025", "lastContact": "05/23/2025", "mustContact": "06/23/2025", "retention": "", "status": "Active", "notes": "Prefers to contact thru email moving forward. super happy with his VA", "update": ""}, {"agency": "Parkway LTC Consulting", "contact": "Novel Martin", "number": "540-529-4845", "state": "VA - EST", "poc": "Niccole", "obDate": "08/16/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Parkway LTC Consulting", "contact": "Christina Wiley", "number": "540-529-4845", "state": "VA - EST", "poc": "Niccole", "obDate": "08/16/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Pinnacle - Guard Insurance", "contact": "Peter Hughes", "number": "(610) 699-9000", "state": "PA - EST", "poc": "Niccole", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": "invite adjustments for joren and JAke"}, {"agency": "Pinnacle - Premiere Home and Auto", "contact": "Peter Manfra", "number": "(856) 544-9330", "state": "NJ - EST", "poc": "Niccole", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Zeigler Insurance", "contact": "Dirk Zeigler", "number": "(925) 634-1240", "state": "CA - PST", "poc": "Cancelled", "obDate": "06/10/2025", "lastContact": "06/20/2025", "mustContact": "", "retention": "", "status": "", "notes": "***UPDATE 7/18/2025*** send email to schedule for their check in / 1ST CHECK-IN FLOITTE", "update": ""}, {"agency": "Pinnacle Partners Insurance Companies - Peter Manfra & Eric Battisti", "contact": "Steve Kohlbrenner", "number": "(610) 550-9551", "state": "PA - EST", "poc": "Niccole", "obDate": "04/15/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Pinnacle Point Insurance", "contact": "Aaron England", "number": "281-528-5737", "state": "TX - CST", "poc": "Niccole", "obDate": "09/18/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Priority Risk", "contact": "Mark Shoultz", "number": "317-508-8118", "state": "IN - EST", "poc": "Niccole", "obDate": "06/10/2019", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Prostar Insurance", "contact": "John Pfeil", "number": "206-850-7592", "state": "WA - PST", "poc": "Niccole", "obDate": "01/10/2022", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Raleigh Insurance Group", "contact": "Daniel Rohrbaugh", "number": "(919) 744-7722", "state": "NC- EST", "poc": "Niccole", "obDate": "04/12/2021", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": "Meeting scheduled for 6/20/25 to check in on Mark"}, {"agency": "Reliant Insurance Group", "contact": "Ben Klesinger", "number": "(303) 809-5189", "state": "IN - EST", "poc": "Niccole", "obDate": "10/23/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "SalesPower", "contact": "David Lefevre", "number": "813-857-3283", "state": "FL - EST", "poc": "Niccole", "obDate": "03/07/2025", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "Steele Insurance Agency", "contact": "Nicholas Micheli", "number": "951-265-4543", "state": "CA - PST", "poc": "Niccole", "obDate": "05/01/2023", "lastContact": "", "mustContact": "", "retention": "", "status": "", "notes": "", "update": ""}, {"agency": "The Hanks Group", "contact": "Rod Hanks", "number": "214-769-5091", "state": "TX - CST", "poc": "Niccole", "obDate": "12/30/2024", "lastContact": "07/28/2025", "mustContact": "", "retention": "", "status": "Email", "notes": "reached out to check in", "update": ""}, {"agency": "Trailstone Insurance Group", "contact": "Mark Rodgers", "number": "(303) 792-2355", "state": "CO - MDT", "poc": "Niccole", "obDate": "06/24/2024", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Valley Insurance Agency", "contact": "Robert Qaoud", "number": "(314) 333-4921", "state": "MO - CST", "poc": "Niccole", "obDate": "06/09/2022", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "VRP Insurance Agency", "contact": "Vincent Pesce", "number": "631-738-7300", "state": "NY - EST", "poc": "Niccole", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Ameriguard Agency Inc", "contact": "Brad Boldt", "number": "763-767-0522", "state": "MN - CST", "poc": "Niccole", "obDate": "12/15/2025", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Hoery Insurance Agency Inc", "contact": "Scott Hoery", "number": "720-261-9957", "state": "CO - MDT", "poc": "Niccole", "obDate": "01/26/2026", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "IntelliBenefits Insurance Services", "contact": "Greg Haack", "number": "949-441-5144", "state": "CA - PST", "poc": "Niccole", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Cord Insurance", "contact": "Nicole Williams", "number": "760-707-8710", "state": "PST - CA", "poc": "Niccole", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Lundell Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "JBLB Insurance Group", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Neverman Insurance Agency", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Adams Insurance (SJ Adams)", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Priority Risk Managament", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Bailey Family Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Arctica", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Top Flite Insurance Agency Inc", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Risk Advisor", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Bucher Family Allstate / Heartland Policy", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "J. Gurley Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Kraken Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "FHC Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Stevens Insurance Agency", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Pinnacle - Premier Home and Auto", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Centennial Insurance Group", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Bull Insurance Agency", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Robertson Insurance & Risk Management", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Community Insurance & Associates", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "The Salvati Insurance Group", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Rock Island Insurance,", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "4 State Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Nusure Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Schultz Insurance Services", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Jordan and Jordan Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "United Risk Agency", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Evergreen Insurance,", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Vibrant Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Yancey", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Max Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Ryan Conway Agency", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Foundation Insurance & Financial Services", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Sutkay Insurance Group", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "PrimeWest Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Omni Insurance Brokerage", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "McGlothin Insurance & Financial Services", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Florida Best Quote", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Jackie Dees Insurance Agency", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "SalesPower CRM, Sales & Marketing Consultants", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Choice Plus Insurance Services,", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "JWI Group", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Belmont Insurance Group", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Faith Insurance Agency (Valley Insurance Agency Alliance Group)", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Bradley Insurance Inc.", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Nuke Force/Morgan Management Group", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Lewis, Hopkins & Williamson", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Batchelder Brothers Insurance", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "LTC Specialists", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}, {"agency": "Stacks Brokerage", "contact": "", "number": "", "state": "", "poc": "", "obDate": "", "lastContact": "", "mustContact": "", "retention": "", "status": "Active", "notes": "", "update": ""}]}</script>
 <script>
-/* ---------- ember field ---------- */
-(function(){
-  const wrap=document.getElementById('embers'); if(!wrap) return;
-  const N=20;
-  for(let i=0;i<N;i++){
-    const e=document.createElement('span'); e.className='ember';
-    e.style.left=Math.random()*100+'vw';
-    const dur=7+Math.random()*9, delay=Math.random()*9, size=2+Math.random()*3;
-    e.style.animationDuration=dur+'s';
-    e.style.animationDelay=(-delay)+'s';
-    e.style.width=e.style.height=size+'px';
-    e.style.setProperty('--sway',(Math.random()*60-30)+'px');
-    wrap.appendChild(e);
+/* ============ schema ============ */
+const SCHEMA = {
+  client: {
+    label:'Client Check-In',
+    fields:[
+      {k:'client',label:'Client',primary:true},
+      {k:'company',label:'Company'},
+      {k:'obDate',label:'OB / 2nd OB Date',mono:true},
+      {k:'vaType',label:'Type of VA',type:'select',opts:['General','Combo'],badge:'vaType'},
+      {k:'phone',label:'Phone',mono:true},
+      {k:'email',label:'Email'},
+      {k:'va',label:'VA'},
+      {k:'action',label:'Action'},
+      {k:'actionDate',label:'Date of Action',mono:true},
+      {k:'meetingTime',label:'Meeting Time (EST)',mono:true},
+      {k:'timeZone',label:'Time Zone'},
+      {k:'notes',label:'Notes',type:'textarea',note:true},
+    ],
+    cols:['client','company','obDate','vaType','va','action','actionDate','meetingTime','timeZone','notes'],
+    filters:['vaType','action','timeZone'],
+  },
+  agency: {
+    label:'Agency Account',
+    fields:[
+      {k:'agency',label:'Agency',primary:true},
+      {k:'contact',label:'Agency Contact'},
+      {k:'number',label:'Agency Number',mono:true},
+      {k:'state',label:'Agency State'},
+      {k:'poc',label:'POC',type:'select',opts:['Alicia','Karla','Niccole','Cancelled'],badge:'poc'},
+      {k:'obDate',label:'OB Date (1st VA)',mono:true},
+      {k:'lastContact',label:'Last Contact',mono:true},
+      {k:'mustContact',label:'Agency Contact e-mail',mono:true},
+      {k:'retention',label:'Retention',type:'select',opts:['','Red Flag','VA Concern','Client Concern'],badge:'retention'},
+      {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Cancelled'],badge:'status'},
+      {k:'notes',label:'Notes',type:'textarea',note:true},
+      {k:'update',label:'Update',type:'textarea',note:true},
+    ],
+    cols:['agency','contact','number','state','poc','lastContact','mustContact','retention','status','notes'],
+    filters:['poc','state','retention','status'],
+  },
+  notes: {
+    label:'Client Note / Record',
+    fields:[
+      {k:'date',label:'Date',type:'date',mono:true},
+      {k:'agency',label:'Agency',type:'select',dynamic:'agencies'},
+      {k:'accountManager',label:'Account Manager',type:'select',opts:['','Alicia','Niccole','Karla'],badge:'accountManager'},
+      {k:'notes',label:'Important Notes',type:'textarea',note:true},
+      {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Week 1 check-in','Week 2 check-in','Week 3 check-in','Week 4 check-in','Week 5 check-in','Week 6 check-in','Month 3 check-in','Month 4 check-in','Month 5 check-in','Month 6 check-in','Month 7 check-in','Month 8 check-in','Month 9 check-in','Month 10 check-in','Month 11 check-in','Month 12 check-in','Quarterly meeting','Onboarding','Other Meetings']},      {k:'score',label:'Score',mono:true},
+      {k:'status',label:'Status',type:'select',opts:['','Show','No show','Skip','Rescheduled'],badge:'noteStatus'},
+    ],
+    cols:['date','agency','accountManager','notes','checkinType','score','status'],
+    filters:['agency','accountManager','checkinType','status'],
   }
-})();
+};
 
-/* ---------- exact sha256 from your app (kept verbatim) ---------- */
+const badgeClass = {
+  vaType:{General:'b-general',Combo:'b-combo'},
+  poc:{Alicia:'b-poc',Karla:'b-poc',Niccole:'b-poc',Cancelled:'b-ash'},
+  retention:{'Red Flag':'b-red','VA Concern':'b-amber','Client Concern':'b-orange'},
+  status:{Active:'b-green',Email:'b-blue',VM:'b-ash',Cancelled:'b-red'},
+  noteStatus:{'Show':'b-green','No show':'b-red','Skip':'b-ash','Rescheduled':'b-amber'},
+  accountManager:{Alicia:'b-poc',Niccole:'b-poc',Karla:'b-poc'},
+};
+const colLabel = (tab,k)=> SCHEMA[tab].fields.find(f=>f.k===k).label;
+
+/* VA (per-agency) schema */
+const VA_SCHEMA = {
+  label:'VA · Check-in',
+  fields:[
+    {k:'name',label:'VA Name'},
+    {k:'checkinStatus',label:'Check-in Status',type:'select',opts:['','Week 1','Week 2','Week 3','Week 4','Week 5','Week 6','Month 3','Month 4','Month 5','Month 6','Month 7','Month 8','Month 9','Month 10','Month 11','Month 12','Check in as Needed']},
+    {k:'typeOfVa',label:'Type of VA',type:'select',opts:['','General VA','Combo']},
+    {k:'onboardDate',label:'First Onboarding Date',type:'date'},
+    {k:'nextCheckin',label:'Next Check-in Date',type:'date'},
+    {k:'retention',label:'Retention',type:'select',opts:['','Client Concern','VA Concern','Red Flag']},
+    {k:'status',label:'Status',type:'select',opts:['','Email','Cancelled','Zoom','Phone call']},
+    {k:'notes',label:'Notes',type:'textarea'},
+  ]
+};
+const vaStatusBadge = {Email:'b-blue',Zoom:'b-green','Phone call':'b-amber',Cancelled:'b-ash'};
+
+/* ============ state ============ */
+const SEED = JSON.parse(document.getElementById('seed').textContent || '{"client":[],"agency":[]}');
+const KEY = 'lava_tracker_v1';
+let store = load();
+let tab='agency', sortKey=null, sortDir=1, search='', filters={};
+let editIndex=null; // null=add
+let expandedAgencies=new Set();
+let searchExpand=new Set();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw) return normalize(JSON.parse(raw));
+  }catch(e){}
+  return normalize(clone(SEED));
+}
+function normalize(o){
+  o.client=o.client||[]; o.agency=o.agency||[]; o.vas=o.vas||[]; o.notes=o.notes||[];
+  [o.client,o.agency,o.vas,o.notes].forEach(arr=>arr.forEach(r=>{ if(!r.id) r.id=genId(); }));
+  (o.agency||[]).forEach(r=>{ if(r.status==='DONE') r.status='Active'; });
+  return o;
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){ toast('Could not save (storage blocked in preview)'); } renderAlerts(); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+/* ============ Supabase cloud sync ============ */
+/* 1) Paste your project values below.  2) Run the SQL from the setup guide once. */
+const SUPABASE_URL      = 'https://esjxzcmfxtestkettdyp.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
+const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas', notes:'client_notes' };
+function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.random().toString(36).slice(2)+Date.now().toString(36); } }
+let supa=null, CLOUD=false;
+function ensureSupa(){
+  if(supa) return supa;
+  if(!cloudConfigured() || !window.supabase) return null;
+  try{ supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }catch(e){ console.error(e); supa=null; }
+  return supa;
+}
+
+/* ============ login gate (shared team passcode) ============ */
+/* The passcode is never stored in plain text. Only its SHA-256 hash lives here
+   (offline fallback) and in the Supabase table `app_access` (so it can be changed
+   without editing this file). To change it, hash the new passcode and update the
+   table — open this page, run lavaHash('NewPasscode') in the browser console to
+   get the hex, then: update app_access set passcode_hash='<hex>' where id='tracker'; */
+const ACCESS_TABLE = 'app_access';
+const ACCESS_ROW   = 'tracker';
+const AUTH_FLAG    = 'lava_auth_ok';
+/* SHA-256 of the default passcode "LavaTeam2026!" — CHANGE THIS in Supabase. */
+const FALLBACK_HASH = '7bf37ce7472e39c03ae80c7f8443c8480e203aeb01b59d4efbd9f4f5c6f5f7fe';
+let accessHash = FALLBACK_HASH;
+let _dashStarted = false;
+
+/* compact SHA-256 (returns lowercase hex) — works in any context, no HTTPS needed */
 function sha256(ascii){
   function rightRotate(value,amount){ return (value>>>amount)|(value<<(32-amount)); }
   var mathPow=Math.pow, maxWord=mathPow(2,32), result='';
@@ -334,81 +689,680 @@ function sha256(ascii){
       var w15=w[i-15], w2=w[i-2]; var a=hash[0], e=hash[4];
       var temp1=hash[7]
         +(rightRotate(e,6)^rightRotate(e,11)^rightRotate(e,25))
-        +((e&hash[5])^((~e)&hash[6]))+k[i]
+        +((e&hash[5])^((~e)&hash[6]))
+        +k[i]
         +(w[i]=(i<16)?w[i]:(
-            w[i-16]+(rightRotate(w15,7)^rightRotate(w15,18)^(w15>>>3))
-            +w[i-7]+(rightRotate(w2,17)^rightRotate(w2,19)^(w2>>>10)))|0);
+            w[i-16]
+            +(rightRotate(w15,7)^rightRotate(w15,18)^(w15>>>3))
+            +w[i-7]
+            +(rightRotate(w2,17)^rightRotate(w2,19)^(w2>>>10))
+          )|0
+        );
       var temp2=(rightRotate(a,2)^rightRotate(a,13)^rightRotate(a,22))
         +((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
       hash=[(temp1+temp2)|0].concat(hash); hash[4]=(hash[4]+temp1)|0;
     }
     for(i=0;i<8;i++){ hash[i]=(hash[i]+oldHash[i])|0; }
   }
-  for(i=0;i<8;i++){ for(j=3;j+1;j--){ var b=(hash[i]>>(j*8))&255; result+=((b<16)?0:'')+b.toString(16); } }
+  for(i=0;i<8;i++){
+    for(j=3;j+1;j--){ var b=(hash[i]>>(j*8))&255; result+=((b<16)?0:'')+b.toString(16); }
+  }
   return result;
 }
-/* SHA-256 of "LavaTeam2026!" — same fallback as your console */
-const ACCESS_HASH='7bf37ce7472e39c03ae80c7f8443c8480e203aeb01b59d4efbd9f4f5c6f5f7fe';
+window.lavaHash = sha256; /* console helper for generating a new passcode hash */
 
-/* ---------- interactions ---------- */
-const pass=document.getElementById('pass');
-const shell=document.getElementById('shell');
-const heat=document.getElementById('heat').children;
-const err=document.getElementById('err'), errTxt=document.getElementById('errTxt');
-const btn=document.getElementById('unlock');
-const statusTxt=document.getElementById('statusTxt');
-
-pass.addEventListener('focus',()=>shell.classList.add('focus'));
-pass.addEventListener('blur',()=>shell.classList.remove('focus'));
-pass.addEventListener('input',()=>{
-  clearErr();
-  const n=Math.min(pass.value.length,heat.length);
-  for(let i=0;i<heat.length;i++) heat[i].classList.toggle('on',i<n);
-});
-pass.addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
-
-document.getElementById('peek').addEventListener('click',()=>{
-  const show=pass.type==='password';
-  pass.type=show?'text':'password';
-  document.getElementById('peekIcon').innerHTML=show
-    ? '<path d="M9.9 4.2A9.5 9.5 0 0112 4c6.5 0 10 7 10 7a17 17 0 01-3.2 4M6.1 6.1A17 17 0 002 11s3.5 7 10 7a9.5 9.5 0 004-.9"/><path d="M3 3l18 18"/>'
-    : '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>';
-  pass.focus();
-});
-
-function showErr(msg){ errTxt.textContent=msg; err.classList.add('show'); err.classList.remove('show'); void err.offsetWidth; err.classList.add('show'); }
-function clearErr(){ err.classList.remove('show'); }
+async function fetchAccessHash(){
+  const c=ensureSupa(); if(!c) return null;
+  try{
+    const {data,error}=await c.from(ACCESS_TABLE).select('passcode_hash').eq('id',ACCESS_ROW).maybeSingle();
+    if(error) throw error;
+    const h=(data && data.passcode_hash) ? String(data.passcode_hash).trim().toLowerCase() : '';
+    return h||null;
+  }catch(e){ console.error('passcode fetch failed; using fallback', e); return null; }
+}
+function showLoginError(msg){ const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); }
+function clearLoginError(){ const el=document.getElementById('loginErr'); el.textContent=''; el.classList.remove('show'); }
+function setBtnBusy(id,busy,labelBusy,labelIdle){ const b=document.getElementById(id); if(!b) return; b.disabled=busy; b.textContent=busy?labelBusy:labelIdle; }
 
 function unlock(){
-  const val=pass.value;
-  if(!val){ showErr('Enter the team passcode to continue.'); pass.focus(); return; }
-  clearErr();
-  btn.classList.add('busy'); btn.disabled=true;
-  statusTxt.textContent='Verifying credentials…';
-  /* small delay so the heat-up state reads — instant in production is fine too */
-  setTimeout(()=>{
-    let ok=false;
-    try{ ok = sha256(val)===ACCESS_HASH; }catch(e){ ok=false; }
-    if(ok){
-      statusTxt.textContent='Access granted';
-      enterApp();
-    }else{
-      btn.classList.remove('busy'); btn.disabled=false;
-      statusTxt.textContent='Verification failed';
-      showErr('Incorrect passcode. Please try again.');
-      pass.select();
-    }
-  },520);
+  const pass=document.getElementById('loginPass').value;
+  if(!pass){ showLoginError('Please enter the team passcode.'); return; }
+  clearLoginError();
+  setBtnBusy('unlockBtn',true,'Checking…','Unlock');
+  try{
+    const h=sha256(pass);
+    if(h===accessHash){ try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} enterApp(); }
+    else showLoginError('Incorrect passcode. Please try again.');
+  }catch(e){ console.error(e); showLoginError('Could not verify the passcode.'); }
+  finally{ setBtnBusy('unlockBtn',false,'Checking…','Unlock'); }
 }
-btn.addEventListener('click',unlock);
-
 function enterApp(){
-  /* In your console, swap this for your real enterApp(): set the AUTH_FLAG and
-     reveal the dashboard. Here we just show the success state. */
-  document.getElementById('granted').classList.add('show');
+  const who=document.getElementById('whoami'); if(who) who.textContent='Team access';
+  document.getElementById('loginOverlay').classList.add('hidden');
+  if(!_dashStarted){ _dashStarted=true; setTab('agency'); renderAlerts(); boot(); moveSeam(); }
+}
+function showLogin(){
+  document.getElementById('loginOverlay').classList.remove('hidden');
+  const i=document.getElementById('loginPass'); if(i) i.value='';
+  setTimeout(()=>{ const p=document.getElementById('loginPass'); if(p) p.focus(); },80);
+}
+function signOut(){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} location.reload(); }
+async function authInit(){
+  const cloudHash=await fetchAccessHash();
+  if(cloudHash) accessHash=cloudHash;
+  let saved=''; try{ saved=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
+  /* a remembered unlock is only honoured if it still matches the current passcode,
+     so changing the passcode in Supabase signs everyone out on their next load */
+  if(saved && saved===accessHash) enterApp();
+  else { if(saved){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} } showLogin(); }
 }
 
-setTimeout(()=>pass.focus(),700);
+function cloudConfigured(){
+  return /^https:\/\/.+\.supabase\.co/.test(SUPABASE_URL)
+    && SUPABASE_ANON_KEY && SUPABASE_ANON_KEY.length>20
+    && !/YOUR-/.test(SUPABASE_URL) && !/YOUR-/.test(SUPABASE_ANON_KEY);
+}
+function stripMeta(r){ const o={...r}; delete o.id; delete o.pos; delete o.created_at; delete o._i; return o; }
+function fieldsOnly(t,r){ const o={}; SCHEMA[t].fields.forEach(f=>o[f.k]=r[f.k]||''); return o; }
+function refreshUI(){ $('#cnt-agency').textContent=store.agency.length; const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length; buildFilters(); renderStats(); render(); renderAlerts(); }
+
+async function dbSelect(t){
+  const {data,error}=await supa.from(TABLES[t]).select('*').order('pos',{ascending:true});
+  if(error) throw error; return data||[];
+}
+async function dbSelectSafe(t){ try{ return await dbSelect(t); }catch(e){ console.warn('Optional table '+TABLES[t]+' unavailable; using local-only for now.', e); return []; } }
+async function insertChunked(t,rows){
+  for(let i=0;i<rows.length;i+=200){
+    const {error}=await supa.from(TABLES[t]).insert(rows.slice(i,i+200));
+    if(error) throw error;
+  }
+}
+async function deleteAll(t){ const {error}=await supa.from(TABLES[t]).delete().not('id','is',null); if(error) throw error; }
+async function seedCloud(obj){
+  await insertChunked('client', obj.client.map((r,i)=>({...stripMeta(r),pos:i})));
+  await insertChunked('agency', obj.agency.map((r,i)=>({...stripMeta(r),pos:i})));
+}
+async function replaceCloud(obj){ await deleteAll('client'); await deleteAll('agency'); await seedCloud(obj); }
+const SEED_FLAG = 'lava_seeded_v1';
+async function reloadAll(seedIfEmpty){
+  const [c,a,v,n]=await Promise.all([dbSelect('client'),dbSelect('agency'),dbSelect('vas'),dbSelectSafe('notes')]);
+  if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); try{localStorage.setItem(SEED_FLAG,'1');}catch(e){} const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2,vas:[],notes:n}; }
+  else { store={client:c,agency:a,vas:v,notes:n}; }
+  (store.agency||[]).forEach(r=>{ if(r.status==='DONE') r.status='Active'; });
+}
+let _reloadTimer=null;
+function onRemote(){ clearTimeout(_reloadTimer); _reloadTimer=setTimeout(async()=>{ try{ await reloadAll(false); refreshUI(); }catch(e){console.error(e);} },200); }
+function subscribeRealtime(){
+  supa.channel('lava-sync')
+    .on('postgres_changes',{event:'*',schema:'public',table:TABLES.client}, onRemote)
+    .on('postgres_changes',{event:'*',schema:'public',table:TABLES.agency}, onRemote)
+    .on('postgres_changes',{event:'*',schema:'public',table:TABLES.vas}, onRemote)
+    .on('postgres_changes',{event:'*',schema:'public',table:TABLES.notes}, onRemote)
+    .subscribe();
+}
+async function boot(){
+  if(!cloudConfigured()){ toast('Running locally — add Supabase keys to enable sync'); return; }
+  if(!window.supabase){ toast('Supabase library did not load'); return; }
+  try{
+    ensureSupa();
+    await reloadAll(!localStorage.getItem(SEED_FLAG));
+    CLOUD = true;
+    subscribeRealtime();
+    refreshUI();
+    toast('Synced with Supabase — changes are shared live');
+  }catch(e){ console.error(e); toast('Could not reach Supabase — showing local data'); }
+}
+
+/* ============ rendering ============ */
+const $ = s=>document.querySelector(s);
+const tbody=$('#tbody'), thead=$('#thead');
+
+function setTab(t){
+  tab=t; sortKey=null; search=''; filters={};
+  $('#search').value='';
+  $('#search').placeholder = t==='agency' ? 'Search agencies, contacts, or VA names…' : t==='notes' ? 'Search notes, agencies, or meeting types…' : 'Search clients, companies, or VA names…';
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+  moveSeam();
+  buildFilters();
+  renderStats();
+  render();
+}
+function moveSeam(){
+  const el=document.querySelector('.tab.active');
+  const seam=$('#seam');
+  seam.style.left=el.offsetLeft+'px';
+  seam.style.width=el.offsetWidth+'px';
+}
+
+function distinct(key){
+  const s=new Set();
+  store[tab].forEach(r=>{ const v=(r[key]||'').trim(); if(v) s.add(v); });
+  return [...s].sort((a,b)=>a.localeCompare(b));
+}
+function agencyNames(){
+  return [...new Set((store.agency||[]).map(a=>(a.agency||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+}
+/* business week (Mon–Fri) that a date falls in; key sorts, label matches the sheet style */
+function weekInfo(s){
+  const d=parseAnyDate(s); if(!d) return null;
+  const day=d.getDay(); const diff=(day===0?-6:1-day);
+  const mon=new Date(d); mon.setDate(d.getDate()+diff); mon.setHours(0,0,0,0);
+  const fri=new Date(mon); fri.setDate(mon.getDate()+4);
+  const z=n=>('0'+n).slice(-2);
+  const key=mon.getFullYear()+'-'+z(mon.getMonth()+1)+'-'+z(mon.getDate());
+  const label=(mon.getMonth()===fri.getMonth())
+    ? z(mon.getMonth()+1)+'/'+z(mon.getDate())+'-'+z(fri.getDate())+'/'+mon.getFullYear()
+    : z(mon.getMonth()+1)+'/'+z(mon.getDate())+'-'+z(fri.getMonth()+1)+'/'+z(fri.getDate())+'/'+fri.getFullYear();
+  return {key,label};
+}
+function distinctWeeks(){
+  const m=new Map();
+  (store.notes||[]).forEach(r=>{ const w=weekInfo(r.date); if(w) m.set(w.key,w.label); });
+  return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([key,label])=>({key,label}));
+}
+
+function buildFilters(){
+  const box=$('#filters'); box.innerHTML='';
+  if(tab==='notes'){
+    const wsel=document.createElement('select'); wsel.className='filter';
+    const weeks=distinctWeeks();
+    wsel.innerHTML=`<option value="">Week: All</option>`+
+      weeks.map(w=>`<option value="${esc(w.key)}"${filters.__week===w.key?' selected':''}>${esc(w.label)}</option>`).join('');
+    wsel.onchange=()=>{ filters.__week=wsel.value; renderStats(); render(); };
+    box.appendChild(wsel);
+  }
+  SCHEMA[tab].filters.forEach(key=>{
+    const sel=document.createElement('select'); sel.className='filter';
+    const opts=distinct(key);
+    sel.innerHTML=`<option value="">${colLabel(tab,key)}: All</option>`+
+      opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');
+    sel.onchange=()=>{ filters[key]=sel.value; if(tab==='notes') renderStats(); render(); };
+    box.appendChild(sel);
+  });
+}
+
+const VA_SEARCH_KEYS=['name','checkinStatus','typeOfVa','onboardDate','nextCheckin','retention','status','notes'];
+function normName(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function rows(){
+  let data=store[tab].map((r,i)=>({...r,_i:i}));
+  const q=search.toLowerCase().trim();
+  searchExpand=new Set();
+  if(q){
+    // On the agency tab, collect companies whose client check-in lists a matching VA
+    let vaCompanies=[];
+    if(tab==='agency'){
+      (store.client||[]).forEach(c=>{
+        if((c.va||'').toLowerCase().includes(q)){ const comp=normName(c.company); if(comp.length>=4) vaCompanies.push(comp); }
+      });
+    }
+    data=data.filter(r=>{
+      const own=SCHEMA[tab].fields.some(f=>(r[f.k]||'').toLowerCase().includes(q));
+      if(tab!=='agency') return own;
+      // a VA tracked under this agency matches
+      const vaHit=(store.vas||[]).some(v=>v.agency_id===r.id && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q)));
+      if(vaHit) searchExpand.add(r.id);
+      // a VA listed on a client check-in, linked by company/agency name
+      const an=normName(r.agency);
+      const crossHit=an.length>=4 && vaCompanies.some(comp=>an.includes(comp)||comp.includes(an));
+      return own||vaHit||crossHit;
+    });
+  }
+  Object.entries(filters).forEach(([k,v])=>{ if(v && !k.startsWith('__')) data=data.filter(r=>(r[k]||'').trim()===v); });
+  if(tab==='notes' && filters.__week){ data=data.filter(r=>{ const w=weekInfo(r.date); return w && w.key===filters.__week; }); }
+  if(sortKey) data.sort((a,b)=>{
+    const x=(a[sortKey]||'').toString(), y=(b[sortKey]||'').toString();
+    const nx=parseDate(x), ny=parseDate(y);
+    if(nx!==null&&ny!==null) return (nx-ny)*sortDir;
+    return x.localeCompare(y,undefined,{numeric:true})*sortDir;
+  });
+  return data;
+}
+function parseDate(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s); if(!m)return null; let y=+m[3]; if(y<100)y+=2000; return new Date(y,+m[1]-1,+m[2]).getTime(); }
+
+function render(){
+  const cols=SCHEMA[tab].cols;
+  thead.innerHTML = cols.map(k=>{
+    const arr = sortKey===k ? `<span class="arr">${sortDir>0?'▲':'▼'}</span>` : '';
+    return `<th data-k="${k}">${colLabel(tab,k)}${arr}</th>`;
+  }).join('') + '<th style="text-align:right">Edit</th>';
+  thead.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{
+    const k=th.dataset.k;
+    if(sortKey===k) sortDir*=-1; else {sortKey=k;sortDir=1;}
+    render();
+  });
+
+  const data=rows();
+  $('#shownCount').textContent=data.length;
+  $('#totalCount').textContent=store[tab].length;
+  const active=Object.values(filters).filter(Boolean).length+(search?1:0);
+  $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
+
+  if(!data.length){
+    tbody.innerHTML=`<tr><td colspan="${cols.length+1}"><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>No records match your filters.</div></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML=data.map(r=>{
+    const tds=cols.map(k=>{
+      const f=SCHEMA[tab].fields.find(x=>x.k===k);
+      const v=r[k]||'';
+      if(tab==='agency' && k==='agency'){
+        const open=expandedAgencies.has(r.id)||searchExpand.has(r.id);
+        const n=(store.vas||[]).filter(x=>x.agency_id===r.id).length;
+        return `<td class="primary agency-cell" data-expand="${esc(r.id)}"><span class="chev ${open?'open':''}">▶</span>${esc(v)||'—'}<span class="va-pill">${n} VA${n===1?'':'s'}</span></td>`;
+      }
+      if(f.badge && v){ const cls=badgeClass[f.badge][v]||'b-ash'; return `<td><span class="badge ${cls}">${esc(v)}</span></td>`; }
+      if(f.type==='date') return `<td class="mono">${v?fmtDisp(v):'<span style="color:var(--ash-dim)">—</span>'}</td>`;
+      if(f.note) return `<td class="note" title="${esc(v)}"><div class="clip">${esc(v)||'—'}</div></td>`;
+      let cls=f.mono?'mono':''; if(f.primary)cls+=' primary';
+      return `<td class="${cls}">${esc(v)||'<span style="color:var(--ash-dim)">—</span>'}</td>`;
+    }).join('');
+    let row=`<tr>${tds}<td class="actions">
+      <button class="icon-btn" data-edit="${r._i}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
+      <button class="icon-btn del" data-del="${r._i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+    </td></tr>`;
+    if(tab==='agency' && (expandedAgencies.has(r.id)||searchExpand.has(r.id))){
+      row += `<tr class="va-detail"><td colspan="${cols.length+1}">${renderVaSubtable(r)}</td></tr>`;
+    }
+    return row;
+  }).join('');
+
+  tbody.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openDrawer(+b.dataset.edit));
+  tbody.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>confirmDelete(+b.dataset.del,e));
+  tbody.querySelectorAll('.agency-cell[data-expand]').forEach(c=>c.onclick=()=>{
+    const id=c.dataset.expand;
+    if(expandedAgencies.has(id)) expandedAgencies.delete(id); else expandedAgencies.add(id);
+    render();
+  });
+  tbody.querySelectorAll('[data-va-add]').forEach(b=>b.onclick=()=>openVaDrawer(b.dataset.vaAdd,null));
+  tbody.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
+  tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
+  if(tab==='notes'){ const sb=$('#stats'); if(sb) renderStats(); }
+}
+
+function renderVaSubtable(agency){
+  const q=search.toLowerCase().trim();
+  const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id).sort((a,b)=>(a.pos||0)-(b.pos||0));
+  const body = vas.length ? vas.map(v=>{
+    const hit=q && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q));
+    const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    return `<tr class="${hit?'va-hit':''}">
+      <td class="primary">${esc(v.name||'—')}</td>
+      <td>${cs}</td>
+      <td>${tv}</td>
+      <td class="mono">${fmtDisp(v.onboardDate)}</td>
+      <td class="mono">${fmtDisp(v.nextCheckin)}</td>
+      <td>${ret}</td>
+      <td>${st}</td>
+      <td class="note" title="${esc(v.notes||'')}"><div class="clip">${esc(v.notes||'')||'—'}</div></td>
+      <td class="actions">
+        <button class="icon-btn" data-va-edit="${esc(v.id)}" title="Edit VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
+        <button class="icon-btn del" data-va-del="${esc(v.id)}" title="Remove VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+      </td></tr>`;
+  }).join('') : `<tr><td colspan="9" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
+  return `<div class="va-wrap">
+    <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
+    <div class="va-scroll"><table class="va-table"><thead><tr>
+      <th>VA Name</th><th>Check-in Status</th><th>Type of VA</th><th>Onboarding</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Notes</th><th></th>
+    </tr></thead><tbody>${body}</tbody></table></div>
+  </div>`;
+}
+
+function renderStats(){
+  const d=store[tab], box=$('#stats');
+  let chips;
+  if(tab==='client'){
+    const g=d.filter(r=>r.vaType==='General').length;
+    const c=d.filter(r=>r.vaType==='Combo').length;
+    const annual=d.filter(r=>/annual/i.test(r.action||'')).length;
+    chips=[['Total clients',d.length,''],['General VAs',g,''],['Combo VAs',c,' g2'],['Annual reviews',annual,' g3']];
+  }else if(tab==='notes'){
+    const data=rows();   /* respects the Week filter, search and dropdowns */
+    const isShow=r=>(r.status||'').trim().toLowerCase()==='show';
+    const isWeekly=r=>/^week\s/i.test(r.checkinType||'');
+    const isMonthly=r=>/^month\s/i.test(r.checkinType||'');
+    const pct=(num,den)=>den?Math.round(num/den*100)+'%':'—';
+    const wk=data.filter(isWeekly), mo=data.filter(isMonthly);
+    const wkRate=pct(wk.filter(isShow).length, wk.length);
+    const moRate=pct(mo.filter(isShow).length, mo.length);
+    const allRate=pct(data.filter(isShow).length, data.length);
+    chips=[
+      ['Entries (filtered)', data.length, ''],
+      ['Weekly check-in show rate', wkRate, ' g2'],
+      ['Monthly check-in show rate', moRate, ' g3'],
+      ['Overall show rate', allRate, ' g4'],
+    ];
+  }else{
+    const cancelled=d.filter(r=>r.poc==='Cancelled'||/cancel/i.test(r.poc||'')).length;
+    const active=d.filter(r=>(r.status||'').trim()==='Active').length;
+    const red=d.filter(r=>r.retention==='Red Flag').length;
+    chips=[['Total accounts',d.length,''],['Active',active,' g2'],['Cancelled',cancelled,' g3'],['Red flags',red,' g4']];
+  }
+  box.innerHTML=chips.map(([l,n,g])=>`<div class="stat${g}"><div class="num">${n}</div><div class="lbl">${l}</div></div>`).join('');
+}
+
+$('#cnt-agency').textContent=store.agency.length;
+(function(){ const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length; })();
+
+/* ============ drawer (add/edit) ============ */
+const drawer=$('#drawer'), scrim=$('#scrim');
+let drawerMode='record', vaCtx={agencyId:null,id:null};
+function openDrawer(i){
+  drawerMode='record';
+  editIndex = (i===undefined||i===null)?null:i;
+  const rec = editIndex===null?{}:store[tab][editIndex];
+  $('#drawerSub').textContent = editIndex===null?'New record':'Editing';
+  $('#drawerTitle').textContent = SCHEMA[tab].label;
+  $('#drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>{
+    const v=esc(rec[f.k]||'');
+    let input;
+    if(f.type==='textarea') input=`<textarea data-k="${f.k}">${v}</textarea>`;
+    else if(f.type==='date') input=`<input type="date" data-k="${f.k}" value="${esc(toISO(rec[f.k]||''))}">`;
+    else if(f.type==='select'){
+      const opts = f.dynamic==='agencies' ? ['',...agencyNames()] : f.opts;
+      input=`<select data-k="${f.k}">`+opts.map(o=>`<option value="${esc(o)}"${rec[f.k]===o?' selected':''}>${esc(o)||'— none —'}</option>`).join('')+`</select>`;
+    } else input=`<input type="text" data-k="${f.k}" class="${f.mono?'mono':''}" value="${v}">`;
+    return `<div class="field"><label>${f.label}</label>${input}</div>`;
+  }).join('');
+  drawer.classList.add('open'); scrim.classList.add('open'); drawer.setAttribute('aria-hidden','false');
+  setTimeout(()=>drawer.querySelector('input,select,textarea')?.focus(),120);
+}
+function closeDrawer(){ drawer.classList.remove('open'); scrim.classList.remove('open'); drawer.setAttribute('aria-hidden','true'); drawerMode='record'; }
+
+/* ---- VA editor (reuses the drawer) ---- */
+function toISO(s){ if(!s) return ''; s=String(s).trim(); if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const d=parseAnyDate(s); if(!d) return ''; return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function fmtDisp(s){ const d=parseAnyDate(s); return d?fmtDate(d):'<span style="color:var(--ash-dim)">—</span>'; }
+
+function openVaDrawer(agencyId,id){
+  drawerMode='va'; vaCtx={agencyId, id:id||null};
+  const rec = id ? ((store.vas||[]).find(v=>v.id===id)||{}) : {};
+  const ag = (store.agency||[]).find(a=>a.id===agencyId);
+  $('#drawerSub').textContent = (id?'Editing VA':'New VA') + (ag&&ag.agency?(' · '+ag.agency):'');
+  $('#drawerTitle').textContent = VA_SCHEMA.label;
+  $('#drawerBody').innerHTML = VA_SCHEMA.fields.map(f=>{
+    const v = rec[f.k]||'';
+    let input;
+    if(f.type==='textarea') input=`<textarea data-k="${f.k}">${esc(v)}</textarea>`;
+    else if(f.type==='select') input=`<select data-k="${f.k}">`+f.opts.map(o=>`<option value="${esc(o)}"${v===o?' selected':''}>${esc(o)||'— none —'}</option>`).join('')+`</select>`;
+    else if(f.type==='date') input=`<input type="date" data-k="${f.k}" value="${esc(toISO(v))}">`;
+    else input=`<input type="text" data-k="${f.k}" value="${esc(v)}">`;
+    return `<div class="field"><label>${f.label}</label>${input}</div>`;
+  }).join('');
+  drawer.classList.add('open'); scrim.classList.add('open'); drawer.setAttribute('aria-hidden','false');
+  setTimeout(()=>drawer.querySelector('input,select,textarea')?.focus(),120);
+}
+async function saveVa(){
+  const rec={};
+  drawer.querySelectorAll('[data-k]').forEach(el=>rec[el.dataset.k]=el.value.trim());
+  if(!rec.name){ toast('Enter a VA name'); return; }
+const payload={agency_id:vaCtx.agencyId, name:rec.name, checkinStatus:rec.checkinStatus||'', typeOfVa:rec.typeOfVa||'', onboardDate:rec.onboardDate||'', nextCheckin:rec.nextCheckin||'', retention:rec.retention||'', status:rec.status||'', notes:rec.notes||''};  if(CLOUD){
+    try{
+      if(!vaCtx.id){ payload.pos=Date.now(); const {error}=await supa.from(TABLES.vas).insert(payload); if(error) throw error; toast('VA added'); }
+      else { const {error}=await supa.from(TABLES.vas).update(payload).eq('id',vaCtx.id); if(error) throw error; toast('VA updated'); }
+      await reloadAll(false); refreshUI(); closeDrawer();
+    }catch(e){ console.error(e); toast('Save failed — check connection & table policies'); }
+    return;
+  }
+  if(!vaCtx.id){ store.vas.push({id:genId(), pos:Date.now(), ...payload}); toast('VA added'); }
+  else { const i=store.vas.findIndex(v=>v.id===vaCtx.id); if(i>=0) store.vas[i]={...store.vas[i],...payload}; toast('VA updated'); }
+  save(); refreshUI(); closeDrawer();
+}
+function confirmDeleteVa(id,e){
+  removeConfirm();
+  const el=document.createElement('div'); el.className='confirm';
+  el.innerHTML=`<p>Remove this VA? This can't be undone.</p>
+    <div class="row"><button class="btn ghost" data-no>Cancel</button><button class="btn danger" data-yes>Delete</button></div>`;
+  document.body.appendChild(el);
+  const r=e.currentTarget.getBoundingClientRect();
+  el.style.top=Math.min(r.bottom+6,innerHeight-120)+'px';
+  el.style.left=Math.max(10,r.right-210)+'px';
+  el.querySelector('[data-no]').onclick=removeConfirm;
+  el.querySelector('[data-yes]').onclick=async ()=>{
+    if(CLOUD){
+      try{ const {error}=await supa.from(TABLES.vas).delete().eq('id',id); if(error) throw error; await reloadAll(false); refreshUI(); removeConfirm(); toast('VA removed'); }
+      catch(err){ console.error(err); removeConfirm(); toast('Delete failed'); }
+      return;
+    }
+    store.vas=store.vas.filter(v=>v.id!==id); save(); refreshUI(); removeConfirm(); toast('VA removed');
+  };
+  confirmEl=el;
+  setTimeout(()=>document.addEventListener('click',outside),0);
+}
+async function saveDrawer(){
+  if(drawerMode==='va') return saveVa();
+  const rec={};
+  drawer.querySelectorAll('[data-k]').forEach(el=>rec[el.dataset.k]=el.value.trim());
+  if(!Object.values(rec).some(v=>v)){ toast('Add at least one value'); return; }
+  if(CLOUD){
+    try{
+      const payload=fieldsOnly(tab,rec);
+      if(editIndex===null){ payload.pos=Date.now(); const {error}=await supa.from(TABLES[tab]).insert(payload); if(error) throw error; toast('Record added'); }
+      else { const id=store[tab][editIndex].id; const {error}=await supa.from(TABLES[tab]).update(payload).eq('id',id); if(error) throw error; toast('Record updated'); }
+      await reloadAll(false); refreshUI(); closeDrawer();
+    }catch(e){ console.error(e); toast('Save failed — check connection & table policies'); }
+    return;
+  }
+  if(editIndex===null){ store[tab].unshift(rec); toast('Record added'); }
+  else { store[tab][editIndex]=rec; toast('Record updated'); }
+  save(); $('#cnt-'+tab).textContent=store[tab].length;
+  buildFilters(); renderStats(); render(); closeDrawer();
+}
+
+/* ============ delete confirm ============ */
+let confirmEl=null;
+function confirmDelete(i,e){
+  removeConfirm();
+  const el=document.createElement('div'); el.className='confirm';
+  el.innerHTML=`<p>Delete this record? This can't be undone.</p>
+    <div class="row"><button class="btn ghost" data-no>Cancel</button><button class="btn danger" data-yes>Delete</button></div>`;
+  document.body.appendChild(el);
+  const r=e.currentTarget.getBoundingClientRect();
+  el.style.top=Math.min(r.bottom+6,innerHeight-120)+'px';
+  el.style.left=Math.max(10,r.right-210)+'px';
+  el.querySelector('[data-no]').onclick=removeConfirm;
+  el.querySelector('[data-yes]').onclick=async ()=>{
+    if(CLOUD){
+      try{ const id=store[tab][i].id; const {error}=await supa.from(TABLES[tab]).delete().eq('id',id); if(error) throw error; await reloadAll(false); refreshUI(); removeConfirm(); toast('Record deleted'); }
+      catch(e){ console.error(e); removeConfirm(); toast('Delete failed'); }
+      return;
+    }
+    store[tab].splice(i,1); save(); $('#cnt-'+tab).textContent=store[tab].length;
+    buildFilters(); renderStats(); render(); removeConfirm(); toast('Record deleted');
+  };
+  confirmEl=el;
+  setTimeout(()=>document.addEventListener('click',outside),0);
+}
+function outside(ev){ if(confirmEl && !confirmEl.contains(ev.target)) removeConfirm(); }
+function removeConfirm(){ if(confirmEl){confirmEl.remove();confirmEl=null;document.removeEventListener('click',outside);} }
+
+/* ============ import / export ============ */
+function exportCsv(){
+  const cols=SCHEMA[tab].fields.map(f=>f.k);
+  const head=SCHEMA[tab].fields.map(f=>f.label);
+  const data=rows();
+  const csv=[head.join(',')].concat(data.map(r=>cols.map(k=>csvCell(r[k])).join(','))).join('\r\n');
+  download(csv,`lava-${tab}-${stamp()}.csv`,'text/csv');
+  toast('CSV exported');
+}
+function csvCell(v){ v=(v==null?'':String(v)); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+function exportJson(){
+  download(JSON.stringify(store,null,2),`lava-tracker-backup-${stamp()}.json`,'application/json');
+  toast('Backup downloaded');
+}
+function importJson(file){
+  const r=new FileReader();
+  r.onload=async ()=>{
+    try{
+      const obj=JSON.parse(r.result);
+      if(!obj.client||!obj.agency) throw 0;
+      if(CLOUD){
+        if(!confirm('This REPLACES the shared data for everyone with this backup, and clears all VA check-in records. Continue?')) return;
+        await replaceCloud(obj); await reloadAll(false); refreshUI(); toast('Shared data replaced from backup');
+      } else {
+        store=obj; save(); $('#cnt-agency').textContent=store.agency.length;
+        buildFilters(); renderStats(); render(); toast('Data imported');
+      }
+    }catch(e){ toast('Invalid backup file'); }
+  };
+  r.readAsText(file);
+}
+function download(text,name,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function stamp(){ return new Date().toISOString().slice(0,10); }
+
+/* ============ helpers ============ */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2400); }
+
+/* ============ must-contact alerts ============ */
+let alertWindow=14;
+let alertPoc='all';
+const TODAY=(()=>{const d=new Date();d.setHours(0,0,0,0);return d;})();
+function extractDates(str){
+  const out=[]; const re=/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/g; let m;
+  while((m=re.exec(str))){ let mo=+m[1],da=+m[2],y=+m[3]; if(y<100)y+=2000;
+    if(mo>=1&&mo<=12&&da>=1&&da<=31){ const d=new Date(y,mo-1,da); d.setHours(0,0,0,0); if(!isNaN(d)) out.push(d); } }
+  return out;
+}
+function targetDate(str){
+  const ds=extractDates(str); if(!ds.length) return null;
+  const fut=ds.filter(d=>d>=TODAY).sort((a,b)=>a-b);
+  return fut.length?fut[0]:ds.sort((a,b)=>b-a)[0];
+}
+function parseAnyDate(s){
+  if(!s) return null; s=String(s).trim();
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if(m){ const d=new Date(+m[1],+m[2]-1,+m[3]); d.setHours(0,0,0,0); return isNaN(d)?null:d; }
+  const ds=extractDates(s); return ds.length?ds.sort((a,b)=>a-b)[0]:null;
+}
+function fmtDate(d){ return ('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2)+'/'+d.getFullYear(); }
+function urgency(days){ return days<0?'ov':days===0?'today':days<=7?'soon':'up'; }
+function whenLabel(days){ return days<0?`${-days}d overdue`:days===0?'Due today':days===1?'Tomorrow':`In ${days}d`; }
+
+/* read-state for alerts (stored separately so it stays out of data backups) */
+const READKEY='lava_tracker_reads_v1';
+let reads=loadReads();
+function loadReads(){ try{ return new Set(JSON.parse(localStorage.getItem(READKEY)||'[]')); }catch(e){ return new Set(); } }
+function saveReads(){ try{ localStorage.setItem(READKEY, JSON.stringify([...reads])); }catch(e){} }
+function alertKey(r,date){ return (r.agency||'')+'|'+fmtDate(date); }
+function toggleRead(key){ if(reads.has(key)) reads.delete(key); else reads.add(key); saveReads(); renderAlerts(); }
+let _alerts=[];
+
+function agencyById(id){ return (store.agency||[]).find(a=>a.id===id); }
+
+function renderAlerts(){
+  const list=[];
+  (store.vas||[]).forEach(v=>{
+    const ag=agencyById(v.agency_id); if(!ag) return;
+    if(/cancel/i.test(ag.poc||'')) return;
+    if((v.status||'')==='Cancelled') return;
+    if(alertPoc!=='all' && (ag.poc||'')!==alertPoc) return;
+    const t=parseAnyDate(v.nextCheckin); if(!t) return;
+    const days=Math.round((t-TODAY)/86400000);
+    if(days<=alertWindow){ const key=(v.id||v.name)+'|'+fmtDate(t); list.push({v,ag,date:t,days,key,read:reads.has(key)}); }
+  });
+  list.sort((a,b)=>a.date-b.date);
+  _alerts=list;
+
+  const unread=list.filter(a=>!a.read), readList=list.filter(a=>a.read);
+  const cntEl=document.getElementById('alertCount'), dot=document.getElementById('bellDot');
+  cntEl.textContent=unread.length; cntEl.classList.toggle('zero',!unread.length);
+  dot.textContent=unread.length; dot.classList.toggle('zero',!unread.length);
+
+  const box=document.getElementById('alertList');
+  if(!list.length){
+    box.innerHTML=`<div class="sb-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>No VA check-ins due within ${alertWindow} days. You're all caught up.</div>`;
+    return;
+  }
+  const od=unread.filter(a=>a.days<0), up=unread.filter(a=>a.days>=0);
+  const item=a=>{
+    const u=urgency(a.days);
+    const pulse=(a.days<0&&!a.read)?'<span class="pulse"></span>':'';
+    const rid=_alerts.indexOf(a);
+    const markTip=a.read?'Mark as unread':'Mark as read';
+    const mark=`<span class="mark ${a.read?'done':''}" data-rid="${rid}" role="button" tabindex="0" title="${markTip}" aria-label="${markTip}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg></span>`;
+    const cs=a.v.checkinStatus?' · '+esc(a.v.checkinStatus):'';
+    return `<div class="alert ${u}${a.read?' read':''}" data-ai="${rid}" data-open="1">
+      ${mark}
+      <div class="name">${pulse}${esc(a.v.name||'(VA)')}</div>
+      <div class="meta"><span class="dt">${fmtDate(a.date)}</span><span class="when ${u}">${whenLabel(a.days)}</span></div>
+      <div class="poc">${esc(a.ag.agency||'—')} · POC ${esc(a.ag.poc||'—')}${cs}</div>
+    </div>`;
+  };
+  let html='';
+  if(od.length) html+=`<div class="sb-group">Overdue (${od.length})</div>`+od.map(item).join('');
+  if(up.length) html+=`<div class="sb-group">Due soon (${up.length})</div>`+up.map(item).join('');
+  if(!unread.length) html+=`<div class="sb-allclear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>All caught up — nothing unread.</div>`;
+  if(readList.length) html+=`<div class="sb-group">Read (${readList.length})</div>`+readList.map(item).join('');
+  box.innerHTML=html;
+
+  box.querySelectorAll('.alert .mark').forEach(el=>{
+    const fire=ev=>{ ev.stopPropagation(); ev.preventDefault(); toggleRead(_alerts[+el.dataset.rid].key); };
+    el.onclick=fire;
+    el.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' ') fire(ev); };
+  });
+  box.querySelectorAll('.alert[data-open]').forEach(b=>b.onclick=ev=>{
+    if(ev.target.closest('.mark')) return;
+    const a=_alerts[+b.dataset.ai]; if(!a) return;
+    if(tab!=='agency') setTab('agency');
+    expandedAgencies.add(a.ag.id);
+    render();
+    closeSidebar();
+    openVaDrawer(a.ag.id, a.v.id);
+  });
+}
+function openSidebar(){ document.getElementById('sidebar').classList.add('show'); document.getElementById('sideScrim').classList.add('open'); }
+function closeSidebar(){ document.getElementById('sidebar').classList.remove('show'); document.getElementById('sideScrim').classList.remove('open'); }
+
+/* ============ wiring ============ */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+$('#search').oninput=e=>{ search=e.target.value; render(); };
+$('#addBtn').onclick=()=>openDrawer(null);
+$('#drawerClose').onclick=closeDrawer; $('#drawerCancel').onclick=closeDrawer; scrim.onclick=closeDrawer;
+$('#drawerSave').onclick=saveDrawer;
+$('#exportCsv').onclick=exportCsv; $('#exportJson').onclick=exportJson;
+$('#importBtn').onclick=()=>$('#importFile').click();
+$('#importFile').onchange=e=>{ if(e.target.files[0]) importJson(e.target.files[0]); e.target.value=''; };
+$('#resetBtn').onclick=async ()=>{
+  if(CLOUD){
+    if(!confirm('This REPLACES the shared data for everyone with the original snapshot, and clears all VA check-in records. Continue?')) return;
+    try{ await replaceCloud(SEED); await reloadAll(false); refreshUI(); toast('Shared data restored to original'); }
+    catch(e){ console.error(e); toast('Restore failed'); }
+    return;
+  }
+  if(confirm('Restore the original spreadsheet data? Your edits will be replaced.')){ store=clone(SEED); save(); $('#cnt-agency').textContent=store.agency.length; buildFilters(); renderStats(); render(); toast('Original data restored'); }
+};
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); } });
+document.getElementById('bellFab').onclick=openSidebar;
+document.getElementById('sideScrim').onclick=closeSidebar;
+document.getElementById('alertWin').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  alertWindow=+b.dataset.d;
+  document.querySelectorAll('#alertWin button').forEach(x=>x.classList.toggle('on',x===b));
+  renderAlerts();
+});
+document.getElementById('alertPocSel').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  alertPoc=b.dataset.poc;
+  document.querySelectorAll('#alertPocSel button').forEach(x=>x.classList.toggle('on',x===b));
+  renderAlerts();
+});
+window.addEventListener('resize',moveSeam);
+
+/* login wiring */
+document.getElementById('unlockBtn').onclick=unlock;
+document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
+document.getElementById('loginPass').addEventListener('input',clearLoginError);
+document.getElementById('signOutBtn').onclick=signOut;
+
+authInit();
+window.addEventListener('load',moveSeam);
 </script>
 </body>
 </html>
