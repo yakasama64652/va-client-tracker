@@ -147,6 +147,8 @@
   .tbl-meta{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--fissure-soft);font-size:12px;color:var(--ash)}
   .tbl-meta b{color:var(--snow);font-family:var(--mono)}
   .tbl-scroll{overflow-x:auto}
+  .tbl-scroll-top{overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--fissure-soft)}
+  .tbl-scroll-top-inner{height:1px}
   table{border-collapse:collapse;width:100%;min-width:880px}
   thead th{
     position:sticky;top:0;background:var(--basalt-2);font-family:var(--display);font-weight:600;
@@ -166,6 +168,10 @@
   td.actions{white-space:nowrap;text-align:right;width:96px;min-width:96px;padding-right:18px}
   thead th:last-child{width:96px;min-width:96px;padding-right:18px}
   .icon-btn+.icon-btn{margin-left:2px}
+  /* keep Edit/Delete pinned to the right so they're always reachable */
+  .tbl-scroll>table>tbody>tr>td.actions{position:sticky;right:0;background:var(--basalt);box-shadow:-10px 0 12px -8px rgba(0,0,0,.55);z-index:1}
+  .tbl-scroll>table>tbody>tr:hover>td.actions{background:#191b24}
+  .tbl-scroll>table>thead>tr>th:last-child{position:sticky;right:0;z-index:3;background:var(--basalt-2);box-shadow:-10px 0 12px -8px rgba(0,0,0,.55)}
   .icon-btn{background:none;border:0;cursor:pointer;color:var(--ash-dim);padding:5px;border-radius:6px;transition:color .12s,background .12s}
   .icon-btn:hover{color:var(--snow);background:var(--basalt-3)}
   .icon-btn.del:hover{color:var(--red)}
@@ -586,7 +592,8 @@
       <span>Showing <b id="shownCount">0</b> of <b id="totalCount">0</b> records</span>
       <span id="filterNote" style="color:var(--ash-dim)"></span>
     </div>
-    <div class="tbl-scroll">
+    <div class="tbl-scroll-top" id="tblScrollTop"><div class="tbl-scroll-top-inner" id="tblScrollTopInner"></div></div>
+    <div class="tbl-scroll" id="tblScroll">
       <table>
         <thead><tr id="thead"></tr></thead>
         <tbody id="tbody"></tbody>
@@ -1084,6 +1091,7 @@ function render(){
     tbody.innerHTML=`<tr><td colspan="${cols.length+1}"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>No records match your filters.</div></div></td></tr>`;
+    syncTopScroll();
     return;
   }
   tbody.innerHTML=data.map(r=>{
@@ -1122,6 +1130,7 @@ function render(){
   tbody.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
   tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
   if(tab==='notes'){ const sb=$('#stats'); if(sb) renderStats(); }
+  syncTopScroll();
 }
 
 function renderVaSubtable(agency){
@@ -1497,6 +1506,22 @@ document.getElementById('alertPocSel').querySelectorAll('button').forEach(b=>b.o
   renderAlerts();
 });
 window.addEventListener('resize',moveSeam);
+
+/* top horizontal scrollbar mirrors the table's bottom scroll */
+const _tblScroll=document.getElementById('tblScroll');
+const _tblTop=document.getElementById('tblScrollTop');
+const _tblTopInner=document.getElementById('tblScrollTopInner');
+function syncTopScroll(){
+  if(!_tblScroll||!_tblTopInner) return;
+  const tbl=_tblScroll.querySelector('table');
+  _tblTopInner.style.width=((tbl&&tbl.scrollWidth)||_tblScroll.scrollWidth)+'px';
+}
+if(_tblScroll&&_tblTop){
+  let _lock=false;
+  _tblTop.addEventListener('scroll',()=>{ if(_lock)return; _lock=true; _tblScroll.scrollLeft=_tblTop.scrollLeft; _lock=false; });
+  _tblScroll.addEventListener('scroll',()=>{ if(_lock)return; _lock=true; _tblTop.scrollLeft=_tblScroll.scrollLeft; _lock=false; });
+}
+window.addEventListener('resize',syncTopScroll);
 
 /* login wiring */
 document.getElementById('unlockBtn').onclick=unlock;
