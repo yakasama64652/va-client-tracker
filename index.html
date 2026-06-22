@@ -346,95 +346,103 @@
   .va-tag{font-family:var(--mono);font-size:11px;color:var(--gold);background:rgba(255,193,94,.1);border:1px solid rgba(255,193,94,.25);padding:2px 8px;border-radius:6px;white-space:nowrap}
   .va-empty{color:var(--ash-dim);text-align:center;padding:20px}
 
-  /* ---------- login gate (shared team passcode) ---------- */
+  /* ---------- login gate · split-screen (shared team passcode) ---------- */
   .login-overlay{
-    position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:24px;overflow:hidden;
-    background:radial-gradient(70% 55% at 50% -5%,rgba(255,90,31,.16),transparent 60%),var(--obsidian);
+    position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:28px;
+    background:#c8102e;background-image:radial-gradient(120% 80% at 50% -10%,#e8233a,#b10018);
   }
   .login-overlay.hidden{display:none}
-  .login-foot{margin-top:20px;font-size:11px;color:var(--ash-dim);line-height:1.55}
+
+  .lg-split{
+    width:100%;max-width:1000px;min-height:540px;display:grid;grid-template-columns:1fr 1fr;
+    background:#fff;border-radius:8px;overflow:hidden;
+    box-shadow:0 50px 110px -35px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.04);
+    animation:lgCardIn .7s cubic-bezier(.2,.7,.2,1) both;
+  }
+  @keyframes lgCardIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+
+  /* ---- left: red media panel ---- */
+  .lg-left{
+    position:relative;display:grid;place-items:center;overflow:hidden;padding:26px;
+    background:linear-gradient(155deg,#e11324 0%,#c10d1d 55%,#9c0016 100%);
+  }
+  .lg-left::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(80% 60% at 50% 40%,transparent,rgba(0,0,0,.22))}
+  .lg-left .lg-embers{position:absolute;inset:0;z-index:1;pointer-events:none}
+  .lg-media{position:relative;z-index:2;width:100%;max-width:330px;display:grid;place-items:center}
+  .lg-media video,.lg-media img{width:100%;height:auto;display:block;object-fit:contain;filter:drop-shadow(0 14px 34px rgba(0,0,0,.35));border-radius:12px}
+  .lg-media .lg-fallback{display:none;max-width:62%}
+  .lg-leftcap{position:absolute;left:0;right:0;bottom:18px;z-index:2;text-align:center;font-family:var(--mono);font-size:10.5px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.82)}
+
+  /* ---- right: white form panel ---- */
+  .lg-right{background:#fff;color:#16171d;padding:54px 50px;display:flex;flex-direction:column;justify-content:center}
+  .lg-h1{font-family:var(--display);font-weight:700;font-size:34px;line-height:1;margin:0;color:#17181f}
+  .lg-underline{width:56px;height:4px;border-radius:3px;background:#e11324;margin:13px 0 8px}
+  .lg-statusline{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:1px;color:#9a9ea8;margin:14px 0 26px}
+  .lg-led{width:7px;height:7px;border-radius:50%;background:#2bb673;box-shadow:0 0 8px #2bb673;animation:lgBlink 2s ease-in-out infinite}
+  @keyframes lgBlink{0%,100%{opacity:.35}50%{opacity:1}}
+
+  .lg-field{text-align:left;margin-bottom:4px}
+  .lg-field label{display:block;font-size:13px;font-weight:600;color:#3b3d45;margin-bottom:9px}
+  .lg-field label b{color:#e11324;font-weight:700}
+  .lg-shell{position:relative;border-radius:5px;padding:1px;background:#e6e8ec;transition:background .2s,box-shadow .2s}
+  .lg-shell.focus{background:#e11324;box-shadow:0 0 0 3px rgba(225,19,36,.14)}
+  .lg-row{display:flex;align-items:center;background:#f1f3f6;border-radius:4px;padding:0 6px 0 12px}
+  .lg-shell.focus .lg-row{background:#fff}
+  .lg-row>svg{width:16px;height:16px;color:#9a9ea8;flex:none}
+  #loginPass{flex:1;background:none;border:0;color:#16171d;font-family:var(--body);font-size:15px;letter-spacing:1px;padding:13px 10px;outline:none;margin:0}
+  #loginPass::placeholder{color:#b3b7c0;letter-spacing:1px}
+  #loginPass:focus{outline:none}
+  .lg-peek{background:none;border:0;color:#9a9ea8;cursor:pointer;padding:8px;border-radius:6px;display:grid;place-items:center;transition:color .15s}
+  .lg-peek:hover{color:#5a5e68}
+  .lg-peek svg{width:17px;height:17px}
+  .lg-heat{display:flex;gap:4px;margin:11px 2px 0;height:4px}
+  .lg-heat i{flex:1;border-radius:3px;background:#e9ebef;transition:background .2s,box-shadow .2s}
+  .lg-heat i.on{background:linear-gradient(90deg,#e11324,#ff5a1f);box-shadow:0 0 7px rgba(225,19,36,.4)}
+
   .login-err{
-    display:none;text-align:left;color:#ffb3ba;background:rgba(255,77,94,.1);border:1px solid rgba(255,77,94,.32);
-    border-radius:11px;padding:10px 12px;font-size:12.5px;margin-top:16px;line-height:1.45;
+    display:none;text-align:left;color:#b00018;background:rgba(225,19,36,.07);border:1px solid rgba(225,19,36,.28);
+    border-radius:6px;padding:10px 12px;font-size:12.5px;margin-top:16px;line-height:1.45;
   }
   .login-err.show{display:block;animation:lgShake .4s}
   @keyframes lgShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+  .lg-unlock{
+    position:relative;width:100%;margin-top:22px;overflow:hidden;border:0;cursor:pointer;color:#fff;background:#e11324;
+    border-radius:5px;font-family:var(--body);font-weight:700;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;
+    padding:15px;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+    box-shadow:0 14px 30px -14px rgba(225,19,36,.8);transition:background .18s,transform .08s,filter .2s;
+  }
+  .lg-unlock:hover{background:#c20f1f}
+  .lg-unlock:active{transform:translateY(1px)}
+  .lg-unlock:disabled{filter:grayscale(.1) brightness(.97);cursor:default}
+  .lg-unlock svg{width:17px;height:17px}
+  .lg-spin{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:lgRot .7s linear infinite}
+  @keyframes lgRot{to{transform:rotate(360deg)}}
+  .lg-unlock.busy .lg-spin{display:block}
+  .lg-unlock.busy .lg-lbl,.lg-unlock.busy .lg-lockico{display:none}
+
+  .login-foot{margin-top:22px;font-size:11px;color:#9a9ea8;line-height:1.55}
+
+  /* embers rising on the red panel */
+  .lg-ember{position:absolute;bottom:-12px;border-radius:50%;background:radial-gradient(circle,#ffd98a,#ff7a33);box-shadow:0 0 8px 1px rgba(255,180,90,.7);animation:lgRise linear infinite;opacity:0}
+  @keyframes lgRise{0%{transform:translateY(0) translateX(0) scale(.6);opacity:0}12%{opacity:.9}80%{opacity:.7}100%{transform:translateY(-360px) translateX(var(--sway,14px)) scale(1.15);opacity:0}}
+
   .who-chip{
     display:inline-flex;align-items:center;font-family:var(--mono);font-size:11.5px;color:var(--ash);
     background:var(--basalt-2);border:1px solid var(--fissure);padding:8px 11px;border-radius:var(--r-sm);max-width:200px;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
-  @media (max-width:760px){ .who-chip{display:none} }
 
-  /* animated molten field behind the gate */
-  #loginOverlay .lg-bg,#loginOverlay .lg-grid,#loginOverlay .lg-embers{position:absolute;inset:0;z-index:0}
-  #loginOverlay .lg-glow{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;mix-blend-mode:screen}
-  #loginOverlay .lg-glow.g1{width:60vw;height:60vw;left:-18vw;top:-22vw;background:radial-gradient(circle,rgba(255,90,31,.55),transparent 62%);animation:lgD1 22s ease-in-out infinite}
-  #loginOverlay .lg-glow.g2{width:46vw;height:46vw;right:-14vw;top:-8vw;background:radial-gradient(circle,rgba(255,193,94,.4),transparent 60%);animation:lgD2 28s ease-in-out infinite}
-  #loginOverlay .lg-glow.g3{width:54vw;height:54vw;left:30vw;bottom:-30vw;background:radial-gradient(circle,rgba(255,122,51,.34),transparent 62%);animation:lgD3 26s ease-in-out infinite}
-  @keyframes lgD1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(8vw,6vw) scale(1.12)}}
-  @keyframes lgD2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-6vw,7vw) scale(1.08)}}
-  @keyframes lgD3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-7vw,-8vw) scale(1.14)}}
-  #loginOverlay .lg-grid{opacity:.5;background-image:linear-gradient(rgba(255,138,61,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,138,61,.05) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:radial-gradient(120% 80% at 50% 42%,#000 30%,transparent 75%);mask-image:radial-gradient(120% 80% at 50% 42%,#000 30%,transparent 75%)}
-  #loginOverlay .lg-ember{position:absolute;bottom:-12px;border-radius:50%;background:radial-gradient(circle,var(--gold),var(--magma));box-shadow:0 0 8px 1px rgba(255,138,61,.7);animation:lgRise linear infinite;opacity:0}
-  @keyframes lgRise{0%{transform:translateY(0) translateX(0) scale(.6);opacity:0}12%{opacity:.9}80%{opacity:.7}100%{transform:translateY(-104vh) translateX(var(--sway,14px)) scale(1.15);opacity:0}}
-
-  #loginOverlay .lg-card{position:relative;z-index:3;width:100%;max-width:392px;background:linear-gradient(165deg,rgba(27,29,39,.82),rgba(15,16,22,.9));border:1px solid rgba(255,138,61,.14);border-radius:20px;padding:38px 34px 30px;text-align:center;backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);box-shadow:0 40px 90px -30px rgba(0,0,0,.85);animation:lgCardIn .8s cubic-bezier(.2,.7,.2,1) both}
-  @keyframes lgCardIn{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
-  #loginOverlay .lg-card::before{content:"";position:absolute;left:18px;right:18px;top:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--magma),var(--gold),var(--magma),transparent);background-size:200% 100%;box-shadow:0 0 14px 1px rgba(255,90,31,.6);animation:lgSeam 4s linear infinite}
-  @keyframes lgSeam{0%{background-position:0 0}100%{background-position:200% 0}}
-  #loginOverlay .lg-scan{position:absolute;inset:0;border-radius:20px;overflow:hidden;pointer-events:none}
-  #loginOverlay .lg-scan::after{content:"";position:absolute;left:0;right:0;height:34%;top:-40%;background:linear-gradient(180deg,transparent,rgba(255,193,94,.12),transparent);animation:lgSweep 1.5s ease-out .35s 1 forwards}
-  @keyframes lgSweep{from{top:-40%}to{top:130%}}
-  #loginOverlay .lg-corner{position:absolute;width:16px;height:16px;border:1.5px solid rgba(255,138,61,.45);z-index:4}
-  #loginOverlay .lg-corner.tl{top:10px;left:10px;border-right:0;border-bottom:0;border-radius:5px 0 0 0}
-  #loginOverlay .lg-corner.tr{top:10px;right:10px;border-left:0;border-bottom:0;border-radius:0 5px 0 0}
-  #loginOverlay .lg-corner.bl{bottom:10px;left:10px;border-right:0;border-top:0;border-radius:0 0 0 5px}
-  #loginOverlay .lg-corner.br{bottom:10px;right:10px;border-left:0;border-top:0;border-radius:0 0 5px 0}
-
-  #loginOverlay .lg-seal{width:96px;height:96px;margin:2px auto 18px;position:relative;display:grid;place-items:center}
-  #loginOverlay .lg-ring{position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,90,31,0),var(--magma),var(--gold),rgba(255,90,31,0));-webkit-mask:radial-gradient(closest-side,transparent 70%,#000 72%);mask:radial-gradient(closest-side,transparent 70%,#000 72%);animation:lgSpin 7s linear infinite}
-  @keyframes lgSpin{to{transform:rotate(360deg)}}
-  #loginOverlay .lg-logo{width:84px;height:84px;object-fit:contain;display:block;position:relative;z-index:1;filter:drop-shadow(0 6px 18px rgba(255,90,31,.5))}
-  #loginOverlay .lg-drop{width:96px;height:96px;position:relative;z-index:1;filter:drop-shadow(0 6px 18px rgba(255,90,31,.45))}
-  #loginOverlay .lg-core{transform-origin:center;animation:lgBeat 2.6s ease-in-out infinite}
-  @keyframes lgBeat{0%,100%{opacity:.55}50%{opacity:1}}
-
-  #loginOverlay .lg-brand{font-family:var(--display);font-weight:700;font-size:23px;letter-spacing:.4px;margin:0 0 4px}
-  #loginOverlay .lg-brand b{color:var(--magma)}
-  #loginOverlay .lg-eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:4px;text-transform:uppercase;color:var(--ash-dim);margin-bottom:22px}
-  #loginOverlay .lg-statusline{display:flex;align-items:center;justify-content:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--ash);margin-bottom:20px}
-  #loginOverlay .lg-led{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold);animation:lgBlink 2s ease-in-out infinite}
-  @keyframes lgBlink{0%,100%{opacity:.35}50%{opacity:1}}
-
-  #loginOverlay .lg-field{text-align:left;margin-bottom:6px}
-  #loginOverlay .lg-field label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--ash);margin-bottom:9px}
-  #loginOverlay .lg-shell{position:relative;border-radius:12px;padding:1px;background:linear-gradient(135deg,rgba(255,138,61,.18),rgba(255,193,94,.05));transition:background .25s,box-shadow .25s}
-  #loginOverlay .lg-shell.focus{background:linear-gradient(135deg,var(--magma),var(--gold));box-shadow:0 0 0 3px rgba(255,90,31,.16),0 0 28px -6px rgba(255,90,31,.6)}
-  #loginOverlay .lg-row{display:flex;align-items:center;background:rgba(11,12,16,.92);border-radius:11px;padding:0 6px 0 13px}
-  #loginOverlay .lg-row>svg{width:16px;height:16px;color:var(--ash-dim);flex:none}
-  #loginOverlay #loginPass{flex:1;background:none;border:0;color:var(--snow);font-family:var(--mono);font-size:15px;letter-spacing:3px;padding:13px 10px;outline:none;margin:0}
-  #loginOverlay #loginPass::placeholder{color:var(--ash-dim);letter-spacing:4px}
-  #loginOverlay #loginPass:focus{outline:none}
-  #loginOverlay .lg-peek{background:none;border:0;color:var(--ash-dim);cursor:pointer;padding:8px;border-radius:8px;display:grid;place-items:center;transition:color .15s}
-  #loginOverlay .lg-peek:hover{color:var(--ash)}
-  #loginOverlay .lg-peek svg{width:17px;height:17px}
-  #loginOverlay .lg-heat{display:flex;gap:4px;margin:12px 2px 0;height:4px}
-  #loginOverlay .lg-heat i{flex:1;border-radius:3px;background:var(--basalt-3);transition:background .2s,box-shadow .2s}
-  #loginOverlay .lg-heat i.on{background:linear-gradient(90deg,var(--magma),var(--gold));box-shadow:0 0 8px rgba(255,138,61,.6)}
-
-  #loginOverlay .lg-unlock{position:relative;width:100%;margin-top:18px;overflow:hidden;color:#1a0d05;background:linear-gradient(135deg,var(--magma),var(--ember),var(--gold));background-size:180% 180%;background-position:0 50%;box-shadow:0 14px 30px -12px rgba(255,90,31,.85);transition:background-position .5s,transform .08s,filter .2s;justify-content:center;gap:9px;border:0;font-size:15px;padding:14px}
-  #loginOverlay .lg-unlock:hover{background-position:100% 50%;filter:brightness(1.05)}
-  #loginOverlay .lg-unlock:disabled{filter:grayscale(.15) brightness(.95)}
-  #loginOverlay .lg-unlock svg{width:17px;height:17px}
-  #loginOverlay .lg-spin{display:none;width:16px;height:16px;border:2px solid rgba(26,13,5,.35);border-top-color:#1a0d05;border-radius:50%;animation:lgRot .7s linear infinite}
-  @keyframes lgRot{to{transform:rotate(360deg)}}
-  #loginOverlay .lg-unlock.busy .lg-spin{display:block}
-  #loginOverlay .lg-unlock.busy .lg-lbl,#loginOverlay .lg-unlock.busy .lg-lockico{display:none}
-  #loginOverlay .lg-unlock::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-18deg);animation:lgSheen 3.4s ease-in-out infinite}
-  @keyframes lgSheen{0%{left:-60%}55%{left:140%}100%{left:140%}}
-  @media (max-width:440px){#loginOverlay .lg-card{padding:32px 22px 26px}#loginOverlay .lg-brand{font-size:20px}}
-  @media (prefers-reduced-motion:reduce){#loginOverlay .lg-ember{display:none}}
+  @media (max-width:820px){
+    .login-overlay{padding:0}
+    .lg-split{grid-template-columns:1fr;max-width:480px;min-height:100vh;border-radius:0;align-content:center}
+    .lg-left{min-height:200px;padding:22px}
+    .lg-media{max-width:200px}
+    .lg-right{padding:36px 28px 44px}
+    .lg-h1{font-size:28px}
+    .who-chip{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){.lg-ember{display:none}.lg-split{animation:none}}
 </style>
 </head>
 <body>
@@ -469,64 +477,53 @@
 </aside>
 
 <div class="login-overlay" id="loginOverlay">
-  <div class="lg-bg"><span class="lg-glow g1"></span><span class="lg-glow g2"></span><span class="lg-glow g3"></span></div>
-  <div class="lg-grid"></div>
-  <div class="lg-embers" id="lgEmbers"></div>
+  <div class="lg-split">
 
-  <div class="lg-card">
-    <span class="lg-corner tl"></span><span class="lg-corner tr"></span>
-    <span class="lg-corner bl"></span><span class="lg-corner br"></span>
-    <div class="lg-scan"></div>
-
-    <div class="lg-seal">
-      <span class="lg-ring"></span>
-      <img class="lg-logo" src="LAVA Icon (2).png" alt="LAVA Automation"
-           onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-      <svg class="lg-drop" style="display:none" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="lgDropG" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#FFC15E"/><stop offset=".55" stop-color="#FF8A3D"/><stop offset="1" stop-color="#FF5A1F"/>
-          </linearGradient>
-          <radialGradient id="lgMolten" cx="50%" cy="62%" r="48%">
-            <stop offset="0" stop-color="#FFE6B0"/><stop offset=".5" stop-color="#FFB02E"/><stop offset="1" stop-color="#FF5A1F" stop-opacity="0"/>
-          </radialGradient>
-          <clipPath id="lgClip"><path d="M48 12C48 12 74 40 74 58a26 26 0 11-52 0C22 40 48 12 48 12z"/></clipPath>
-        </defs>
-        <path d="M48 12C48 12 74 40 74 58a26 26 0 11-52 0C22 40 48 12 48 12z" fill="url(#lgDropG)"/>
-        <g clip-path="url(#lgClip)">
-          <ellipse class="lg-core" cx="48" cy="60" rx="22" ry="20" fill="url(#lgMolten)"/>
-        </g>
-        <path d="M40 30c-5 6-9 13-9 20" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2.4" stroke-linecap="round"/>
-      </svg>
-    </div>
-
-    <h1 class="lg-brand"><b>LAVA</b> Automation</h1>
-    <div class="lg-eyebrow">Tracker Console</div>
-    <div class="lg-statusline"><span class="lg-led"></span><span id="loginStatusTxt">System armed · awaiting passcode</span></div>
-
-    <div class="lg-field">
-      <label for="loginPass">Team passcode</label>
-      <div class="lg-shell" id="lgShell">
-        <div class="lg-row">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-          <input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password" autocapitalize="none" spellcheck="false">
-          <button class="lg-peek" id="lgPeek" type="button" aria-label="Show passcode">
-            <svg id="lgPeekIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-        </div>
+    <!-- left: red media panel with the logo animation -->
+    <div class="lg-left">
+      <div class="lg-embers" id="lgEmbers"></div>
+      <div class="lg-media">
+        <video autoplay loop muted playsinline preload="auto" poster="LAVA Icon (2).png"
+               onerror="this.style.display='none';var f=this.parentElement.querySelector('.lg-fallback');if(f)f.style.display='block'">
+          <source src="LAVA Logo Animation.mp4" type="video/mp4">
+          <source src="https://raw.githubusercontent.com/yakasama64652/va-client-tracker/main/LAVA%20Logo%20Animation.mp4" type="video/mp4">
+        </video>
+        <img class="lg-fallback" src="LAVA Icon (2).png" alt="LAVA Automation">
       </div>
-      <div class="lg-heat" id="lgHeat"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="lg-leftcap">LAVA Automation</div>
     </div>
 
-    <div class="login-err" id="loginErr"></div>
+    <!-- right: passcode-only access form -->
+    <div class="lg-right">
+      <h1 class="lg-h1">Login</h1>
+      <div class="lg-underline"></div>
+      <div class="lg-statusline"><span class="lg-led"></span><span id="loginStatusTxt">System armed · awaiting passcode</span></div>
 
-    <button class="btn primary login-btn lg-unlock" id="unlockBtn">
-      <span class="lg-spin"></span>
-      <svg class="lg-lockico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 11V7a7 7 0 0114 0"/><rect x="3" y="11" width="18" height="11" rx="2"/></svg>
-      <span class="lg-lbl">Unlock console</span>
-    </button>
+      <div class="lg-field">
+        <label for="loginPass">Team passcode <b>*</b></label>
+        <div class="lg-shell" id="lgShell">
+          <div class="lg-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            <input id="loginPass" type="password" placeholder="Enter your passcode" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+            <button class="lg-peek" id="lgPeek" type="button" aria-label="Show passcode">
+              <svg id="lgPeekIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="lg-heat" id="lgHeat"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
 
-    <div class="login-foot">Access is limited to approved LAVA Automation team members. Keep this passcode private.</div>
+      <div class="login-err" id="loginErr"></div>
+
+      <button class="lg-unlock" id="unlockBtn">
+        <span class="lg-spin"></span>
+        <svg class="lg-lockico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 11V7a7 7 0 0114 0"/><rect x="3" y="11" width="18" height="11" rx="2"/></svg>
+        <span class="lg-lbl">Login</span>
+      </button>
+
+      <div class="login-foot">Access is limited to approved LAVA Automation team members. Keep this passcode private.</div>
+    </div>
+
   </div>
 </div>
 
@@ -833,13 +830,13 @@ function unlock(){
   const pass=document.getElementById('loginPass').value;
   if(!pass){ showLoginError('Please enter the team passcode.'); return; }
   clearLoginError();
-  setBtnBusy('unlockBtn',true,'Checking…','Unlock console');
+  setBtnBusy('unlockBtn',true,'Checking…','Login');
   try{
     const h=sha256(pass);
     if(h===accessHash){ try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} enterApp(); }
     else showLoginError('Incorrect passcode. Please try again.');
   }catch(e){ console.error(e); showLoginError('Could not verify the passcode.'); }
-  finally{ setBtnBusy('unlockBtn',false,'Checking…','Unlock console'); }
+  finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
 }
 function enterApp(){
   const who=document.getElementById('whoami'); if(who) who.textContent='Team access';
@@ -871,7 +868,7 @@ function loginUX(){
     const N=18;
     for(let i=0;i<N;i++){
       const e=document.createElement('span'); e.className='lg-ember';
-      e.style.left=(Math.random()*100)+'vw';
+      e.style.left=(Math.random()*100)+'%';
       const dur=7+Math.random()*9, delay=Math.random()*9, size=2+Math.random()*3;
       e.style.animationDuration=dur+'s';
       e.style.animationDelay=(-delay)+'s';
