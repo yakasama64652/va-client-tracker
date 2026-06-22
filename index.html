@@ -1070,7 +1070,12 @@ function rows(){
     });
   }
   Object.entries(filters).forEach(([k,v])=>{
-    if(!v || k.startsWith('__')) return;
+    if(!v) return;
+    if(tab==='notes' && k==='__week'){            // Week dropdown handled here
+      data=data.filter(r=>{ const w=weekInfo(r.date); return w && w.key===v; });
+      return;
+    }
+    if(k.startsWith('__')) return;
     if(tab==='notes' && k==='checkinType'){
       if(v==='Monthly'){ data=data.filter(r=>/^month\s/i.test((r.checkinType||'').trim())); return; }
       if(v==='Weekly'){  data=data.filter(r=>/^week\s/i.test((r.checkinType||'').trim()));  return; }
