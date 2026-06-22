@@ -1023,7 +1023,20 @@ function buildFilters(){
   }
   SCHEMA[tab].filters.forEach(key=>{
     const sel=document.createElement('select'); sel.className='filter';
-    const opts=distinct(key);
+    let opts;
+    if(tab==='notes' && key==='checkinType'){
+      // Collapse specific check-ins into simple "Monthly" / "Weekly" buckets
+      const vals=distinct(key);
+      const hasMonthly=vals.some(v=>/^month\s/i.test(v));   // Month 1-12 check-in
+      const hasWeekly =vals.some(v=>/^week\s/i.test(v));    // Week 1-6 check-in
+      const others    =vals.filter(v=>!/^month\s/i.test(v) && !/^week\s/i.test(v));
+      opts=[];
+      if(hasMonthly) opts.push('Monthly');
+      if(hasWeekly)  opts.push('Weekly');
+      opts=opts.concat(others);   // keep Onboarding, Other Meetings, Quarterly, etc.
+    } else {
+      opts=distinct(key);
+    }
     sel.innerHTML=`<option value="">${colLabel(tab,key)}: All</option>`+
       opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');
     sel.onchange=()=>{ filters[key]=sel.value; if(tab==='notes') renderStats(); render(); };
@@ -1057,13 +1070,13 @@ function rows(){
       return own||vaHit||crossHit;
     });
   }
-  Object.entries(filters).forEach(([k,v])=>{ if(v && !k.startsWith('__')) data=data.filter(r=>(r[k]||'').trim()===v); });
-  if(tab==='notes' && filters.__week){ data=data.filter(r=>{ const w=weekInfo(r.date); return w && w.key===filters.__week; }); }
-  if(sortKey) data.sort((a,b)=>{
-    const x=(a[sortKey]||'').toString(), y=(b[sortKey]||'').toString();
-    const nx=parseDate(x), ny=parseDate(y);
-    if(nx!==null&&ny!==null) return (nx-ny)*sortDir;
-    return x.localeCompare(y,undefined,{numeric:true})*sortDir;
+  Object.entries(filters).forEach(([k,v])=>{
+    if(!v || k.startsWith('__')) return;
+    if(tab==='notes' && k==='checkinType'){
+      if(v==='Monthly'){ data=data.filter(r=>/^month\s/i.test((r.checkinType||'').trim())); return; }
+      if(v==='Weekly'){  data=data.filter(r=>/^week\s/i.test((r.checkinType||'').trim()));  return; }
+    }
+    data=data.filter(r=>(r[k]||'').trim()===v);
   });
   return data;
 }
