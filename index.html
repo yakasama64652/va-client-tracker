@@ -479,7 +479,6 @@
 <div class="login-overlay" id="loginOverlay">
   <div class="lg-split">
 
-    <!-- left: red media panel with the logo animation -->
     <div class="lg-left">
       <div class="lg-embers" id="lgEmbers"></div>
       <div class="lg-media">
@@ -493,7 +492,6 @@
       <div class="lg-leftcap">LAVA Automation</div>
     </div>
 
-    <!-- right: passcode-only access form -->
     <div class="lg-right">
       <h1 class="lg-h1">Login</h1>
       <div class="lg-underline"></div>
@@ -653,15 +651,15 @@ const SCHEMA = {
       {k:'state',label:'Agency State'},
       {k:'poc',label:'POC',type:'select',opts:['Alicia','Karla','Niccole','Cancelled'],badge:'poc'},
       {k:'obDate',label:'OB Date (1st VA)',mono:true},
-      {k:'lastContact',label:'Last Contact',mono:true},
+      {k:'teamLeader',label:'Team Leader',type:'select',opts:['','RJ','Ed','Martin','Rez']},
       {k:'mustContact',label:'Agency Contact e-mail',mono:true},
       {k:'retention',label:'Retention',type:'select',opts:['','Red Flag','VA Concern','Client Concern'],badge:'retention'},
       {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Cancelled'],badge:'status'},
       {k:'notes',label:'Notes',type:'textarea',note:true},
       {k:'update',label:'Update',type:'textarea',note:true},
     ],
-    cols:['agency','contact','number','state','poc','lastContact','mustContact','retention','status','notes'],
-    filters:['poc','state','retention','status'],
+    cols:['agency','contact','number','state','poc','teamLeader','mustContact','retention','status','notes'],
+    filters:['poc','state','retention','status','teamLeader'],
   },
   notes: {
     label:'Client Note / Record',
@@ -1032,6 +1030,8 @@ function buildFilters(){
       if(hasMonthly) opts.push('Monthly');
       if(hasWeekly)  opts.push('Weekly');
       opts=opts.concat(others);   // keep Quarterly, Onboarding, Other Meetings, etc.
+    } else if (SCHEMA[tab].fields.find(f => f.k === key).opts) {
+      opts = SCHEMA[tab].fields.find(f => f.k === key).opts.filter(Boolean);
     } else {
       opts=distinct(key);
     }
