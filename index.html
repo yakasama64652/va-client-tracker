@@ -349,24 +349,34 @@
   /* ---------- login gate · split-screen (shared team passcode) ---------- */
   .login-overlay{
     position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:28px;
-    background:#c8102e;background-image:radial-gradient(120% 80% at 50% -10%,#e8233a,#b10018);
+    background-image:url("https://raw.githubusercontent.com/yakasama64652/va-client-tracker/main/DSC03687%20%281%29.png");
+    background-size:cover;background-position:center center;background-repeat:no-repeat;background-attachment:fixed;
+  }
+  .login-overlay::before{
+    content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+    background:rgba(0,0,0,.5);
   }
   .login-overlay.hidden{display:none}
 
   .lg-split{
-    width:100%;max-width:1000px;min-height:540px;display:grid;grid-template-columns:1fr 1fr;
+    position:relative;z-index:1;width:100%;max-width:1000px;min-height:540px;display:grid;grid-template-columns:1fr 1fr;
     background:#fff;border-radius:8px;overflow:hidden;
     box-shadow:0 50px 110px -35px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.04);
     animation:lgCardIn .7s cubic-bezier(.2,.7,.2,1) both;
   }
   @keyframes lgCardIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
 
-  /* ---- left: red media panel ---- */
+  /* ---- left: media panel (image background at 50% opacity) ---- */
   .lg-left{
     position:relative;display:grid;place-items:center;overflow:hidden;padding:26px;
-    background:linear-gradient(155deg,#e11324 0%,#c10d1d 55%,#9c0016 100%);
+    background-image:url("https://raw.githubusercontent.com/yakasama64652/va-client-tracker/main/DSC03687%20%281%29.png");
+    background-size:cover;background-position:center center;background-repeat:no-repeat;
   }
-  .lg-left::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(80% 60% at 50% 40%,transparent,rgba(0,0,0,.22))}
+  .lg-left::before{
+    content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+    background:rgba(0,0,0,.5);
+  }
+  .lg-left::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(80% 60% at 50% 40%,transparent,rgba(0,0,0,.22))}
   .lg-left .lg-embers{position:absolute;inset:0;z-index:1;pointer-events:none}
   .lg-media{position:relative;z-index:2;width:100%;max-width:330px;display:grid;place-items:center}
   .lg-media video,.lg-media img{width:100%;height:auto;display:block;object-fit:contain;filter:drop-shadow(0 14px 34px rgba(0,0,0,.35));border-radius:12px}
@@ -423,7 +433,7 @@
 
   .login-foot{margin-top:22px;font-size:11px;color:#9a9ea8;line-height:1.55}
 
-  /* embers rising on the red panel */
+  /* embers rising on the panel */
   .lg-ember{position:absolute;bottom:-12px;border-radius:50%;background:radial-gradient(circle,#ffd98a,#ff7a33);box-shadow:0 0 8px 1px rgba(255,180,90,.7);animation:lgRise linear infinite;opacity:0}
   @keyframes lgRise{0%{transform:translateY(0) translateX(0) scale(.6);opacity:0}12%{opacity:.9}80%{opacity:.7}100%{transform:translateY(-360px) translateX(var(--sway,14px)) scale(1.15);opacity:0}}
 
@@ -1194,7 +1204,7 @@ function renderStats(){
     const g=d.filter(r=>r.vaType==='General').length;
     const c=d.filter(r=>r.vaType==='Combo').length;
     const annual=d.filter(r=>/annual/i.test(r.action||'')).length;
-    chips=[['Total clients',d.length,''],['General VAs',g,''],['Combo VAs',c,' g2'],['Annual reviews',annual,' g3']];
+    chips=[['Total clients',d.length,''],['General VAs',g,''],['Combo VAs',c,''],['Annual reviews',annual,' g3']];
   }else if(tab==='notes'){
     const data=rows();   /* respects the Week filter, search and dropdowns */
     const isShow=r=>(r.status||'').trim().toLowerCase()==='show';
