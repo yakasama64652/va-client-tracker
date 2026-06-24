@@ -349,7 +349,18 @@
   /* ---------- login gate · split-screen (shared team passcode) ---------- */
   .login-overlay{
     position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:28px;
-    background:#c8102e;background-image:radial-gradient(120% 80% at 50% -10%,#e8233a,#b10018);
+    background-color:var(--obsidian);
+  }
+  .login-overlay::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    background-image:url("DSC03687 (1).png");
+    background-size:cover;
+    background-position:center;
+    background-repeat:no-repeat;
+    opacity:0.5;
   }
   .login-overlay.hidden{display:none}
 
@@ -808,7 +819,7 @@ async function fetchAccessHash(){
   try{
     const {data,error}=await c.from(ACCESS_TABLE).select('passcode_hash').eq('id',ACCESS_ROW).maybeSingle();
     if(error) throw error;
-    const h=(data && data.passcode_hash) ? String(data.passcode_hash).trim().toLowerCase() : '';
+  const h=(data && data.passcode_hash) ? String(data.passcode_hash).trim().toLowerCase() : '';
     return h||null;
   }catch(e){ console.error('passcode fetch failed; using fallback', e); return null; }
 }
