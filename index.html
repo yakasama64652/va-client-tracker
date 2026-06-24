@@ -33,12 +33,80 @@
     --body:'Inter',system-ui,sans-serif;
     --mono:'JetBrains Mono',ui-monospace,monospace;
   }
+
+  /* ---------- LIGHT THEME OVERRIDES ---------- */
+  [data-theme="light"] {
+    --obsidian: #F4F6F8;
+    --basalt: #FFFFFF;
+    --basalt-2: #F1F3F6;
+    --basalt-3: #E6E8EC;
+    --fissure: #D1D5DB;
+    --fissure-soft: #E5E7EB;
+    --snow: #16171D;
+    --ash: #3B3D45;
+    --ash-dim: #9A9EA8;
+    --magma: #E11324; /* Red from login */
+    --ember: #C10D1D; /* Darker red from login */
+    --gold: #FF5A1F;
+  }
+  
+  [data-theme="light"] body::before {
+    background: radial-gradient(60% 40% at 18% -8%, rgba(225,19,36,.08), transparent 60%),
+                radial-gradient(50% 35% at 95% -5%, rgba(255,90,31,.04), transparent 60%);
+  }
+  [data-theme="light"] .logo {
+    background: #FFFFFF;
+    box-shadow: 0 0 0 1px rgba(225,19,36,.15), 0 8px 24px -10px rgba(225,19,36,.3);
+  }
+  [data-theme="light"] .btn.primary {
+    background: #E11324;
+    color: #FFFFFF;
+    box-shadow: 0 8px 22px -10px rgba(225,19,36,.6);
+  }
+  [data-theme="light"] .btn.primary:hover {
+    background: #C10D1D;
+  }
+  [data-theme="light"] .stat::before {
+    opacity: 1;
+  }
+  [data-theme="light"] .alert {
+    background: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+  }
+  [data-theme="light"] .alert:hover {
+    background: #F1F3F6;
+  }
+  [data-theme="light"] .bell-fab {
+    background: #E11324;
+    box-shadow: 0 12px 28px -10px rgba(225,19,36,.6);
+  }
+  [data-theme="light"] .bell-fab svg {
+    color: #FFFFFF;
+  }
+  [data-theme="light"] .bell-fab .dot {
+    border-color: #F4F6F8;
+  }
+  [data-theme="light"] tr.va-detail > td {
+    background: #F8F9FA;
+  }
+  [data-theme="light"] tbody tr:hover {
+    background: rgba(225, 19, 36, 0.04);
+  }
+  [data-theme="light"] .tbl-scroll > table > tbody > tr:hover > td.actions {
+    background: #F1F3F6;
+  }
+  [data-theme="light"] .tbl-scroll > table > tbody > tr > td.actions,
+  [data-theme="light"] .tbl-scroll > table > thead > tr > th:last-child {
+    box-shadow: -10px 0 12px -8px rgba(0,0,0,.08);
+  }
+
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{
     margin:0;background:var(--obsidian);color:var(--snow);
     font-family:var(--body);font-size:14px;line-height:1.5;
     -webkit-font-smoothing:antialiased;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
   /* ambient lava glow behind header */
   body::before{
@@ -170,7 +238,7 @@
   .icon-btn+.icon-btn{margin-left:2px}
   /* keep Edit/Delete pinned to the right so they're always reachable */
   .tbl-scroll>table>tbody>tr>td.actions{position:sticky;right:0;background:var(--basalt);box-shadow:-10px 0 12px -8px rgba(0,0,0,.55);z-index:1}
-  .tbl-scroll>table>tbody>tr:hover>td.actions{background:#191b24}
+  .tbl-scroll>table>tbody>tr:hover>td.actions{background:var(--basalt-2)}
   .tbl-scroll>table>thead>tr>th:last-child{position:sticky;right:0;z-index:3;background:var(--basalt-2);box-shadow:-10px 0 12px -8px rgba(0,0,0,.55)}
   .icon-btn{background:none;border:0;cursor:pointer;color:var(--ash-dim);padding:5px;border-radius:6px;transition:color .12s,background .12s}
   .icon-btn:hover{color:var(--snow);background:var(--basalt-3)}
@@ -558,6 +626,11 @@
       </div>
     </div>
     <div class="head-actions">
+      <button class="btn ghost" id="themeToggle" title="Toggle Light/Dark Mode">
+        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:block"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+      </button>
+
       <button class="btn ghost" id="importBtn" title="Import JSON backup">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
         <span class="lbl-txt">Import</span></button>
@@ -1567,6 +1640,31 @@ document.getElementById('unlockBtn').onclick=unlock;
 document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
 document.getElementById('loginPass').addEventListener('input',clearLoginError);
 document.getElementById('signOutBtn').onclick=signOut;
+
+/* ============ theme toggle ============ */
+const themeToggle = document.getElementById('themeToggle');
+const sunIcon = themeToggle.querySelector('.sun-icon');
+const moonIcon = themeToggle.querySelector('.moon-icon');
+
+function setTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('lava_theme_v1', theme);
+  if (theme === 'light') {
+    sunIcon.style.display = 'none';
+    moonIcon.style.display = 'block';
+  } else {
+    sunIcon.style.display = 'block';
+    moonIcon.style.display = 'none';
+  }
+}
+
+const savedTheme = localStorage.getItem('lava_theme_v1') || 'dark';
+setTheme(savedTheme);
+
+themeToggle.addEventListener('click', () => {
+  const currentTheme = document.documentElement.getAttribute('data-theme');
+  setTheme(currentTheme === 'light' ? 'dark' : 'light');
+});
 
 loginUX();
 authInit();
