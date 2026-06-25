@@ -917,17 +917,29 @@ function ensureSupa(){
 }
 
 /* ============ login gate (shared team passcode) ============ */
-/* The passcode is never stored in plain text. Only its SHA-256 hash lives here
-   (offline fallback) and in the Supabase table `app_access` (so it can be changed
-   without editing this file). To change it, hash the new passcode and update the
-   table — open this page, run lavaHash('NewPasscode') in the browser console to
-   get the hex, then: update app_access set passcode_hash='<hex>' where id='tracker'; */
+/* Passcodes are never stored in plain text. Only their SHA-256 hashes live here.
+   To change them, hash the new passcode (using lavaHash('NewPass') in console)
+   and update the corresponding row in the Supabase 'app_access' table. */
 const ACCESS_TABLE = 'app_access';
-const ACCESS_ROW   = 'tracker';
 const AUTH_FLAG    = 'lava_auth_ok';
-/* SHA-256 of the default passcode "LavaTeam2026!" — CHANGE THIS in Supabase. */
-const FALLBACK_HASH = '7bf37ce7472e39c03ae80c7f8443c8480e203aeb01b59d4efbd9f4f5c6f5f7fe';
-let accessHash = FALLBACK_HASH;
+
+const ROLE_CONFIG = {
+  'account-directors': {
+    dbId: 'tracker',
+    hash: '7bf37ce7472e39c03ae80c7f8443c8480e203aeb01b59d4efbd9f4f5c6f5f7fe', // Passcode: LavaTeam2026!
+    redirect: null
+  },
+  'training': {
+    dbId: 'training',
+    hash: 'cf12c8b746c18f6f6efd7a96116823b1f52b610c14b6fc7088b7754d9c79f90f', // Passcode: LavaTraining2026!
+    redirect: 'TrainingDept.html'
+  },
+  'team-leaders': {
+    dbId: 'team-leaders',
+    hash: 'e83713f64cda8e411ef1bdf483b8e4e941a540abf19bb2c5a08ab8ccfae8d89e', // Passcode: LavaLead2026!
+    redirect: 'TeamLead.html'
+  }
+};
 let _dashStarted = false;
 
 /* compact SHA-256 (returns lowercase hex) — works in any context, no HTTPS needed */
@@ -977,15 +989,22 @@ function sha256(ascii){
 }
 window.lavaHash = sha256; /* console helper for generating a new passcode hash */
 
-async function fetchAccessHash(){
-  const c=ensureSupa(); if(!c) return null;
+async function loadCloudHashes(){
+  const c=ensureSupa(); if(!c) return;
   try{
-    const {data,error}=await c.from(ACCESS_TABLE).select('passcode_hash').eq('id',ACCESS_ROW).maybeSingle();
+    const {data,error}=await c.from(ACCESS_TABLE).select('id, passcode_hash').in('id', ['tracker', 'training', 'team-leaders']);
     if(error) throw error;
-  const h=(data && data.passcode_hash) ? String(data.passcode_hash).trim().toLowerCase() : '';
-    return h||null;
-  }catch(e){ console.error('passcode fetch failed; using fallback', e); return null; }
+    if(data) {
+      data.forEach(row => {
+        const roleKey = Object.keys(ROLE_CONFIG).find(k => ROLE_CONFIG[k].dbId === row.id);
+        if(roleKey && row.passcode_hash) {
+          ROLE_CONFIG[roleKey].hash = String(row.passcode_hash).trim().toLowerCase();
+        }
+      });
+    }
+  }catch(e){ console.error('passcode fetch failed; using fallbacks', e); }
 }
+
 function showLoginError(msg){ const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); }
 function clearLoginError(){ const el=document.getElementById('loginErr'); el.textContent=''; el.classList.remove('show'); }
 function setBtnBusy(id,busy,labelBusy,labelIdle){
@@ -999,17 +1018,35 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
 }
 
 function unlock(){
-  const pass=document.getElementById('loginPass').value;
+  const role = document.getElementById('loginRole').value;
+  if(!role){ showLoginError('Please select your portal first.'); return; }
+
+  const pass = document.getElementById('loginPass').value;
   if(!pass){ showLoginError('Please enter the team passcode.'); return; }
+  
   clearLoginError();
   setBtnBusy('unlockBtn',true,'Checking…','Login');
-  try{
-    const h=sha256(pass);
-    if(h===accessHash){ try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} enterApp(); }
-    else showLoginError('Incorrect passcode. Please try again.');
-  }catch(e){ console.error(e); showLoginError('Could not verify the passcode.'); }
-  finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
+  
+  setTimeout(() => {
+    try{
+      const h = sha256(pass);
+      const config = ROLE_CONFIG[role];
+      
+      if(h === config.hash){ 
+        if(config.redirect) {
+          try{ localStorage.setItem('lava_auth_' + role, h); }catch(e){}
+          window.location.href = config.redirect;
+        } else {
+          try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} 
+          enterApp(); 
+        }
+      }
+      else showLoginError('Incorrect passcode for the selected portal. Please try again.');
+    }catch(e){ console.error(e); showLoginError('Could not verify the passcode.'); }
+    finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
+  }, 40);
 }
+
 function enterApp(){
   const who=document.getElementById('whoami'); if(who) who.textContent='Team access';
   document.getElementById('loginOverlay').classList.add('hidden');
@@ -1021,13 +1058,13 @@ function showLogin(){
   setTimeout(()=>{ const p=document.getElementById('loginPass'); if(p) p.focus(); },80);
 }
 function signOut(){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} location.reload(); }
+
 async function authInit(){
-  const cloudHash=await fetchAccessHash();
-  if(cloudHash) accessHash=cloudHash;
+  await loadCloudHashes();
   let saved=''; try{ saved=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
-  /* a remembered unlock is only honoured if it still matches the current passcode,
-     so changing the passcode in Supabase signs everyone out on their next load */
-  if(saved && saved===accessHash) enterApp();
+  
+  // Bypass login only if they have the correct hash for THIS page (Account Directors)
+  if(saved && saved===ROLE_CONFIG['account-directors'].hash) enterApp();
   else { if(saved){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} } showLogin(); }
 }
 
