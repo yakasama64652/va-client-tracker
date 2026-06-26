@@ -209,6 +209,7 @@
     background-repeat:no-repeat;background-position:right 10px center;
   }
   input:focus,select:focus,textarea:focus{outline:2px solid var(--magma);outline-offset:1px;border-color:transparent}
+  select:disabled {opacity: 0.5; cursor: not-allowed;}
 
   /* ---------- table ---------- */
   .panel{background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
@@ -740,12 +741,13 @@
   <div class="tabs" id="tabs">
     <button class="tab active" data-tab="agency">Agency Accountability <span class="count" id="cnt-agency">0</span></button>
     <button class="tab" data-tab="notes">Client Notes/Records <span class="count" id="cnt-notes">0</span></button>
+    <button class="tab" data-tab="agency-details">Agency Details</button>
     <div class="seam" id="seam"></div>
   </div>
 
   <div class="stats" id="stats"></div>
 
-  <div class="toolbar">
+  <div class="toolbar" id="mainToolbar">
     <div class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <input type="text" id="search" placeholder="Search records…">
@@ -756,7 +758,7 @@
       Add record</button>
   </div>
 
-  <div class="panel">
+  <div class="panel" id="mainPanel">
     <div class="tbl-meta">
       <span>Showing <b id="shownCount">0</b> of <b id="totalCount">0</b> records</span>
       <span id="filterNote" style="color:var(--ash-dim)"></span>
@@ -767,6 +769,24 @@
         <thead><tr id="thead"></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
+    </div>
+  </div>
+
+  <div class="panel" id="agencyDetailsPanel" style="display:none; padding:24px 20px; min-height: 400px;">
+    <h2 style="font-family:var(--display); font-size:18px; margin:0 0 20px;">Agency Details Overview</h2>
+    <div style="display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start;">
+      <div class="field" style="flex:1; min-width:240px; max-width:320px;">
+        <label for="adAgencySelect">Select Active Agency</label>
+        <select id="adAgencySelect">
+          <option value="">-- Select Active Agency --</option>
+        </select>
+      </div>
+      <div class="field" style="flex:1; min-width:240px; max-width:320px;">
+        <label for="adVaSelect">Select VA</label>
+        <select id="adVaSelect" disabled>
+          <option value="">-- Select VA --</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -1121,7 +1141,19 @@ function cloudConfigured(){
 }
 function stripMeta(r){ const o={...r}; delete o.id; delete o.pos; delete o.created_at; delete o._i; return o; }
 function fieldsOnly(t,r){ const o={}; SCHEMA[t].fields.forEach(f=>o[f.k]=r[f.k]||''); return o; }
-function refreshUI(){ $('#cnt-agency').textContent=store.agency.length; const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length; buildFilters(); renderStats(); render(); renderAlerts(); }
+function refreshUI(){ 
+  $('#cnt-agency').textContent=store.agency.length; 
+  const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length; 
+  
+  if (tab === 'agency-details') {
+    renderAgencyDetails();
+  } else {
+    buildFilters(); 
+    renderStats(); 
+    render(); 
+  }
+  renderAlerts(); 
+}
 
 async function dbSelect(t){
   const {data,error}=await supa.from(TABLES[t]).select('*').order('pos',{ascending:true});
@@ -1176,20 +1208,66 @@ const tbody=$('#tbody'), thead=$('#thead');
 
 function setTab(t){
   tab=t; sortKey=null; search=''; filters={};
-  $('#search').value='';
-  $('#search').placeholder = t==='agency' ? 'Search agencies, contacts, or VA names…' : t==='notes' ? 'Search notes, agencies, or meeting types…' : 'Search clients, companies, or VA names…';
+  
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
   moveSeam();
-  buildFilters();
-  renderStats();
-  render();
+
+  const isAd = (t === 'agency-details');
+  document.getElementById('mainToolbar').style.display = isAd ? 'none' : 'flex';
+  document.getElementById('stats').style.display = isAd ? 'none' : 'flex';
+  document.getElementById('mainPanel').style.display = isAd ? 'none' : 'block';
+  document.getElementById('agencyDetailsPanel').style.display = isAd ? 'block' : 'none';
+
+  if (isAd) {
+    renderAgencyDetails();
+  } else {
+    $('#search').value='';
+    $('#search').placeholder = t==='agency' ? 'Search agencies, contacts, or VA names…' : t==='notes' ? 'Search notes, agencies, or meeting types…' : 'Search clients, companies, or VA names…';
+    buildFilters();
+    renderStats();
+    render();
+  }
 }
+
 function moveSeam(){
   const el=document.querySelector('.tab.active');
   const seam=$('#seam');
-  seam.style.left=el.offsetLeft+'px';
-  seam.style.width=el.offsetWidth+'px';
+  if(el && seam) {
+    seam.style.left=el.offsetLeft+'px';
+    seam.style.width=el.offsetWidth+'px';
+  }
 }
+
+function renderAgencyDetails() {
+  const activeAgencies = (store.agency || []).filter(a => (a.status || '').trim() === 'Active').sort((a,b) => (a.agency||'').localeCompare(b.agency||''));
+  const agencySelect = document.getElementById('adAgencySelect');
+  const currentVal = agencySelect.value;
+  
+  agencySelect.innerHTML = '<option value="">-- Select Active Agency --</option>' + activeAgencies.map(a => `<option value="${a.id}">${esc(a.agency)}</option>`).join('');
+  
+  // Retain selection if valid
+  if (activeAgencies.some(a => a.id === currentVal)) {
+    agencySelect.value = currentVal;
+  } else {
+    const vaSelect = document.getElementById('adVaSelect');
+    vaSelect.innerHTML = '<option value="">-- Select VA --</option>';
+    vaSelect.disabled = true;
+  }
+}
+
+document.getElementById('adAgencySelect').addEventListener('change', (e) => {
+  const agencyId = e.target.value;
+  const vaSelect = document.getElementById('adVaSelect');
+  if (!agencyId) {
+    vaSelect.innerHTML = '<option value="">-- Select VA --</option>';
+    vaSelect.disabled = true;
+    return;
+  }
+  vaSelect.disabled = false;
+  const vas = (store.vas || []).filter(v => v.agency_id === agencyId).sort((a,b) => (a.name||'').localeCompare(b.name||''));
+  vaSelect.innerHTML = '<option value="">-- Select VA --</option>' + vas.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('');
+});
+
 
 function distinct(key){
   const s=new Set();
