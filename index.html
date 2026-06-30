@@ -1543,6 +1543,8 @@ const SCORECARD = {
   monthlyBase: 'https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardMonthlyCheckins',
   vaNameField  : 'VAName',      // <-- internal name of the VA Name field (a Name field: First/Last)
   vaNameSection: '',            // <-- set only if VA Name sits inside a Section; else ''
+  vaEmailField  : 'VAEmail',    // <-- internal name of the VA Email field
+  vaEmailSection: '',           // <-- set only if VA Email sits inside a Section; else ''
   emailField   : 'AgencyEmail', // <-- internal name of the Agency Email field
   emailSection : '',            // <-- set only if the Email sits inside a Section; else ''
 };
@@ -1561,10 +1563,12 @@ function setEntry(entry, section, field, value){
   if(section){ (entry[section] = entry[section] || {})[field] = value; }
   else        { entry[field] = value; }
 }
-function scorecardLink(base, vaName, agencyEmail){
+function scorecardLink(base, vaName, vaEmail, agencyEmail){
   const entry={};
   const nm = splitVaName(vaName);
   if(nm) setEntry(entry, SCORECARD.vaNameSection, SCORECARD.vaNameField, nm);   // {First, Last}
+  const ve = (vaEmail && String(vaEmail).trim()) ? String(vaEmail).trim() : '';
+  if(ve) setEntry(entry, SCORECARD.vaEmailSection, SCORECARD.vaEmailField, ve); // skipped when VA Email is blank
   const em = (agencyEmail && String(agencyEmail).trim()) ? String(agencyEmail).trim() : '';
   if(em) setEntry(entry, SCORECARD.emailSection, SCORECARD.emailField, em);
   if(!Object.keys(entry).length) return base;             // nothing to prefill → plain link
@@ -1581,8 +1585,8 @@ function renderVaSubtable(agency){
     const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
     const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const wkUrl=scorecardLink(SCORECARD.weeklyBase, v.name, agency.mustContact);
-    const moUrl=scorecardLink(SCORECARD.monthlyBase, v.name, agency.mustContact);
+    const wkUrl=scorecardLink(SCORECARD.weeklyBase, v.name, v.email, agency.mustContact);
+    const moUrl=scorecardLink(SCORECARD.monthlyBase, v.name, v.email, agency.mustContact);
     const scorecard=`<span class="va-scorecard"><a href="${esc(wkUrl)}" target="_blank" rel="noopener noreferrer">Weekly</a><a href="${esc(moUrl)}" target="_blank" rel="noopener noreferrer">Monthly</a></span>`;
     return `<tr class="${hit?'va-hit':''}">
       <td class="primary">${esc(v.name||'—')}</td>
