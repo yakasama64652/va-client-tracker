@@ -489,7 +489,7 @@
   .va-add{padding:7px 12px;font-size:12px}
   .va-add svg{width:14px;height:14px}
   .va-scroll{overflow-x:auto}
-  .va-table{width:100%;min-width:880px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);overflow:hidden;box-shadow:none}
+  .va-table{width:100%;min-width:1000px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);overflow:hidden;box-shadow:none}
   .va-table thead th{position:static;background:var(--basalt-3);font-size:10.5px;padding:9px 12px;cursor:default}
   .va-table thead th:hover{color:var(--ash)}
   .va-table tbody td{padding:9px 12px;font-size:12.5px;border-bottom:1px solid var(--fissure-soft)}
@@ -511,6 +511,9 @@
   .va-scorecard a:hover{background:rgba(255,90,31,.18);border-color:var(--magma)}
   .va-scorecard a:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
   .va-scorecard a+a{margin-left:5px}
+  .va-email{color:var(--ash);text-decoration:none;border-bottom:1px solid transparent;transition:color .15s,border-color .15s}
+  .va-email:hover{color:var(--magma);border-bottom-color:rgba(255,90,31,.4)}
+  .va-email:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
 
   /* ---------- login gate · split-screen (shared team passcode) ---------- */
   .login-overlay{
@@ -969,6 +972,7 @@ const VA_SCHEMA = {
   label:'VA · Check-in',
   fields:[
     {k:'name',label:'VA Name'},
+    {k:'email',label:'VA Email',type:'email'},
     {k:'checkinStatus',label:'Check-in Status',type:'select',opts:['','Week 1','Week 2','Week 3','Week 4','Week 5','Week 6','Month 3','Month 4','Month 5','Month 6','Month 7','Month 8','Month 9','Month 10','Month 11','Month 12','Check in as Needed']},
     {k:'typeOfVa',label:'Type of VA',type:'select',opts:['','General VA','Combo']},
     {k:'startDate',label:'Start Date',type:'date'},
@@ -1414,7 +1418,7 @@ function buildFilters(){
   });
 }
 
-const VA_SEARCH_KEYS=['name','checkinStatus','typeOfVa','startDate','nextCheckin','retention','status','notes'];
+const VA_SEARCH_KEYS=['name','email','checkinStatus','typeOfVa','startDate','nextCheckin','retention','status','notes'];
 function normName(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
 function rows(){
   let data=store[tab].map((r,i)=>({...r,_i:i}));
@@ -1581,12 +1585,14 @@ function renderVaSubtable(agency){
     const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const em=v.email?`<a class="va-email" href="mailto:${esc(v.email)}">${esc(v.email)}</a>`:'<span style="color:var(--ash-dim)">—</span>';
     const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const wkUrl=scorecardLink(SCORECARD.weeklyBase, v.name, agency.mustContact);
     const moUrl=scorecardLink(SCORECARD.monthlyBase, v.name, agency.mustContact);
     const scorecard=`<span class="va-scorecard"><a href="${esc(wkUrl)}" target="_blank" rel="noopener noreferrer">Weekly</a><a href="${esc(moUrl)}" target="_blank" rel="noopener noreferrer">Monthly</a></span>`;
     return `<tr class="${hit?'va-hit':''}">
       <td class="primary">${esc(v.name||'—')}</td>
+      <td>${em}</td>
       <td>${cs}</td>
       <td>${tv}</td>
       <td class="mono">${fmtDisp(v.startDate || v.onboardDate)}</td>
@@ -1599,11 +1605,11 @@ function renderVaSubtable(agency){
         <button class="icon-btn" data-va-edit="${esc(v.id)}" title="Edit VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
         <button class="icon-btn del" data-va-del="${esc(v.id)}" title="Remove VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
       </td></tr>`;
-  }).join('') : `<tr><td colspan="10" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
+  }).join('') : `<tr><td colspan="11" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
   return `<div class="va-wrap">
     <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
     <div class="va-scroll"><table class="va-table"><thead><tr>
-      <th>VA Name</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>
+      <th>VA Name</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>
     </tr></thead><tbody>${body}</tbody></table></div>
   </div>`;
 }
@@ -1685,6 +1691,7 @@ function openVaDrawer(agencyId,id){
     if(f.type==='textarea') input=`<textarea data-k="${f.k}">${esc(v)}</textarea>`;
     else if(f.type==='select') input=`<select data-k="${f.k}">`+f.opts.map(o=>`<option value="${esc(o)}"${v===o?' selected':''}>${esc(o)||'— none —'}</option>`).join('')+`</select>`;
     else if(f.type==='date') input=`<input type="date" data-k="${f.k}" value="${esc(toISO(v))}">`;
+    else if(f.type==='email') input=`<input type="email" data-k="${f.k}" value="${esc(v)}" placeholder="name@example.com">`;
     else input=`<input type="text" data-k="${f.k}" value="${esc(v)}">`;
     return `<div class="field"><label>${f.label}</label>${input}</div>`;
   }).join('');
@@ -1696,7 +1703,7 @@ async function saveVa(){
   drawer.querySelectorAll('[data-k]').forEach(el=>rec[el.dataset.k]=el.value.trim());
   if(!rec.name){ toast('Enter a VA name'); return; }
   const orNull=v=>{ v=(v==null?'':String(v)).trim(); return v?v:null; }; // empty -> null so date columns don't reject ''
-  const payload={agency_id:vaCtx.agencyId, name:rec.name, checkinStatus:rec.checkinStatus||'', typeOfVa:rec.typeOfVa||'', startDate:orNull(rec.startDate), nextCheckin:orNull(rec.nextCheckin), retention:rec.retention||'', status:rec.status||'', notes:rec.notes||''};
+  const payload={agency_id:vaCtx.agencyId, name:rec.name, email:rec.email||'', checkinStatus:rec.checkinStatus||'', typeOfVa:rec.typeOfVa||'', startDate:orNull(rec.startDate), nextCheckin:orNull(rec.nextCheckin), retention:rec.retention||'', status:rec.status||'', notes:rec.notes||''};
   if(CLOUD){
     try{
       if(!vaCtx.id){ payload.pos=Date.now(); const {error}=await supa.from(TABLES.vas).insert(payload); if(error) throw error; toast('VA added'); }
