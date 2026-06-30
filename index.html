@@ -1545,9 +1545,14 @@ const SCORECARD = {
   vaNameSection: '',            // <-- set only if VA Name sits inside a Section; else ''
   vaEmailField  : 'VAEmail',    // <-- internal name of the VA Email field
   vaEmailSection: '',           // <-- set only if VA Email sits inside a Section; else ''
+  vaTypeField   : 'VAType',     // <-- internal name of the VA Type dropdown field
+  vaTypeSection : '',           // <-- set only if VA Type sits inside a Section; else ''
   emailField   : 'AgencyEmail', // <-- internal name of the Agency Email field
   emailSection : '',            // <-- set only if the Email sits inside a Section; else ''
 };
+/* Tracker "Type of VA" wording -> Cognito "VA Type" dropdown option.
+   Anything not listed (including blank) leaves the dropdown unset. */
+const VA_TYPE_MAP = { 'General VA':'General', 'Combo':'Combo' };
 /* VA Name in Cognito is a Name field (separate First/Last boxes), so the stored
    single string is split: first word -> First, the remainder -> Last. This keeps
    multi-word surnames intact (e.g. "Jane Van Der Berg" -> First "Jane", Last
@@ -1563,12 +1568,14 @@ function setEntry(entry, section, field, value){
   if(section){ (entry[section] = entry[section] || {})[field] = value; }
   else        { entry[field] = value; }
 }
-function scorecardLink(base, vaName, vaEmail, agencyEmail){
+function scorecardLink(base, vaName, vaEmail, vaType, agencyEmail){
   const entry={};
   const nm = splitVaName(vaName);
   if(nm) setEntry(entry, SCORECARD.vaNameSection, SCORECARD.vaNameField, nm);   // {First, Last}
   const ve = (vaEmail && String(vaEmail).trim()) ? String(vaEmail).trim() : '';
   if(ve) setEntry(entry, SCORECARD.vaEmailSection, SCORECARD.vaEmailField, ve); // skipped when VA Email is blank
+  const vt = VA_TYPE_MAP[String(vaType||'').trim()] || '';
+  if(vt) setEntry(entry, SCORECARD.vaTypeSection, SCORECARD.vaTypeField, vt);   // skipped when Type of VA is blank/other
   const em = (agencyEmail && String(agencyEmail).trim()) ? String(agencyEmail).trim() : '';
   if(em) setEntry(entry, SCORECARD.emailSection, SCORECARD.emailField, em);
   if(!Object.keys(entry).length) return base;             // nothing to prefill → plain link
@@ -1585,8 +1592,8 @@ function renderVaSubtable(agency){
     const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
     const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const wkUrl=scorecardLink(SCORECARD.weeklyBase, v.name, v.email, agency.mustContact);
-    const moUrl=scorecardLink(SCORECARD.monthlyBase, v.name, v.email, agency.mustContact);
+    const wkUrl=scorecardLink(SCORECARD.weeklyBase, v.name, v.email, v.typeOfVa, agency.mustContact);
+    const moUrl=scorecardLink(SCORECARD.monthlyBase, v.name, v.email, v.typeOfVa, agency.mustContact);
     const scorecard=`<span class="va-scorecard"><a href="${esc(wkUrl)}" target="_blank" rel="noopener noreferrer">Weekly</a><a href="${esc(moUrl)}" target="_blank" rel="noopener noreferrer">Monthly</a></span>`;
     return `<tr class="${hit?'va-hit':''}">
       <td class="primary">${esc(v.name||'—')}</td>
