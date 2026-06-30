@@ -391,11 +391,8 @@
   .bell-fab .dot.zero{display:none}
   .side-scrim{position:fixed;inset:0;background:rgba(5,6,9,.6);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:34}
   .side-scrim.open{opacity:1;pointer-events:auto}
-  @media (min-width:1080px){
-    .sidebar{transform:none}
-    .wrap{margin-left:300px}
-    .bell-fab,.side-scrim{display:none}
-  }
+  /* Alerts panel is a bell-triggered popout at every screen size (no permanent
+     left column), so the dashboard keeps its full width. */
 
   /* ---------- drawer ---------- */
   .scrim{position:fixed;inset:0;background:rgba(5,6,9,.6);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
@@ -1943,7 +1940,8 @@ $('#resetBtn').onclick=async ()=>{
   if(confirm('Restore the original spreadsheet data? Your edits will be replaced.')){ store=clone(SEED); save(); $('#cnt-agency').textContent=store.agency.length; buildFilters(); renderStats(); render(); toast('Original data restored'); }
 };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); } });
-document.getElementById('bellFab').onclick=openSidebar;
+function toggleSidebar(){ document.getElementById('sidebar').classList.contains('show') ? closeSidebar() : openSidebar(); }
+document.getElementById('bellFab').onclick=toggleSidebar;
 document.getElementById('sideScrim').onclick=closeSidebar;
 document.getElementById('alertWin').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   alertWindow=+b.dataset.d;
