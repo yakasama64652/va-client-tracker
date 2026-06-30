@@ -1531,15 +1531,22 @@ function render(){
 /* ---------- NEW: Cognito scorecard prefill ----------
    Builds the Weekly/Monthly links so the Cognito forms open with the VA's
    name and the agency's contact email already filled in.
-   IMPORTANT: Cognito prefills by each field's INTERNAL name (case-sensitive,
-   no spaces) — NOT the visible label. If a form opens without the fields
-   filled, open that form in Cognito's builder, click the field, check its
-   internal name, and correct the two values below. */
+
+   HOW TO MAKE PREFILL WORK:
+   Cognito matches on each field's INTERNAL name (case-sensitive, no spaces) —
+   NOT the visible label. To find the real internal names, open the form in
+   Cognito's builder → Settings → turn on Developer Mode → "Customize Field
+   Names". Each field then shows its internal name beneath its label. Copy the
+   exact names for the VA-name field and the email field into the two values
+   below. If a field sits INSIDE a Section, also set its *Section value to the
+   section's internal name (otherwise leave it ''). */
 const SCORECARD = {
   weeklyBase : 'https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardFirst6weekCheckins',
   monthlyBase: 'https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardMonthlyCheckins',
-  vaNameField: 'VAName',       // <-- internal Cognito field name for the VA Name (a Name field)
-  emailField : 'AgencyEmail',  // <-- internal Cognito field name for the Agency Email
+  vaNameField  : 'VAName',      // <-- internal name of the VA Name field (a Name field: First/Last)
+  vaNameSection: '',            // <-- set only if VA Name sits inside a Section; else ''
+  emailField   : 'AgencyEmail', // <-- internal name of the Agency Email field
+  emailSection : '',            // <-- set only if the Email sits inside a Section; else ''
 };
 /* VA Name in Cognito is a Name field (separate First/Last boxes), so the stored
    single string is split: first word -> First, the remainder -> Last. This keeps
@@ -1551,11 +1558,17 @@ function splitVaName(full){
   if(parts.length === 1) return { First: parts[0], Last: '' };
   return { First: parts[0], Last: parts.slice(1).join(' ') };
 }
+/* Places a value in the entry object, nesting it under a Section when one is set. */
+function setEntry(entry, section, field, value){
+  if(section){ (entry[section] = entry[section] || {})[field] = value; }
+  else        { entry[field] = value; }
+}
 function scorecardLink(base, vaName, agencyEmail){
   const entry={};
   const nm = splitVaName(vaName);
-  if(nm)                                        entry[SCORECARD.vaNameField] = nm;                  // {First, Last}
-  if(agencyEmail && String(agencyEmail).trim()) entry[SCORECARD.emailField]  = String(agencyEmail).trim();
+  if(nm) setEntry(entry, SCORECARD.vaNameSection, SCORECARD.vaNameField, nm);   // {First, Last}
+  const em = (agencyEmail && String(agencyEmail).trim()) ? String(agencyEmail).trim() : '';
+  if(em) setEntry(entry, SCORECARD.emailSection, SCORECARD.emailField, em);
   if(!Object.keys(entry).length) return base;             // nothing to prefill → plain link
   return base + '?entry=' + encodeURIComponent(JSON.stringify(entry));
 }
