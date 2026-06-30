@@ -1528,6 +1528,38 @@ function render(){
   syncTopScroll();
 }
 
+/* ---------- NEW: Cognito scorecard prefill ----------
+   Builds the Weekly/Monthly links so the Cognito forms open with the VA's
+   name and the agency's contact email already filled in.
+   IMPORTANT: Cognito prefills by each field's INTERNAL name (case-sensitive,
+   no spaces) — NOT the visible label. If a form opens without the fields
+   filled, open that form in Cognito's builder, click the field, check its
+   internal name, and correct the two values below. */
+const SCORECARD = {
+  weeklyBase : 'https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardFirst6weekCheckins',
+  monthlyBase: 'https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardMonthlyCheckins',
+  vaNameField: 'VAName',       // <-- internal Cognito field name for the VA Name (a Name field)
+  emailField : 'AgencyEmail',  // <-- internal Cognito field name for the Agency Email
+};
+/* VA Name in Cognito is a Name field (separate First/Last boxes), so the stored
+   single string is split: first word -> First, the remainder -> Last. This keeps
+   multi-word surnames intact (e.g. "Jane Van Der Berg" -> First "Jane", Last
+   "Van Der Berg"). A one-word name goes entirely into First. */
+function splitVaName(full){
+  const parts = String(full||'').trim().split(/\s+/).filter(Boolean);
+  if(!parts.length)      return null;
+  if(parts.length === 1) return { First: parts[0], Last: '' };
+  return { First: parts[0], Last: parts.slice(1).join(' ') };
+}
+function scorecardLink(base, vaName, agencyEmail){
+  const entry={};
+  const nm = splitVaName(vaName);
+  if(nm)                                        entry[SCORECARD.vaNameField] = nm;                  // {First, Last}
+  if(agencyEmail && String(agencyEmail).trim()) entry[SCORECARD.emailField]  = String(agencyEmail).trim();
+  if(!Object.keys(entry).length) return base;             // nothing to prefill → plain link
+  return base + '?entry=' + encodeURIComponent(JSON.stringify(entry));
+}
+
 function renderVaSubtable(agency){
   const q=search.toLowerCase().trim();
   const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id).sort((a,b)=>(a.pos||0)-(b.pos||0));
@@ -1537,7 +1569,9 @@ function renderVaSubtable(agency){
     const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const scorecard=`<span class="va-scorecard"><a href="https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardFirst6weekCheckins" target="_blank" rel="noopener noreferrer">Weekly</a><a href="https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardMonthlyCheckins" target="_blank" rel="noopener noreferrer">Monthly</a></span>`;
+    const wkUrl=scorecardLink(SCORECARD.weeklyBase, v.name, agency.mustContact);
+    const moUrl=scorecardLink(SCORECARD.monthlyBase, v.name, agency.mustContact);
+    const scorecard=`<span class="va-scorecard"><a href="${esc(wkUrl)}" target="_blank" rel="noopener noreferrer">Weekly</a><a href="${esc(moUrl)}" target="_blank" rel="noopener noreferrer">Monthly</a></span>`;
     return `<tr class="${hit?'va-hit':''}">
       <td class="primary">${esc(v.name||'—')}</td>
       <td>${cs}</td>
