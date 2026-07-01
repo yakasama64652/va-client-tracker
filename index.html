@@ -898,23 +898,7 @@
   </div>
 
   <div class="panel" id="agencyDetailsPanel" style="display:none; padding:24px 20px; min-height: 400px;">
-    <h2 style="font-family:var(--display); font-size:18px; margin:0 0 20px;">Agency Details Overview</h2>
-    <div style="display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start;">
-      <div class="field" style="flex:1; min-width:240px; max-width:320px;">
-        <label for="adAgencySelect">Select Active Agency</label>
-        <select id="adAgencySelect">
-          <option value="">-- Select Active Agency --</option>
-        </select>
-      </div>
-      <div class="field" style="flex:1; min-width:240px; max-width:320px;">
-        <label for="adVaSelect">Select VA</label>
-        <select id="adVaSelect" disabled>
-          <option value="">-- Select VA --</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="amhub" id="amHub">
+    <div class="amhub" id="amHub" style="margin-top:0;padding-top:0;border-top:none;">
       <div class="amhub-nav" id="amHubNav">
         <button class="amhub-tab active" data-am="accounts">Accounts</button>
         <button class="amhub-tab" data-am="dashboard">Dashboard</button>
@@ -1404,35 +1388,9 @@ function moveSeam(){
 }
 
 function renderAgencyDetails() {
-  const activeAgencies = (store.agency || []).filter(a => (a.status || '').trim() === 'Active').sort((a,b) => (a.agency||'').localeCompare(b.agency||''));
-  const agencySelect = document.getElementById('adAgencySelect');
-  const currentVal = agencySelect.value;
-  
-  agencySelect.innerHTML = '<option value="">-- Select Active Agency --</option>' + activeAgencies.map(a => `<option value="${a.id}">${esc(a.agency)}</option>`).join('');
-  
-  // Retain selection if valid
-  if (activeAgencies.some(a => a.id === currentVal)) {
-    agencySelect.value = currentVal;
-  } else {
-    const vaSelect = document.getElementById('adVaSelect');
-    vaSelect.innerHTML = '<option value="">-- Select VA --</option>';
-    vaSelect.disabled = true;
-  }
   renderAmHub();
 }
 
-document.getElementById('adAgencySelect').addEventListener('change', (e) => {
-  const agencyId = e.target.value;
-  const vaSelect = document.getElementById('adVaSelect');
-  if (!agencyId) {
-    vaSelect.innerHTML = '<option value="">-- Select VA --</option>';
-    vaSelect.disabled = true;
-    return;
-  }
-  vaSelect.disabled = false;
-  const vas = (store.vas || []).filter(v => v.agency_id === agencyId).sort((a,b) => (a.name||'').localeCompare(b.name||''));
-  vaSelect.innerHTML = '<option value="">-- Select VA --</option>' + vas.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('');
-});
 
 /* ============ AM Hub (Account/VA Reports structure: Accounts / Dashboard / Reports / Cancelled) ============ */
 let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='';
