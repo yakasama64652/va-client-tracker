@@ -1532,7 +1532,7 @@ function amhReportsHTML(){
   const byPoc=amhTally(all, a=>a.poc);
   const byTl=amhTally(all, a=>a.teamLeader);
   const byRetention=amhTally(all, a=>a.retention);
-  const byStatus=amhTally(all, a=>a.status||'Active');
+  const byStatus=amhTally(all, a=>(a.status && a.status.trim()) ? a.status : 'No status set');
   const byType=amhTally(allVas, v=>v.typeOfVa);
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
     ${amhBarPanel('Accounts by POC', byPoc)}
