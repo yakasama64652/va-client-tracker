@@ -1639,8 +1639,9 @@ function renderVaScorecard(){
       <td class="primary">${r.totalScore}${r.type==='weekly'?' / 18':' / 7'}</td>
       <td><span class="badge ${band.cls}">${band.label} &middot; ${r.totalPct}%</span></td>
       <td>${vaScTrendBadge(r.trending)}</td>
+      <td class="actions"><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
     </tr>`;
-  }).join('') : `<tr><td colspan="8"><div class="empty">
+  }).join('') : `<tr><td colspan="9"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>${histType==='all' ? 'No scorecards submitted yet for this VA. Use the buttons above to log one.' : 'No '+histType+' scorecards on record for this VA yet.'}</div></div></td></tr>`;
 
@@ -1649,7 +1650,7 @@ function renderVaScorecard(){
       <div class="tbl-meta"><span>Scorecard history &mdash; <b>${count}</b> submission${count!==1?'s':''}</span></div>
       <div class="tbl-scroll">
         <table>
-          <thead><tr><th>Date</th><th>Type</th><th>Agency</th><th>VA</th><th>AM</th><th>Total</th><th>Health</th><th>Trending</th></tr></thead>
+          <thead><tr><th>Date</th><th>Type</th><th>Agency</th><th>VA</th><th>AM</th><th>Total</th><th>Health</th><th>Trending</th><th style="text-align:right">Delete</th></tr></thead>
           <tbody>${historyRows}</tbody>
         </table>
       </div>
@@ -1657,6 +1658,21 @@ function renderVaScorecard(){
 
   const histSel = document.getElementById('vaScHistType');
   if(histSel){ histSel.value = histType; histSel.onchange = ()=>{ vaScFilters.histType = histSel.value; renderVaScorecard(); }; }
+  container.querySelectorAll('[data-sc-del]').forEach(b=>b.onclick=e=>confirmDeleteScorecard(b.dataset.scDel, e));
+}
+
+/* Delete a single saved scorecard record (local-only — scorecards are not
+   stored in Supabase). Uses the same confirm popover as the rest of the app. */
+function confirmDeleteScorecard(id, e){
+  const rec=(store.scorecards||[]).find(r=>r.id===id); if(!rec) return;
+  const label=(rec.type==='weekly'?'weekly':'monthly')+' scorecard'+(rec.date?(' from '+rec.date):'');
+  showConfirm(e, 'Delete this '+label+'? This cannot be undone.', ()=>{
+    store.scorecards = (store.scorecards||[]).filter(r=>r.id!==id);
+    saveScorecards();
+    save();
+    toast('Scorecard deleted');
+    renderVaScorecard();
+  });
 }
 
 /* ============ in-app VA scorecard modal (replaces external Cognito forms) ============ */
