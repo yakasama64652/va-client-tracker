@@ -910,6 +910,20 @@
   </div>
 
   <div class="panel" id="vaScorecardPanel" style="display:none;">
+    <div style="display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; padding:18px 16px 4px;">
+      <div class="field" style="flex:1; min-width:220px; max-width:300px;">
+        <label for="vaScAgencySelect">Select Agency</label>
+        <select id="vaScAgencySelect">
+          <option value="">-- All Agencies --</option>
+        </select>
+      </div>
+      <div class="field" style="flex:1; min-width:220px; max-width:300px;">
+        <label for="vaScVaSelect">Select VA</label>
+        <select id="vaScVaSelect" disabled>
+          <option value="">-- Select an agency first --</option>
+        </select>
+      </div>
+    </div>
     <div class="tbl-meta">
       <span>Showing <b id="vaScShownCount">0</b> of <b id="vaScTotalCount">0</b> VAs</span>
     </div>
@@ -1861,10 +1875,42 @@ function vaScorecardRows(){
   if(vaScFilters.agency) data = data.filter(v=>v.agencyName===vaScFilters.agency);
   if(vaScFilters.poc)    data = data.filter(v=>v.poc===vaScFilters.poc);
   if(vaScFilters.type)   data = data.filter(v=>v.typeOfVa===vaScFilters.type);
+  if(vaScFilters.cascAgency) data = data.filter(v=>v.agencyName===vaScFilters.cascAgency);
+  if(vaScFilters.cascVaId)   data = data.filter(v=>v.id===vaScFilters.cascVaId);
   data.sort((a,b)=>(a.agencyName||'').localeCompare(b.agencyName||'') || (a.name||'').localeCompare(b.name||''));
   return data;
 }
 
+function populateVaScAgencySelect(){
+  const sel = document.getElementById('vaScAgencySelect');
+  if(!sel) return;
+  const names = agencyNames();
+  const cur = vaScFilters.cascAgency || '';
+  sel.innerHTML = '<option value="">-- All Agencies --</option>' + names.map(n=>`<option value="${esc(n)}"${cur===n?' selected':''}>${esc(n)}</option>`).join('');
+  sel.onchange = ()=>{
+    vaScFilters.cascAgency = sel.value;
+    vaScFilters.cascVaId = '';
+    populateVaScVaSelect();
+    renderVaScorecard();
+  };
+}
+function populateVaScVaSelect(){
+  const sel = document.getElementById('vaScVaSelect');
+  if(!sel) return;
+  const agencyName = vaScFilters.cascAgency;
+  if(!agencyName){
+    sel.innerHTML = '<option value="">-- Select an agency first --</option>';
+    sel.disabled = true;
+    sel.onchange = null;
+    return;
+  }
+  const ag = (store.agency||[]).find(a=>(a.agency||'')===agencyName);
+  const vas = ag ? (store.vas||[]).filter(v=>v.agency_id===ag.id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')) : [];
+  sel.disabled = false;
+  const cur = vaScFilters.cascVaId || '';
+  sel.innerHTML = `<option value="">-- All VAs in ${esc(agencyName)} --</option>` + vas.map(v=>`<option value="${esc(v.id)}"${cur===v.id?' selected':''}>${esc(v.name)||'(unnamed VA)'}</option>`).join('');
+  sel.onchange = ()=>{ vaScFilters.cascVaId = sel.value; renderVaScorecard(); };
+}
 function buildVaScFilters(){
   const box = document.getElementById('vaScFilters');
   if(!box) return;
@@ -1885,6 +1931,9 @@ function buildVaScFilters(){
   tySel.innerHTML = `<option value="">Type of VA: All</option>` + ['General VA','Combo'].map(t=>`<option value="${esc(t)}"${vaScFilters.type===t?' selected':''}>${esc(t)}</option>`).join('');
   tySel.onchange = ()=>{ vaScFilters.type = tySel.value; renderVaScorecard(); };
   box.appendChild(tySel);
+
+  populateVaScAgencySelect();
+  populateVaScVaSelect();
 }
 
 function renderVaScorecard(){
