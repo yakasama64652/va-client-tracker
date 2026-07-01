@@ -509,6 +509,50 @@
   .va-scorecard a:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
   .va-scorecard a+a{margin-left:5px}
 
+  /* ---------- NEW: AM Hub structure (Account/VA Reports) ---------- */
+  .amhub{margin-top:22px;padding-top:20px;border-top:1px solid var(--fissure-soft)}
+  .amhub-nav{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+  .amhub-tab{
+    font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--ash);
+    background:var(--basalt-2);border:1px solid var(--fissure);border-radius:20px;
+    padding:8px 15px;cursor:pointer;transition:color .15s,background .15s,border-color .15s;
+  }
+  .amhub-tab:hover{color:var(--snow)}
+  .amhub-tab.active{color:#1a0d05;background:linear-gradient(135deg,var(--magma),var(--ember));border-color:transparent}
+  .amhub-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .amhub-toolbar select,.amhub-toolbar input{
+    background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);
+    font-family:var(--body);font-size:12.5px;padding:8px 11px;
+  }
+  .amhub-seg{display:inline-flex;background:var(--basalt-2);border-radius:9px;padding:3px}
+  .amhub-seg button{border:none;cursor:pointer;font-family:var(--body);font-size:12px;font-weight:600;padding:6px 12px;border-radius:7px;color:var(--ash);background:transparent}
+  .amhub-seg button.on{color:var(--snow);background:var(--basalt-3)}
+  .amhub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+  .amhub-card{
+    background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);
+    padding:15px 17px;display:flex;flex-direction:column;gap:10px;transition:border-color .15s,transform .15s;
+  }
+  .amhub-card:hover{border-color:var(--ash-dim);transform:translateY(-2px)}
+  .amhub-card .amh-name{font-family:var(--display);font-size:15px;font-weight:700;color:var(--snow);line-height:1.25}
+  .amhub-card .amh-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .amhub-card .amh-meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--ash-dim);border-top:1px solid var(--fissure-soft);padding-top:9px}
+  .amhub-card .amh-vas{font-size:12.5px;color:var(--ash)}
+  .amhub-card .amh-vas b{color:var(--snow)}
+  .amhub-empty{padding:50px 20px;text-align:center;color:var(--ash-dim);font-size:13px;border:1px dashed var(--fissure);border-radius:var(--r)}
+  .amh-stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .amh-stat{flex:1 1 150px;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);padding:13px 16px}
+  .amh-stat .n{font-family:var(--display);font-size:24px;font-weight:700;color:var(--snow)}
+  .amh-stat .l{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin-top:5px}
+  .amh-panel{background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);padding:16px 18px;margin-bottom:16px}
+  .amh-panel h4{font-family:var(--display);font-size:13.5px;margin:0 0 12px;color:var(--snow)}
+  .amh-bar-row{display:flex;align-items:center;gap:10px;font-size:12px;margin-bottom:8px}
+  .amh-bar-label{width:140px;flex:0 0 auto;color:var(--ash);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .amh-bar-track{flex:1;background:var(--basalt-2);border-radius:6px;height:16px;position:relative;overflow:hidden}
+  .amh-bar-fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,var(--magma),var(--gold))}
+  .amh-bar-count{width:26px;text-align:right;color:var(--ash-dim);font-weight:600}
+  .amh-listrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--fissure-soft);font-size:12.5px}
+  .amh-listrow:first-child{border-top:none}
+
   /* ---------- login gate · split-screen (shared team passcode) ---------- */
   .login-overlay{
     position:fixed;inset:0;z-index:120;
@@ -868,6 +912,16 @@
           <option value="">-- Select VA --</option>
         </select>
       </div>
+    </div>
+
+    <div class="amhub" id="amHub">
+      <div class="amhub-nav" id="amHubNav">
+        <button class="amhub-tab active" data-am="accounts">Accounts</button>
+        <button class="amhub-tab" data-am="dashboard">Dashboard</button>
+        <button class="amhub-tab" data-am="reports">Reports</button>
+        <button class="amhub-tab" data-am="cancelled">Cancelled</button>
+      </div>
+      <div id="amHubBody"></div>
     </div>
   </div>
 
@@ -1364,6 +1418,7 @@ function renderAgencyDetails() {
     vaSelect.innerHTML = '<option value="">-- Select VA --</option>';
     vaSelect.disabled = true;
   }
+  renderAmHub();
 }
 
 document.getElementById('adAgencySelect').addEventListener('change', (e) => {
@@ -1378,6 +1433,188 @@ document.getElementById('adAgencySelect').addEventListener('change', (e) => {
   const vas = (store.vas || []).filter(v => v.agency_id === agencyId).sort((a,b) => (a.name||'').localeCompare(b.name||''));
   vaSelect.innerHTML = '<option value="">-- Select VA --</option>' + vas.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('');
 });
+
+/* ============ AM Hub (Account/VA Reports structure: Accounts / Dashboard / Reports / Cancelled) ============ */
+let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='';
+
+function amhVasFor(agencyId){ return (store.vas||[]).filter(v=>v.agency_id===agencyId); }
+function amhRetentionRank(r){ return r==='Red Flag'?3 : (r==='VA Concern'||r==='Client Concern')?2 : 0; }
+function amhRetentionColor(r){ return r==='Red Flag'?'var(--red)' : (r==='VA Concern'||r==='Client Concern')?'var(--amber)' : 'var(--green)'; }
+function amhAgencies(){
+  return (store.agency||[]).filter(a=>(a.status||'').trim()!=='Cancelled').map(a=>{
+    const vas=amhVasFor(a.id);
+    const general=vas.filter(v=>v.typeOfVa==='General VA').length;
+    const combo=vas.filter(v=>v.typeOfVa==='Combo').length;
+    let nextDate=null;
+    vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(d && (!nextDate || d<nextDate)) nextDate=d; });
+    return {...a, vaCount:vas.length, general, combo, nextDate, rank:amhRetentionRank(a.retention)};
+  });
+}
+function amhCancelledAgencies(){
+  return (store.agency||[]).filter(a=>(a.status||'').trim()==='Cancelled');
+}
+function amhSortAccounts(list){
+  const arr=[...list];
+  if(amHubSort==='attention') arr.sort((a,b)=> b.rank-a.rank || (b.vaCount===0)-(a.vaCount===0) || (a.agency||'').localeCompare(b.agency||''));
+  else if(amHubSort==='name') arr.sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
+  else if(amHubSort==='vas') arr.sort((a,b)=>b.vaCount-a.vaCount);
+  else if(amHubSort==='status') arr.sort((a,b)=>(a.status||'').localeCompare(b.status||''));
+  return arr;
+}
+function amhFilterSearch(list){
+  const q=amHubSearch.toLowerCase().trim(); if(!q) return list;
+  return list.filter(a=>(a.agency||'').toLowerCase().includes(q) || (a.poc||'').toLowerCase().includes(q) || amhVasFor(a.id).some(v=>(v.name||'').toLowerCase().includes(q)));
+}
+function amhCard(a){
+  const chips=[];
+  if(a.poc) chips.push(`<span class="badge ${badgeClass.poc[a.poc]||'b-ash'}">${esc(a.poc)}</span>`);
+  if(a.status && a.status!=='Active') chips.push(`<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>`);
+  if(a.retention) chips.push(`<span class="badge ${badgeClass.retention[a.retention]||'b-ash'}">⚑ ${esc(a.retention)}</span>`);
+  let nextChip='';
+  if(a.nextDate){ const days=Math.round((a.nextDate-TODAY)/86400000); const u=urgency(days); nextChip=`<span class="badge ${u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'}">${whenLabel(days)}</span>`; }
+  return `<div class="amhub-card" data-agency="${esc(a.id)}">
+    <div class="amh-name">${esc(a.agency)||'(unnamed agency)'}</div>
+    <div class="amh-chips">${chips.join('')||'<span style="color:var(--ash-dim);font-size:11.5px">No POC / status set</span>'}</div>
+    <div class="amh-vas"><b>${a.vaCount}</b> VA${a.vaCount===1?'':'s'} ${a.vaCount?`&middot; ${a.general} Gen &middot; ${a.combo} Combo`:''} ${nextChip?('&middot; '+nextChip):''}</div>
+    <div class="amh-meta"><span>TL: ${esc(a.teamLeader)||'—'}</span><span>${esc(a.state)||''}</span></div>
+  </div>`;
+}
+function amhAccountsHTML(){
+  let list=amhAgencies();
+  list=amhFilterSearch(list);
+  list=amhSortAccounts(list);
+  const toolbar=`<div class="amhub-toolbar">
+    <input type="text" id="amHubSearchInput" placeholder="Search agency, POC, or VA…" value="${esc(amHubSearch)}" style="min-width:220px">
+    <select id="amHubSortSelect">
+      <option value="attention" ${amHubSort==='attention'?'selected':''}>Sort: Attention</option>
+      <option value="name" ${amHubSort==='name'?'selected':''}>Sort: Agency A–Z</option>
+      <option value="vas" ${amHubSort==='vas'?'selected':''}>Sort: Most VAs</option>
+      <option value="status" ${amHubSort==='status'?'selected':''}>Sort: Status</option>
+    </select>
+    <span class="amhub-seg" id="amHubViewSeg">
+      <button data-v="cards" class="${amHubView==='cards'?'on':''}">Cards</button>
+      <button data-v="table" class="${amHubView==='table'?'on':''}">Table</button>
+    </span>
+    <span style="margin-left:auto;color:var(--ash-dim);font-size:12px">${list.length} account${list.length===1?'':'s'}</span>
+  </div>`;
+  if(!list.length) return toolbar + `<div class="amhub-empty">No matching accounts. Add an agency in Agency Accountability, or clear your search.</div>`;
+  if(amHubView==='table'){
+    const rows=list.map(a=>`<tr data-agency="${esc(a.id)}" style="cursor:pointer">
+      <td class="primary">${esc(a.agency)||'—'}</td>
+      <td>${a.poc?`<span class="badge ${badgeClass.poc[a.poc]||'b-ash'}">${esc(a.poc)}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td>${a.status && a.status!=='Active' ? `<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>` : '<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td>${a.retention?`<span class="badge ${badgeClass.retention[a.retention]||'b-ash'}">${esc(a.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td class="mono">${a.vaCount}</td>
+      <td>${esc(a.teamLeader)||'—'}</td>
+    </tr>`).join('');
+    return toolbar + `<div class="tbl-scroll"><table><thead><tr><th>Agency</th><th>POC</th><th>Status</th><th>Retention</th><th>VAs</th><th>Team Leader</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  return toolbar + `<div class="amhub-grid">${list.map(amhCard).join('')}</div>`;
+}
+function amhWireAccounts(){
+  const si=document.getElementById('amHubSearchInput');
+  if(si) si.oninput=e=>{ amHubSearch=e.target.value; renderAmHubBody(); };
+  const ss=document.getElementById('amHubSortSelect');
+  if(ss) ss.onchange=e=>{ amHubSort=e.target.value; renderAmHubBody(); };
+  const seg=document.getElementById('amHubViewSeg');
+  if(seg) seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amHubView=b.dataset.v; renderAmHubBody(); });
+  document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
+    el.onclick=()=>{
+      const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
+      setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
+      expandedAgencies.add(ag.id); render();
+    };
+  });
+}
+function amhDashboardHTML(){
+  const all=amhAgencies();
+  const active=all.filter(a=>(a.status||'')==='Active').length;
+  const flagged=all.filter(a=>a.retention).length;
+  const totalVas=all.reduce((s,a)=>s+a.vaCount,0);
+  let overdue=0, dueSoon=0;
+  all.forEach(a=>amhVasFor(a.id).forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; }));
+  const stats=`<div class="amh-stats">
+    <div class="amh-stat"><div class="n">${all.length}</div><div class="l">Accounts</div></div>
+    <div class="amh-stat"><div class="n">${active}</div><div class="l">Active</div></div>
+    <div class="amh-stat" style="border-color:${flagged?'rgba(255,77,94,.4)':'var(--fissure-soft)'}"><div class="n" style="color:${flagged?'var(--red)':'var(--snow)'}">${flagged}</div><div class="l">Flagged</div></div>
+    <div class="amh-stat"><div class="n">${totalVas}</div><div class="l">Total VAs</div></div>
+    <div class="amh-stat" style="border-color:${overdue?'rgba(255,77,94,.4)':'var(--fissure-soft)'}"><div class="n" style="color:${overdue?'var(--red)':'var(--snow)'}">${overdue}</div><div class="l">Overdue check-ins</div></div>
+    <div class="amh-stat"><div class="n">${dueSoon}</div><div class="l">Due within 7d</div></div>
+  </div>`;
+  const flaggedList=all.filter(a=>a.retention).sort((a,b)=>b.rank-a.rank);
+  const flaggedPanel=`<div class="amh-panel"><h4>Flagged accounts (${flaggedList.length})</h4>${
+    flaggedList.length ? flaggedList.map(a=>`<div class="amh-listrow"><span data-agency="${esc(a.id)}" style="cursor:pointer;color:var(--snow)">${esc(a.agency)}</span><span class="badge ${badgeClass.retention[a.retention]||'b-ash'}">${esc(a.retention)}</span></div>`).join('')
+    : `<span style="color:var(--ash-dim);font-size:12.5px">Nothing flagged right now.</span>`
+  }</div>`;
+  return stats + flaggedPanel;
+}
+function amhWireDashboard(){
+  document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
+    el.onclick=()=>{
+      const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
+      setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
+      expandedAgencies.add(ag.id); render();
+    };
+  });
+}
+function amhBarPanel(title, entries){
+  const max=Math.max(1,...entries.map(e=>e[1]));
+  return `<div class="amh-panel"><h4>${esc(title)}</h4>${
+    entries.length ? entries.map(([label,count])=>`<div class="amh-bar-row"><span class="amh-bar-label">${esc(label)}</span><span class="amh-bar-track"><span class="amh-bar-fill" style="width:${(count/max*100)}%"></span></span><span class="amh-bar-count">${count}</span></div>`).join('')
+    : `<span style="color:var(--ash-dim);font-size:12.5px">No data yet.</span>`
+  }</div>`;
+}
+function amhTally(list, fn){
+  const m=new Map(); list.forEach(x=>{ const v=fn(x); if(v) m.set(v,(m.get(v)||0)+1); });
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]);
+}
+function amhReportsHTML(){
+  const all=amhAgencies();
+  const allVas=all.flatMap(a=>amhVasFor(a.id));
+  const byPoc=amhTally(all, a=>a.poc);
+  const byTl=amhTally(all, a=>a.teamLeader);
+  const byRetention=amhTally(all, a=>a.retention);
+  const byStatus=amhTally(all, a=>a.status||'Active');
+  const byType=amhTally(allVas, v=>v.typeOfVa);
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+    ${amhBarPanel('Accounts by POC', byPoc)}
+    ${amhBarPanel('Accounts by Team Leader', byTl)}
+    ${amhBarPanel('Accounts by Status', byStatus)}
+    ${amhBarPanel('Accounts by Retention Flag', byRetention)}
+    ${amhBarPanel('VAs by Type', byType)}
+  </div>
+  <div style="margin-top:4px;font-size:11.5px;color:var(--ash-dim)">Based on ${all.length} account${all.length===1?'':'s'} and ${allVas.length} VA${allVas.length===1?'':'s'} currently in Agency Accountability.</div>`;
+}
+function amhCancelledHTML(){
+  const list=amhFilterSearch(amhCancelledAgencies()).sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
+  const toolbar=`<div class="amhub-toolbar">
+    <input type="text" id="amHubSearchInput" placeholder="Search cancelled agencies…" value="${esc(amHubSearch)}" style="min-width:220px">
+    <span style="margin-left:auto;color:var(--ash-dim);font-size:12px">${list.length} cancelled</span>
+  </div>`;
+  if(!list.length) return toolbar + `<div class="amhub-empty">No cancelled accounts. Mark an agency's Status as "Cancelled" in Agency Accountability and it will appear here.</div>`;
+  return toolbar + `<div class="amhub-grid">${list.map(a=>{
+    const vas=amhVasFor(a.id);
+    return `<div class="amhub-card" data-agency="${esc(a.id)}" style="opacity:.7">
+      <div class="amh-name">${esc(a.agency)}</div>
+      <div class="amh-chips"><span class="badge b-red">Cancelled</span>${a.poc?`<span class="badge ${badgeClass.poc[a.poc]||'b-ash'}">${esc(a.poc)}</span>`:''}</div>
+      <div class="amh-vas">${vas.length} VA${vas.length===1?'':'s'} on record</div>
+      <div class="amh-meta"><span>TL: ${esc(a.teamLeader)||'—'}</span><span>${esc(a.state)||''}</span></div>
+    </div>`;
+  }).join('')}</div>`;
+}
+function renderAmHubBody(){
+  const body=document.getElementById('amHubBody'); if(!body) return;
+  if(amHubMode==='accounts'){ body.innerHTML=amhAccountsHTML(); amhWireAccounts(); }
+  else if(amHubMode==='dashboard'){ body.innerHTML=amhDashboardHTML(); amhWireDashboard(); }
+  else if(amHubMode==='reports'){ body.innerHTML=amhReportsHTML(); }
+  else { body.innerHTML=amhCancelledHTML(); amhWireAccounts(); }
+}
+function renderAmHub(){
+  document.querySelectorAll('#amHubNav .amhub-tab').forEach(b=>b.classList.toggle('active', b.dataset.am===amHubMode));
+  renderAmHubBody();
+}
+document.getElementById('amHubNav').querySelectorAll('.amhub-tab').forEach(b=>b.onclick=()=>{ amHubMode=b.dataset.am; amHubSearch=''; renderAmHub(); });
+
 
 
 function distinct(key){
