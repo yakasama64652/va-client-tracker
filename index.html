@@ -499,15 +499,15 @@
 
   /* ---------- NEW: VA scorecard links ---------- */
   .va-scorecard{white-space:nowrap}
-  .va-scorecard a{
+  .va-scorecard a,.va-scorecard button.sc-trigger{
     display:inline-block;font-family:var(--body);font-size:11px;font-weight:600;
     color:var(--magma);text-decoration:none;border:1px solid rgba(255,90,31,.32);
-    background:rgba(255,90,31,.08);padding:3px 10px;border-radius:20px;
+    background:rgba(255,90,31,.08);padding:3px 10px;border-radius:20px;cursor:pointer;
     transition:background .15s,border-color .15s,color .15s;
   }
-  .va-scorecard a:hover{background:rgba(255,90,31,.18);border-color:var(--magma)}
-  .va-scorecard a:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
-  .va-scorecard a+a{margin-left:5px}
+  .va-scorecard a:hover,.va-scorecard button.sc-trigger:hover{background:rgba(255,90,31,.18);border-color:var(--magma)}
+  .va-scorecard a:focus-visible,.va-scorecard button.sc-trigger:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
+  .va-scorecard a+a,.va-scorecard button+button{margin-left:5px}
 
   /* ---------- NEW: AM Hub structure (Account/VA Reports) ---------- */
   .amhub{margin-top:22px;padding-top:20px;border-top:1px solid var(--fissure-soft)}
@@ -552,6 +552,53 @@
   .amh-bar-count{width:26px;text-align:right;color:var(--ash-dim);font-weight:600}
   .amh-listrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--fissure-soft);font-size:12.5px}
   .amh-listrow:first-child{border-top:none}
+
+  /* ---------- NEW: in-app VA scorecard modal (replaces external Cognito forms) ---------- */
+  .sc-overlay{
+    position:fixed;inset:0;z-index:70;background:rgba(5,6,9,.65);backdrop-filter:blur(3px);
+    display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;
+  }
+  .sc-overlay.open{display:flex}
+  .sc-panel{
+    width:min(760px,100%);background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);
+    box-shadow:var(--shadow);animation:lgCardIn .25s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .sc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 26px 16px;border-bottom:1px solid var(--fissure-soft)}
+  .sc-head .sc-sub{font-family:var(--mono);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--magma);margin-bottom:6px}
+  .sc-head h2{font-family:var(--display);font-size:20px;margin:0;color:var(--snow)}
+  .sc-body{padding:22px 26px 28px;max-height:76vh;overflow-y:auto}
+  .sc-section-title{color:var(--magma);font-family:var(--display);font-size:15px;margin:30px 0 16px;border-top:1px solid var(--fissure-soft);padding-top:22px}
+  .sc-section-title.sc-first{border-top:none;padding-top:0;margin-top:4px}
+  .sc-row{display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap}
+  .sc-field{flex:1;min-width:180px;margin-bottom:16px}
+  .sc-row .sc-field{margin-bottom:0}
+  .sc-field label{display:block;font-family:var(--body);font-weight:600;font-size:12.5px;color:var(--ash);margin-bottom:6px}
+  .sc-req{color:var(--red);margin-left:2px}
+  .sc-field input,.sc-field select,.sc-field textarea{
+    width:100%;padding:9px 11px;font-family:var(--body);font-size:13.5px;
+    border:1px solid var(--fissure);border-radius:var(--r-sm);background:var(--basalt-2);color:var(--snow);
+  }
+  .sc-field textarea{resize:vertical;min-height:64px}
+  .sc-field input:focus,.sc-field select:focus,.sc-field textarea:focus{outline:none;border-color:var(--magma)}
+  .sc-name-row{display:flex;gap:14px}
+  .sc-name-row input{flex:1}
+  .sc-question{margin-bottom:18px}
+  .sc-question .sc-qlabel{font-family:var(--body);font-weight:600;font-size:12.5px;color:var(--snow);margin-bottom:8px;display:block}
+  .sc-yesno{display:flex;gap:20px;flex-wrap:wrap}
+  .sc-yesno label{display:flex;align-items:center;gap:6px;font-family:var(--body);font-size:12.5px;color:var(--ash);cursor:pointer}
+  .sc-yesno input[type="radio"]{accent-color:var(--magma);width:15px;height:15px;cursor:pointer}
+  .sc-checkbox-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;row-gap:10px;margin-bottom:16px}
+  .sc-checkbox-grid label{display:flex;align-items:center;gap:8px;font-family:var(--body);font-size:12.5px;color:var(--ash)}
+  .sc-checkbox-grid input[type="checkbox"]{width:15px;height:15px;accent-color:var(--magma)}
+  .sc-other-row{display:flex;align-items:center;gap:8px}
+  .sc-other-row input[type="text"]{flex:1}
+  .sc-scores{background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:18px 20px;margin-top:8px}
+  .sc-scores-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 30px}
+  .sc-score-item .sc-slabel{font-family:var(--body);font-weight:600;font-size:11.5px;color:var(--ash-dim);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+  .sc-score-item .sc-sval{font-family:var(--display);font-size:19px;color:var(--gold);font-weight:700}
+  .sc-prev-note{font-size:11px;color:var(--ash-dim);margin-top:6px;line-height:1.5}
+  .sc-actions{display:flex;justify-content:space-between;gap:10px;margin-top:26px}
+  @media (max-width:650px){ .sc-row,.sc-name-row,.sc-checkbox-grid{display:block} .sc-checkbox-grid label{margin-bottom:10px} .sc-scores-grid{grid-template-columns:1fr} }
 
   /* ---------- login gate · split-screen (shared team passcode) ---------- */
   .login-overlay{
@@ -933,6 +980,12 @@
         <input type="text" id="vaScSearch" placeholder="Search VA name, agency, or email…">
       </div>
       <div id="vaScFilters" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+      <button class="btn ghost" id="scNewWeeklyBtn" title="Uses the Agency/VA selected above" style="margin-left:auto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Weekly scorecard</button>
+      <button class="btn ghost" id="scNewMonthlyBtn" title="Uses the Agency/VA selected above">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Monthly scorecard</button>
     </div>
     <div class="tbl-scroll">
       <table>
@@ -965,6 +1018,19 @@
 </aside>
 
 <div class="toast" id="toast"></div>
+
+<div class="sc-overlay" id="scOverlay" aria-hidden="true">
+  <div class="sc-panel">
+    <div class="sc-head">
+      <div>
+        <div class="sc-sub" id="scSub">Weekly Check-in</div>
+        <h2 id="scTitle">VA Score Card (First 6-Week)</h2>
+      </div>
+      <button class="icon-btn" id="scClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body" id="scBody"></div>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script id="seed" type="application/json">{"client": [], "agency": []}</script>
@@ -1070,7 +1136,7 @@ function load(){
   return normalize(clone(SEED));
 }
 function normalize(o){
-  o.client=o.client||[]; o.agency=o.agency||[]; o.vas=o.vas||[]; o.notes=o.notes||[];
+  o.client=o.client||[]; o.agency=o.agency||[]; o.vas=o.vas||[]; o.notes=o.notes||[]; o.scorecards=o.scorecards||[];
   [o.client,o.agency,o.vas,o.notes].forEach(arr=>arr.forEach(r=>{ if(!r.id) r.id=genId(); }));
   (o.agency||[]).forEach(r=>{ if(r.status==='DONE') r.status='Active'; });
   return o;
@@ -1831,9 +1897,7 @@ function renderVaSubtable(agency){
     const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
     const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const wkUrl=scorecardLink(SCORECARD.weeklyBase, v.name, v.email, v.typeOfVa, agency.mustContact);
-    const moUrl=scorecardLink(SCORECARD.monthlyBase, v.name, v.email, v.typeOfVa, agency.mustContact);
-    const scorecard=`<span class="va-scorecard"><a href="${esc(wkUrl)}" target="_blank" rel="noopener noreferrer">Weekly</a><a href="${esc(moUrl)}" target="_blank" rel="noopener noreferrer">Monthly</a></span>`;
+    const scorecard=`<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agency.id)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agency.id)}">Monthly</button></span>`;
     return `<tr class="${hit?'va-hit':''}">
       <td class="primary">${esc(v.name||'—')}</td>
       <td>${em}</td>
@@ -1955,9 +2019,7 @@ function renderVaScorecard(){
     const cs  = v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const tv  = v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const poc = v.poc?`<span class="badge ${badgeClass.poc[v.poc]||'b-ash'}">${esc(v.poc)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const wkUrl = scorecardLink(SCORECARD.weeklyBase, v.name, v.email, v.typeOfVa, v.mustContact);
-    const moUrl = scorecardLink(SCORECARD.monthlyBase, v.name, v.email, v.typeOfVa, v.mustContact);
-    const scorecard = `<span class="va-scorecard"><a href="${esc(wkUrl)}" target="_blank" rel="noopener noreferrer">Weekly</a><a href="${esc(moUrl)}" target="_blank" rel="noopener noreferrer">Monthly</a></span>`;
+    const scorecard = `<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(v.agency_id)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(v.agency_id)}">Monthly</button></span>`;
     return `<tr>
       <td class="primary">${esc(v.name||'—')}</td>
       <td>${esc(v.agencyName)||'<span style="color:var(--ash-dim)">—</span>'}</td>
@@ -1974,6 +2036,326 @@ function renderVaScorecard(){
 }
 
 document.getElementById('vaScSearch').oninput = e=>{ vaScSearch = e.target.value; renderVaScorecard(); };
+
+/* ============ NEW: in-app VA scorecard (replaces external Cognito forms) ============
+   Replicates the two Cognito forms (VA Score Card First 6-Week / Monthly Check-ins)
+   as native modals inside the tracker, using the same scoring rules, and persists
+   submissions into store.scorecards so "Previous Scores" on the monthly form is real. */
+const SC_TASK_OPTIONS = ['Quoting Remarkets / New Business','Payments',"COI's",'Automation Only','Email Communication','Accounting / Commissions','Phones',"CL Quotes"];
+const SC_TL_OPTIONS = ['RJ','Ed','Martin','Rez','Vince'];
+const SC_POC_OPTIONS = ['Alicia','Karla','Niccole'];
+const SC_VATYPE_OPTIONS = ['General VA','Combo'];
+let scType=null, scVaId=null, scAgencyId=null;
+
+function scTodayISO(){ const d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function scSplitName(full){
+  const parts=String(full||'').trim().split(/\s+/).filter(Boolean);
+  if(!parts.length) return {first:'',last:''};
+  if(parts.length===1) return {first:parts[0],last:''};
+  return {first:parts[0], last:parts.slice(1).join(' ')};
+}
+function scOptions(list, selected, blankLabel){
+  return (blankLabel?`<option value="">${esc(blankLabel)}</option>`:'') + list.map(o=>`<option value="${esc(o)}"${o===selected?' selected':''}>${esc(o)}</option>`).join('');
+}
+function scYesNo(name, label, opts){
+  opts=opts||{};
+  const attrs=(opts.group?` data-group="${opts.group}"`:'')+(opts.points!=null?` data-points="${opts.points}"`:'')+(opts.invert?` data-invert="true"`:'');
+  const extra = opts.extraOption ? `<label><input type="radio" name="${name}" value="${esc(opts.extraOption)}"> ${esc(opts.extraOption.charAt(0).toUpperCase()+opts.extraOption.slice(1))}</label>` : '';
+  return `<div class="sc-question"${attrs}>
+    <label class="sc-qlabel">${label}<span class="sc-req">*</span></label>
+    <div class="sc-yesno">
+      <label><input type="radio" name="${name}" value="yes" required> Yes</label>
+      <label><input type="radio" name="${name}" value="no"> No</label>
+      ${extra}
+    </div>
+  </div>`;
+}
+function scTasksGridHTML(){
+  const boxes = SC_TASK_OPTIONS.slice(0,6).map(t=>`<label><input type="checkbox" name="scTasks" value="${esc(t)}"> ${esc(t)}</label>`).join('');
+  const boxes2 = SC_TASK_OPTIONS.slice(6).map(t=>`<label><input type="checkbox" name="scTasks" value="${esc(t)}"> ${esc(t)}</label>`).join('');
+  return `<div class="sc-field" style="margin-top:22px;">
+    <label>What tasks is the VA working on (select all that apply)<span class="sc-req">*</span></label>
+    <div class="sc-checkbox-grid">
+      ${boxes}
+      <label class="sc-other-row"><input type="checkbox" id="scTaskOtherCheck"><input type="text" id="scTaskOtherText" placeholder="Other"></label>
+      ${boxes2}
+    </div>
+  </div>`;
+}
+function scBasicInfoHTML(va, agency, tlPrefill){
+  const {first,last}=scSplitName(va?va.name:'');
+  return `
+  <div class="sc-field">
+    <label>VA Name<span class="sc-req">*</span></label>
+    <div class="sc-name-row">
+      <input type="text" id="scFirstName" placeholder="First Name" value="${esc(first)}" required>
+      <input type="text" id="scLastName" placeholder="Last Name" value="${esc(last)}" required>
+    </div>
+  </div>
+  <div class="sc-row">
+    <div class="sc-field"><label>VA Email<span class="sc-req">*</span></label><input type="email" id="scVaEmail" value="${esc(va?va.email||'':'')}" required></div>
+    <div class="sc-field"><label>Date</label><input type="date" id="scDate" value="${scTodayISO()}"></div>
+  </div>
+  <div class="sc-row">
+    <div class="sc-field"><label>Agency</label><select id="scAgency">${scOptions(agencyNames(), agency?agency.agency:'', '-- Select --')}</select></div>
+    <div class="sc-field"><label>Agency Email<span class="sc-req">*</span></label><input type="email" id="scAgencyEmail" value="${esc(agency?agency.mustContact||'':'')}" required></div>
+  </div>
+  <div class="sc-row">
+    <div class="sc-field"><label>Checked in by</label><select id="scCheckedInBy">${scOptions(SC_POC_OPTIONS, agency?agency.poc||'':'', '-- Select --')}</select></div>
+    <div class="sc-field"><label>VA Type</label><select id="scVaType">${scOptions(SC_VATYPE_OPTIONS, va?va.typeOfVa||'':'', '-- Select --')}</select></div>
+  </div>`;
+}
+function scWeeklyFormHTML(va, agency){
+  return `
+  ${scBasicInfoHTML(va, agency)}
+  <div class="sc-field">
+    <label>Team Leader assigned<span class="sc-req">*</span></label>
+    <select id="scTeamLeader" required>${scOptions(SC_TL_OPTIONS, agency?agency.teamLeader||'':'', '-- Select --')}</select>
+  </div>
+
+  <h3 class="sc-section-title sc-first">Agency Questions</h3>
+  ${scYesNo('agency_feedback','Is the agency providing feedback or coaching regularly?',{group:'agency',points:1})}
+  ${scYesNo('agency_training_calls','Are daily training calls happening?',{group:'agency',points:1})}
+  ${scYesNo('agency_tasks_given','Has the VA been given tasks to work on?',{group:'agency',points:1})}
+  ${scYesNo('agency_access','Is the agency giving system access and tools proactively instead of delaying access?',{group:'agency',points:1})}
+  ${scYesNo('agency_intro','Has the VA been introduced to the Agency?',{group:'agency',points:1})}
+
+  <h3 class="sc-section-title">VA Questions</h3>
+  ${scYesNo('va_anticipating','Is the VA anticipating needs vs. waiting to be told what to do?',{group:'va',points:1})}
+  ${scYesNo('va_present','Is the VA present and responsive in the communication channels?',{group:'va',points:1})}
+  ${scYesNo('va_documenting','Is the VA documenting its own processes/tasks without being asked?',{group:'va',points:1})}
+  ${scYesNo('va_weak_areas','Are there any areas that the VA is weak in and needs more training?',{group:'va',points:1,invert:true})}
+  <div class="sc-row">
+    <div class="sc-field"><label>How many tasks are currently assigned to the VA?<span class="sc-req">*</span></label><input type="number" id="scTasksAssigned" min="0" required></div>
+    <div class="sc-field"><label>How many tasks are currently overdue?<span class="sc-req">*</span></label><input type="number" id="scTasksOverdue" min="0" required></div>
+  </div>
+  ${scYesNo('va_overdue_10','Are there more than 10 overdue tasks?',{group:'va',points:1,invert:true})}
+
+  <h3 class="sc-section-title">Account Manager Evaluation</h3>
+  ${scYesNo('am_right_people','Did the Agency bring the right people to the meeting?',{group:'am',points:1})}
+  ${scYesNo('am_comfortable','Does the Client feel comfortable assigning tasks to the VAs?',{group:'am',points:1})}
+  <div class="sc-field">
+    <label>Is this account currently trending toward growth, stability, or risk?<span class="sc-req">*</span></label>
+    <select id="scTrending" required>
+      <option value="">Select...</option>
+      <option value="growth" data-points="2">Growth</option>
+      <option value="stability" data-points="1">Stability</option>
+      <option value="risk" data-points="0">Risk</option>
+    </select>
+  </div>
+  ${scYesNo('am_aligned','Do both parties seem aligned on expectations and priorities?',{group:'am',points:1})}
+  ${scYesNo('am_outside_work','Does the Client have work outside of automation for the VA to work on?',{group:'am',points:1})}
+  ${scYesNo('am_concerns_va','Did the client have concerns with the VA?',{group:'am',points:1,invert:true})}
+  ${scYesNo('am_concerns_build','Did the client have concerns about the build?',{group:'am',points:1,invert:true})}
+
+  ${scTasksGridHTML()}
+  ${scYesNo('additional_training','Additional training needed for the VA?',{})}
+
+  <h3 class="sc-section-title">Current Scores</h3>
+  <div class="sc-scores">
+    <div class="sc-scores-grid">
+      <div class="sc-score-item"><div class="sc-slabel">Agency Score</div><div class="sc-sval"><span id="scAgencyScore">0</span> / 5</div></div>
+      <div class="sc-score-item"><div class="sc-slabel">Total Percentage</div><div class="sc-sval"><span id="scTotalPct">0</span>%</div></div>
+      <div class="sc-score-item"><div class="sc-slabel">VA Score</div><div class="sc-sval"><span id="scVaScore">0</span> / 5</div></div>
+      <div class="sc-score-item"><div class="sc-slabel">Total Score</div><div class="sc-sval"><span id="scTotalScore">0</span> / 18</div></div>
+      <div class="sc-score-item"><div class="sc-slabel">AM Evaluation Score</div><div class="sc-sval"><span id="scAmScore">0</span> / 8</div></div>
+    </div>
+  </div>
+
+  <div class="sc-actions">
+    <button type="button" class="btn primary" id="scSubmitBtn">Submit</button>
+    <button type="button" class="btn ghost" id="scSaveBtn">Recalculate</button>
+  </div>`;
+}
+function scMonthlyFormHTML(va, agency){
+  return `
+  ${scBasicInfoHTML(va, agency)}
+  <div class="sc-field">
+    <label>Team Leader assigned</label>
+    <select id="scTeamLeader">${scOptions(SC_TL_OPTIONS, agency?agency.teamLeader||'':'', '-- Select --')}</select>
+  </div>
+
+  <h3 class="sc-section-title sc-first">Pre-work (TL check-in with VA)</h3>
+  ${scYesNo('prework_gaps',"Is there time in the day for additional tasks for the VA? Are there gaps in the VA's productivity in Hubstaff (idle time)?",{})}
+  ${scYesNo('prework_comm','Is the VA proactively communicating workload issues with the client? (overwhelmed with work or needing more work)',{extraOption:'sometimes'})}
+  <div class="sc-field"><label>What is the single largest obstacle you face while serving your client?<span class="sc-req">*</span></label><textarea id="scLargestObstacle" required></textarea></div>
+
+  <h3 class="sc-section-title">Agency Questions</h3>
+  ${scYesNo('agency_timely','Do you feel communication has been timely?',{group:'agency',points:1})}
+  ${scYesNo('agency_trust',"Does the client express a high level of trust and confidence in the VA's ability to handle their tasks?",{group:'agency',points:1})}
+  ${scYesNo('agency_unclear','Is there anything unclear or uncertain about your expectations that we can clear up for you?',{})}
+  ${scYesNo('agency_supported','Do you feel supported by the Lava team in addressing your questions and concerns?',{group:'agency',points:1})}
+  ${scYesNo('agency_processes','Are there any processes you want to refine that we can help with?',{group:'agency',points:1})}
+  <div class="sc-score-item" style="margin-top:4px"><div class="sc-slabel">Agency Q Score</div><div class="sc-sval" id="scAgencyQDisplay">0</div></div>
+
+  <h3 class="sc-section-title">Account Manager Evaluation</h3>
+  ${scYesNo('am_right_people','Did the Agency bring the right people to the meeting?',{group:'am',points:1})}
+  <div class="sc-field">
+    <label>Is this account currently trending toward growth, stability, or risk?<span class="sc-req">*</span></label>
+    <select id="scTrending" required>
+      <option value="">Select...</option>
+      <option value="growth" data-points="1">Growth</option>
+      <option value="stability" data-points="0">Stability</option>
+      <option value="risk" data-points="0">Risk</option>
+    </select>
+  </div>
+  ${scYesNo('am_outside_work','Does the Client have work outside of automation for the VA to work on?',{group:'am',points:1})}
+  ${scYesNo('am_concerns_va','Did the client have concerns with the VA?',{})}
+  ${scYesNo('am_concerns_build','Did the client have concerns about the build?',{})}
+  <div class="sc-score-item" style="margin-top:4px"><div class="sc-slabel">AM Q Score</div><div class="sc-sval" id="scAmQDisplay">0</div></div>
+
+  ${scTasksGridHTML()}
+  ${scYesNo('additional_training','Additional training needed for the VA?',{})}
+
+  <h3 class="sc-section-title">Current Scores</h3>
+  <div class="sc-scores">
+    <div class="sc-scores-grid">
+      <div class="sc-score-item"><div class="sc-slabel">Agency Score</div><div class="sc-sval"><span id="scAgencyScore">0</span> / 4</div></div>
+      <div class="sc-score-item"><div class="sc-slabel">Total Percentage</div><div class="sc-sval"><span id="scTotalPct">0</span>%</div></div>
+      <div class="sc-score-item"><div class="sc-slabel">AM Evaluation Score</div><div class="sc-sval"><span id="scAmScore">0</span> / 3</div></div>
+      <div class="sc-score-item"><div class="sc-slabel">Total Score</div><div class="sc-sval"><span id="scTotalScore">0</span> / 7</div></div>
+    </div>
+  </div>
+
+  <h3 class="sc-section-title">Previous Scores</h3>
+  <div class="sc-field">
+    <label>Submission Date</label>
+    <select id="scPrevSubmission"></select>
+    <div class="sc-prev-note">Pulled from this VA's saved monthly scorecards.</div>
+  </div>
+  <div class="sc-row" style="margin-top:14px;">
+    <div class="sc-field"><label>Agency Score</label><input type="text" id="scPrevAgencyScore" readonly value="—"></div>
+    <div class="sc-field"><label>Total Percentage</label><input type="text" id="scPrevTotalPct" readonly value="—"></div>
+  </div>
+  <div class="sc-row">
+    <div class="sc-field"><label>AM Evaluation Score</label><input type="text" id="scPrevAmScore" readonly value="—"></div>
+    <div class="sc-field"><label>Total Score</label><input type="text" id="scPrevTotalScore" readonly value="—"></div>
+  </div>
+
+  <h3 class="sc-section-title">Cross-sell Opportunity</h3>
+  ${scYesNo('cross_sell','Do you see any opportunities in this account?',{}).replace(' required','').replace('<span class="sc-req">*</span>','')}
+
+  <div class="sc-actions">
+    <button type="button" class="btn primary" id="scSubmitBtn">Submit</button>
+    <button type="button" class="btn ghost" id="scSaveBtn">Recalculate</button>
+  </div>`;
+}
+
+function scCalculate(){
+  const scope = document.getElementById('scBody');
+  if(!scope) return;
+  let agencyScore=0, vaScore=0, amScore=0;
+  scope.querySelectorAll('.sc-question[data-group]').forEach(block=>{
+    const group=block.dataset.group;
+    const points=parseInt(block.dataset.points||'1',10);
+    const invert=block.dataset.invert==='true';
+    const checked=block.querySelector('input[type="radio"]:checked');
+    if(!checked) return;
+    const isYes=checked.value==='yes';
+    const earned = invert ? (!isYes?points:0) : (isYes?points:0);
+    if(group==='agency') agencyScore+=earned;
+    if(group==='va') vaScore+=earned;
+    if(group==='am') amScore+=earned;
+  });
+  const trendSel=document.getElementById('scTrending');
+  if(trendSel){ const opt=trendSel.options[trendSel.selectedIndex]; if(opt && opt.dataset.points) amScore+=parseInt(opt.dataset.points,10); }
+  const totalPossible = scType==='weekly' ? 18 : 7;
+  const totalScore = scType==='weekly' ? (agencyScore+vaScore+amScore) : (agencyScore+amScore);
+  const pct = totalPossible ? Math.round((totalScore/totalPossible)*100) : 0;
+  const set=(id,val)=>{ const el=document.getElementById(id); if(el) el.textContent=val; };
+  set('scAgencyScore',agencyScore); set('scVaScore',vaScore); set('scAmScore',amScore); set('scTotalScore',totalScore); set('scTotalPct',pct);
+  set('scAgencyQDisplay',agencyScore); set('scAmQDisplay',amScore);
+  return {agencyScore,vaScore,amScore,totalScore,pct};
+}
+
+function scPopulatePrevious(vaId){
+  const sel=document.getElementById('scPrevSubmission'); if(!sel) return;
+  const list=(store.scorecards||[]).filter(r=>r.type==='monthly' && r.vaId===vaId).sort((a,b)=>b.ts-a.ts);
+  const fill=(rec)=>{
+    document.getElementById('scPrevAgencyScore').value = rec ? `${rec.agencyScore} / 4` : '—';
+    document.getElementById('scPrevTotalPct').value = rec ? `${rec.totalPct}%` : '—';
+    document.getElementById('scPrevAmScore').value = rec ? `${rec.amScore} / 3` : '—';
+    document.getElementById('scPrevTotalScore').value = rec ? `${rec.totalScore} / 7` : '—';
+  };
+  if(!list.length){ sel.innerHTML='<option value="">No previous submissions on file</option>'; fill(null); return; }
+  sel.innerHTML = list.map((r,i)=>`<option value="${i}">${esc(r.date)}</option>`).join('');
+  sel.onchange = ()=> fill(list[+sel.value]);
+  fill(list[0]);
+}
+
+function openScorecard(type, vaId, agencyId){
+  const va = vaId ? (store.vas||[]).find(v=>v.id===vaId) : null;
+  const agency = agencyId ? (store.agency||[]).find(a=>a.id===agencyId) : (va ? agencyById(va.agency_id) : null);
+  scType=type; scVaId=vaId||null; scAgencyId=agency?agency.id:null;
+  document.getElementById('scSub').textContent = type==='weekly' ? 'Weekly Check-in (First 6-Week)' : 'Monthly Check-in';
+  document.getElementById('scTitle').textContent = type==='weekly' ? 'VA Score Card (First 6-Week)' : 'VA Score Card: Monthly Check-ins';
+  document.getElementById('scBody').innerHTML = type==='weekly' ? scWeeklyFormHTML(va, agency) : scMonthlyFormHTML(va, agency);
+  if(type==='monthly') scPopulatePrevious(vaId||'');
+  scCalculate();
+  document.getElementById('scBody').onchange = scCalculate;
+  document.getElementById('scSaveBtn').onclick = ()=>{ scCalculate(); toast('Scores recalculated'); };
+  document.getElementById('scSubmitBtn').onclick = scSubmit;
+  document.getElementById('scOverlay').classList.add('open');
+  document.getElementById('scOverlay').setAttribute('aria-hidden','false');
+}
+function closeScorecard(){
+  const ov=document.getElementById('scOverlay'); if(!ov || !ov.classList.contains('open')) return;
+  ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+}
+function scGetTasks(){
+  const scope=document.getElementById('scBody');
+  const tasks=[...scope.querySelectorAll('input[name="scTasks"]:checked')].map(i=>i.value);
+  const otherText=(document.getElementById('scTaskOtherText')||{}).value||'';
+  if(otherText.trim()) tasks.push(otherText.trim());
+  return tasks;
+}
+function scSubmit(){
+  const scope=document.getElementById('scBody');
+  const requiredMissing = [...scope.querySelectorAll('[required]')].some(el=>{
+    if(el.type==='radio'){ return !scope.querySelector(`input[name="${el.name}"]:checked`); }
+    return !String(el.value||'').trim();
+  });
+  if(requiredMissing){ toast('Please answer all required (*) fields before submitting'); return; }
+  const scores = scCalculate();
+  const va = scVaId ? (store.vas||[]).find(v=>v.id===scVaId) : null;
+  const agency = scAgencyId ? (store.agency||[]).find(a=>a.id===scAgencyId) : null;
+  const first=(document.getElementById('scFirstName')||{}).value||'';
+  const last=(document.getElementById('scLastName')||{}).value||'';
+  const rec = {
+    id: genId(), type: scType, ts: Date.now(),
+    date: (document.getElementById('scDate')||{}).value || scTodayISO(),
+    vaId: scVaId||'', vaName: (first+' '+last).trim() || (va?va.name:''),
+    agencyId: scAgencyId||'', agencyName: (document.getElementById('scAgency')||{}).value || (agency?agency.agency:''),
+    checkedInBy: (document.getElementById('scCheckedInBy')||{}).value||'',
+    teamLeader: (document.getElementById('scTeamLeader')||{}).value||'',
+    trending: (document.getElementById('scTrending')||{}).value||'',
+    tasks: scGetTasks(),
+    agencyScore: scores.agencyScore, vaScore: scores.vaScore, amScore: scores.amScore,
+    totalScore: scores.totalScore, totalPct: scores.pct,
+  };
+  store.scorecards.push(rec);
+  save();
+  toast((scType==='weekly'?'Weekly':'Monthly')+' scorecard submitted for '+(rec.vaName||'VA'));
+  closeScorecard();
+}
+
+document.getElementById('scClose').onclick = closeScorecard;
+document.getElementById('scOverlay').addEventListener('click', e=>{ if(e.target.id==='scOverlay') closeScorecard(); });
+
+/* event delegation: works for buttons rendered inside the Agency VA sub-table
+   and the VA Scorecard table, even though both re-render dynamically */
+document.addEventListener('click', e=>{
+  const btn=e.target.closest('.sc-trigger'); if(!btn) return;
+  openScorecard(btn.dataset.scType, btn.dataset.scVa||null, btn.dataset.scAgency||null);
+});
+document.getElementById('scNewWeeklyBtn').onclick = ()=>{
+  if(!vaScFilters.cascVaId){ toast('Select an Agency and VA above first'); return; }
+  openScorecard('weekly', vaScFilters.cascVaId, null);
+};
+document.getElementById('scNewMonthlyBtn').onclick = ()=>{
+  if(!vaScFilters.cascVaId){ toast('Select an Agency and VA above first'); return; }
+  openScorecard('monthly', vaScFilters.cascVaId, null);
+};
 
 function renderStats(){
   const d=store[tab], box=$('#stats');
@@ -2306,7 +2688,7 @@ $('#resetBtn').onclick=async ()=>{
   }
   if(confirm('Restore the original spreadsheet data? Your edits will be replaced.')){ store=clone(SEED); save(); $('#cnt-agency').textContent=store.agency.length; buildFilters(); renderStats(); render(); toast('Original data restored'); }
 };
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); closeScorecard(); } });
 function toggleSidebar(){ document.getElementById('sidebar').classList.contains('show') ? closeSidebar() : openSidebar(); }
 document.getElementById('bellFab').onclick=toggleSidebar;
 document.getElementById('sideScrim').onclick=closeSidebar;
