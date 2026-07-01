@@ -991,7 +991,7 @@
       <table>
         <thead><tr>
           <th>VA Name</th><th>Agency</th><th>POC</th><th>Email</th><th>Type of VA</th>
-          <th>Check-in Status</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Scorecard</th>
+          <th>Check-in Status</th><th>Next Check-in</th><th>Retention</th><th>Health</th><th>Scorecard</th>
         </tr></thead>
         <tbody id="vaScorecardBody"></tbody>
       </table>
@@ -1926,6 +1926,22 @@ function renderVaSubtable(agency){
 let vaScSearch = '';
 let vaScFilters = {};
 
+/* Derives a Health status for a VA from their most recent submitted scorecard
+   (weekly or monthly, whichever is newest) — replaces the old manually-set
+   contact-method Status column with a real, score-based evaluation. */
+function vaHealthInfo(vaId){
+  if(!vaId) return null;
+  const recs=(store.scorecards||[]).filter(r=>r.vaId===vaId).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  if(!recs.length) return null;
+  const latest=recs[0];
+  const pct = latest.totalPct==null ? 0 : latest.totalPct;
+  let band, cls;
+  if(pct>=90){ band='Great'; cls='b-green'; }
+  else if(pct>=75){ band='Good'; cls='b-general'; }
+  else if(pct>=60){ band='Watch'; cls='b-amber'; }
+  else { band='Risk'; cls='b-red'; }
+  return {pct, band, cls, date:latest.date, type:latest.type};
+}
 function vaScorecardRows(){
   let data = (store.vas||[]).map(v=>{
     const ag = agencyById(v.agency_id) || {};
@@ -2015,7 +2031,8 @@ function renderVaScorecard(){
 
   tbody.innerHTML = data.map(v=>{
     const ret = v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const st  = v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const health = vaHealthInfo(v.id);
+    const hc = health ? `<span class="badge ${health.cls}" title="${esc(health.type==='weekly'?'Weekly':'Monthly')} scorecard on ${esc(health.date)}">${esc(health.band)} · ${health.pct}%</span>` : '<span style="color:var(--ash-dim)">No scorecard yet</span>';
     const cs  = v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const tv  = v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
     const poc = v.poc?`<span class="badge ${badgeClass.poc[v.poc]||'b-ash'}">${esc(v.poc)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
@@ -2029,7 +2046,7 @@ function renderVaScorecard(){
       <td>${cs}</td>
       <td class="mono">${fmtDisp(v.nextCheckin)}</td>
       <td>${ret}</td>
-      <td>${st}</td>
+      <td>${hc}</td>
       <td>${scorecard}</td>
     </tr>`;
   }).join('');
@@ -2337,6 +2354,7 @@ function scSubmit(){
   save();
   toast((scType==='weekly'?'Weekly':'Monthly')+' scorecard submitted for '+(rec.vaName||'VA'));
   closeScorecard();
+  if(tab==='va-scorecard') renderVaScorecard();
 }
 
 document.getElementById('scClose').onclick = closeScorecard;
