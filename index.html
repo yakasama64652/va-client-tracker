@@ -822,6 +822,7 @@
     <button class="tab active" data-tab="agency">Agency Accountability <span class="count" id="cnt-agency">0</span></button>
     <button class="tab" data-tab="notes">Client Notes/Records <span class="count" id="cnt-notes">0</span></button>
     <button class="tab" data-tab="agency-details">Account/VA Reports</button>
+    <button class="tab" data-tab="va-scorecard">VA Scorecard</button>
     <div class="seam" id="seam"></div>
   </div>
 
@@ -867,6 +868,28 @@
           <option value="">-- Select VA --</option>
         </select>
       </div>
+    </div>
+  </div>
+
+  <div class="panel" id="vaScorecardPanel" style="display:none;">
+    <div class="tbl-meta">
+      <span>Showing <b id="vaScShownCount">0</b> of <b id="vaScTotalCount">0</b> VAs</span>
+    </div>
+    <div class="toolbar" style="padding:0 16px 14px;">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="text" id="vaScSearch" placeholder="Search VA name, agency, or email…">
+      </div>
+      <div id="vaScFilters" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+    </div>
+    <div class="tbl-scroll">
+      <table>
+        <thead><tr>
+          <th>VA Name</th><th>Agency</th><th>POC</th><th>Email</th><th>Type of VA</th>
+          <th>Check-in Status</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Scorecard</th>
+        </tr></thead>
+        <tbody id="vaScorecardBody"></tbody>
+      </table>
     </div>
   </div>
 
@@ -1228,6 +1251,8 @@ function refreshUI(){
   
   if (tab === 'agency-details') {
     renderAgencyDetails();
+  } else if (tab === 'va-scorecard') {
+    renderVaScorecard();
   } else {
     buildFilters(); 
     renderStats(); 
@@ -1294,13 +1319,18 @@ function setTab(t){
   moveSeam();
 
   const isAd = (t === 'agency-details');
-  document.getElementById('mainToolbar').style.display = isAd ? 'none' : 'flex';
-  document.getElementById('stats').style.display = isAd ? 'none' : 'flex';
-  document.getElementById('mainPanel').style.display = isAd ? 'none' : 'block';
+  const isVaSc = (t === 'va-scorecard');
+  document.getElementById('mainToolbar').style.display = (isAd||isVaSc) ? 'none' : 'flex';
+  document.getElementById('stats').style.display = (isAd||isVaSc) ? 'none' : 'flex';
+  document.getElementById('mainPanel').style.display = (isAd||isVaSc) ? 'none' : 'block';
   document.getElementById('agencyDetailsPanel').style.display = isAd ? 'block' : 'none';
+  document.getElementById('vaScorecardPanel').style.display = isVaSc ? 'block' : 'none';
 
   if (isAd) {
     renderAgencyDetails();
+  } else if (isVaSc) {
+    buildVaScFilters();
+    renderVaScorecard();
   } else {
     $('#search').value='';
     $('#search').placeholder = t==='agency' ? 'Search agencies, contacts, or VA names…' : t==='notes' ? 'Search notes, agencies, or meeting types…' : 'Search clients, companies, or VA names…';
@@ -1618,6 +1648,88 @@ function renderVaSubtable(agency){
     </tr></thead><tbody>${body}</tbody></table></div>
   </div>`;
 }
+
+/* ============ VA Scorecard tab (all VAs, flat, searchable) ============ */
+let vaScSearch = '';
+let vaScFilters = {};
+
+function vaScorecardRows(){
+  let data = (store.vas||[]).map(v=>{
+    const ag = agencyById(v.agency_id) || {};
+    return {...v, agencyName: ag.agency||'', poc: ag.poc||'', mustContact: ag.mustContact||''};
+  });
+  const q = vaScSearch.toLowerCase().trim();
+  if(q){
+    data = data.filter(v => [v.name,v.email,v.agencyName,v.poc,v.checkinStatus,v.typeOfVa,v.status,v.retention]
+      .some(x=>(x||'').toLowerCase().includes(q)));
+  }
+  if(vaScFilters.agency) data = data.filter(v=>v.agencyName===vaScFilters.agency);
+  if(vaScFilters.poc)    data = data.filter(v=>v.poc===vaScFilters.poc);
+  if(vaScFilters.type)   data = data.filter(v=>v.typeOfVa===vaScFilters.type);
+  data.sort((a,b)=>(a.agencyName||'').localeCompare(b.agencyName||'') || (a.name||'').localeCompare(b.name||''));
+  return data;
+}
+
+function buildVaScFilters(){
+  const box = document.getElementById('vaScFilters');
+  if(!box) return;
+  box.innerHTML = '';
+
+  const agencies = [...new Set((store.vas||[]).map(v=>{ const a=agencyById(v.agency_id); return a?a.agency:''; }).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const agSel = document.createElement('select'); agSel.className = 'filter';
+  agSel.innerHTML = `<option value="">Agency: All</option>` + agencies.map(a=>`<option value="${esc(a)}"${vaScFilters.agency===a?' selected':''}>${esc(a)}</option>`).join('');
+  agSel.onchange = ()=>{ vaScFilters.agency = agSel.value; renderVaScorecard(); };
+  box.appendChild(agSel);
+
+  const pocSel = document.createElement('select'); pocSel.className = 'filter';
+  pocSel.innerHTML = `<option value="">POC: All</option>` + ['Alicia','Karla','Niccole'].map(p=>`<option value="${esc(p)}"${vaScFilters.poc===p?' selected':''}>${esc(p)}</option>`).join('');
+  pocSel.onchange = ()=>{ vaScFilters.poc = pocSel.value; renderVaScorecard(); };
+  box.appendChild(pocSel);
+
+  const tySel = document.createElement('select'); tySel.className = 'filter';
+  tySel.innerHTML = `<option value="">Type of VA: All</option>` + ['General VA','Combo'].map(t=>`<option value="${esc(t)}"${vaScFilters.type===t?' selected':''}>${esc(t)}</option>`).join('');
+  tySel.onchange = ()=>{ vaScFilters.type = tySel.value; renderVaScorecard(); };
+  box.appendChild(tySel);
+}
+
+function renderVaScorecard(){
+  const data = vaScorecardRows();
+  document.getElementById('vaScShownCount').textContent = data.length;
+  document.getElementById('vaScTotalCount').textContent = (store.vas||[]).length;
+  const tbody = document.getElementById('vaScorecardBody');
+
+  if(!data.length){
+    tbody.innerHTML = `<tr><td colspan="10"><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>No VAs match your filters.</div></div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = data.map(v=>{
+    const ret = v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const st  = v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const cs  = v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const tv  = v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const poc = v.poc?`<span class="badge ${badgeClass.poc[v.poc]||'b-ash'}">${esc(v.poc)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const wkUrl = scorecardLink(SCORECARD.weeklyBase, v.name, v.email, v.typeOfVa, v.mustContact);
+    const moUrl = scorecardLink(SCORECARD.monthlyBase, v.name, v.email, v.typeOfVa, v.mustContact);
+    const scorecard = `<span class="va-scorecard"><a href="${esc(wkUrl)}" target="_blank" rel="noopener noreferrer">Weekly</a><a href="${esc(moUrl)}" target="_blank" rel="noopener noreferrer">Monthly</a></span>`;
+    return `<tr>
+      <td class="primary">${esc(v.name||'—')}</td>
+      <td>${esc(v.agencyName)||'<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td>${poc}</td>
+      <td>${esc(v.email)||'<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td>${tv}</td>
+      <td>${cs}</td>
+      <td class="mono">${fmtDisp(v.nextCheckin)}</td>
+      <td>${ret}</td>
+      <td>${st}</td>
+      <td>${scorecard}</td>
+    </tr>`;
+  }).join('');
+}
+
+document.getElementById('vaScSearch').oninput = e=>{ vaScSearch = e.target.value; renderVaScorecard(); };
 
 function renderStats(){
   const d=store[tab], box=$('#stats');
