@@ -1251,14 +1251,14 @@ function amhReportsHTML(){
   const allVas=all.flatMap(a=>amhVasFor(a.id));
   const byPoc=amhTally(all, a=>a.poc);
   const byTl=amhTally(all, a=>a.teamLeader);
-  const byRetention=amhTally(all, a=>a.retention);
+  const byRetention=amhTally(allVas, v=>v.retention);
   const byStatus=amhTally(all, a=>(a.status && a.status.trim()) ? a.status : 'No status set');
   const byType=amhTally(allVas, v=>v.typeOfVa);
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
     ${amhBarPanel('Accounts by POC', byPoc)}
     ${amhBarPanel('Accounts by Team Leader', byTl)}
     ${amhBarPanel('Accounts by Status', byStatus)}
-    ${amhBarPanel('Accounts by Retention Flag', byRetention)}
+    ${amhBarPanel('VAs by Retention', byRetention)}
     ${amhBarPanel('VAs by Type', byType)}
   </div>
   <div style="margin-top:4px;font-size:11.5px;color:var(--ash-dim)">Based on ${all.length} account${all.length===1?'':'s'} and ${allVas.length} VA${allVas.length===1?'':'s'} currently in Agency Accountability.</div>`;
@@ -1574,6 +1574,9 @@ function renderVaScorecard(){
   if(monthlyBtn) monthlyBtn.disabled = !vaId;
 
   if(!vaId){
+    /* "All VAs in <agency>" selected: show the whole-agency overview.
+       No agency chosen yet: keep the original prompt. */
+    if(vaScFilters.cascAgency){ renderVaScorecardAllForAgency(vaScFilters.cascAgency); return; }
     container.innerHTML = `<div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>Select an Agency and VA above to monitor their scores and performance.</div>
@@ -1665,6 +1668,102 @@ function renderVaScorecard(){
   const histSel = document.getElementById('vaScHistType');
   if(histSel){ histSel.value = histType; histSel.onchange = ()=>{ vaScFilters.histType = histSel.value; renderVaScorecard(); }; }
   container.querySelectorAll('[data-sc-del]').forEach(b=>b.onclick=e=>confirmDeleteScorecard(b.dataset.scDel, e));
+}
+
+/* All-VAs overview for a selected agency: lists every VA with a rolled-up
+   summary of their scorecard history, plus a click-through into the single view. */
+function renderVaScorecardAllForAgency(agencyName){
+  const container = document.getElementById('vaScPerf');
+  if(!container) return;
+  const ag = (store.agency||[]).find(a=>(a.agency||'')===agencyName);
+  const vas = ag ? (store.vas||[]).filter(v=>v.agency_id===ag.id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')) : [];
+
+  if(!vas.length){
+    container.innerHTML = `<div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>No VAs on record for ${esc(agencyName)} yet. Add VAs in Agency Accountability to start tracking their scorecards.</div>
+    </div>`;
+    return;
+  }
+
+  const rowsData = vas.map(v=>{
+    const recs=(store.scorecards||[]).filter(r=>r.vaId===v.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
+    const count=recs.length;
+    const avgPct=count?Math.round(recs.reduce((s,r)=>s+(r.totalPct||0),0)/count):null;
+    const health=healthFromRecs(recs);
+    const latest=count?recs[0]:null;
+    return {v, count, avgPct, health, latest};
+  });
+
+  const totalSubs=rowsData.reduce((s,r)=>s+r.count,0);
+  const withCards=rowsData.filter(r=>r.count).length;
+  const scored=rowsData.filter(r=>r.avgPct!=null);
+  const agencyAvg=scored.length?Math.round(scored.reduce((s,r)=>s+r.avgPct,0)/scored.length):null;
+
+  const infoCard = `
+    <div class="panel" style="padding:20px 22px;margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
+        <div>
+          <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow);">${esc(agencyName)}</div>
+          <div style="color:var(--ash-dim);font-size:12.5px;margin-top:4px;">All VAs overview${ag&&ag.poc?' &middot; POC '+esc(ag.poc):''}${ag&&ag.teamLeader?' &middot; TL '+esc(ag.teamLeader):''}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);">Agency average</div>
+          ${agencyAvg==null
+            ? `<div style="color:var(--ash-dim);margin-top:6px;font-size:12.5px;">No scorecards yet</div>`
+            : (()=>{ const b=vaScBandFor(agencyAvg); return `<div class="badge ${b.cls}" style="font-size:14px;padding:7px 16px;margin-top:6px;display:inline-block;">${b.label} &middot; ${agencyAvg}%</div>`; })()}
+        </div>
+      </div>
+    </div>`;
+
+  const statsRow = `
+    <div class="stats" style="margin-bottom:16px;">
+      <div class="stat"><div class="num">${vas.length}</div><div class="lbl">VAs</div></div>
+      <div class="stat g2"><div class="num">${withCards}</div><div class="lbl">With scorecards</div></div>
+      <div class="stat g3"><div class="num">${totalSubs}</div><div class="lbl">Total submissions</div></div>
+      <div class="stat g4"><div class="num">${agencyAvg==null?'—':agencyAvg+'%'}</div><div class="lbl">Average score</div></div>
+    </div>`;
+
+  const bodyRows = rowsData.map(r=>{
+    const v=r.v;
+    const typeBadge = v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const retBadge = v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const healthBadge = r.health?`<span class="badge ${r.health.cls}">${r.health.band} &middot; ${r.health.pct}%</span>`:'<span style="color:var(--ash-dim)">No scorecard</span>';
+    const trend = r.latest?vaScTrendBadge(r.latest.trending):'<span style="color:var(--ash-dim)">—</span>';
+    const lastDate = r.latest?esc(r.latest.date||'—'):'<span style="color:var(--ash-dim)">—</span>';
+    return `<tr data-va-open="${esc(v.id)}" style="cursor:pointer">
+      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td>${typeBadge}</td>
+      <td>${retBadge}</td>
+      <td class="mono">${r.count}</td>
+      <td class="mono">${r.avgPct==null?'—':r.avgPct+'%'}</td>
+      <td>${healthBadge}</td>
+      <td>${trend}</td>
+      <td class="mono">${lastDate}</td>
+      <td class="actions"><button class="icon-btn" data-va-open-btn="${esc(v.id)}" title="Open this VA's full scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button></td>
+    </tr>`;
+  }).join('');
+
+  container.innerHTML = infoCard + statsRow + `
+    <div class="panel">
+      <div class="tbl-meta"><span>VA scorecard summary &mdash; <b>${vas.length}</b> VA${vas.length===1?'':'s'}</span><span style="color:var(--ash-dim)">Tap a VA to open their full history</span></div>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>VA Name</th><th>Type</th><th>Retention</th><th>Submissions</th><th>Avg score</th><th>Latest health</th><th>Latest trend</th><th>Last check-in</th><th style="text-align:right">Open</th></tr></thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>
+    </div>`;
+
+  container.querySelectorAll('[data-va-open], [data-va-open-btn]').forEach(el=>{
+    el.onclick=(e)=>{
+      e.stopPropagation();
+      const id = el.dataset.vaOpen || el.dataset.vaOpenBtn;
+      vaScFilters.cascVaId = id;
+      populateVaScVaSelect();
+      renderVaScorecard();
+    };
+  });
 }
 
 /* Delete a single saved scorecard record (local-only — scorecards are not
