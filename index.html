@@ -781,13 +781,13 @@ const SCHEMA = {
       {k:'obDate',label:'OB Date (1st VA)',mono:true},
       {k:'teamLeader',label:'Team Leader',type:'select',opts:['','RJ','Ed','Martin','Rez','Vince']},
       {k:'mustContact',label:'Agency Contact e-mail',mono:true},
-      {k:'retention',label:'Retention',type:'select',opts:['','Red Flag','VA Concern','Client Concern'],badge:'retention'},
+      {k:'salesRep',label:'Sales Rep',type:'select',opts:['','Celina','Johnny','Mike','Austin'],badge:'salesRep'},
       {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Cancelled'],badge:'status'},
       {k:'notes',label:'Notes',type:'textarea',note:true},
       {k:'update',label:'Update',type:'textarea',note:true},
     ],
-    cols:['agency','contact','number','state','poc','teamLeader','mustContact','retention','status','notes'],
-    filters:['poc','state','retention','status','teamLeader'],
+    cols:['agency','contact','number','state','poc','teamLeader','mustContact','salesRep','status','notes'],
+    filters:['poc','state','__vaRetention','status','teamLeader'],
   },
   notes: {
     label:'Client Note / Record',
@@ -808,7 +808,8 @@ const SCHEMA = {
 const badgeClass = {
   vaType:{General:'b-general',Combo:'b-combo'},
   poc:{Alicia:'b-poc',Karla:'b-poc',Niccole:'b-poc',Cancelled:'b-ash'},
-  retention:{'Red Flag':'b-red','VA Concern':'b-amber','Client Concern':'b-orange'},
+  retention:{'Red Flag':'b-red','VA Concern':'b-amber','Client Concern':'b-orange','Resigned':'b-ash','Terminated':'b-red','AWOL':'b-orange','Floating':'b-blue','Active':'b-green'},
+  salesRep:{Celina:'b-poc',Johnny:'b-blue',Mike:'b-green',Austin:'b-amber'},
   status:{Active:'b-green',Email:'b-blue',VM:'b-ash',Cancelled:'b-red'},
   noteStatus:{'Show':'b-green','No show':'b-red','Skip':'b-ash','Rescheduled':'b-amber'},
   accountManager:{Alicia:'b-poc',Niccole:'b-poc',Karla:'b-poc'},
@@ -824,7 +825,7 @@ const VA_SCHEMA = {
     {k:'typeOfVa',label:'Type of VA',type:'select',opts:['','General VA','Combo']},
     {k:'startDate',label:'Start Date',type:'date'},
     {k:'nextCheckin',label:'Next Check-in Date',type:'date'},
-    {k:'retention',label:'Retention',type:'select',opts:['','Client Concern','VA Concern','Red Flag']},
+    {k:'retention',label:'Retention',type:'select',opts:['','Client Concern','VA Concern','Red Flag','Resigned','Terminated','AWOL','Floating','Active']},
     {k:'status',label:'Status',type:'select',opts:['','Email','Cancelled','Zoom','Phone call']},
     {k:'notes',label:'Notes',type:'textarea'},
   ]
@@ -1329,8 +1330,12 @@ function buildFilters(){
   }
   SCHEMA[tab].filters.forEach(key=>{
     const sel=document.createElement('select'); sel.className='filter';
-    let opts;
-    if(tab==='notes' && key==='checkinType'){
+    let opts, labelText=null;
+    if(tab==='agency' && key==='__vaRetention'){
+      /* Retention filter is driven by the Virtual Assistant "retention" field. */
+      labelText='Retention';
+      opts=(VA_SCHEMA.fields.find(f=>f.k==='retention').opts||[]).filter(Boolean);
+    } else if(tab==='notes' && key==='checkinType'){
       const vals=distinct(key);
       const hasMonthly=vals.some(v=>/^month\s/i.test(v));
       const hasWeekly =vals.some(v=>/^week\s/i.test(v));
@@ -1344,7 +1349,7 @@ function buildFilters(){
     } else {
       opts=distinct(key);
     }
-    sel.innerHTML=`<option value="">${colLabel(tab,key)}: All</option>`+
+    sel.innerHTML=`<option value="">${labelText||colLabel(tab,key)}: All</option>`+
       opts.map(o=>`<option value="${esc(o)}"${filters[key]===o?' selected':''}>${esc(o)}</option>`).join('');
     sel.onchange=()=>{ filters[key]=sel.value; if(tab==='notes') renderStats(); render(); };
     box.appendChild(sel);
@@ -1377,10 +1382,11 @@ function rows(){
   Object.entries(filters).forEach(([k,v])=>{
     if(!v) return;
     if(tab==='notes' && k==='__week'){ data=data.filter(r=>{ const w=weekInfo(r.date); return w && w.key===v; }); return; }
+    if(tab==='agency' && k==='__vaRetention'){ data=data.filter(r=>(store.vas||[]).some(va=>va.agency_id===r.id && (va.retention||'').trim()===v)); return; }
     if(k.startsWith('__')) return;
     if(tab==='notes' && k==='checkinType'){
       if(v==='Monthly'){ data=data.filter(r=>/^month\s/i.test((r.checkinType||'').trim())); return; }
-      if(v==='Weekly'){  data=data.filter(r=>/^week\s/i.test((r.checkinType||'').trim()));  return; }
+      if(v==='Weekly'){  data=data.filter(r=>/^week\s/i.test((r.checkinType||'').trim())); return; }
     }
     data=data.filter(r=>(r[k]||'').trim()===v);
   });
