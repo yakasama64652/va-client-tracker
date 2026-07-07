@@ -535,6 +535,21 @@
   .rep-legend .rl b{color:var(--snow);margin-left:auto;font-family:var(--mono)}
   .rep-seg{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--fissure-soft);background:var(--basalt-2)}
   .rep-seg .sg{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#0b0c10;min-width:0;overflow:hidden;white-space:nowrap;transition:width .3s}
+  .rep-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 22px;padding:14px 16px;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r)}
+  .rep-filters-lbl{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ash-dim);font-weight:700;margin-right:2px}
+  .rep-filters select.filter{min-width:132px}
+  .rep-clickable{cursor:pointer}
+  .rep-clickable:hover{border-color:var(--magma);transform:translateY(-2px);transition:border-color .15s,transform .1s}
+  .rep-zoom{font-size:13px;color:var(--magma);margin-left:4px;vertical-align:super;font-weight:400}
+  .rep-sublink{cursor:pointer;color:var(--magma);border-bottom:1px dotted var(--magma)}
+  .rep-sublink:hover{color:var(--ember);border-bottom-color:var(--ember)}
+  .rep-modal-scrim{position:fixed;inset:0;background:rgba(5,6,9,.62);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .22s;z-index:60}
+  .rep-modal-scrim.open{opacity:1;pointer-events:auto}
+  .rep-modal{position:fixed;z-index:61;top:50%;left:50%;transform:translate(-50%,-50%) scale(.98);width:min(840px,94vw);max-height:82vh;display:flex;flex-direction:column;background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+  .rep-modal.open{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+  .rep-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--fissure-soft)}
+  .rep-modal-head h3{font-family:var(--display);font-size:16px;margin:0;color:var(--snow)}
+  .rep-modal-body{padding:8px 10px 12px;overflow:auto}
 </style>
 </head>
 <body>
@@ -746,6 +761,15 @@
   </div>
 
   <div id="reportsView" style="display:none;"></div>
+
+  <div class="rep-modal-scrim" id="repModalScrim"></div>
+  <aside class="rep-modal" id="repModal" aria-hidden="true">
+    <div class="rep-modal-head">
+      <h3 id="repModalTitle">Details</h3>
+      <button class="icon-btn" id="repModalClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="rep-modal-body" id="repModalBody"></div>
+  </aside>
 
   <footer>
     <div class="seam-line"></div>
@@ -2508,7 +2532,7 @@ document.getElementById('resetBtn').onclick=e=>{
   });
 };
 document.getElementById('signOutBtn').onclick=signOut;
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); } });
 document.addEventListener('click',e=>{ if(_confirmEl && !_confirmEl.contains(e.target)) removeConfirm(); }, true);
 
 document.getElementById('bellFab').onclick=openSidebar;
@@ -2576,9 +2600,26 @@ function repSeg(segs){
   const inner=segs.map(s=>{ const w=s.count/total*100; return w>0?`<div class="sg" style="width:${w}%;background:${s.color}" title="${esc(s.label)}: ${s.count}">${w>=14?esc(s.label)+' '+s.count:''}</div>`:''; }).join('');
   return `<div class="rep-seg">${inner||'<div class="sg" style="width:100%;background:var(--basalt-3);color:var(--ash-dim)">No trend data yet</div>'}</div>`;
 }
+let repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''};
+let repView=null;
+function repDistinct(arr, key){ return [...new Set(arr.map(x=>(x[key]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)); }
 function renderReports(){
   const host=document.getElementById('reportsView'); if(!host) return;
-  const agencies=(store.agency||[]), vas=(store.vas||[]), cards=(store.scorecards||[]);
+  const F=repFilters;
+  let agencies=(store.agency||[]);
+  if(F.agency) agencies=agencies.filter(a=>(a.agency||'')===F.agency);
+  if(F.poc) agencies=agencies.filter(a=>(a.poc||'')===F.poc);
+  if(F.teamLeader) agencies=agencies.filter(a=>(a.teamLeader||'')===F.teamLeader);
+  if(F.salesRep) agencies=agencies.filter(a=>(a.salesRep||'')===F.salesRep);
+  if(F.status) agencies=agencies.filter(a=>(a.status||'')===F.status);
+  const agIds=new Set(agencies.map(a=>a.id));
+  let vas=(store.vas||[]).filter(v=>agIds.has(v.agency_id));
+  if(F.vaType) vas=vas.filter(v=>(v.typeOfVa||'')===F.vaType);
+  if(F.retention==='__flagged') vas=vas.filter(v=>isFlaggedRetention(v.retention));
+  else if(F.retention) vas=vas.filter(v=>(v.retention||'')===F.retention);
+  const vaIds=new Set(vas.map(v=>v.id));
+  let cards=(store.scorecards||[]).filter(r=>vaIds.has(r.vaId));
+  if(F.cardType) cards=cards.filter(r=>r.type===F.cardType);
 
   const activeCount=agencies.filter(a=>(a.status||'').trim()==='Active').length;
   const cancelledCount=agencies.filter(a=>(a.status||'').trim()==='Cancelled').length;
@@ -2603,14 +2644,14 @@ function renderReports(){
 
   /* KPI hero */
   const kpis=[
-    {n:agencies.length, l:'Agencies', s:`${activeCount} active · ${cancelledCount} cancelled`},
-    {n:vas.length, l:'Virtual Assistants', s:`${genCount} General · ${comboCount} Combo`},
-    {n:flaggedVas.length, l:'Flagged VAs', s:'Resigned / Term / AWOL / Concern', warn:flaggedVas.length>0},
-    {n:avgCompany==null?'—':avgCompany+'%', l:'Avg scorecard', s:`${totalCards} submissions`},
-    {n:overdue, l:'Overdue check-ins', s:`${dueSoon} due within 7d`, warn:overdue>0},
-    {n:scoredVas, l:'VAs with scores', s:`${noCard} without a scorecard`},
+    {n:agencies.length, l:'Agencies', s:`${activeCount} active · ${cancelledCount} cancelled`, d:'agencies'},
+    {n:vas.length, l:'Virtual Assistants', s:`${genCount} General · ${comboCount} Combo`, d:'vas'},
+    {n:flaggedVas.length, l:'Flagged VAs', s:'Resigned / Term / AWOL / Concern', warn:flaggedVas.length>0, d:'flagged'},
+    {n:avgCompany==null?'—':avgCompany+'%', l:'Avg scorecard', s:`${totalCards} submissions`, d:'submissions'},
+    {n:overdue, l:'Overdue check-ins', s:`<span class="rep-sublink" data-rep-detail="dueSoon">${dueSoon} due within 7d</span>`, warn:overdue>0, d:'overdue'},
+    {n:scoredVas, l:'VAs with scores', s:`<span class="rep-sublink" data-rep-detail="noScore">${noCard} without a scorecard</span>`, d:'scored'},
   ];
-  const kpiHtml=`<div class="rep-kpis">`+kpis.map(k=>`<div class="rep-kpi ${k.warn?'warn':''}"><div class="rk-num">${k.n}</div><div class="rk-lbl">${esc(k.l)}</div><div class="rk-sub">${esc(k.s)}</div></div>`).join('')+`</div>`;
+  const kpiHtml=`<div class="rep-kpis">`+kpis.map(k=>`<div class="rep-kpi ${k.warn?'warn':''} ${k.d?'rep-clickable':''}"${k.d?` data-rep-detail="${k.d}"`:''}><div class="rk-num">${k.n}${k.d?' <span class="rep-zoom">&#8599;</span>':''}</div><div class="rk-lbl">${esc(k.l)}</div><div class="rk-sub">${k.s}</div></div>`).join('')+`</div>`;
 
   /* health donut + trend segment */
   const donut=repDonut([
@@ -2673,7 +2714,10 @@ function renderReports(){
 
   const sec=(title,sub,inner)=>`<div class="rep-section"><h3 class="rep-h"><span class="rep-dot"></span>${esc(title)}${sub?`<span class="rep-sub">${esc(sub)}</span>`:''}</h3>${inner}</div>`;
 
+  repView={agencies, vas, cards, vaHealth, vaLatest};
+
   host.innerHTML =
+    repFilterBarHTML() +
     sec('Company overview','Live across all agencies, VAs and scorecards', kpiHtml) +
     sec('Health & trend','Where every VA stands right now', `<div class="rep-grid2">${healthPanel}${trendPanel}</div>`) +
     sec('Retention report','Every retention state — flagged states highlighted', `<div class="rep-grid2">${retPanel}${flaggedPanel}</div>`) +
@@ -2683,7 +2727,85 @@ function renderReports(){
 
   host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
   host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
+  host.querySelectorAll('.rep-kpi[data-rep-detail]').forEach(el=>el.onclick=()=>openRepDetail(el.dataset.repDetail));
+  host.querySelectorAll('.rep-sublink[data-rep-detail]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); openRepDetail(el.dataset.repDetail); });
+  host.querySelectorAll('[data-rep-filter]').forEach(sel=>sel.onchange=()=>{ repFilters[sel.dataset.repFilter]=sel.value; renderReports(); });
+  const clr=document.getElementById('repClearFilters'); if(clr) clr.onclick=()=>{ repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''}; renderReports(); };
 }
+function repFilterBarHTML(){
+  const allAg=(store.agency||[]);
+  const mk=(key,label,opts,cur)=>`<select class="filter" data-rep-filter="${key}"><option value="">${esc(label)}: All</option>${opts.map(o=>{const v=(o&&o.v!=null)?o.v:o;const t=(o&&o.t!=null)?o.t:o;return `<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;}).join('')}</select>`;
+  const retOpts=[{v:'__flagged',t:'Flagged only'}].concat((VA_SCHEMA.fields.find(f=>f.k==='retention').opts||[]).filter(Boolean).map(o=>({v:o,t:o})));
+  const cardOpts=[{v:'weekly',t:'Weekly'},{v:'monthly',t:'Monthly'}];
+  const anyActive=Object.keys(repFilters).some(k=>repFilters[k]);
+  return `<div class="rep-filters">
+    <span class="rep-filters-lbl">Filters</span>
+    ${mk('agency','Agency', agencyNames(), repFilters.agency)}
+    ${mk('poc','POC', repDistinct(allAg,'poc'), repFilters.poc)}
+    ${mk('teamLeader','Team Leader', repDistinct(allAg,'teamLeader'), repFilters.teamLeader)}
+    ${mk('salesRep','Sales Rep', repDistinct(allAg,'salesRep'), repFilters.salesRep)}
+    ${mk('status','Status', repDistinct(allAg,'status'), repFilters.status)}
+    ${mk('vaType','VA Type', ['General VA','Combo'], repFilters.vaType)}
+    ${mk('retention','Retention', retOpts, repFilters.retention)}
+    ${mk('cardType','Scorecard', cardOpts, repFilters.cardType)}
+    ${anyActive?`<button class="btn ghost" id="repClearFilters">Clear filters</button>`:''}
+  </div>`;
+}
+function repDetailData(kind){
+  const {agencies, vas, cards, vaHealth}=repView;
+  const agName=id=>{ const a=agencyById(id); return a?a.agency:'—'; };
+  const tbl=(cols, rows)=>`<div class="tbl-scroll" style="box-shadow:none"><table style="min-width:${cols.length*120}px"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${cols.length}" class="va-empty">Nothing here.</td></tr>`}</tbody></table></div>`;
+  const nextTxt=v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const days=Math.round((d.getTime()-TODAY)/86400000); const u=urgency(days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; return `<span class="badge ${cls}">${esc(v.nextCheckin)} · ${whenLabel(days)}</span>`; };
+  const vaRow=v=>{ const h=vaHealth.get(v.id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(agName(v.agency_id))}</td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td>${v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'—'}</td><td>${nextTxt(v)}</td><td>${h?`<span class="badge ${h.cls}">${h.band} · ${h.pct}%</span>`:'<span style="color:var(--ash-dim)">No scorecard</span>'}</td></tr>`; };
+  const vaCols=['VA','Agency','Type','Retention','Next check-in','Health'];
+  if(kind==='overdue'){
+    const list=vas.filter(v=>{ const d=parseAnyDate(v.nextCheckin); return d && Math.round((d.getTime()-TODAY)/86400000)<0; }).sort((a,b)=>parseAnyDate(a.nextCheckin)-parseAnyDate(b.nextCheckin));
+    return {title:`Overdue check-ins (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))};
+  }
+  if(kind==='dueSoon'){
+    const list=vas.filter(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return false; const days=Math.round((d.getTime()-TODAY)/86400000); return days>=0&&days<=7; }).sort((a,b)=>parseAnyDate(a.nextCheckin)-parseAnyDate(b.nextCheckin));
+    return {title:`Due within 7 days (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))};
+  }
+  if(kind==='flagged'){
+    const list=vas.filter(v=>isFlaggedRetention(v.retention)).sort((a,b)=>amhRetentionRank(b.retention)-amhRetentionRank(a.retention));
+    return {title:`Flagged VAs (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))};
+  }
+  if(kind==='scored'){ const list=vas.filter(v=>vaHealth.get(v.id)); return {title:`VAs with scorecards (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))}; }
+  if(kind==='noScore'){ const list=vas.filter(v=>!vaHealth.get(v.id)); return {title:`VAs without a scorecard (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))}; }
+  if(kind==='vas'){ const list=[...vas].sort((a,b)=>(a.name||'').localeCompare(b.name||'')); return {title:`Virtual Assistants (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))}; }
+  if(kind==='agencies'){
+    const list=[...agencies].sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
+    const rows=list.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const fl=av.filter(v=>isFlaggedRetention(v.retention)).length; return `<tr data-rep-agency="${esc(a.id)}" style="cursor:pointer"><td class="primary">${esc(a.agency||'(unnamed)')}</td><td>${a.status?`<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>`:'—'}</td><td>${esc(a.poc||'—')}</td><td>${esc(a.salesRep||'—')}</td><td class="mono">${av.length}</td><td class="mono" style="color:${fl?'var(--red)':'var(--ash-dim)'}">${fl||'—'}</td></tr>`; }).join('');
+    return {title:`Agencies (${list.length})`, html:tbl(['Agency','Status','POC','Sales Rep','VAs','Flagged'], rows)};
+  }
+  if(kind==='submissions'){
+    const list=[...cards].sort((a,b)=>(b.ts||0)-(a.ts||0));
+    const rows=list.map(r=>{ const v=vas.find(x=>x.id===r.vaId); const b=vaScBandFor(r.totalPct); return `<tr><td class="mono">${esc(r.date||'—')}</td><td class="primary">${esc(r.vaName||(v?v.name:'')||'—')}</td><td>${esc(v?agName(v.agency_id):'—')}</td><td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td><td><span class="badge ${b.cls}">${b.label} · ${r.totalPct}%</span></td><td>${vaScTrendBadge(r.trending)}</td></tr>`; }).join('');
+    return {title:`Scorecard submissions (${list.length})`, html:tbl(['Date','VA','Agency','Type','Health','Trend'], rows)};
+  }
+  return {title:'Details', html:'<div class="va-empty">Nothing to show.</div>'};
+}
+function openRepDetail(kind){
+  if(!repView) return;
+  const {title, html}=repDetailData(kind);
+  const t=document.getElementById('repModalTitle'), b=document.getElementById('repModalBody');
+  if(t) t.textContent=title;
+  if(b){
+    b.innerHTML=html;
+    b.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; closeRepDetail(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
+    b.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ closeRepDetail(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
+  }
+  document.getElementById('repModal').classList.add('open');
+  document.getElementById('repModalScrim').classList.add('open');
+  document.getElementById('repModal').setAttribute('aria-hidden','false');
+}
+function closeRepDetail(){
+  const m=document.getElementById('repModal'), s=document.getElementById('repModalScrim');
+  if(m){ m.classList.remove('open'); m.setAttribute('aria-hidden','true'); }
+  if(s) s.classList.remove('open');
+}
+const _repMClose=document.getElementById('repModalClose'); if(_repMClose) _repMClose.onclick=closeRepDetail;
+const _repMScrim=document.getElementById('repModalScrim'); if(_repMScrim) _repMScrim.onclick=closeRepDetail;
 const _viewSelEl=document.getElementById('viewSelect');
 if(_viewSelEl) _viewSelEl.onchange=(e)=>setView(e.target.value);
 
