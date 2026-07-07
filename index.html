@@ -505,6 +505,36 @@
     .who-chip{display:none}
   }
   @media (prefers-reduced-motion:reduce){.lg-ember{display:none}.lg-split{animation:none}}
+  /* ---------- Reports view ---------- */
+  select.view-select{appearance:auto;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:12.5px;font-weight:700;padding:8px 10px;cursor:pointer;outline:none;transition:border-color .15s,background .15s}
+  select.view-select:hover{border-color:var(--ash-dim);background:var(--basalt-3)}
+  #reportsView{position:relative;z-index:1}
+  .rep-section{margin:0 0 26px}
+  .rep-h{font-family:var(--display);font-size:16px;font-weight:700;color:var(--snow);margin:0 0 14px;display:flex;align-items:center;gap:10px}
+  .rep-h .rep-dot{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--magma),var(--gold));box-shadow:0 0 10px 1px rgba(255,90,31,.6);flex:none}
+  .rep-h .rep-sub{margin-left:auto;font-family:var(--body);font-weight:500;font-size:11.5px;color:var(--ash-dim);text-transform:none;letter-spacing:0}
+  .rep-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+  .rep-kpi{position:relative;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);padding:16px 18px;overflow:hidden}
+  .rep-kpi::after{content:"";position:absolute;right:-18px;top:-18px;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle,rgba(255,90,31,.16),transparent 70%);pointer-events:none}
+  .rep-kpi .rk-num{font-family:var(--display);font-size:30px;font-weight:700;line-height:1;color:var(--snow)}
+  .rep-kpi .rk-lbl{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ash-dim);margin-top:9px}
+  .rep-kpi .rk-sub{font-size:11.5px;color:var(--ash);margin-top:6px}
+  .rep-kpi.warn{border-color:rgba(255,77,94,.4)}
+  .rep-kpi.warn .rk-num{color:var(--red)}
+  .rep-kpi.warn::after{background:radial-gradient(circle,rgba(255,77,94,.18),transparent 70%)}
+  .rep-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+  .rep-donut-wrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+  .rep-donut{width:128px;height:128px;border-radius:50%;flex:none;position:relative}
+  .rep-donut::after{content:"";position:absolute;inset:15px;border-radius:50%;background:var(--basalt)}
+  .rep-donut .rd-center{position:absolute;inset:0;display:grid;place-items:center;z-index:1;text-align:center;line-height:1.1}
+  .rep-donut .rd-center b{font-family:var(--display);font-size:24px;color:var(--snow);display:block}
+  .rep-donut .rd-center span{font-size:9px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim)}
+  .rep-legend{display:flex;flex-direction:column;gap:9px;font-size:12.5px;min-width:150px;flex:1}
+  .rep-legend .rl{display:flex;align-items:center;gap:9px;color:var(--ash)}
+  .rep-legend .rl i{width:11px;height:11px;border-radius:3px;flex:none}
+  .rep-legend .rl b{color:var(--snow);margin-left:auto;font-family:var(--mono)}
+  .rep-seg{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--fissure-soft);background:var(--basalt-2)}
+  .rep-seg .sg{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#0b0c10;min-width:0;overflow:hidden;white-space:nowrap;transition:width .3s}
 </style>
 </head>
 <body>
@@ -607,6 +637,10 @@
       </div>
     </div>
     <div class="head-actions">
+      <select class="view-select" id="viewSelect" title="Switch view">
+        <option value="dashboard" style="color:#000;">Main Dashboard</option>
+        <option value="reports" style="color:#000;">Reports</option>
+      </select>
       <select class="theme-select" id="themeSelect" title="Select Theme">
         <option value="dark" style="color:#000;">Dark (Default)</option>
         <option value="light" style="color:#000;">Light</option>
@@ -710,6 +744,8 @@
     </div>
     <div id="vaScPerf" style="padding:0 16px 20px;"></div>
   </div>
+
+  <div id="reportsView" style="display:none;"></div>
 
   <footer>
     <div class="seam-line"></div>
@@ -1048,6 +1084,7 @@ function refreshUI(){
   if (tab === 'agency-details') { renderAgencyDetails(); }
   else if (tab === 'va-scorecard') { renderVaScorecard(); }
   else { buildFilters(); renderStats(); render(); }
+  if(typeof appView!=='undefined' && appView==='reports') renderReports();
   renderAlerts();
 }
 async function dbSelect(t){ const {data,error}=await supa.from(TABLES[t]).select('*').order('pos',{ascending:true}); if(error) throw error; return data||[]; }
@@ -1123,8 +1160,12 @@ function renderAgencyDetails() { renderAmHub(); }
 /* ============ AM Hub ============ */
 let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='';
 function amhVasFor(agencyId){ return (store.vas||[]).filter(v=>v.agency_id===agencyId); }
-function amhRetentionRank(r){ return r==='Red Flag'?3 : (r==='VA Concern'||r==='Client Concern')?2 : 0; }
-function amhRetentionColor(r){ return r==='Red Flag'?'var(--red)' : (r==='VA Concern'||r==='Client Concern')?'var(--amber)' : 'var(--green)'; }
+/* A VA is "flagged" when its retention is one of these values. Retention moved
+   from the agency to each VA, so every flag count/sort now derives from VA data. */
+const RETENTION_FLAG_SET = ['Resigned','Terminated','AWOL','VA Concern','Client Concern'];
+function isFlaggedRetention(r){ return RETENTION_FLAG_SET.indexOf((r||'').trim())!==-1; }
+function amhRetentionRank(r){ r=(r||'').trim(); if(r==='Resigned'||r==='Terminated'||r==='AWOL') return 3; if(r==='VA Concern'||r==='Client Concern') return 2; return 0; }
+function amhRetentionColor(r){ return isFlaggedRetention(r)?'var(--red)':'var(--green)'; }
 function amhAgencies(){
   return (store.agency||[]).filter(a=>(a.status||'').trim()!=='Cancelled').map(a=>{
     const vas=amhVasFor(a.id);
@@ -1132,7 +1173,9 @@ function amhAgencies(){
     const combo=vas.filter(v=>v.typeOfVa==='Combo').length;
     let nextDate=null;
     vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(d && (!nextDate || d<nextDate)) nextDate=d; });
-    return {...a, vaCount:vas.length, general, combo, nextDate, rank:amhRetentionRank(a.retention)};
+    const flaggedVas=vas.filter(v=>isFlaggedRetention(v.retention));
+    const rank=vas.reduce((m,v)=>Math.max(m, amhRetentionRank(v.retention)),0);
+    return {...a, vaCount:vas.length, general, combo, nextDate, rank, flaggedCount:flaggedVas.length};
   });
 }
 function amhCancelledAgencies(){ return (store.agency||[]).filter(a=>(a.status||'').trim()==='Cancelled'); }
@@ -1210,7 +1253,7 @@ function amhWireAccounts(){
 function amhDashboardHTML(){
   const all=amhAgencies();
   const active=all.filter(a=>(a.status||'')==='Active').length;
-  const flagged=all.filter(a=>a.retention).length;
+  const flagged=all.filter(a=>a.flaggedCount>0).length;
   const totalVas=all.reduce((s,a)=>s+a.vaCount,0);
   let overdue=0, dueSoon=0;
   all.forEach(a=>amhVasFor(a.id).forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; }));
@@ -1222,9 +1265,9 @@ function amhDashboardHTML(){
     <div class="amh-stat" style="border-color:${overdue?'rgba(255,77,94,.4)':'var(--fissure-soft)'}"><div class="n" style="color:${overdue?'var(--red)':'var(--snow)'}">${overdue}</div><div class="l">Overdue check-ins</div></div>
     <div class="amh-stat"><div class="n">${dueSoon}</div><div class="l">Due within 7d</div></div>
   </div>`;
-  const flaggedList=all.filter(a=>a.retention).sort((a,b)=>b.rank-a.rank);
+  const flaggedList=all.filter(a=>a.flaggedCount>0).sort((a,b)=>b.rank-a.rank || b.flaggedCount-a.flaggedCount);
   const flaggedPanel=`<div class="amh-panel"><h4>Flagged accounts (${flaggedList.length})</h4>${
-    flaggedList.length ? flaggedList.map(a=>`<div class="amh-listrow"><span data-agency="${esc(a.id)}" style="cursor:pointer;color:var(--snow)">${esc(a.agency)}</span><span class="badge ${badgeClass.retention[a.retention]||'b-ash'}">${esc(a.retention)}</span></div>`).join('')
+    flaggedList.length ? flaggedList.map(a=>`<div class="amh-listrow"><span data-agency="${esc(a.id)}" style="cursor:pointer;color:var(--snow)">${esc(a.agency)}</span><span class="badge b-red">${a.flaggedCount} flagged VA${a.flaggedCount===1?'':'s'}</span></div>`).join('')
     : `<span style="color:var(--ash-dim);font-size:12.5px">Nothing flagged right now.</span>`
   }</div>`;
   return stats + flaggedPanel;
@@ -2200,7 +2243,7 @@ function renderStats(){
   if(tab==='agency'){
     const list=store.agency||[];
     const active=list.filter(a=>(a.status||'')==='Active').length;
-    const flagged=list.filter(a=>a.retention).length;
+    const flagged=(store.vas||[]).filter(v=>isFlaggedRetention(v.retention)).length;
     const totalVas=(store.vas||[]).length;
     html=`
       <div class="stat"><div class="num">${list.length}</div><div class="lbl">Agencies</div></div>
@@ -2505,6 +2548,144 @@ document.getElementById('loginRole').addEventListener('change',clearLoginError);
   else document.documentElement.setAttribute('data-theme',saved);
   if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; if(v==='dark') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',v); try{ localStorage.setItem('lava_theme',v); }catch(e){} }; }
 })();
+
+/* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
+let appView='dashboard';
+function setView(v){
+  appView = (v==='reports') ? 'reports' : 'dashboard';
+  const isRep = appView==='reports';
+  const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=isRep?'none':'flex';
+  const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
+  if(isRep){
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    renderReports();
+  } else {
+    setTab(tab); /* restores the correct panels for the active tab */
+  }
+}
+function repDonut(segs, centerNum, centerLbl){
+  const total=segs.reduce((s,x)=>s+x.count,0)||1;
+  let acc=0; const stops=[];
+  segs.forEach(s=>{ if(s.count<=0) return; const a=acc/total*100; acc+=s.count; const b=acc/total*100; stops.push(`${s.color} ${a}% ${b}%`); });
+  const grad = stops.length ? `conic-gradient(${stops.join(',')})` : `conic-gradient(var(--basalt-3) 0 100%)`;
+  const legend = segs.map(s=>`<div class="rl"><i style="background:${s.color}"></i>${esc(s.label)}<b>${s.count}</b></div>`).join('');
+  return `<div class="rep-donut-wrap"><div class="rep-donut" style="background:${grad}"><div class="rd-center"><b>${centerNum}</b><span>${esc(centerLbl)}</span></div></div><div class="rep-legend">${legend}</div></div>`;
+}
+function repSeg(segs){
+  const total=segs.reduce((s,x)=>s+x.count,0)||1;
+  const inner=segs.map(s=>{ const w=s.count/total*100; return w>0?`<div class="sg" style="width:${w}%;background:${s.color}" title="${esc(s.label)}: ${s.count}">${w>=14?esc(s.label)+' '+s.count:''}</div>`:''; }).join('');
+  return `<div class="rep-seg">${inner||'<div class="sg" style="width:100%;background:var(--basalt-3);color:var(--ash-dim)">No trend data yet</div>'}</div>`;
+}
+function renderReports(){
+  const host=document.getElementById('reportsView'); if(!host) return;
+  const agencies=(store.agency||[]), vas=(store.vas||[]), cards=(store.scorecards||[]);
+
+  const activeCount=agencies.filter(a=>(a.status||'').trim()==='Active').length;
+  const cancelledCount=agencies.filter(a=>(a.status||'').trim()==='Cancelled').length;
+  const genCount=vas.filter(v=>v.typeOfVa==='General VA').length;
+  const comboCount=vas.filter(v=>v.typeOfVa==='Combo').length;
+  const flaggedVas=vas.filter(v=>isFlaggedRetention(v.retention));
+  let overdue=0,dueSoon=0;
+  vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d.getTime()-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; });
+  const totalCards=cards.length;
+  const weeklyCards=cards.filter(r=>r.type==='weekly').length;
+  const monthlyCards=cards.filter(r=>r.type==='monthly').length;
+  const avgCompany=totalCards?Math.round(cards.reduce((s,r)=>s+(r.totalPct||0),0)/totalCards):null;
+
+  const vaLatest=new Map(), vaHealth=new Map();
+  vas.forEach(v=>{ const recs=cards.filter(r=>r.vaId===v.id).sort((a,b)=>(b.ts||0)-(a.ts||0)); vaLatest.set(v.id, recs[0]||null); vaHealth.set(v.id, recs.length?healthFromRecs(recs):null); });
+
+  const bandCount={Great:0,Good:0,Watch:0,Risk:0}; let noCard=0;
+  vas.forEach(v=>{ const h=vaHealth.get(v.id); if(!h){noCard++;} else bandCount[h.band]++; });
+  const scoredVas=vas.length-noCard;
+  const trend={growth:0,stability:0,risk:0};
+  vas.forEach(v=>{ const l=vaLatest.get(v.id); if(l&&l.trending&&trend[l.trending]!=null) trend[l.trending]++; });
+
+  /* KPI hero */
+  const kpis=[
+    {n:agencies.length, l:'Agencies', s:`${activeCount} active · ${cancelledCount} cancelled`},
+    {n:vas.length, l:'Virtual Assistants', s:`${genCount} General · ${comboCount} Combo`},
+    {n:flaggedVas.length, l:'Flagged VAs', s:'Resigned / Term / AWOL / Concern', warn:flaggedVas.length>0},
+    {n:avgCompany==null?'—':avgCompany+'%', l:'Avg scorecard', s:`${totalCards} submissions`},
+    {n:overdue, l:'Overdue check-ins', s:`${dueSoon} due within 7d`, warn:overdue>0},
+    {n:scoredVas, l:'VAs with scores', s:`${noCard} without a scorecard`},
+  ];
+  const kpiHtml=`<div class="rep-kpis">`+kpis.map(k=>`<div class="rep-kpi ${k.warn?'warn':''}"><div class="rk-num">${k.n}</div><div class="rk-lbl">${esc(k.l)}</div><div class="rk-sub">${esc(k.s)}</div></div>`).join('')+`</div>`;
+
+  /* health donut + trend segment */
+  const donut=repDonut([
+    {label:'Great',count:bandCount.Great,color:'var(--green)'},
+    {label:'Good',count:bandCount.Good,color:'var(--blue)'},
+    {label:'Watch',count:bandCount.Watch,color:'var(--amber)'},
+    {label:'Risk',count:bandCount.Risk,color:'var(--red)'},
+    {label:'No scorecard',count:noCard,color:'var(--basalt-3)'},
+  ], scoredVas, 'scored');
+  const trendSeg=repSeg([
+    {label:'Growth',count:trend.growth,color:'var(--green)'},
+    {label:'Stability',count:trend.stability,color:'var(--amber)'},
+    {label:'Risk',count:trend.risk,color:'var(--red)'},
+  ]);
+  const healthPanel=`<div class="amh-panel"><h4>VA health distribution</h4>${donut}</div>`;
+  const trendPanel=`<div class="amh-panel"><h4>Account trend (latest per VA)</h4>${trendSeg}<div style="margin-top:12px;font-size:12px;color:var(--ash-dim)">From the most recent scorecard trend of each VA that has one.</div></div>`;
+
+  /* retention */
+  const byRetention=amhTally(vas, v=>v.retention);
+  const maxRet=Math.max(1,...byRetention.map(e=>e[1]));
+  const retBars=byRetention.length?byRetention.map(([label,count])=>{ const flg=isFlaggedRetention(label); return `<div class="amh-bar-row"><span class="amh-bar-label">${esc(label)}</span><span class="amh-bar-track"><span class="amh-bar-fill" style="width:${count/maxRet*100}%;${flg?'background:linear-gradient(90deg,var(--red),var(--orange))':''}"></span></span><span class="amh-bar-count">${count}</span></div>`; }).join(''):`<span style="color:var(--ash-dim);font-size:12.5px">No retention data yet.</span>`;
+  const retPanel=`<div class="amh-panel"><h4>VAs by retention</h4>${retBars}</div>`;
+
+  const flaggedSorted=[...flaggedVas].sort((a,b)=>amhRetentionRank(b.retention)-amhRetentionRank(a.retention));
+  const flaggedRows=flaggedSorted.length?flaggedSorted.map(v=>{ const ag=agencyById(v.agency_id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td class="mono">${v.nextCheckin?esc(v.nextCheckin):'—'}</td></tr>`; }).join(''):`<tr><td colspan="5" class="va-empty">No flagged VAs — everyone is clear.</td></tr>`;
+  const flaggedPanel=`<div class="panel"><div class="tbl-meta"><span>Flagged VAs — <b>${flaggedSorted.length}</b></span><span style="color:var(--ash-dim)">Resigned · Terminated · AWOL · VA Concern · Client Concern</span></div><div class="tbl-scroll"><table style="min-width:640px"><thead><tr><th>VA</th><th>Agency</th><th>Retention</th><th>Type</th><th>Next check-in</th></tr></thead><tbody>${flaggedRows}</tbody></table></div></div>`;
+
+  /* scorecard performance */
+  const agAvg=agencies.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const rec=cards.filter(r=>av.some(v=>v.id===r.vaId)); const avg=rec.length?Math.round(rec.reduce((s,r)=>s+(r.totalPct||0),0)/rec.length):null; return {a,avg}; }).filter(x=>x.avg!=null).sort((x,y)=>y.avg-x.avg);
+  const agAvgTop=agAvg.slice(0,12);
+  const agAvgBars=agAvgTop.length?agAvgTop.map(x=>`<div class="amh-bar-row"><span class="amh-bar-label">${esc(x.a.agency)}</span><span class="amh-bar-track"><span class="amh-bar-fill" style="width:${x.avg}%"></span></span><span class="amh-bar-count">${x.avg}%</span></div>`).join(''):`<span style="color:var(--ash-dim);font-size:12.5px">No scorecards logged yet.</span>`;
+  const agAvgPanel=`<div class="amh-panel"><h4>Average score by agency${agAvg.length>12?' (top 12)':''}</h4>${agAvgBars}</div>`;
+
+  const scored=vas.map(v=>({v,h:vaHealth.get(v.id)})).filter(x=>x.h);
+  const top=[...scored].sort((a,b)=>b.h.pct-a.h.pct).slice(0,5);
+  const risk=[...scored].sort((a,b)=>a.h.pct-b.h.pct).slice(0,5);
+  const vaLine=x=>{ const ag=agencyById(x.v.agency_id); return `<div class="amh-listrow"><span data-rep-va="${esc(x.v.id)}" style="cursor:pointer;color:var(--snow)">${esc(x.v.name||'(unnamed VA)')} <span style="color:var(--ash-dim);font-size:11px">· ${esc(ag?ag.agency:'—')}</span></span><span class="badge ${x.h.cls}">${x.h.band} · ${x.h.pct}%</span></div>`; };
+  const topPanel=`<div class="amh-panel"><h4>Top performers</h4>${top.length?top.map(vaLine).join(''):'<span style="color:var(--ash-dim);font-size:12.5px">No scored VAs yet.</span>'}</div>`;
+  const riskPanel=`<div class="amh-panel"><h4>Needs attention (lowest scores)</h4>${risk.length?risk.map(vaLine).join(''):'<span style="color:var(--ash-dim);font-size:12.5px">No scored VAs yet.</span>'}</div>`;
+
+  /* recent activity */
+  const recent=[...cards].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,8);
+  const recentRows=recent.length?recent.map(r=>{ const v=vas.find(x=>x.id===r.vaId); const ag=agencyById(r.agencyId)||(v?agencyById(v.agency_id):null); const b=vaScBandFor(r.totalPct); return `<tr><td class="mono">${esc(r.date||'—')}</td><td class="primary">${esc(r.vaName||(v?v.name:'')||'—')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td><td><span class="badge ${b.cls}">${b.label} · ${r.totalPct}%</span></td><td>${vaScTrendBadge(r.trending)}</td></tr>`; }).join(''):`<tr><td colspan="6" class="va-empty">No scorecards submitted yet.</td></tr>`;
+  const recentPanel=`<div class="panel"><div class="tbl-meta"><span>Recent scorecard activity</span><span style="color:var(--ash-dim)">${weeklyCards} weekly · ${monthlyCards} monthly</span></div><div class="tbl-scroll"><table style="min-width:720px"><thead><tr><th>Date</th><th>VA</th><th>Agency</th><th>Type</th><th>Health</th><th>Trend</th></tr></thead><tbody>${recentRows}</tbody></table></div></div>`;
+
+  /* agency status roster */
+  const agRows=agencies.slice().sort((a,b)=>(a.agency||'').localeCompare(b.agency||'')).map(a=>{
+    const av=vas.filter(v=>v.agency_id===a.id);
+    const fl=av.filter(v=>isFlaggedRetention(v.retention)).length;
+    const rec=cards.filter(r=>av.some(v=>v.id===r.vaId));
+    const avg=rec.length?Math.round(rec.reduce((s,r)=>s+(r.totalPct||0),0)/rec.length):null;
+    let nd=null; av.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(d&&(!nd||d<nd)) nd=d; });
+    let ndTxt='—', ndCls='b-ash';
+    if(nd){ const days=Math.round((nd.getTime()-TODAY)/86400000); const u=urgency(days); ndCls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; ndTxt=whenLabel(days); }
+    const statusBadge=a.status?`<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const avgBadge=avg==null?'<span style="color:var(--ash-dim)">—</span>':(()=>{const b=vaScBandFor(avg);return `<span class="badge ${b.cls}">${avg}%</span>`;})();
+    return `<tr data-rep-agency="${esc(a.id)}" style="cursor:pointer"><td class="primary">${esc(a.agency||'(unnamed)')}</td><td>${statusBadge}</td><td>${esc(a.poc||'—')}</td><td>${esc(a.teamLeader||'—')}</td><td>${esc(a.salesRep||'—')}</td><td class="mono">${av.length}</td><td class="mono" style="color:${fl?'var(--red)':'var(--ash-dim)'}">${fl||'—'}</td><td>${avgBadge}</td><td>${nd?`<span class="badge ${ndCls}">${ndTxt}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td></tr>`;
+  }).join('');
+  const agPanel=`<div class="panel"><div class="tbl-meta"><span>Agency status — <b>${agencies.length}</b></span><span style="color:var(--ash-dim)">Tap an agency to open it</span></div><div class="tbl-scroll"><table style="min-width:900px"><thead><tr><th>Agency</th><th>Status</th><th>POC</th><th>Team Leader</th><th>Sales Rep</th><th>VAs</th><th>Flagged</th><th>Avg score</th><th>Next check-in</th></tr></thead><tbody>${agRows}</tbody></table></div></div>`;
+
+  const sec=(title,sub,inner)=>`<div class="rep-section"><h3 class="rep-h"><span class="rep-dot"></span>${esc(title)}${sub?`<span class="rep-sub">${esc(sub)}</span>`:''}</h3>${inner}</div>`;
+
+  host.innerHTML =
+    sec('Company overview','Live across all agencies, VAs and scorecards', kpiHtml) +
+    sec('Health & trend','Where every VA stands right now', `<div class="rep-grid2">${healthPanel}${trendPanel}</div>`) +
+    sec('Retention report','Every retention state — flagged states highlighted', `<div class="rep-grid2">${retPanel}${flaggedPanel}</div>`) +
+    sec('Scorecard performance','Averages, leaders and VAs needing attention', `${agAvgPanel}<div class="rep-grid2" style="margin-top:16px">${topPanel}${riskPanel}</div>`) +
+    sec('Recent activity','The latest scorecards logged', recentPanel) +
+    sec('Agency status','Full roster with rolled-up scores and check-ins', agPanel);
+
+  host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
+  host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
+}
+const _viewSelEl=document.getElementById('viewSelect');
+if(_viewSelEl) _viewSelEl.onchange=(e)=>setView(e.target.value);
 
 /* ============ init ============ */
 loginUX();
