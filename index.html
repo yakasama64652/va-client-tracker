@@ -550,6 +550,15 @@
   .rep-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--fissure-soft)}
   .rep-modal-head h3{font-family:var(--display);font-size:16px;margin:0;color:var(--snow)}
   .rep-modal-body{padding:8px 10px 12px;overflow:auto}
+  /* ---------- SOP view ---------- */
+  #sopView{position:relative;z-index:1}
+  .sop-input{width:100%;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--mono);font-size:12px;padding:8px 10px;}
+  .sop-input::placeholder{color:var(--ash-dim);font-family:var(--body)}
+  .sop-notes{width:100%;min-width:220px;min-height:54px;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:12.5px;padding:8px 10px;resize:vertical;line-height:1.5;}
+  .sop-notes::placeholder{color:var(--ash-dim)}
+  .sop-link-cell{min-width:240px}
+  .sop-link-cell .icon-btn{flex:none;color:var(--magma)}
+  .sop-link-cell .icon-btn:hover{color:var(--ember)}
 </style>
 </head>
 <body>
@@ -655,6 +664,7 @@
       <select class="view-select" id="viewSelect" title="Switch view">
         <option value="dashboard" style="color:#000;">Main Dashboard</option>
         <option value="reports" style="color:#000;">Reports</option>
+        <option value="sop" style="color:#000;">SOP</option>
       </select>
       <select class="theme-select" id="themeSelect" title="Select Theme">
         <option value="dark" style="color:#000;">Dark (Default)</option>
@@ -762,6 +772,8 @@
 
   <div id="reportsView" style="display:none;"></div>
 
+  <div id="sopView" style="display:none;"></div>
+
   <div class="rep-modal-scrim" id="repModalScrim"></div>
   <aside class="rep-modal" id="repModal" aria-hidden="true">
     <div class="rep-modal-head">
@@ -807,7 +819,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script id="seed" type="application/json">{"client": [], "agency": []}</script>
-
 <script>
 /* ============ schema ============ */
 const SCHEMA = {
@@ -1108,6 +1119,7 @@ function refreshUI(){
   else if (tab === 'va-scorecard') { renderVaScorecard(); }
   else { buildFilters(); renderStats(); render(); }
   if(typeof appView!=='undefined' && appView==='reports') renderReports();
+  if(typeof appView!=='undefined' && appView==='sop') renderSop();
   renderAlerts();
 }
 async function dbSelect(t){ const {data,error}=await supa.from(TABLES[t]).select('*').order('pos',{ascending:true}); if(error) throw error; return data||[]; }
@@ -2690,13 +2702,18 @@ document.getElementById('loginRole').addEventListener('change',clearLoginError);
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
 function setView(v){
-  appView = (v==='reports') ? 'reports' : 'dashboard';
+  appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : 'dashboard';
   const isRep = appView==='reports';
-  const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=isRep?'none':'flex';
+  const isSop = appView==='sop';
+  const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=(isRep||isSop)?'none':'flex';
   const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
+  const sv=document.getElementById('sopView'); if(sv) sv.style.display=isSop?'block':'none';
   if(isRep){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     renderReports();
+  } else if(isSop){
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    renderSop();
   } else {
     setTab(tab);
   }
@@ -2947,6 +2964,199 @@ const _repMClose=document.getElementById('repModalClose'); if(_repMClose) _repMC
 const _repMScrim=document.getElementById('repModalScrim'); if(_repMScrim) _repMScrim.onclick=closeRepDetail;
 const _viewSelEl=document.getElementById('viewSelect');
 if(_viewSelEl) _viewSelEl.onchange=(e)=>setView(e.target.value);
+
+/* ===================== SOP view ===================== */
+/* SOP tracker: one row per VA (auto-populated from Agency Accountability).
+   Editable per-VA fields (SOP link, Status, Training Session, Notes) are
+   stored locally (SOPKEY) and, when the optional Supabase table 'sops'
+   exists, synced to the cloud so the whole team sees the same data. */
+const SOPKEY = 'lava_sop_v1';
+const SOP_TABLE = 'sops';
+const SOP_STATUS_OPTS = ['Initial Review','Done','SOP Sent back to VA','Final Review','Awaiting VA SOP','SOP Received'];
+const SOP_TRAINING_OPTS = ['SOP Course Completed','Enrolled to SOP LAVA U'];
+const sopStatusBadge = {
+  'Initial Review':'b-general',
+  'Done':'b-green',
+  'SOP Sent back to VA':'b-orange',
+  'Final Review':'b-amber',
+  'Awaiting VA SOP':'b-ash',
+  'SOP Received':'b-general'
+};
+let sopData = loadSops();
+let sopSearch='', sopStatusFilter='', sopTrainingFilter='';
+let _sopCloudLoaded=false;
+const _sopSaveTimers = {};
+
+function loadSops(){ try{ const o=JSON.parse(localStorage.getItem(SOPKEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
+function saveSopsLocal(){ try{ localStorage.setItem(SOPKEY, JSON.stringify(sopData)); }catch(e){} }
+function sopFor(vaId){ return sopData[vaId] || {link:'',status:'',training:'',notes:''}; }
+
+/* One-time cloud pull of SOP rows (optional table — falls back to local). */
+async function sopCloudLoad(){
+  if(_sopCloudLoaded || !(CLOUD && supa)) return;
+  _sopCloudLoaded=true;
+  try{
+    const {data,error}=await supa.from(SOP_TABLE).select('*');
+    if(error) throw error;
+    (data||[]).forEach(r=>{
+      if(r && r.va_id){ sopData[r.va_id]={link:r.link||'',status:r.status||'',training:r.training||'',notes:r.notes||''}; }
+    });
+    saveSopsLocal();
+    if(typeof appView!=='undefined' && appView==='sop') renderSop();
+  }catch(e){ console.warn('Optional table '+SOP_TABLE+' unavailable; SOP data is stored locally for now.', e); }
+}
+
+/* Save a patch for one VA — local immediately, cloud (debounced) if available. */
+function sopSet(vaId, patch){
+  const cur=sopFor(vaId);
+  sopData[vaId]={...cur, ...patch};
+  saveSopsLocal();
+  if(CLOUD && supa){
+    clearTimeout(_sopSaveTimers[vaId]);
+    _sopSaveTimers[vaId]=setTimeout(()=>{
+      const rec=sopFor(vaId);
+      supa.from(SOP_TABLE)
+        .upsert({va_id:vaId, link:rec.link||'', status:rec.status||'', training:rec.training||'', notes:rec.notes||''}, {onConflict:'va_id'})
+        .then(({error})=>{ if(error) console.warn('SOP cloud sync unavailable — saved locally.', error); });
+    }, 500);
+  }
+}
+
+function sopRows(){
+  const q=sopSearch.toLowerCase().trim();
+  let list=(store.vas||[]).map(v=>{
+    const ag=agencyById(v.agency_id);
+    return {v, ag, sop:sopFor(v.id)};
+  });
+  if(q){
+    list=list.filter(x=>
+      (x.v.name||'').toLowerCase().includes(q) ||
+      (x.v.email||'').toLowerCase().includes(q) ||
+      (x.ag?x.ag.agency||'':'').toLowerCase().includes(q) ||
+      (x.sop.link||'').toLowerCase().includes(q) ||
+      (x.sop.notes||'').toLowerCase().includes(q)
+    );
+  }
+  if(sopStatusFilter) list=list.filter(x=>(x.sop.status||'')===sopStatusFilter);
+  if(sopTrainingFilter) list=list.filter(x=>(x.sop.training||'')===sopTrainingFilter);
+  list.sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||''));
+  return list;
+}
+
+function renderSop(){
+  const host=document.getElementById('sopView'); if(!host) return;
+  sopCloudLoad();
+  const allVas=(store.vas||[]);
+  const total=allVas.length;
+  const withLink=allVas.filter(v=>(sopFor(v.id).link||'').trim()).length;
+  const doneCount=allVas.filter(v=>sopFor(v.id).status==='Done').length;
+  const awaitingCount=allVas.filter(v=>sopFor(v.id).status==='Awaiting VA SOP').length;
+  const list=sopRows();
+
+  const statsRow=`
+    <div class="stats" style="margin-top:22px;">
+      <div class="stat"><div class="num">${total}</div><div class="lbl">Total VAs</div></div>
+      <div class="stat g2"><div class="num">${withLink}</div><div class="lbl">With SOP link</div></div>
+      <div class="stat g3"><div class="num">${doneCount}</div><div class="lbl">Done</div></div>
+      <div class="stat g4"><div class="num">${awaitingCount}</div><div class="lbl">Awaiting VA SOP</div></div>
+    </div>`;
+
+  const toolbar=`
+    <div class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="text" id="sopSearchInput" placeholder="Search VA, agency, email, or SOP link…" value="${esc(sopSearch)}">
+      </div>
+      <select class="filter" id="sopStatusFilter">
+        <option value="">Status: All</option>
+        ${SOP_STATUS_OPTS.map(o=>`<option value="${esc(o)}"${sopStatusFilter===o?' selected':''}>${esc(o)}</option>`).join('')}
+      </select>
+      <select class="filter" id="sopTrainingFilter">
+        <option value="">Training Session: All</option>
+        ${SOP_TRAINING_OPTS.map(o=>`<option value="${esc(o)}"${sopTrainingFilter===o?' selected':''}>${esc(o)}</option>`).join('')}
+      </select>
+    </div>`;
+
+  const bodyRows = list.length ? list.map(x=>{
+    const v=x.v, ag=x.ag, s=x.sop;
+    const link=(s.link||'').trim();
+    const openBtn = link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open SOP link" style="display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
+    const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
+    return `<tr>
+      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td>${esc(ag?ag.agency||'—':'—')||'—'}</td>
+      <td>${v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td class="sop-link-cell">
+        <div style="display:flex;align-items:center;gap:4px;">
+          <input type="url" class="sop-input" data-sop-link="${esc(v.id)}" placeholder="Paste SOP link…" value="${esc(s.link||'')}">
+          ${openBtn}
+        </div>
+      </td>
+      <td>
+        <select class="filter sop-input" data-sop-status="${esc(v.id)}" style="width:100%;min-width:170px;">
+          <option value="">— Select —</option>
+          ${SOP_STATUS_OPTS.map(o=>`<option value="${esc(o)}"${s.status===o?' selected':''}>${esc(o)}</option>`).join('')}
+        </select>
+        ${statusBadge}
+      </td>
+      <td>
+        <select class="filter sop-input" data-sop-training="${esc(v.id)}" style="width:100%;min-width:190px;">
+          <option value="">— Select —</option>
+          ${SOP_TRAINING_OPTS.map(o=>`<option value="${esc(o)}"${s.training===o?' selected':''}>${esc(o)}</option>`).join('')}
+        </select>
+      </td>
+      <td><textarea class="sop-notes" data-sop-notes="${esc(v.id)}" placeholder="Write details…">${esc(s.notes||'')}</textarea></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7"><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>${total ? 'No VAs match your filters.' : 'No VAs on record yet. Add VAs under Agency Accountability and they will appear here automatically.'}</div></div></td></tr>`;
+
+  host.innerHTML = statsRow + toolbar + `
+    <div class="panel">
+      <div class="tbl-meta">
+        <span>Showing <b>${list.length}</b> of <b>${total}</b> VAs</span>
+        <span style="color:var(--ash-dim)">SOP links, status, training &amp; notes save automatically</span>
+      </div>
+      <div class="tbl-scroll">
+        <table style="min-width:1180px">
+          <thead><tr>
+            <th>VA Name</th><th>Agency</th><th>VA Email</th><th>SOP Link</th><th>Status</th><th>Training Session</th><th>Notes</th>
+          </tr></thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>
+    </div>`;
+
+  /* toolbar wiring */
+  const si=document.getElementById('sopSearchInput');
+  if(si){
+    si.oninput=e=>{
+      sopSearch=e.target.value;
+      renderSop();
+      const el=document.getElementById('sopSearchInput');
+      if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
+    };
+  }
+  const sf=document.getElementById('sopStatusFilter');
+  if(sf) sf.onchange=e=>{ sopStatusFilter=e.target.value; renderSop(); };
+  const tf=document.getElementById('sopTrainingFilter');
+  if(tf) tf.onchange=e=>{ sopTrainingFilter=e.target.value; renderSop(); };
+
+  /* row wiring — inputs save as you type (no re-render, so focus is kept) */
+  host.querySelectorAll('[data-sop-link]').forEach(inp=>{
+    inp.oninput=()=>sopSet(inp.dataset.sopLink, {link:inp.value});
+    inp.onchange=()=>renderSop(); /* re-render on blur so the open button appears */
+  });
+  host.querySelectorAll('[data-sop-status]').forEach(sel=>{
+    sel.onchange=()=>{ sopSet(sel.dataset.sopStatus, {status:sel.value}); renderSop(); };
+  });
+  host.querySelectorAll('[data-sop-training]').forEach(sel=>{
+    sel.onchange=()=>{ sopSet(sel.dataset.sopTraining, {training:sel.value}); };
+  });
+  host.querySelectorAll('[data-sop-notes]').forEach(ta=>{
+    ta.oninput=()=>sopSet(ta.dataset.sopNotes, {notes:ta.value});
+  });
+}
 
 /* ============ init ============ */
 loginUX();
