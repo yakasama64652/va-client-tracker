@@ -559,6 +559,20 @@
   .sop-link-cell{min-width:240px}
   .sop-link-cell .icon-btn{flex:none;color:var(--magma)}
   .sop-link-cell .icon-btn:hover{color:var(--ember)}
+
+  /* ---------- Agency carriers & training modal (NEW) ---------- */
+  .amh-name-link{cursor:pointer;border-bottom:1px dotted transparent;transition:color .15s,border-color .15s}
+  .amh-name-link:hover{color:var(--magma);border-bottom-color:var(--magma)}
+  .car-hint{font-size:11.5px;color:var(--ash-dim);margin-bottom:6px;line-height:1.5}
+  .car-note{font-size:11.5px;color:var(--ash-dim);font-style:italic;margin-top:2px}
+  .car-training{display:flex;flex-wrap:wrap;gap:12px 24px;margin-bottom:8px}
+  .car-training label{display:flex;align-items:center;gap:8px;font-family:var(--body);font-size:12.5px;color:var(--ash);cursor:pointer}
+  .car-training input[type="checkbox"]{width:15px;height:15px;accent-color:var(--magma)}
+  #carOther{width:100%;min-height:70px;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13.5px;padding:10px 12px;resize:vertical;line-height:1.5}
+  #carOther::placeholder{color:var(--ash-dim)}
+  #carOther:focus{outline:none;border-color:var(--magma)}
+  .car-saved{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--green);opacity:0;transition:opacity .2s}
+  .car-saved.show{opacity:1}
 </style>
 </head>
 <body>
@@ -814,6 +828,19 @@
       <button class="icon-btn" id="scClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="sc-body" id="scBody"></div>
+  </div>
+</div>
+
+<div class="sc-overlay" id="carrierOverlay" aria-hidden="true">
+  <div class="sc-panel">
+    <div class="sc-head">
+      <div>
+        <div class="sc-sub" id="carSub">Top Carriers &amp; Training</div>
+        <h2 id="carTitle">Agency</h2>
+      </div>
+      <button class="icon-btn" id="carClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body" id="carBody"></div>
   </div>
 </div>
 
@@ -1257,7 +1284,7 @@ function amhCard(a){
   let nextChip='';
   if(a.nextDate){ const days=Math.round((a.nextDate-TODAY)/86400000); const u=urgency(days); nextChip=`<span class="badge ${u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'}">${whenLabel(days)}</span>`; }
   return `<div class="amhub-card" data-agency="${esc(a.id)}">
-    <div class="amh-name">${esc(a.agency)||'(unnamed agency)'}</div>
+    <div class="amh-name"><span class="amh-name-link" data-carrier="${esc(a.id)}" title="Click to edit Top Carriers & Training">${esc(a.agency)||'(unnamed agency)'}</span></div>
     <div class="amh-chips">${chips.join('')||'<span style="color:var(--ash-dim);font-size:11.5px">No POC / status set</span>'}</div>
     <div class="amh-vas"><b>${a.vaCount}</b> VA${a.vaCount===1?'':'s'} ${a.vaCount?`&middot; ${a.general} Gen &middot; ${a.combo} Combo`:''} ${nextChip?('&middot; '+nextChip):''}</div>
     <div class="amh-meta"><span>TL: ${esc(a.teamLeader)||'—'}</span><span>${esc(a.state)||''}</span></div>
@@ -1282,7 +1309,7 @@ function amhAccountsHTML(){
   if(!list.length) return toolbar + `<div class="amhub-empty">No matching accounts. Add an agency in Agency Accountability, or clear your search.</div>`;
   if(amHubView==='table'){
     const rows=list.map(a=>`<tr data-agency="${esc(a.id)}" style="cursor:pointer">
-      <td class="primary">${esc(a.agency)||'—'}</td>
+      <td class="primary"><span class="amh-name-link" data-carrier="${esc(a.id)}" title="Click to edit Top Carriers & Training">${esc(a.agency)||'—'}</span></td>
       <td>${a.poc?`<span class="badge ${badgeClass.poc[a.poc]||'b-ash'}">${esc(a.poc)}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td>
       <td>${a.status && a.status!=='Active' ? `<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>` : '<span style="color:var(--ash-dim)">—</span>'}</td>
       <td>${a.retention?`<span class="badge ${badgeClass.retention[a.retention]||'b-ash'}">${esc(a.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td>
@@ -1306,6 +1333,11 @@ function amhWireAccounts(){
       setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
       expandedAgencies.add(ag.id); render();
     };
+  });
+  /* NEW: clicking an agency name opens the Top Carriers & Training popup.
+     stopPropagation keeps the card/row's own navigation from also firing. */
+  document.querySelectorAll('#amHubBody [data-carrier]').forEach(el=>{
+    el.onclick=(e)=>{ e.stopPropagation(); openCarrierModal(el.dataset.carrier); };
   });
 }
 function amhDashboardHTML(){
@@ -3157,6 +3189,126 @@ function renderSop(){
     ta.oninput=()=>sopSet(ta.dataset.sopNotes, {notes:ta.value});
   });
 }
+
+/* ===================== Top Carriers & Training (NEW) ===================== */
+/* Per-agency "Top Carriers within Lava University", free-text "Other carriers
+   not in Lava U", and "Additional Training Areas". Opened by clicking an
+   agency name in the Account/VA Reports (AM Hub) view. Stored locally
+   (CARRIER_KEY) and, when the optional Supabase table 'agency_carriers'
+   exists, synced to the cloud so teammates see the same data. */
+const TOP_CARRIERS = ['Travelers','Stillwater','Safeco','Auto Owners','Progressive','Citizens','Erie','Cincinnati','State Auto','Chubb','Foremost','Secura','Mercury','Nationwide','Hartford','California FAIR Plan','National General','Acord Training'];
+const TRAINING_AREAS = ['Accounting','Broad Market Training','Executive Assistant Training','Phones','Sales','Social Media'];
+const CARRIER_KEY = 'lava_carriers_v1';
+const CARRIER_TABLE = 'agency_carriers';
+let carrierData = loadCarriers();
+let _carrierAgencyId = null;
+let _carrierSaveTimer = null;
+
+function loadCarriers(){ try{ const o=JSON.parse(localStorage.getItem(CARRIER_KEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
+function saveCarriersLocal(){ try{ localStorage.setItem(CARRIER_KEY, JSON.stringify(carrierData)); }catch(e){} }
+function carAsArr(v){ return Array.isArray(v)?v:[]; }
+function carrierFor(agencyId){ const r=carrierData[agencyId]||{}; return { carriers:carAsArr(r.carriers), other:r.other||'', training:carAsArr(r.training) }; }
+function carrierAgencyById(id){ return (store.agency||[]).find(a=>a.id===id)||null; }
+
+/* Pull one agency's row fresh from the cloud (optional table — silent fallback). */
+async function carrierCloudLoadOne(agencyId){
+  if(!(CLOUD && supa)) return;
+  try{
+    const {data,error}=await supa.from(CARRIER_TABLE).select('*').eq('agency_id',agencyId).maybeSingle();
+    if(error) throw error;
+    if(data){
+      carrierData[agencyId]={
+        carriers: Array.isArray(data.carriers)?data.carriers:carAsArr(data.carriers),
+        other: data.other_carriers||'',
+        training: Array.isArray(data.training)?data.training:carAsArr(data.training)
+      };
+      saveCarriersLocal();
+      if(_carrierAgencyId===agencyId) renderCarrierBody();
+    }
+  }catch(e){ console.warn('Optional table '+CARRIER_TABLE+' unavailable; carrier data is stored locally for now.', e); }
+}
+
+/* Read the current modal inputs, persist locally, then (debounced) to cloud. */
+function carrierCollect(){
+  if(!_carrierAgencyId) return;
+  const body=document.getElementById('carBody'); if(!body) return;
+  const carriers=[...body.querySelectorAll('input[name="carCarrier"]:checked')].map(c=>c.value);
+  const training=[...body.querySelectorAll('input[name="carTraining"]:checked')].map(c=>c.value);
+  const otherEl=document.getElementById('carOther');
+  const other=otherEl?otherEl.value:'';
+  carrierData[_carrierAgencyId]={carriers, other, training};
+  saveCarriersLocal();
+  const savedEl=document.getElementById('carSaved');
+  if(savedEl){ savedEl.classList.add('show'); clearTimeout(_carrierSaveTimer); }
+  if(CLOUD && supa){
+    clearTimeout(_carrierSaveTimer);
+    _carrierSaveTimer=setTimeout(()=>{
+      supa.from(CARRIER_TABLE)
+        .upsert({agency_id:_carrierAgencyId, carriers, other_carriers:other, training, updated_at:new Date().toISOString()}, {onConflict:'agency_id'})
+        .then(({error})=>{ if(error) console.warn('Carrier cloud sync unavailable — saved locally.', error); });
+    }, 500);
+  } else {
+    _carrierSaveTimer=setTimeout(()=>{ if(savedEl) savedEl.classList.remove('show'); }, 1400);
+  }
+}
+
+function renderCarrierBody(){
+  const body=document.getElementById('carBody'); if(!body || !_carrierAgencyId) return;
+  const rec=carrierFor(_carrierAgencyId);
+  const carrierBoxes=TOP_CARRIERS.map(c=>`<label><input type="checkbox" name="carCarrier" value="${esc(c)}"${rec.carriers.indexOf(c)!==-1?' checked':''}> ${esc(c)}</label>`).join('');
+  const trainingBoxes=TRAINING_AREAS.map(t=>`<label><input type="checkbox" name="carTraining" value="${esc(t)}"${rec.training.indexOf(t)!==-1?' checked':''}> ${esc(t)}</label>`).join('');
+  body.innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
+      <div class="car-hint" style="margin-bottom:0">Track which carriers this agency covers within Lava University, any carriers outside Lava U, and additional training areas. Changes save automatically.</div>
+      <span class="car-saved" id="carSaved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:13px;height:13px"><path d="M20 6L9 17l-5-5"/></svg>Saved</span>
+    </div>
+
+    <h3 class="sc-section-title sc-first">Top Carriers within Lava University</h3>
+    <div class="car-hint">Select every carrier this agency is trained on inside Lava University.</div>
+    <div class="sc-checkbox-grid">${carrierBoxes}</div>
+
+    <h3 class="sc-section-title">Other Carriers not in Lava U</h3>
+    <div class="car-hint">List any additional carriers this agency works with that aren't part of Lava University (comma-separated, e.g. "Trexis, Geico").</div>
+    <textarea id="carOther" placeholder="Type other carriers here…">${esc(rec.other)}</textarea>
+
+    <h3 class="sc-section-title">Additional Training Areas</h3>
+    <div class="car-hint">Select any additional training areas that apply to this agency.</div>
+    <div class="car-training">${trainingBoxes}</div>
+    <div class="car-note">Tip: these lists are shared with your team when cloud sync is on.</div>`;
+
+  body.querySelectorAll('input[name="carCarrier"], input[name="carTraining"]').forEach(el=>el.addEventListener('change', carrierCollect));
+  const otherEl=document.getElementById('carOther');
+  if(otherEl) otherEl.addEventListener('input', carrierCollect);
+}
+
+function openCarrierModal(agencyId){
+  const ag=carrierAgencyById(agencyId); if(!ag) return;
+  _carrierAgencyId=agencyId;
+  const title=document.getElementById('carTitle');
+  const sub=document.getElementById('carSub');
+  if(sub) sub.textContent='Top Carriers & Training';
+  if(title) title.textContent=(ag.agency||'(unnamed agency)');
+  renderCarrierBody();
+  const ov=document.getElementById('carrierOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  const body=document.getElementById('carBody'); if(body) body.scrollTop=0;
+  carrierCloudLoadOne(agencyId); /* refresh from cloud, then re-render if newer */
+}
+function closeCarrierModal(){
+  const ov=document.getElementById('carrierOverlay'); if(!ov) return;
+  ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  _carrierAgencyId=null;
+}
+
+/* carrier modal wiring (self-contained: close button, click-outside, Escape) */
+(function(){
+  const closeBtn=document.getElementById('carClose');
+  if(closeBtn) closeBtn.onclick=closeCarrierModal;
+  const ov=document.getElementById('carrierOverlay');
+  if(ov) ov.addEventListener('click', e=>{ if(e.target.id==='carrierOverlay') closeCarrierModal(); });
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Escape'){ const o=document.getElementById('carrierOverlay'); if(o && o.classList.contains('open')) closeCarrierModal(); }
+  });
+})();
 
 /* ============ init ============ */
 loginUX();
