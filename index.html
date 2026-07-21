@@ -2823,12 +2823,14 @@ function igBars(entries, opts){
   }).join('');
   return `<div class="ig-grid">${bars}</div>`;
 }
-function igVBars(entries){
-  if(!entries.length) return `<div style="color:#7f8fc4;font-size:12.5px">No data yet.</div>`;
-  const max=Math.max(1,...entries.map(e=>e.val));
+function igVBars(entries, opts){
+  opts=opts||{};
+  if(!entries.length) return `<div style="color:#7f8fc4;font-size:12.5px">${esc(opts.empty||'No data yet.')}</div>`;
+  const max=opts.max||Math.max(1,...entries.map(e=>e.val));
   const cols=entries.map(e=>{
     const h=Math.max(3,Math.round((e.val/max)*130));
-    return `<div class="ig-vbar"><span class="vval">${esc(String(e.val))}</span><span class="vcol" style="height:${h}px${e.color?';background:'+e.color:''}"></span><span class="vlbl">${esc(e.label)}</span></div>`;
+    const disp=(e.display!=null)?e.display:e.val;
+    return `<div class="ig-vbar"><span class="vval">${esc(String(disp))}</span><span class="vcol" style="height:${h}px${e.color?';background:'+e.color:''}"></span><span class="vlbl">${esc(e.label)}</span></div>`;
   }).join('');
   return `<div class="ig-grid"><div class="ig-vbars">${cols}</div></div>`;
 }
@@ -2973,6 +2975,9 @@ function renderReports(){
   const flaggedSorted=[...flaggedVas].sort((a,b)=>amhRetentionRank(b.retention)-amhRetentionRank(a.retention));
   const flaggedRows=flaggedSorted.length?flaggedSorted.map(v=>{ const ag=agencyById(v.agency_id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td class="mono">${v.nextCheckin?esc(v.nextCheckin):'—'}</td></tr>`; }).join(''):`<tr><td colspan="5" class="va-empty">No flagged VAs — everyone is clear.</td></tr>`;
   const flaggedPanel=`<div class="panel"><div class="tbl-meta"><span>Flagged VAs — <b>${flaggedSorted.length}</b></span><span style="color:var(--ash-dim)">Resigned · Terminated · AWOL · VA Concern · Client Concern</span></div><div class="tbl-scroll"><table style="min-width:640px"><thead><tr><th>VA</th><th>Agency</th><th>Retention</th><th>Type</th><th>Next check-in</th></tr></thead><tbody>${flaggedRows}</tbody></table></div></div>`;
+  const flaggedNeon={'Resigned':IG_NEON.pink,'Terminated':IG_NEON.magenta,'AWOL':IG_NEON.purple,'VA Concern':IG_NEON.blue,'Client Concern':IG_NEON.cyan};
+  const flaggedSegs=amhTally(flaggedVas, v=>v.retention).map(([label,count])=>({label,count,color:flaggedNeon[label]||IG_NEON.slate}));
+  const flaggedChartPanel=`<div class="ig-card"><h4>Flagged VAs by reason</h4>${ flaggedVas.length ? igRing(flaggedSegs, flaggedVas.length, 'flagged') : '<div style="color:#7f8fc4;font-size:12.5px">No flagged VAs — everyone is clear.</div>' }</div>`;
 
   const agAvg=agencies.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const rec=cards.filter(r=>av.some(v=>v.id===r.vaId)); const avg=rec.length?Math.round(rec.reduce((s,r)=>s+(r.totalPct||0),0)/rec.length):null; return {a,avg}; }).filter(x=>x.avg!=null).sort((x,y)=>y.avg-x.avg);
   const agAvgTop=agAvg.slice(0,12);
@@ -2995,6 +3000,8 @@ function renderReports(){
   const recent=[...cards].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,8);
   const recentRows=recent.length?recent.map(r=>{ const v=vas.find(x=>x.id===r.vaId); const ag=agencyById(r.agencyId)||(v?agencyById(v.agency_id):null); const b=vaScBandFor(r.totalPct); return `<tr><td class="mono">${esc(r.date||'—')}</td><td class="primary">${esc(r.vaName||(v?v.name:'')||'—')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td><td><span class="badge ${b.cls}">${b.label} · ${r.totalPct}%</span></td><td>${vaScTrendBadge(r.trending)}</td></tr>`; }).join(''):`<tr><td colspan="6" class="va-empty">No scorecards submitted yet.</td></tr>`;
   const recentPanel=`<div class="panel"><div class="tbl-meta"><span>Recent scorecard activity</span><span style="color:var(--ash-dim)">${weeklyCards} weekly · ${monthlyCards} monthly</span></div><div class="tbl-scroll"><table style="min-width:720px"><thead><tr><th>Date</th><th>VA</th><th>Agency</th><th>Type</th><th>Health</th><th>Trend</th></tr></thead><tbody>${recentRows}</tbody></table></div></div>`;
+  const recentEntries=[...recent].reverse().map(r=>{ const d=parseAnyDate(r.date); const lbl=d?(('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2)):'—'; return {label:lbl, val:r.totalPct||0, display:(r.totalPct||0)+'%'}; });
+  const recentChartPanel=`<div class="ig-card"><h4>Recent scorecard scores</h4>${ recentEntries.length ? igVBars(recentEntries,{max:100}) : '<div style="color:#7f8fc4;font-size:12.5px">No scorecards submitted yet.</div>' }</div>`;
 
   const agRows=agencies.slice().sort((a,b)=>(a.agency||'').localeCompare(b.agency||'')).map(a=>{
     const av=vas.filter(v=>v.agency_id===a.id);
@@ -3009,6 +3016,10 @@ function renderReports(){
     return `<tr data-rep-agency="${esc(a.id)}" style="cursor:pointer"><td class="primary">${esc(a.agency||'(unnamed)')}</td><td>${statusBadge}</td><td>${esc(a.poc||'—')}</td><td>${esc(a.teamLeader||'—')}</td><td>${esc(a.salesRep||'—')}</td><td class="mono">${av.length}</td><td class="mono" style="color:${fl?'var(--red)':'var(--ash-dim)'}">${fl||'—'}</td><td>${avgBadge}</td><td>${nd?`<span class="badge ${ndCls}">${ndTxt}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td></tr>`;
   }).join('');
   const agPanel=`<div class="panel"><div class="tbl-meta"><span>Agency status — <b>${agencies.length}</b></span><span style="color:var(--ash-dim)">Tap an agency to open it</span></div><div class="tbl-scroll"><table style="min-width:900px"><thead><tr><th>Agency</th><th>Status</th><th>POC</th><th>Team Leader</th><th>Sales Rep</th><th>VAs</th><th>Flagged</th><th>Avg score</th><th>Next check-in</th></tr></thead><tbody>${agRows}</tbody></table></div></div>`;
+  const statusTally=amhTally(agencies, a=>((a.status && a.status.trim())?a.status:'No status'));
+  const maxStatus=Math.max(1,...statusTally.map(e=>e[1]));
+  const statusEntries=statusTally.map(([label,count])=>({label, val:count, max:maxStatus, display:count, color: label==='Cancelled'?IG_GRAD_WARN:null}));
+  const agStatusChartPanel=`<div class="ig-card"><h4>Agencies by status</h4>${igBars(statusEntries,{empty:'No agencies yet.'})}</div>`;
 
   const sec=(title,sub,inner)=>`<div class="rep-section"><h3 class="rep-h"><span class="rep-dot"></span>${esc(title)}${sub?`<span class="rep-sub">${esc(sub)}</span>`:''}</h3>${inner}</div>`;
 
@@ -3019,10 +3030,10 @@ function renderReports(){
     sec('Company overview','Live across all agencies, VAs and scorecards', kpiHtml) +
     sec('Health & trend','Where every VA stands right now', `<div class="rep-grid2">${healthPanel}${trendPanel}</div>`) +
     sec('Team Leader workload','How many VAs each Team Leader is responsible for', repTeamLeaderPanelHTML(vas)) +
-    sec('Retention report','Every retention state — flagged states highlighted', `<div class="rep-grid2">${retPanel}${flaggedPanel}</div>`) +
+    sec('Retention report','Every retention state — flagged states highlighted', `<div style="display:flex;flex-direction:column;gap:16px"><div class="rep-grid2">${retPanel}${flaggedChartPanel}</div>${flaggedPanel}</div>`) +
     sec('Scorecard performance','Averages, leaders and VAs needing attention', `<div style="display:flex;flex-direction:column;gap:16px">${scoreTrendPanel}${agAvgPanel}<div class="rep-grid2">${topPanel}${riskPanel}</div></div>`) +
-    sec('Recent activity','The latest scorecards logged', recentPanel) +
-    sec('Agency status','Full roster with rolled-up scores and check-ins', agPanel);
+    sec('Recent activity','The latest scorecards logged', `<div style="display:flex;flex-direction:column;gap:16px">${recentChartPanel}${recentPanel}</div>`) +
+    sec('Agency status','Full roster with rolled-up scores and check-ins', `<div style="display:flex;flex-direction:column;gap:16px">${agStatusChartPanel}${agPanel}</div>`);
 
   host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
   host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
