@@ -2829,6 +2829,24 @@ function igPie(segs){
   const legend=segs.map(s=>`<div class="rl"><i style="background:${s.color}"></i>${esc(s.label)}<b>${s.count}</b></div>`).join('');
   return `<div class="ig-chart-wrap"><div class="ig-pie" style="background:${grad}"></div><div class="ig-legend">${legend}</div></div>`;
 }
+function igArea(points, opts){
+  opts=opts||{};
+  const n=points.length; if(!n) return '';
+  const W=720,H=240,padL=46,padR=18,padT=20,padB=30;
+  const x0=padL,x1=W-padR,y0=padT,y1=H-padB,maxY=100;
+  const xFor=i=> n===1 ? (x0+x1)/2 : x0+(i/(n-1))*(x1-x0);
+  const yFor=v=> y1-(Math.max(0,Math.min(maxY,v))/maxY)*(y1-y0);
+  let grid='';
+  [0,25,50,75,100].forEach(t=>{ const y=yFor(t); grid+=`<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#eef0f5" stroke-width="1"/><text x="${x0-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#9098ab" font-family="monospace">${t}%</text>`; });
+  const pts=points.map((p,i)=>({x:xFor(i),y:yFor(p.value),label:p.label,value:p.value}));
+  const linePath=pts.map((p,i)=>(i===0?'M':'L')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+  const areaPath=linePath+` L ${pts[n-1].x.toFixed(1)} ${y1} L ${pts[0].x.toFixed(1)} ${y1} Z`;
+  const step=n>8?Math.ceil(n/8):1;
+  let xlbl=''; pts.forEach((p,i)=>{ if(i%step!==0 && i!==n-1) return; xlbl+=`<text x="${p.x.toFixed(1)}" y="${y1+18}" text-anchor="middle" font-size="10.5" fill="#9098ab">${esc(p.label)}</text>`; });
+  let marks=''; pts.forEach(p=>{ marks+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="#fff" stroke="#14B8C4" stroke-width="2.5"/>`; });
+  let vlab=''; if(n<=8){ pts.forEach(p=>{ vlab+=`<text x="${p.x.toFixed(1)}" y="${(p.y-12).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#2b3a9e">${p.value}%</text>`; }); }
+  return `<div style="width:100%;overflow:hidden"><svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Average score over time">${grid}<path d="${areaPath}" fill="rgba(20,184,196,0.14)" stroke="none"/><path d="${linePath}" fill="none" stroke="#2B3A9E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${marks}${vlab}${xlbl}</svg></div>`;
+}
 let repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''};
 let repView=null;
 function repDistinct(arr, key){ return [...new Set(arr.map(x=>(x[key]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)); }
@@ -2942,6 +2960,12 @@ function renderReports(){
   const agAvgEntries=agAvgTop.map(x=>({label:x.a.agency, val:x.avg, max:100, display:x.avg+'%', color:barColorForPct(x.avg)}));
   const agAvgPanel=`<div class="ig-card"><h4>Average score by agency${agAvg.length>12?' (top 12)':''}</h4>${igBars(agAvgEntries,{empty:'No scorecards logged yet.',plainLabel:true})}</div>`;
 
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const monthMap=new Map();
+  cards.forEach(r=>{ const dt=parseAnyDate(r.date); if(!dt) return; const key=dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2); if(!monthMap.has(key)) monthMap.set(key,[]); monthMap.get(key).push(r.totalPct||0); });
+  const trendPts=[...monthMap.keys()].sort().map(key=>{ const arr=monthMap.get(key); const avg=Math.round(arr.reduce((a,b)=>a+b,0)/arr.length); const p=key.split('-'); return {label:MON[(+p[1])-1]+" '"+p[0].slice(2), value:avg}; });
+  const scoreTrendPanel=`<div class="ig-card"><h4>Average score over time</h4>${ trendPts.length>=2 ? igArea(trendPts) : '<div style="color:#9098ab;font-size:12.5px">Log scorecards across at least two different months to see the trend line.</div>' }</div>`;
+
   const scored=vas.map(v=>({v,h:vaHealth.get(v.id)})).filter(x=>x.h);
   const top=[...scored].sort((a,b)=>b.h.pct-a.h.pct).slice(0,5);
   const risk=[...scored].sort((a,b)=>a.h.pct-b.h.pct).slice(0,5);
@@ -2977,7 +3001,7 @@ function renderReports(){
     sec('Health & trend','Where every VA stands right now', `<div class="rep-grid2">${healthPanel}${trendPanel}</div>`) +
     sec('Team Leader workload','How many VAs each Team Leader is responsible for', repTeamLeaderPanelHTML(vas)) +
     sec('Retention report','Every retention state — flagged states highlighted', `<div class="rep-grid2">${retPanel}${flaggedPanel}</div>`) +
-    sec('Scorecard performance','Averages, leaders and VAs needing attention', `${agAvgPanel}<div class="rep-grid2" style="margin-top:16px">${topPanel}${riskPanel}</div>`) +
+    sec('Scorecard performance','Averages, leaders and VAs needing attention', `<div style="display:flex;flex-direction:column;gap:16px">${scoreTrendPanel}${agAvgPanel}<div class="rep-grid2">${topPanel}${riskPanel}</div></div>`) +
     sec('Recent activity','The latest scorecards logged', recentPanel) +
     sec('Agency status','Full roster with rolled-up scores and check-ins', agPanel);
 
