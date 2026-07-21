@@ -895,10 +895,13 @@ const SCHEMA = {
       {k:'accountManager',label:'Account Manager',type:'select',opts:['','Alicia','Niccole','Karla'],badge:'accountManager'},
       {k:'notes',label:'Important Notes',type:'textarea',note:true},
       {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Week 1 check-in','Week 2 check-in','Week 3 check-in','Week 4 check-in','Week 5 check-in','Week 6 check-in','Month 3 check-in','Month 4 check-in','Month 5 check-in','Month 6 check-in','Month 7 check-in','Month 8 check-in','Month 9 check-in','Month 10 check-in','Month 11 check-in','Month 12 check-in','Quarterly','Onboarding','Other Meetings']},
+      /* CHANNEL-FEATURE (1/3): new dropdown between Check-in/Meeting and Score */
+      {k:'channel',label:'Channel',type:'select',opts:['','E-mail','Zoom','Phone Call'],badge:'channel'},
       {k:'score',label:'Score',mono:true},
       {k:'status',label:'Status',type:'select',opts:['','Show','No show','Skip','Rescheduled'],badge:'noteStatus'},
     ],
-    cols:['date','agency','accountManager','notes','checkinType','score','status'],
+    /* CHANNEL-FEATURE (2/3): 'channel' column placed between 'checkinType' and 'score' */
+    cols:['date','agency','accountManager','notes','checkinType','channel','score','status'],
     filters:['agency','accountManager','checkinType','status'],
   }
 };
@@ -911,6 +914,8 @@ const badgeClass = {
   status:{Active:'b-green',Email:'b-blue',VM:'b-ash',Cancelled:'b-red'},
   noteStatus:{'Show':'b-green','No show':'b-red','Skip':'b-ash','Rescheduled':'b-amber'},
   accountManager:{Alicia:'b-poc',Niccole:'b-poc',Karla:'b-poc'},
+  /* CHANNEL-FEATURE (3/3): pill colors for the Channel values */
+  channel:{'E-mail':'b-blue','Zoom':'b-green','Phone Call':'b-amber'},
 };
 const colLabel = (tab,k)=> SCHEMA[tab].fields.find(f=>f.k===k).label;
 
@@ -1211,7 +1216,6 @@ async function boot(){
     toast('Synced with Supabase — changes are shared live');
   }catch(e){ console.error(e); toast('Could not reach Supabase — showing local data'); }
 }
-
 /* ============ rendering ============ */
 const $ = s=>document.querySelector(s);
 const tbody=$('#tbody'), thead=$('#thead');
@@ -1628,1687 +1632,763 @@ function renderVaSubtable(agency){
     </tr></thead><tbody>${body}</tbody></table></div>
   </div>`;
 }
-
 /* ============ VA Scorecard tab ============ */
-let vaScSearch = '';
-let vaScFilters = {};
-
-function vaHealthInfo(vaId){
-  if(!vaId) return null;
-  const recs=(store.scorecards||[]).filter(r=>r.vaId===vaId).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  if(!recs.length) return null;
-  const latest=recs[0];
-  const pct = latest.totalPct==null ? 0 : latest.totalPct;
-  let band, cls;
-  if(pct>=90){ band='Great'; cls='b-green'; }
-  else if(pct>=75){ band='Good'; cls='b-general'; }
-  else if(pct>=60){ band='Watch'; cls='b-amber'; }
-  else { band='Risk'; cls='b-red'; }
-  return {pct, band, cls, date:latest.date, type:latest.type};
+function vaHealthInfo(pct){
+  if(pct===null||pct===undefined||isNaN(pct)) return {band:'—',color:'var(--ash-dim)',bg:'var(--basalt-2)'};
+  if(pct>=90) return {band:'Excellent',color:'var(--green)',bg:'rgba(54,211,153,.12)'};
+  if(pct>=75) return {band:'Good',color:'var(--blue)',bg:'rgba(91,164,255,.12)'};
+  if(pct>=60) return {band:'Fair',color:'var(--amber)',bg:'rgba(255,176,46,.13)'};
+  return {band:'Needs Attention',color:'var(--red)',bg:'rgba(255,77,94,.13)'};
 }
 function populateVaScAgencySelect(){
-  const sel = document.getElementById('vaScAgencySelect');
-  if(!sel) return;
-  const names = agencyNames();
-  const cur = vaScFilters.cascAgency || '';
-  sel.innerHTML = '<option value="">-- All Agencies --</option>' + names.map(n=>`<option value="${esc(n)}"${cur===n?' selected':''}>${esc(n)}</option>`).join('');
-  sel.onchange = ()=>{
-    vaScFilters.cascAgency = sel.value;
-    vaScFilters.cascVaId = '';
-    populateVaScVaSelect();
-    renderVaScorecard();
-  };
+  const sel=document.getElementById('vaScAgencySelect'); if(!sel) return;
+  const prev=sel.value;
+  const ags=(store.agency||[]).filter(a=>(a.status||'').trim()!=='Cancelled').slice().sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
+  sel.innerHTML=`<option value="">-- All Agencies --</option>`+ags.map(a=>`<option value="${esc(a.id)}">${esc(a.agency)||'(unnamed)'}</option>`).join('');
+  if(prev) sel.value=prev;
 }
-function populateVaScVaSelect(){
-  const sel = document.getElementById('vaScVaSelect');
-  if(!sel) return;
-  const agencyName = vaScFilters.cascAgency;
-  if(!agencyName){
-    sel.innerHTML = '<option value="">-- Select an agency first --</option>';
-    sel.disabled = true; sel.onchange = null;
-    return;
+function populateVaScVaSelect(agencyId){
+  const sel=document.getElementById('vaScVaSelect'); if(!sel) return;
+  if(!agencyId){ sel.disabled=true; sel.innerHTML=`<option value="">-- Select an agency first --</option>`; return; }
+  const vas=(store.vas||[]).filter(v=>v.agency_id===agencyId).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  sel.disabled=false;
+  sel.innerHTML=`<option value="">-- All VAs in agency --</option>`+vas.map(v=>`<option value="${esc(v.id)}">${esc(v.name)||'(unnamed VA)'}</option>`).join('');
+}
+function buildVaScFilters(){
+  populateVaScAgencySelect();
+  const aSel=document.getElementById('vaScAgencySelect');
+  const vSel=document.getElementById('vaScVaSelect');
+  const wBtn=document.getElementById('scNewWeeklyBtn');
+  const mBtn=document.getElementById('scNewMonthlyBtn');
+  function syncButtons(){ const on=!!(vSel && vSel.value); if(wBtn) wBtn.disabled=!on; if(mBtn) mBtn.disabled=!on; }
+  if(aSel) aSel.onchange=()=>{ populateVaScVaSelect(aSel.value); syncButtons(); renderVaScorecard(); };
+  if(vSel) vSel.onchange=()=>{ syncButtons(); renderVaScorecard(); };
+  if(wBtn) wBtn.onclick=()=>{ if(vSel && vSel.value) openScorecard('weekly', vSel.value, aSel.value); };
+  if(mBtn) mBtn.onclick=()=>{ if(vSel && vSel.value) openScorecard('monthly', vSel.value, aSel.value); };
+  syncButtons();
+}
+function vaScScoreForRecord(rec){
+  if(rec.type==='weekly'){
+    const total=(rec.tasks||[]).length;
+    if(!total) return null;
+    const done=(rec.tasks||[]).filter(t=>t.status==='Completed'||t.status==='Yes').length;
+    return Math.round(done/total*100);
+  } else {
+    const vals=['punctuality','quality','communication','initiative','reliability'].map(k=>+rec[k]).filter(n=>!isNaN(n)&&n>0);
+    if(!vals.length) return null;
+    const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+    return Math.round(avg/5*100);
   }
-  const ag = (store.agency||[]).find(a=>(a.agency||'')===agencyName);
-  const vas = ag ? (store.vas||[]).filter(v=>v.agency_id===ag.id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')) : [];
-  sel.disabled = false;
-  const cur = vaScFilters.cascVaId || '';
-  sel.innerHTML = `<option value="">-- All VAs in ${esc(agencyName)} --</option>` + vas.map(v=>`<option value="${esc(v.id)}"${cur===v.id?' selected':''}>${esc(v.name)||'(unnamed VA)'}</option>`).join('');
-  sel.onchange = ()=>{ vaScFilters.cascVaId = sel.value; renderVaScorecard(); };
 }
-function buildVaScFilters(){ populateVaScAgencySelect(); populateVaScVaSelect(); }
-
-function vaScTrendBadge(trend){
-  if(!trend) return '<span style="color:var(--ash-dim)">—</span>';
-  const cls = trend==='risk' ? 'b-red' : trend==='growth' ? 'b-green' : 'b-amber';
-  return `<span class="badge ${cls}">${esc(trend.charAt(0).toUpperCase()+trend.slice(1))}</span>`;
+function vaScTrendBadge(records){
+  if(records.length<2) return '';
+  const sorted=[...records].sort((a,b)=>parseAnyDate(a.date)-parseAnyDate(b.date));
+  const last=vaScScoreForRecord(sorted[sorted.length-1]);
+  const prev=vaScScoreForRecord(sorted[sorted.length-2]);
+  if(last===null||prev===null) return '';
+  const diff=last-prev;
+  if(diff>0) return `<span class="badge b-green">▲ +${diff}%</span>`;
+  if(diff<0) return `<span class="badge b-red">▼ ${diff}%</span>`;
+  return `<span class="badge b-ash">● 0%</span>`;
 }
-function vaScBandFor(pct){
-  const p = pct==null?0:pct;
-  if(p>=90) return {label:'Great',cls:'b-green'};
-  if(p>=75) return {label:'Good',cls:'b-general'};
-  if(p>=60) return {label:'Watch',cls:'b-amber'};
-  return {label:'Risk',cls:'b-red'};
-}
-/* Health derived from an already-filtered set of scorecards, newest first. */
-function healthFromRecs(recs){
-  if(!recs || !recs.length) return null;
-  const latest = recs[0];
-  const pct = latest.totalPct==null ? 0 : latest.totalPct;
-  const band = vaScBandFor(pct);
-  return {pct, band:band.label, cls:band.cls, date:latest.date, type:latest.type};
+function healthFromRecs(records){
+  const scored=records.map(vaScScoreForRecord).filter(n=>n!==null);
+  if(!scored.length) return null;
+  return Math.round(scored.reduce((a,b)=>a+b,0)/scored.length);
 }
 function renderVaScorecard(){
-  const container = document.getElementById('vaScPerf');
-  if(!container) return;
-  const vaId = vaScFilters.cascVaId;
-  const weeklyBtn = document.getElementById('scNewWeeklyBtn');
-  const monthlyBtn = document.getElementById('scNewMonthlyBtn');
-  if(weeklyBtn) weeklyBtn.disabled = !vaId;
-  if(monthlyBtn) monthlyBtn.disabled = !vaId;
-
-  if(!vaId){
-    if(vaScFilters.cascAgency){ renderVaScorecardAllForAgency(vaScFilters.cascAgency); return; }
-    container.innerHTML = `<div class="empty">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
-      <div>Select an Agency and VA above to monitor their scores and performance.</div>
-    </div>`;
-    return;
-  }
-  const va = (store.vas||[]).find(v=>v.id===vaId);
-  if(!va){ container.innerHTML = '<div class="empty">That VA could not be found — it may have been removed.</div>'; return; }
-  const agency = agencyById(va.agency_id);
-
-  const allRecs = (store.scorecards||[]).filter(r=>r.vaId===vaId).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  const histType = vaScFilters.histType || 'all';
-  const recs = histType==='all' ? allRecs : allRecs.filter(r=>r.type===histType);
-  const health = healthFromRecs(recs);
-
-  const count = recs.length;
-  const avgPct = count ? Math.round(recs.reduce((s,r)=>s+(r.totalPct||0),0)/count) : null;
-  const bestPct = count ? Math.max(...recs.map(r=>r.totalPct||0)) : null;
-  const latestTrend = count ? recs[0].trending : '';
-
-  const infoCard = `
-    <div class="panel" style="padding:20px 22px;margin-bottom:16px;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
-        <div>
-          <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow);">${esc(va.name||'(unnamed VA)')}</div>
-          <div style="color:var(--ash-dim);font-size:12.5px;margin-top:4px;">${esc(agency?agency.agency:'No agency on file')}${va.email?' &middot; '+esc(va.email):''}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
-            ${va.typeOfVa?`<span class="badge ${va.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(va.typeOfVa)}</span>`:''}
-            ${va.checkinStatus?`<span class="va-tag">${esc(va.checkinStatus)}</span>`:''}
-            ${va.retention?`<span class="badge ${badgeClass.retention[va.retention]||'b-ash'}">${esc(va.retention)}</span>`:''}
-          </div>
-        </div>
-        <div style="text-align:right;">
-          <div style="font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);">Current Health${histType!=='all'?' ('+histType+')':''}</div>
-          ${health
-            ? `<div class="badge ${health.cls}" style="font-size:14px;padding:7px 16px;margin-top:6px;display:inline-block;">${esc(health.band)} &middot; ${health.pct}%</div>`
-            : `<div style="color:var(--ash-dim);margin-top:6px;font-size:12.5px;">No scorecard yet</div>`}
-        </div>
+  const perf=document.getElementById('vaScPerf'); if(!perf) return;
+  const aSel=document.getElementById('vaScAgencySelect');
+  const vSel=document.getElementById('vaScVaSelect');
+  const agencyId=aSel?aSel.value:'';
+  const vaId=vSel?vSel.value:'';
+  if(!agencyId){ perf.innerHTML=`<div class="amhub-empty">Select an agency to view VA scorecard performance.</div>`; return; }
+  if(!vaId){ renderVaScorecardAllForAgency(agencyId); return; }
+  const va=(store.vas||[]).find(v=>v.id===vaId);
+  const records=(store.scorecards||[]).filter(r=>r.vaId===vaId).sort((a,b)=>parseAnyDate(b.date)-parseAnyDate(a.date));
+  const health=healthFromRecs(records);
+  const info=vaHealthInfo(health);
+  let html=`<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px">
+    <div>
+      <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow)">${esc(va?va.name:'VA')}</div>
+      <div style="font-size:12px;color:var(--ash-dim)">${records.length} scorecard${records.length===1?'':'s'} logged</div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:10px;align-items:center">
+      ${vaScTrendBadge(records)}
+      <div style="background:${info.bg};border-radius:var(--r-sm);padding:10px 16px;text-align:center">
+        <div style="font-family:var(--display);font-size:24px;font-weight:700;color:${info.color}">${health!==null?health+'%':'—'}</div>
+        <div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:${info.color}">${info.band}</div>
       </div>
-    </div>`;
-
-  const filterBar = `
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
-      <span style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);font-weight:600;">Filter scores</span>
-      <select id="vaScHistType" class="filter">
-        <option value="all">All check-ins</option>
-        <option value="weekly">Weekly only</option>
-        <option value="monthly">Monthly only</option>
-      </select>
-      <span style="margin-left:auto;color:var(--ash-dim);font-size:12px;">Showing ${count} of ${allRecs.length} submission${allRecs.length===1?'':'s'}</span>
-    </div>`;
-
-  const statsRow = `
-    <div class="stats" style="margin-bottom:16px;">
-      <div class="stat"><div class="num">${count}</div><div class="lbl">Submissions</div></div>
-      <div class="stat g2"><div class="num">${avgPct==null?'—':avgPct+'%'}</div><div class="lbl">Average score</div></div>
-      <div class="stat g3"><div class="num">${bestPct==null?'—':bestPct+'%'}</div><div class="lbl">Best score</div></div>
-      <div class="stat g4"><div class="num">${latestTrend?esc(latestTrend.charAt(0).toUpperCase()+latestTrend.slice(1)):'—'}</div><div class="lbl">Latest trend</div></div>
-    </div>`;
-
-  const historyRows = recs.length ? recs.map(r=>{
-    const band = vaScBandFor(r.totalPct);
+    </div>
+  </div>`;
+  if(!records.length){ html+=`<div class="amhub-empty">No scorecards yet for ${esc(va?va.name:'this VA')}. Use the buttons above to log a weekly or monthly scorecard.</div>`; perf.innerHTML=html; return; }
+  html+=`<div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Score</th><th>Highlights</th><th style="text-align:right">Actions</th></tr></thead><tbody>`;
+  html+=records.map(rec=>{
+    const sc=vaScScoreForRecord(rec);
+    const scInfo=vaHealthInfo(sc);
+    const typeBadge=rec.type==='weekly'?'<span class="badge b-blue">Weekly</span>':'<span class="badge b-combo">Monthly</span>';
+    let highlights='';
+    if(rec.type==='weekly'){ const done=(rec.tasks||[]).filter(t=>t.status==='Completed'||t.status==='Yes').length; highlights=`${done}/${(rec.tasks||[]).length} tasks completed`; }
+    else { highlights=`Punctuality ${rec.punctuality||'—'} · Quality ${rec.quality||'—'} · Comm ${rec.communication||'—'}`; }
     return `<tr>
-      <td class="mono">${esc(r.date||'—')}</td>
-      <td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td>
-      <td>${r.agencyScore}${r.type==='weekly'?' / 5':' / 4'}</td>
-      <td>${r.type==='weekly' ? ((r.vaScore==null?0:r.vaScore)+' / 5') : '<span style="color:var(--ash-dim)">—</span>'}</td>
-      <td>${r.amScore}${r.type==='weekly'?' / 8':' / 3'}</td>
-      <td class="primary">${r.totalScore}${r.type==='weekly'?' / 18':' / 7'}</td>
-      <td><span class="badge ${band.cls}">${band.label} &middot; ${r.totalPct}%</span></td>
-      <td>${vaScTrendBadge(r.trending)}</td>
-      <td class="actions"><button class="icon-btn" data-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="9"><div class="empty">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
-      <div>${histType==='all' ? 'No scorecards submitted yet for this VA. Use the buttons above to log one.' : 'No '+histType+' scorecards on record for this VA yet.'}</div></div></td></tr>`;
-
-  container.innerHTML = infoCard + filterBar + statsRow + `
-    <div class="panel">
-      <div class="tbl-meta"><span>Scorecard history &mdash; <b>${count}</b> submission${count!==1?'s':''}</span></div>
-      <div class="tbl-scroll">
-        <table>
-          <thead><tr><th>Date</th><th>Type</th><th>Agency</th><th>VA</th><th>AM</th><th>Total</th><th>Health</th><th>Trending</th><th style="text-align:right">Edit / Delete</th></tr></thead>
-          <tbody>${historyRows}</tbody>
-        </table>
-      </div>
-    </div>`;
-
-  const histSel = document.getElementById('vaScHistType');
-  if(histSel){ histSel.value = histType; histSel.onchange = ()=>{ vaScFilters.histType = histSel.value; renderVaScorecard(); }; }
-  container.querySelectorAll('[data-sc-del]').forEach(b=>b.onclick=e=>confirmDeleteScorecard(b.dataset.scDel, e));
-  container.querySelectorAll('[data-sc-edit]').forEach(b=>b.onclick=()=>openScorecardEdit(b.dataset.scEdit));
-}
-
-/* All-VAs overview for a selected agency. */
-function renderVaScorecardAllForAgency(agencyName){
-  const container = document.getElementById('vaScPerf');
-  if(!container) return;
-  const ag = (store.agency||[]).find(a=>(a.agency||'')===agencyName);
-  const vas = ag ? (store.vas||[]).filter(v=>v.agency_id===ag.id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')) : [];
-
-  if(!vas.length){
-    container.innerHTML = `<div class="empty">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
-      <div>No VAs on record for ${esc(agencyName)} yet. Add VAs in Agency Accountability to start tracking their scorecards.</div>
-    </div>`;
-    return;
-  }
-
-  const rowsData = vas.map(v=>{
-    const recs=(store.scorecards||[]).filter(r=>r.vaId===v.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
-    const count=recs.length;
-    const avgPct=count?Math.round(recs.reduce((s,r)=>s+(r.totalPct||0),0)/count):null;
-    const health=healthFromRecs(recs);
-    const latest=count?recs[0]:null;
-    return {v, count, avgPct, health, latest};
-  });
-
-  const totalSubs=rowsData.reduce((s,r)=>s+r.count,0);
-  const withCards=rowsData.filter(r=>r.count).length;
-  const scored=rowsData.filter(r=>r.avgPct!=null);
-  const agencyAvg=scored.length?Math.round(scored.reduce((s,r)=>s+r.avgPct,0)/scored.length):null;
-
-  const infoCard = `
-    <div class="panel" style="padding:20px 22px;margin-bottom:16px;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
-        <div>
-          <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow);">${esc(agencyName)}</div>
-          <div style="color:var(--ash-dim);font-size:12.5px;margin-top:4px;">All VAs overview${ag&&ag.poc?' &middot; POC '+esc(ag.poc):''}${ag&&ag.teamLeader?' &middot; TL '+esc(ag.teamLeader):''}</div>
-        </div>
-        <div style="text-align:right;">
-          <div style="font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);">Agency average</div>
-          ${agencyAvg==null
-            ? `<div style="color:var(--ash-dim);margin-top:6px;font-size:12.5px;">No scorecards yet</div>`
-            : (()=>{ const b=vaScBandFor(agencyAvg); return `<div class="badge ${b.cls}" style="font-size:14px;padding:7px 16px;margin-top:6px;display:inline-block;">${b.label} &middot; ${agencyAvg}%</div>`; })()}
-        </div>
-      </div>
-    </div>`;
-
-  const statsRow = `
-    <div class="stats" style="margin-bottom:16px;">
-      <div class="stat"><div class="num">${vas.length}</div><div class="lbl">VAs</div></div>
-      <div class="stat g2"><div class="num">${withCards}</div><div class="lbl">With scorecards</div></div>
-      <div class="stat g3"><div class="num">${totalSubs}</div><div class="lbl">Total submissions</div></div>
-      <div class="stat g4"><div class="num">${agencyAvg==null?'—':agencyAvg+'%'}</div><div class="lbl">Average score</div></div>
-    </div>`;
-
-  const bodyRows = rowsData.map(r=>{
-    const v=r.v;
-    const typeBadge = v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const retBadge = v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const healthBadge = r.health?`<span class="badge ${r.health.cls}">${r.health.band} &middot; ${r.health.pct}%</span>`:'<span style="color:var(--ash-dim)">No scorecard</span>';
-    const trend = r.latest?vaScTrendBadge(r.latest.trending):'<span style="color:var(--ash-dim)">—</span>';
-    const lastDate = r.latest?esc(r.latest.date||'—'):'<span style="color:var(--ash-dim)">—</span>';
-    return `<tr data-va-open="${esc(v.id)}" style="cursor:pointer">
-      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td class="mono">${fmtDisp(rec.date)}</td>
       <td>${typeBadge}</td>
-      <td>${retBadge}</td>
-      <td class="mono">${r.count}</td>
-      <td class="mono">${r.avgPct==null?'—':r.avgPct+'%'}</td>
-      <td>${healthBadge}</td>
-      <td>${trend}</td>
-      <td class="mono">${lastDate}</td>
-      <td class="actions"><button class="icon-btn" data-va-open-btn="${esc(v.id)}" title="Open this VA's full scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button></td>
-    </tr>`;
+      <td><span class="badge" style="color:${scInfo.color};background:${scInfo.bg}">${sc!==null?sc+'%':'—'}</span></td>
+      <td style="font-size:12px;color:var(--ash)">${esc(highlights)}</td>
+      <td class="actions">
+        <button class="icon-btn" data-sc-edit="${esc(rec.id)}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
+        <button class="icon-btn del" data-sc-del="${esc(rec.id)}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+      </td></tr>`;
   }).join('');
-
-  container.innerHTML = infoCard + statsRow + `
-    <div class="panel">
-      <div class="tbl-meta"><span>VA scorecard summary &mdash; <b>${vas.length}</b> VA${vas.length===1?'':'s'}</span><span style="color:var(--ash-dim)">Tap a VA to open their full history</span></div>
-      <div class="tbl-scroll">
-        <table>
-          <thead><tr><th>VA Name</th><th>Type</th><th>Retention</th><th>Submissions</th><th>Avg score</th><th>Latest health</th><th>Latest trend</th><th>Last check-in</th><th style="text-align:right">Open</th></tr></thead>
-          <tbody>${bodyRows}</tbody>
-        </table>
+  html+=`</tbody></table></div>`;
+  perf.innerHTML=html;
+  perf.querySelectorAll('[data-sc-edit]').forEach(b=>b.onclick=()=>openScorecardEdit(b.dataset.scEdit));
+  perf.querySelectorAll('[data-sc-del]').forEach(b=>b.onclick=e=>confirmDeleteScorecard(b.dataset.scDel,e));
+}
+function renderVaScorecardAllForAgency(agencyId){
+  const perf=document.getElementById('vaScPerf'); if(!perf) return;
+  const vas=(store.vas||[]).filter(v=>v.agency_id===agencyId).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  if(!vas.length){ perf.innerHTML=`<div class="amhub-empty">No VAs in this agency yet.</div>`; return; }
+  let html=`<div class="amhub-grid">`;
+  html+=vas.map(va=>{
+    const records=(store.scorecards||[]).filter(r=>r.vaId===va.id);
+    const health=healthFromRecs(records);
+    const info=vaHealthInfo(health);
+    return `<div class="amhub-card" data-va-jump="${esc(va.id)}" style="cursor:pointer">
+      <div class="amh-name">${esc(va.name)||'(unnamed VA)'}</div>
+      <div class="amh-chips">${va.typeOfVa?`<span class="badge ${va.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(va.typeOfVa)}</span>`:''}${records.length?vaScTrendBadge(records):''}</div>
+      <div class="amh-meta" style="border-top:none;padding-top:4px">
+        <span style="font-size:12px;color:var(--ash-dim)">${records.length} scorecard${records.length===1?'':'s'}</span>
+        <span style="font-family:var(--display);font-size:18px;font-weight:700;color:${info.color}">${health!==null?health+'%':'—'}</span>
       </div>
     </div>`;
-
-  container.querySelectorAll('[data-va-open], [data-va-open-btn]').forEach(el=>{
-    el.onclick=(e)=>{
-      e.stopPropagation();
-      const id = el.dataset.vaOpen || el.dataset.vaOpenBtn;
-      vaScFilters.cascVaId = id;
-      populateVaScVaSelect();
-      renderVaScorecard();
-    };
-  });
+  }).join('');
+  html+=`</div>`;
+  perf.innerHTML=html;
+  perf.querySelectorAll('[data-va-jump]').forEach(c=>c.onclick=()=>{ const vSel=document.getElementById('vaScVaSelect'); if(vSel){ vSel.value=c.dataset.vaJump; const wBtn=document.getElementById('scNewWeeklyBtn'), mBtn=document.getElementById('scNewMonthlyBtn'); if(wBtn) wBtn.disabled=false; if(mBtn) mBtn.disabled=false; } renderVaScorecard(); });
 }
-
-/* Delete a single saved scorecard record. Now also removes it from Supabase. */
-function confirmDeleteScorecard(id, e){
-  const rec=(store.scorecards||[]).find(r=>r.id===id); if(!rec) return;
-  const label=(rec.type==='weekly'?'weekly':'monthly')+' scorecard'+(rec.date?(' from '+rec.date):'');
-  showConfirm(e, 'Delete this '+label+'? This cannot be undone.', ()=>{
-    store.scorecards = (store.scorecards||[]).filter(r=>r.id!==id);
+function confirmDeleteScorecard(id,e){
+  showConfirm(e,'Delete this scorecard?',async()=>{
+    store.scorecards=(store.scorecards||[]).filter(r=>r.id!==id);
     saveScorecards();
-    save();
-    if(CLOUD && supa){
-      supa.from(TABLES.scorecards).delete().eq('id',id).then(({error})=>{ if(error) console.error(error); });
-    }
-    toast('Scorecard deleted');
-    renderVaScorecard();
+    if(CLOUD && supa){ try{ await supa.from(TABLES.scorecards).delete().eq('id',id); }catch(err){ console.error(err); } }
+    renderVaScorecard(); toast('Scorecard deleted');
   });
 }
-
-/* Edit a saved scorecard's component scores directly. */
 function openScorecardEdit(id){
   const rec=(store.scorecards||[]).find(r=>r.id===id); if(!rec) return;
-  scEditId=id; scType=rec.type; scVaId=rec.vaId; scAgencyId=rec.agencyId;
-  const va=(store.vas||[]).find(v=>v.id===rec.vaId)||null;
-  const agency=agencyById(rec.agencyId)||(va?agencyById(va.agency_id):null)||null;
-  const isWeekly=rec.type==='weekly';
-  const maxTotal=isWeekly?18:7;
-  const dateISO=toISO(rec.date)||scTodayISO();
+  openScorecard(rec.type, rec.vaId, rec.agencyId, rec);
+}
 
-  document.getElementById('scSub').textContent = isWeekly?'Edit Weekly Check-in':'Edit Monthly Check-in';
-  document.getElementById('scTitle').textContent = 'Edit Scorecard \u2014 '+(rec.vaName||(va?va.name:'')||'VA');
-  const body=document.getElementById('scBody');
-  body.innerHTML=`
-    <div style="color:var(--ash-dim);font-size:12.5px;margin-bottom:18px;line-height:1.5">
-      Editing the saved scores for ${esc(agency?agency.agency:'this account')}. Adjust the component scores below \u2014 the total and percentage update automatically.
-    </div>
-    <div class="sc-row">
-      <div class="sc-field"><label>Date</label><input type="date" id="scEditDate" value="${esc(dateISO)}"></div>
-      <div class="sc-field"><label>Trending</label>
-        <select id="scEditTrending">
-          <option value="">Select...</option>
-          <option value="growth"${rec.trending==='growth'?' selected':''}>Growth</option>
-          <option value="stability"${rec.trending==='stability'?' selected':''}>Stability</option>
-          <option value="risk"${rec.trending==='risk'?' selected':''}>Risk</option>
+/* ============ In-app Scorecard modal ============ */
+const SC_TASK_OPTIONS=['Lead generation / prospecting','Appointment setting','CRM updates & data entry','Email management','Cold calling','Follow-up calls','Social media management','Client onboarding support','Reporting & admin','Calendar management'];
+let scState={type:'weekly', vaId:null, agencyId:null, editId:null};
+function scTodayISO(){ const d=new Date(); const z=n=>('0'+n).slice(-2); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
+function scOptions(list,val){ return `<option value="">— Select —</option>`+list.map(o=>`<option value="${esc(o)}"${val===o?' selected':''}>${esc(o)}</option>`).join(''); }
+function scScoreSelect(name,val){ let o='<option value="">—</option>'; for(let i=1;i<=5;i++) o+=`<option value="${i}"${(+val===i)?' selected':''}>${i}</option>`; return `<select data-sc-field="${name}">${o}</select>`; }
+function scTasksGridHTML(rec){
+  const tasks=rec&&rec.tasks?rec.tasks:[];
+  return SC_TASK_OPTIONS.map((label,i)=>{
+    const existing=tasks.find(t=>t.label===label);
+    const checked=existing?'checked':'';
+    const status=existing?existing.status:'Completed';
+    return `<div class="sc-question" style="margin-bottom:12px">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
+        <input type="checkbox" data-sc-task="${i}" data-sc-task-label="${esc(label)}" ${checked} style="width:16px;height:16px;accent-color:var(--magma)">
+        <span style="flex:1">${esc(label)}</span>
+        <select data-sc-task-status="${i}" style="width:150px" ${checked?'':'disabled'}>
+          <option value="Completed"${status==='Completed'?' selected':''}>Completed</option>
+          <option value="In Progress"${status==='In Progress'?' selected':''}>In Progress</option>
+          <option value="Not Started"${status==='Not Started'?' selected':''}>Not Started</option>
         </select>
-      </div>
-    </div>
-    <h3 class="sc-section-title sc-first">Scores</h3>
-    <div class="sc-row">
-      <div class="sc-field"><label>Agency Score (0\u2013${isWeekly?5:4})</label><input type="number" id="scEditAgency" min="0" max="${isWeekly?5:4}" value="${rec.agencyScore==null?0:rec.agencyScore}"></div>
-      ${isWeekly?`<div class="sc-field"><label>VA Score (0\u20135)</label><input type="number" id="scEditVa" min="0" max="5" value="${rec.vaScore==null?0:rec.vaScore}"></div>`:'<div class="sc-field"></div>'}
-    </div>
-    <div class="sc-row">
-      <div class="sc-field"><label>AM Evaluation Score (0\u2013${isWeekly?8:3})</label><input type="number" id="scEditAm" min="0" max="${isWeekly?8:3}" value="${rec.amScore==null?0:rec.amScore}"></div>
-      <div class="sc-field"></div>
-    </div>
-    <div class="sc-scores">
-      <div class="sc-scores-grid">
-        <div class="sc-score-item"><div class="sc-slabel">Total Score</div><div class="sc-sval"><span id="scEditTotalScore">${rec.totalScore||0}</span> / ${maxTotal}</div></div>
-        <div class="sc-score-item"><div class="sc-slabel">Total Percentage</div><div class="sc-sval"><span id="scEditTotalPct">${rec.totalPct||0}</span>%</div></div>
-      </div>
-    </div>
-    <div class="sc-actions">
-      <button type="button" class="btn primary" id="scEditSaveBtn">Save changes</button>
-      <button type="button" class="btn ghost" id="scEditCancelBtn">Cancel</button>
+      </label>
     </div>`;
-
-  const recalc=()=>{
-    const clamp=(cid,max)=>{ const el=document.getElementById(cid); if(!el) return 0; let n=parseInt(el.value||'0',10); if(isNaN(n)||n<0) n=0; if(n>max){ n=max; el.value=n; } return n; };
-    const ag=clamp('scEditAgency', isWeekly?5:4);
-    const vaS=isWeekly?clamp('scEditVa',5):0;
-    const am=clamp('scEditAm', isWeekly?8:3);
-    const total=isWeekly?(ag+vaS+am):(ag+am);
-    const pct=Math.round((total/maxTotal)*100);
-    const ts=document.getElementById('scEditTotalScore'); if(ts) ts.textContent=total;
-    const tp=document.getElementById('scEditTotalPct'); if(tp) tp.textContent=pct;
-    return {ag,vaS,am,total,pct};
-  };
-  body.querySelectorAll('#scEditAgency,#scEditVa,#scEditAm').forEach(el=>el.addEventListener('input',recalc));
-  recalc();
-
-  document.getElementById('scEditCancelBtn').onclick=closeScorecard;
-  document.getElementById('scEditSaveBtn').onclick=()=>{
-    const s=recalc();
-    const dateEl=document.getElementById('scEditDate');
-    const iso=dateEl&&dateEl.value?dateEl.value:rec.date;
-    const p=String(iso).split('-');
-    rec.date = p.length===3 ? (p[1]+'/'+p[2]+'/'+p[0]) : iso;
-    rec.agencyScore=s.ag;
-    rec.vaScore=isWeekly?s.vaS:null;
-    rec.amScore=s.am;
-    rec.totalScore=s.total;
-    rec.totalPct=s.pct;
-    const tr=document.getElementById('scEditTrending'); if(tr) rec.trending=tr.value;
-    saveScorecards(); save();
-    if(CLOUD && supa){
-      supa.from(TABLES.scorecards).update({
-        date:rec.date, agencyScore:rec.agencyScore, vaScore:rec.vaScore,
-        amScore:rec.amScore, totalScore:rec.totalScore, totalPct:rec.totalPct, trending:rec.trending
-      }).eq('id',rec.id).then(({error})=>{ if(error) console.error(error); });
-    }
-    toast('Scorecard updated');
-    closeScorecard();
-    if(tab==='va-scorecard') renderVaScorecard();
-  };
-
+  }).join('');
+}
+function scWeeklyFormHTML(rec){
+  return `<div class="sc-section-title sc-first">Week Details</div>
+    <div class="sc-row">
+      <div class="sc-field"><label>Week ending <span class="sc-req">*</span></label><input type="date" data-sc-field="date" value="${rec?esc(rec.date):scTodayISO()}"></div>
+      <div class="sc-field"><label>Hours worked</label><input type="number" min="0" step="0.5" data-sc-field="hours" value="${rec&&rec.hours!=null?esc(rec.hours):''}" placeholder="e.g. 40"></div>
+    </div>
+    <div class="sc-section-title">Tasks &amp; Responsibilities</div>
+    <div class="car-hint">Check each task the VA handled this week and set its status.</div>
+    ${scTasksGridHTML(rec)}
+    <div class="sc-section-title">Notes</div>
+    <div class="sc-field"><label>Highlights, blockers, or coaching notes</label><textarea data-sc-field="notes" placeholder="Optional notes about the week…">${rec?esc(rec.notes||''):''}</textarea></div>`;
+}
+function scMonthlyFormHTML(rec){
+  const dims=[['punctuality','Punctuality & Attendance'],['quality','Quality of Work'],['communication','Communication'],['initiative','Initiative & Proactiveness'],['reliability','Reliability & Consistency']];
+  return `<div class="sc-section-title sc-first">Month Details</div>
+    <div class="sc-row">
+      <div class="sc-field"><label>Month <span class="sc-req">*</span></label><input type="date" data-sc-field="date" value="${rec?esc(rec.date):scTodayISO()}"></div>
+    </div>
+    <div class="sc-section-title">Performance Ratings (1–5)</div>
+    <div class="car-hint">Rate each area from 1 (needs significant improvement) to 5 (outstanding).</div>
+    ${dims.map(([k,label])=>`<div class="sc-question"><span class="sc-qlabel">${esc(label)}</span>${scScoreSelect(k, rec?rec[k]:'')}</div>`).join('')}
+    <div class="sc-section-title">Summary</div>
+    <div class="sc-field"><label>Wins this month</label><textarea data-sc-field="wins" placeholder="Key accomplishments…">${rec?esc(rec.wins||''):''}</textarea></div>
+    <div class="sc-field"><label>Areas to improve</label><textarea data-sc-field="improve" placeholder="Development areas…">${rec?esc(rec.improve||''):''}</textarea></div>
+    <div class="sc-field"><label>Overall notes</label><textarea data-sc-field="notes" placeholder="Optional…">${rec?esc(rec.notes||''):''}</textarea></div>`;
+}
+function openScorecard(type, vaId, agencyId, rec){
+  scState={type, vaId, agencyId, editId:rec?rec.id:null};
+  const va=(store.vas||[]).find(v=>v.id===vaId);
+  const ag=(store.agency||[]).find(a=>a.id===agencyId);
+  document.getElementById('scSub').textContent=(type==='weekly'?'Weekly Check-in':'Monthly Review')+(rec?' · Editing':'');
+  document.getElementById('scTitle').textContent=`${va?va.name:'VA'} — ${type==='weekly'?'Weekly':'Monthly'} Scorecard`;
+  const body=document.getElementById('scBody');
+  body.innerHTML=`<div style="font-size:12px;color:var(--ash-dim);margin-bottom:4px">${esc(ag?ag.agency:'')}</div>`
+    + (type==='weekly'?scWeeklyFormHTML(rec):scMonthlyFormHTML(rec))
+    + `<div class="sc-actions"><button class="btn ghost" id="scCancelBtn">Cancel</button><button class="btn primary" id="scSubmitBtn">${rec?'Save changes':'Save scorecard'}</button></div>`;
+  body.querySelectorAll('[data-sc-task]').forEach(cb=>cb.onchange=()=>{ const i=cb.dataset.scTask; const sel=body.querySelector(`[data-sc-task-status="${i}"]`); if(sel) sel.disabled=!cb.checked; });
+  document.getElementById('scCancelBtn').onclick=closeScorecard;
+  document.getElementById('scSubmitBtn').onclick=scSubmit;
   const ov=document.getElementById('scOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
-  body.scrollTop=0;
 }
-
-/* ============ in-app VA scorecard modal ============ */
-const SC_TASK_OPTIONS = ['Quoting Remarkets / New Business','Payments',"COI's",'Automation Only','Email Communication','Accounting / Commissions','Phones',"CL Quotes"];
-const SC_TL_OPTIONS = ['RJ','Ed','Martin','Rez','Vince'];
-const SC_POC_OPTIONS = ['Alicia','Karla','Niccole'];
-const SC_VATYPE_OPTIONS = ['General VA','Combo'];
-let scType=null, scVaId=null, scAgencyId=null, scEditId=null;
-
-function scTodayISO(){ const d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
-function scSplitName(full){
-  const parts=String(full||'').trim().split(/\s+/).filter(Boolean);
-  if(!parts.length) return {first:'',last:''};
-  if(parts.length===1) return {first:parts[0],last:''};
-  return {first:parts[0], last:parts.slice(1).join(' ')};
-}
-function scOptions(list, selected, blankLabel){
-  return (blankLabel?`<option value="">${esc(blankLabel)}</option>`:'') + list.map(o=>`<option value="${esc(o)}"${o===selected?' selected':''}>${esc(o)}</option>`).join('');
-}
-function scYesNo(name, label, opts){
-  opts=opts||{};
-  const attrs=(opts.group?` data-group="${opts.group}"`:'')+(opts.points!=null?` data-points="${opts.points}"`:'')+(opts.invert?` data-invert="true"`:'');
-  const extra = opts.extraOption ? `<label><input type="radio" name="${name}" value="${esc(opts.extraOption)}"> ${esc(opts.extraOption.charAt(0).toUpperCase()+opts.extraOption.slice(1))}</label>` : '';
-  return `<div class="sc-question"${attrs}>
-    <label class="sc-qlabel">${label}<span class="sc-req">*</span></label>
-    <div class="sc-yesno">
-      <label><input type="radio" name="${name}" value="yes" required> Yes</label>
-      <label><input type="radio" name="${name}" value="no"> No</label>
-      ${extra}
-    </div>
-  </div>`;
-}
-function scTasksGridHTML(){
-  const boxes = SC_TASK_OPTIONS.slice(0,6).map(t=>`<label><input type="checkbox" name="scTasks" value="${esc(t)}"> ${esc(t)}</label>`).join('');
-  const boxes2 = SC_TASK_OPTIONS.slice(6).map(t=>`<label><input type="checkbox" name="scTasks" value="${esc(t)}"> ${esc(t)}</label>`).join('');
-  return `<div class="sc-field" style="margin-top:22px;">
-    <label>What tasks is the VA working on (select all that apply)<span class="sc-req">*</span></label>
-    <div class="sc-checkbox-grid">
-      ${boxes}
-      <label class="sc-other-row"><input type="checkbox" id="scTaskOtherCheck"><input type="text" id="scTaskOtherText" placeholder="Other"></label>
-      ${boxes2}
-    </div>
-  </div>`;
-}
-function scBasicInfoHTML(va, agency){
-  const nm=scSplitName(va?va.name:''); const first=nm.first, last=nm.last;
-  return `
-  <div class="sc-field">
-    <label>VA Name<span class="sc-req">*</span></label>
-    <div class="sc-name-row">
-      <input type="text" id="scFirstName" placeholder="First Name" value="${esc(first)}" required>
-      <input type="text" id="scLastName" placeholder="Last Name" value="${esc(last)}" required>
-    </div>
-  </div>
-  <div class="sc-row">
-    <div class="sc-field"><label>VA Email<span class="sc-req">*</span></label><input type="email" id="scVaEmail" value="${esc(va?va.email||'':'')}" required></div>
-    <div class="sc-field"><label>Date</label><input type="date" id="scDate" value="${scTodayISO()}"></div>
-  </div>
-  <div class="sc-row">
-    <div class="sc-field"><label>Agency</label><select id="scAgency">${scOptions(agencyNames(), agency?agency.agency:'', '-- Select --')}</select></div>
-    <div class="sc-field"><label>Agency Email<span class="sc-req">*</span></label><input type="email" id="scAgencyEmail" value="${esc(agency?agency.mustContact||'':'')}" required></div>
-  </div>
-  <div class="sc-row">
-    <div class="sc-field"><label>Checked in by</label><select id="scCheckedInBy">${scOptions(SC_POC_OPTIONS, agency?agency.poc||'':'', '-- Select --')}</select></div>
-    <div class="sc-field"><label>VA Type</label><select id="scVaType">${scOptions(SC_VATYPE_OPTIONS, va?va.typeOfVa||'':'', '-- Select --')}</select></div>
-  </div>`;
-}
-function scWeeklyFormHTML(va, agency){
-  return `
-  ${scBasicInfoHTML(va, agency)}
-  <div class="sc-field">
-    <label>Team Leader assigned<span class="sc-req">*</span></label>
-    <select id="scTeamLeader" required>${scOptions(SC_TL_OPTIONS, agency?agency.teamLeader||'':'', '-- Select --')}</select>
-  </div>
-
-  <h3 class="sc-section-title sc-first">Agency Questions</h3>
-  ${scYesNo('agency_feedback','Is the agency providing feedback or coaching regularly?',{group:'agency',points:1})}
-  ${scYesNo('agency_training_calls','Are daily training calls happening?',{group:'agency',points:1})}
-  ${scYesNo('agency_tasks_given','Has the VA been given tasks to work on?',{group:'agency',points:1})}
-  ${scYesNo('agency_access','Is the agency giving system access and tools proactively instead of delaying access?',{group:'agency',points:1})}
-  ${scYesNo('agency_intro','Has the VA been introduced to the Agency?',{group:'agency',points:1})}
-
-  <h3 class="sc-section-title">VA Questions</h3>
-  ${scYesNo('va_anticipating','Is the VA anticipating needs vs. waiting to be told what to do?',{group:'va',points:1})}
-  ${scYesNo('va_present','Is the VA present and responsive in the communication channels?',{group:'va',points:1})}
-  ${scYesNo('va_documenting','Is the VA documenting its own processes/tasks without being asked?',{group:'va',points:1})}
-  ${scYesNo('va_weak_areas','Are there any areas that the VA is weak in and needs more training?',{group:'va',points:1,invert:true})}
-  <div class="sc-row">
-    <div class="sc-field"><label>How many tasks are currently assigned to the VA?<span class="sc-req">*</span></label><input type="number" id="scTasksAssigned" min="0" required></div>
-    <div class="sc-field"><label>How many tasks are currently overdue?<span class="sc-req">*</span></label><input type="number" id="scTasksOverdue" min="0" required></div>
-  </div>
-  ${scYesNo('va_overdue_10','Are there more than 10 overdue tasks?',{group:'va',points:1,invert:true})}
-
-  <h3 class="sc-section-title">Account Manager Evaluation</h3>
-  ${scYesNo('am_right_people','Did the Agency bring the right people to the meeting?',{group:'am',points:1})}
-  ${scYesNo('am_comfortable','Does the Client feel comfortable assigning tasks to the VAs?',{group:'am',points:1})}
-  <div class="sc-field">
-    <label>Is this account currently trending toward growth, stability, or risk?<span class="sc-req">*</span></label>
-    <select id="scTrending" required>
-      <option value="">Select...</option>
-      <option value="growth" data-points="2">Growth</option>
-      <option value="stability" data-points="1">Stability</option>
-      <option value="risk" data-points="0">Risk</option>
-    </select>
-  </div>
-  ${scYesNo('am_aligned','Do both parties seem aligned on expectations and priorities?',{group:'am',points:1})}
-  ${scYesNo('am_outside_work','Does the Client have work outside of automation for the VA to work on?',{group:'am',points:1})}
-  ${scYesNo('am_concerns_va','Did the client have concerns with the VA?',{group:'am',points:1,invert:true})}
-  ${scYesNo('am_concerns_build','Did the client have concerns about the build?',{group:'am',points:1,invert:true})}
-
-  ${scTasksGridHTML()}
-  ${scYesNo('additional_training','Additional training needed for the VA?',{})}
-
-  <h3 class="sc-section-title">Current Scores</h3>
-  <div class="sc-scores">
-    <div class="sc-scores-grid">
-      <div class="sc-score-item"><div class="sc-slabel">Agency Score</div><div class="sc-sval"><span id="scAgencyScore">0</span> / 5</div></div>
-      <div class="sc-score-item"><div class="sc-slabel">Total Percentage</div><div class="sc-sval"><span id="scTotalPct">0</span>%</div></div>
-      <div class="sc-score-item"><div class="sc-slabel">VA Score</div><div class="sc-sval"><span id="scVaScore">0</span> / 5</div></div>
-      <div class="sc-score-item"><div class="sc-slabel">Total Score</div><div class="sc-sval"><span id="scTotalScore">0</span> / 18</div></div>
-      <div class="sc-score-item"><div class="sc-slabel">AM Evaluation Score</div><div class="sc-sval"><span id="scAmScore">0</span> / 8</div></div>
-    </div>
-  </div>
-
-  <div class="sc-actions">
-    <button type="button" class="btn primary" id="scSubmitBtn">Submit</button>
-    <button type="button" class="btn ghost" id="scSaveBtn">Recalculate</button>
-  </div>`;
-}
-function scMonthlyFormHTML(va, agency){
-  return `
-  ${scBasicInfoHTML(va, agency)}
-  <div class="sc-field">
-    <label>Team Leader assigned</label>
-    <select id="scTeamLeader">${scOptions(SC_TL_OPTIONS, agency?agency.teamLeader||'':'', '-- Select --')}</select>
-  </div>
-
-  <h3 class="sc-section-title sc-first">Pre-work (TL check-in with VA)</h3>
-  ${scYesNo('prework_gaps',"Is there time in the day for additional tasks for the VA? Are there gaps in the VA's productivity in Hubstaff (idle time)?",{})}
-  ${scYesNo('prework_comm','Is the VA proactively communicating workload issues with the client? (overwhelmed with work or needing more work)',{extraOption:'sometimes'})}
-  <div class="sc-field"><label>What is the single largest obstacle you face while serving your client?<span class="sc-req">*</span></label><textarea id="scLargestObstacle" required></textarea></div>
-
-  <h3 class="sc-section-title">Agency Questions</h3>
-  ${scYesNo('agency_timely','Do you feel communication has been timely?',{group:'agency',points:1})}
-  ${scYesNo('agency_trust',"Does the client express a high level of trust and confidence in the VA's ability to handle their tasks?",{group:'agency',points:1})}
-  ${scYesNo('agency_unclear','Is there anything unclear or uncertain about your expectations that we can clear up for you?',{})}
-  ${scYesNo('agency_supported','Do you feel supported by the Lava team in addressing your questions and concerns?',{group:'agency',points:1})}
-  ${scYesNo('agency_processes','Are there any processes you want to refine that we can help with?',{group:'agency',points:1})}
-  <div class="sc-score-item" style="margin-top:4px"><div class="sc-slabel">Agency Q Score</div><div class="sc-sval" id="scAgencyQDisplay">0</div></div>
-
-  <h3 class="sc-section-title">Account Manager Evaluation</h3>
-  ${scYesNo('am_right_people','Did the Agency bring the right people to the meeting?',{group:'am',points:1})}
-  <div class="sc-field">
-    <label>Is this account currently trending toward growth, stability, or risk?<span class="sc-req">*</span></label>
-    <select id="scTrending" required>
-      <option value="">Select...</option>
-      <option value="growth" data-points="1">Growth</option>
-      <option value="stability" data-points="0">Stability</option>
-      <option value="risk" data-points="0">Risk</option>
-    </select>
-  </div>
-  ${scYesNo('am_outside_work','Does the Client have work outside of automation for the VA to work on?',{group:'am',points:1})}
-  ${scYesNo('am_concerns_va','Did the client have concerns with the VA?',{})}
-  ${scYesNo('am_concerns_build','Did the client have concerns about the build?',{})}
-  <div class="sc-score-item" style="margin-top:4px"><div class="sc-slabel">AM Q Score</div><div class="sc-sval" id="scAmQDisplay">0</div></div>
-
-  ${scTasksGridHTML()}
-  ${scYesNo('additional_training','Additional training needed for the VA?',{})}
-
-  <h3 class="sc-section-title">Current Scores</h3>
-  <div class="sc-scores">
-    <div class="sc-scores-grid">
-      <div class="sc-score-item"><div class="sc-slabel">Agency Score</div><div class="sc-sval"><span id="scAgencyScore">0</span> / 4</div></div>
-      <div class="sc-score-item"><div class="sc-slabel">Total Percentage</div><div class="sc-sval"><span id="scTotalPct">0</span>%</div></div>
-      <div class="sc-score-item"><div class="sc-slabel">AM Evaluation Score</div><div class="sc-sval"><span id="scAmScore">0</span> / 3</div></div>
-      <div class="sc-score-item"><div class="sc-slabel">Total Score</div><div class="sc-sval"><span id="scTotalScore">0</span> / 7</div></div>
-    </div>
-  </div>
-
-  <h3 class="sc-section-title">Previous Scores</h3>
-  <div class="sc-field">
-    <label>Submission Date</label>
-    <select id="scPrevSubmission"></select>
-    <div class="sc-prev-note">Pulled from this VA's saved monthly scorecards.</div>
-  </div>
-  <div class="sc-row" style="margin-top:14px;">
-    <div class="sc-field"><label>Agency Score</label><input type="text" id="scPrevAgencyScore" readonly value="—"></div>
-    <div class="sc-field"><label>Total Percentage</label><input type="text" id="scPrevTotalPct" readonly value="—"></div>
-  </div>
-  <div class="sc-row">
-    <div class="sc-field"><label>AM Evaluation Score</label><input type="text" id="scPrevAmScore" readonly value="—"></div>
-    <div class="sc-field"><label>Total Score</label><input type="text" id="scPrevTotalScore" readonly value="—"></div>
-  </div>
-
-  <h3 class="sc-section-title">Cross-sell Opportunity</h3>
-  ${scYesNo('cross_sell','Do you see any opportunities in this account?',{}).replace('<span class="sc-req">*</span>','').replace(' required','')}
-
-  <div class="sc-actions">
-    <button type="button" class="btn primary" id="scSubmitBtn">Submit</button>
-    <button type="button" class="btn ghost" id="scSaveBtn">Recalculate</button>
-  </div>`;
-}
-
-function scCalculate(){
-  const scope=document.getElementById('scBody');
-  if(!scope) return null;
-  let agencyScore=0, vaScore=0, amScore=0;
-  scope.querySelectorAll('.sc-question[data-group]').forEach(block=>{
-    const group=block.dataset.group;
-    const points=parseInt(block.dataset.points||'1',10);
-    const invert=block.dataset.invert==='true';
-    const checked=block.querySelector('input[type="radio"]:checked');
-    if(!checked) return;
-    const isYes=checked.value==='yes';
-    const earned = invert ? (!isYes?points:0) : (isYes?points:0);
-    if(group==='agency') agencyScore+=earned;
-    else if(group==='va') vaScore+=earned;
-    else if(group==='am') amScore+=earned;
+function closeScorecard(){ const ov=document.getElementById('scOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true'); }
+function scGetTasks(body){
+  const tasks=[];
+  body.querySelectorAll('[data-sc-task]').forEach(cb=>{
+    if(cb.checked){ const i=cb.dataset.scTask; const sel=body.querySelector(`[data-sc-task-status="${i}"]`); tasks.push({label:cb.dataset.scTaskLabel, status:sel?sel.value:'Completed'}); }
   });
-  const trendSel=document.getElementById('scTrending');
-  let trending='';
-  if(trendSel){
-    trending=trendSel.value;
-    const opt=trendSel.options[trendSel.selectedIndex];
-    const tp=opt?parseInt(opt.getAttribute('data-points')||'0',10):0;
-    if(!isNaN(tp)) amScore+=tp;
-  }
-  const maxTotal = scType==='weekly' ? 18 : 7;
-  const totalScore = scType==='weekly' ? (agencyScore+vaScore+amScore) : (agencyScore+amScore);
-  const totalPct = Math.round((totalScore/maxTotal)*100);
-  const set=(id,val)=>{ const el=document.getElementById(id); if(el) el.textContent=val; };
-  set('scAgencyScore',agencyScore);
-  set('scVaScore',vaScore);
-  set('scAmScore',amScore);
-  set('scTotalScore',totalScore);
-  set('scTotalPct',totalPct);
-  set('scAgencyQDisplay',agencyScore);
-  set('scAmQDisplay',amScore);
-  return {agencyScore, vaScore, amScore, totalScore, totalPct, maxTotal, trending};
-}
-
-function scGetTasks(){
-  const scope=document.getElementById('scBody'); if(!scope) return [];
-  const tasks=[...scope.querySelectorAll('input[name="scTasks"]:checked')].map(c=>c.value);
-  const otherChk=document.getElementById('scTaskOtherCheck'), otherTxt=document.getElementById('scTaskOtherText');
-  if(otherChk && otherChk.checked && otherTxt && otherTxt.value.trim()) tasks.push(otherTxt.value.trim());
   return tasks;
 }
-
-function scPopulatePrevious(){
-  const sel=document.getElementById('scPrevSubmission'); if(!sel) return;
-  const prev=(store.scorecards||[]).filter(r=>r.vaId===scVaId && r.type==='monthly').sort((a,b)=>(b.ts||0)-(a.ts||0));
-  if(!prev.length){ sel.innerHTML='<option value="">No previous submissions</option>'; return; }
-  sel.innerHTML='<option value="">-- Select --</option>'+prev.map((r,i)=>`<option value="${i}">${esc(r.date||'(no date)')}</option>`).join('');
-  sel.onchange=()=>{
-    const r=prev[+sel.value];
-    const setV=(id,val)=>{ const el=document.getElementById(id); if(el) el.value=val; };
-    if(!r){ ['scPrevAgencyScore','scPrevTotalPct','scPrevAmScore','scPrevTotalScore'].forEach(id=>setV(id,'—')); return; }
-    setV('scPrevAgencyScore', r.agencyScore+' / 4');
-    setV('scPrevTotalPct', r.totalPct+'%');
-    setV('scPrevAmScore', r.amScore+' / 3');
-    setV('scPrevTotalScore', r.totalScore+' / 7');
-  };
-}
-
-function openScorecard(type, vaId, agencyId){
-  scType=type; scVaId=vaId; scAgencyId=agencyId;
-  const va=(store.vas||[]).find(v=>v.id===vaId)||null;
-  const agency=agencyById(agencyId)|| (va?agencyById(va.agency_id):null) || null;
-  const sub=document.getElementById('scSub'), title=document.getElementById('scTitle'), body=document.getElementById('scBody');
-  if(type==='weekly'){ sub.textContent='Weekly Check-in'; title.textContent='VA Score Card (First 6-Week)'; body.innerHTML=scWeeklyFormHTML(va, agency); }
-  else { sub.textContent='Monthly Check-in'; title.textContent='VA Score Card (Monthly)'; body.innerHTML=scMonthlyFormHTML(va, agency); scPopulatePrevious(); }
-  body.querySelectorAll('input,select,textarea').forEach(el=>{ el.addEventListener('change', scCalculate); });
-  const submitBtn=document.getElementById('scSubmitBtn'); if(submitBtn) submitBtn.onclick=scSubmit;
-  const saveBtn=document.getElementById('scSaveBtn'); if(saveBtn) saveBtn.onclick=scCalculate;
-  scCalculate();
-  const ov=document.getElementById('scOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
-  body.scrollTop=0;
-}
-function closeScorecard(){
-  const ov=document.getElementById('scOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
-  scType=null; scVaId=null; scAgencyId=null; scEditId=null;
-}
-
-/* Persist the submission locally AND to Supabase so teammates can see it. */
-function scSubmit(){
-  const scope=document.getElementById('scBody'); if(!scope) return;
-  const missing=[...scope.querySelectorAll('[required]')].some(el=>{
-    if(el.type==='radio'){ const grp=scope.querySelectorAll(`input[name="${el.name}"]`); return ![...grp].some(r=>r.checked); }
-    return !String(el.value||'').trim();
-  });
-  if(missing){ toast('Please complete all required fields before submitting.'); return; }
-
-  const scores=scCalculate();
-  if(!scores){ toast('Could not read the scores — please try again.'); return; }
-
-  const first=(document.getElementById('scFirstName')||{}).value||'';
-  const last=(document.getElementById('scLastName')||{}).value||'';
-  const dateEl=document.getElementById('scDate');
-  const dateISO=dateEl&&dateEl.value?dateEl.value:scTodayISO();
-  const dateDisp=(()=>{ const p=dateISO.split('-'); return p.length===3 ? (p[1]+'/'+p[2]+'/'+p[0]) : dateISO; })();
-
-  const rec={
-    id: genId(),
-    vaId: scVaId,
-    agencyId: scAgencyId,
-    type: scType,
-    date: dateDisp,
-    ts: Date.now(),
-    vaName: (first+' '+last).trim(),
-    agencyScore: scores.agencyScore,
-    vaScore: scType==='weekly' ? scores.vaScore : null,
-    amScore: scores.amScore,
-    totalScore: scores.totalScore,
-    totalPct: scores.totalPct,
-    trending: scores.trending||'',
-    tasks: scGetTasks()
-  };
-
-  store.scorecards = store.scorecards || [];
-  store.scorecards.push(rec);
-  saveScorecards();   // dedicated key — local fallback
-  save();             // keep a copy inside the main store too
-  if(CLOUD && supa){
-    supa.from(TABLES.scorecards).insert({...rec, pos: store.scorecards.length-1})
-      .then(({error})=>{ if(error){ console.error(error); toast('Saved locally — cloud sync failed'); } });
+async function scSubmit(){
+  const body=document.getElementById('scBody');
+  const get=k=>{ const el=body.querySelector(`[data-sc-field="${k}"]`); return el?el.value:''; };
+  const date=get('date');
+  if(!date){ toast('Please set a date'); return; }
+  let rec={ type:scState.type, vaId:scState.vaId, agencyId:scState.agencyId, date, notes:get('notes') };
+  if(scState.type==='weekly'){ rec.hours=get('hours'); rec.tasks=scGetTasks(body); }
+  else { ['punctuality','quality','communication','initiative','reliability'].forEach(k=>rec[k]=get(k)); rec.wins=get('wins'); rec.improve=get('improve'); }
+  let isEdit=false;
+  if(scState.editId){
+    isEdit=true;
+    const idx=(store.scorecards||[]).findIndex(r=>r.id===scState.editId);
+    if(idx>=0){ rec.id=scState.editId; rec.pos=store.scorecards[idx].pos; store.scorecards[idx]=rec; }
+  } else {
+    rec.id=genId(); rec.pos=(store.scorecards||[]).length;
+    store.scorecards=(store.scorecards||[]); store.scorecards.push(rec);
   }
-
-  toast('Scorecard saved for '+(rec.vaName||'this VA')+' — '+rec.totalPct+'%');
-  scShowSuccess(rec);
-}
-
-/* Success confirmation panel with a shortcut into the VA Scorecard tab. */
-function scShowSuccess(rec){
-  const body=document.getElementById('scBody'); if(!body) return;
-  const band=vaScBandFor(rec.totalPct);
-  const maxTotal = rec.type==='weekly' ? 18 : 7;
-  body.innerHTML=`
-    <div style="text-align:center;padding:26px 10px 8px;">
-      <div style="width:64px;height:64px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;background:rgba(54,211,153,.14);border:1px solid var(--green);">
-        <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.5" style="width:30px;height:30px;"><path d="M20 6L9 17l-5-5"/></svg>
-      </div>
-      <h2 style="font-family:var(--display);font-size:22px;margin:0 0 6px;color:var(--snow);">Scorecard saved</h2>
-      <div style="color:var(--ash-dim);font-size:13px;">${esc(rec.vaName||'VA')} &middot; ${rec.type==='weekly'?'Weekly':'Monthly'} check-in &middot; ${esc(rec.date)}</div>
-    </div>
-    <div class="sc-scores" style="margin-top:20px;">
-      <div class="sc-scores-grid">
-        <div class="sc-score-item"><div class="sc-slabel">Total Score</div><div class="sc-sval">${rec.totalScore} / ${maxTotal}</div></div>
-        <div class="sc-score-item"><div class="sc-slabel">Total Percentage</div><div class="sc-sval">${rec.totalPct}%</div></div>
-        <div class="sc-score-item"><div class="sc-slabel">Health</div><div class="sc-sval"><span class="badge ${band.cls}" style="font-size:14px;">${band.label}</span></div></div>
-        <div class="sc-score-item"><div class="sc-slabel">Trending</div><div class="sc-sval">${rec.trending?esc(rec.trending.charAt(0).toUpperCase()+rec.trending.slice(1)):'—'}</div></div>
-      </div>
-    </div>
-    <div class="sc-actions" style="margin-top:26px;">
-      <button type="button" class="btn primary" id="scGoToTab">View in VA Scorecard</button>
-      <button type="button" class="btn ghost" id="scDone">Close</button>
-    </div>`;
-  const go=document.getElementById('scGoToTab');
-  if(go) go.onclick=()=>{ const vid=rec.vaId; closeScorecard(); goToVaScorecard(vid); };
-  const done=document.getElementById('scDone');
-  if(done) done.onclick=()=>{ closeScorecard(); if(tab==='va-scorecard') renderVaScorecard(); };
-}
-
-/* Jump to the VA Scorecard tab pre-filtered to a given VA. */
-function goToVaScorecard(vaId){
-  const va=(store.vas||[]).find(v=>v.id===vaId);
-  const agency=va?agencyById(va.agency_id):null;
-  setTab('va-scorecard');
-  if(agency){ vaScFilters.cascAgency=agency.agency||''; }
-  vaScFilters.cascVaId=vaId||'';
-  vaScFilters.histType='all';
-  buildVaScFilters();
+  saveScorecards();
+  if(CLOUD && supa){
+    try{
+      if(isEdit){ const {id,...rest}=rec; await supa.from(TABLES.scorecards).update(rest).eq('id',id); }
+      else { await supa.from(TABLES.scorecards).insert(rec); }
+    }catch(err){ console.error(err); toast('Saved locally — cloud sync failed'); }
+  }
+  closeScorecard();
   renderVaScorecard();
+  toast(isEdit?'Scorecard updated':'Scorecard saved');
 }
-
-/* scorecard modal wiring */
-document.getElementById('scClose').onclick=closeScorecard;
-document.getElementById('scOverlay').addEventListener('click', e=>{ if(e.target.id==='scOverlay') closeScorecard(); });
+function goToVaScorecard(type, vaId, agencyId){
+  setTab('va-scorecard');
+  const aSel=document.getElementById('vaScAgencySelect');
+  if(aSel){ aSel.value=agencyId; populateVaScVaSelect(agencyId); }
+  const vSel=document.getElementById('vaScVaSelect');
+  if(vSel){ vSel.value=vaId; }
+  const wBtn=document.getElementById('scNewWeeklyBtn'), mBtn=document.getElementById('scNewMonthlyBtn');
+  if(wBtn) wBtn.disabled=false; if(mBtn) mBtn.disabled=false;
+  renderVaScorecard();
+  openScorecard(type, vaId, agencyId);
+}
+/* Scorecard trigger buttons in the VA subtable open the modal directly. */
 document.addEventListener('click', e=>{
   const t=e.target.closest('.sc-trigger'); if(!t) return;
   openScorecard(t.dataset.scType, t.dataset.scVa, t.dataset.scAgency);
 });
-document.getElementById('scNewWeeklyBtn').onclick=()=>{ if(vaScFilters.cascVaId){ const va=(store.vas||[]).find(v=>v.id===vaScFilters.cascVaId); openScorecard('weekly', vaScFilters.cascVaId, va?va.agency_id:null); } };
-document.getElementById('scNewMonthlyBtn').onclick=()=>{ if(vaScFilters.cascVaId){ const va=(store.vas||[]).find(v=>v.id===vaScFilters.cascVaId); openScorecard('monthly', vaScFilters.cascVaId, va?va.agency_id:null); } };
-
+document.getElementById('scClose').onclick=closeScorecard;
+document.getElementById('scOverlay').addEventListener('click', e=>{ if(e.target.id==='scOverlay') closeScorecard(); });
 /* ============ helpers ============ */
-function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-let _toastTimer=null;
-function toast(msg){
-  const t=$('#toast'); if(!t) return;
-  t.textContent=msg; t.classList.add('show');
-  clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>t.classList.remove('show'),2600);
-}
-function syncTopScroll(){
-  const top=document.getElementById('tblScrollTop'), inner=document.getElementById('tblScrollTopInner'), scroll=document.getElementById('tblScroll');
-  if(!top||!inner||!scroll) return;
-  const tbl=scroll.querySelector('table');
-  inner.style.width=(tbl?tbl.scrollWidth:scroll.scrollWidth)+'px';
-}
+function esc(s){ return (s==null?'':''+s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let toastTimer;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2600); }
 
-const TODAY=(()=>{ const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); })();
+const TODAY=(()=>{ const d=new Date(); d.setHours(0,0,0,0); return d; })();
 function parseAnyDate(s){
   if(!s) return null;
-  s=String(s).trim(); if(!s) return null;
+  s=(''+s).trim();
   let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
-  if(m){ const d=new Date(+m[1],+m[2]-1,+m[3]); d.setHours(0,0,0,0); return isNaN(d)?null:d; }
-  m=/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/.exec(s);
-  if(m){ let y=+m[3]; if(y<100)y+=2000; const d=new Date(y,+m[1]-1,+m[2]); d.setHours(0,0,0,0); return isNaN(d)?null:d; }
-  const d=new Date(s); if(!isNaN(d)){ d.setHours(0,0,0,0); return d; }
-  return null;
+  if(m) return new Date(+m[1],+m[2]-1,+m[3]);
+  m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s);
+  if(m){ let y=+m[3]; if(y<100)y+=2000; return new Date(y,+m[1]-1,+m[2]); }
+  const d=new Date(s); return isNaN(d)?null:d;
 }
 function toISO(s){ const d=parseAnyDate(s); if(!d) return ''; const z=n=>('0'+n).slice(-2); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
-function fmtDisp(s){ const d=parseAnyDate(s); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
-function agencyById(id){ return (store.agency||[]).find(a=>a.id===id)||null; }
-function urgency(days){ if(days<0) return 'ov'; if(days===0) return 'today'; if(days<=3) return 'soon'; return 'up'; }
+function fmtDisp(s){ const d=parseAnyDate(s); if(!d) return s?esc(s):'<span style="color:var(--ash-dim)">—</span>'; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
+function fmtDispPlain(s){ const d=parseAnyDate(s); if(!d) return s||''; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
+function agencyById(id){ return (store.agency||[]).find(a=>a.id===id); }
+function urgency(days){ if(days<0) return 'ov'; if(days===0) return 'today'; if(days<=7) return 'soon'; return 'up'; }
 function whenLabel(days){ if(days<0) return Math.abs(days)+'d overdue'; if(days===0) return 'Today'; if(days===1) return 'Tomorrow'; return 'in '+days+'d'; }
 
 /* ============ stats ============ */
 function renderStats(){
-  const box=$('#stats'); if(!box) return;
-  let html='';
+  const sb=$('#stats'); if(!sb) return;
   if(tab==='agency'){
-    const list=store.agency||[];
-    const active=list.filter(a=>(a.status||'')==='Active').length;
-    const flagged=(store.vas||[]).filter(v=>isFlaggedRetention(v.retention)).length;
+    const total=store.agency.length;
+    const active=store.agency.filter(a=>(a.status||'')==='Active').length;
     const totalVas=(store.vas||[]).length;
-    html=`
-      <div class="stat"><div class="num">${list.length}</div><div class="lbl">Agencies</div></div>
+    const flagged=(store.vas||[]).filter(v=>isFlaggedRetention(v.retention)).length;
+    sb.innerHTML=`
+      <div class="stat"><div class="num">${total}</div><div class="lbl">Agencies</div></div>
       <div class="stat g2"><div class="num">${active}</div><div class="lbl">Active</div></div>
-      <div class="stat g3"><div class="num">${totalVas}</div><div class="lbl">VAs tracked</div></div>
-      <div class="stat g4"><div class="num">${flagged}</div><div class="lbl">Retention flags</div></div>`;
-  } else if(tab==='client'){
-    const list=store.client||[];
-    const gen=list.filter(c=>c.vaType==='General').length;
-    const combo=list.filter(c=>c.vaType==='Combo').length;
-    html=`
-      <div class="stat"><div class="num">${list.length}</div><div class="lbl">Client check-ins</div></div>
-      <div class="stat g2"><div class="num">${gen}</div><div class="lbl">General VA</div></div>
-      <div class="stat g3"><div class="num">${combo}</div><div class="lbl">Combo</div></div>`;
+      <div class="stat g3"><div class="num">${totalVas}</div><div class="lbl">Total VAs</div></div>
+      <div class="stat g4"><div class="num">${flagged}</div><div class="lbl">Flagged VAs</div></div>`;
   } else if(tab==='notes'){
-    const list=rows();
-    const shows=list.filter(n=>n.status==='Show').length;
-    const noshow=list.filter(n=>n.status==='No show').length;
-    html=`
-      <div class="stat"><div class="num">${list.length}</div><div class="lbl">Notes (in view)</div></div>
+    const data=rows();
+    const total=data.length;
+    const shows=data.filter(r=>(r.status||'')==='Show').length;
+    const noshows=data.filter(r=>(r.status||'')==='No show').length;
+    const resch=data.filter(r=>(r.status||'')==='Rescheduled').length;
+    sb.innerHTML=`
+      <div class="stat"><div class="num">${total}</div><div class="lbl">Records (filtered)</div></div>
       <div class="stat g2"><div class="num">${shows}</div><div class="lbl">Show</div></div>
-      <div class="stat g4"><div class="num">${noshow}</div><div class="lbl">No show</div></div>`;
+      <div class="stat g4"><div class="num">${noshows}</div><div class="lbl">No show</div></div>
+      <div class="stat g3"><div class="num">${resch}</div><div class="lbl">Rescheduled</div></div>`;
+  } else {
+    const total=store.client.length;
+    const general=store.client.filter(r=>r.vaType==='General').length;
+    const combo=store.client.filter(r=>r.vaType==='Combo').length;
+    sb.innerHTML=`
+      <div class="stat"><div class="num">${total}</div><div class="lbl">Clients</div></div>
+      <div class="stat g2"><div class="num">${general}</div><div class="lbl">General VA</div></div>
+      <div class="stat g3"><div class="num">${combo}</div><div class="lbl">Combo</div></div>`;
   }
-  box.innerHTML=html;
 }
 
 /* ============ check-in alerts ============ */
 const READKEY='lava_alert_reads_v1';
-function reads(){ try{ return JSON.parse(localStorage.getItem(READKEY)||'{}')||{}; }catch(e){ return {}; } }
-function setRead(id,val){ const r=reads(); if(val) r[id]=1; else delete r[id]; try{ localStorage.setItem(READKEY,JSON.stringify(r)); }catch(e){} }
+function reads(){ try{ return JSON.parse(localStorage.getItem(READKEY)||'{}'); }catch(e){ return {}; } }
+function setRead(id,val){ const r=reads(); if(val) r[id]=1; else delete r[id]; try{ localStorage.setItem(READKEY, JSON.stringify(r)); }catch(e){} }
 let alertWindow=14, alertPoc='all';
 function renderAlerts(){
-  const list=document.getElementById('alertList'); if(!list) return;
+  const list=$('#alertList'); if(!list) return;
   const rd=reads();
   const items=[];
   (store.vas||[]).forEach(v=>{
     const d=parseAnyDate(v.nextCheckin); if(!d) return;
-    const ag=agencyById(v.agency_id); const poc=ag?ag.poc:'';
-    if(alertPoc!=='all' && poc!==alertPoc) return;
-    const days=Math.round((d.getTime()-TODAY)/86400000);
+    const ag=agencyById(v.agency_id); if(!ag) return;
+    if((ag.status||'').trim()==='Cancelled') return;
+    if(alertPoc!=='all' && (ag.poc||'')!==alertPoc) return;
+    const days=Math.round((d-TODAY)/86400000);
     if(days>alertWindow) return;
-    items.push({v, ag, poc, days, dt:d, read:!!rd['va:'+v.id]});
+    items.push({id:v.id, name:v.name||'(unnamed VA)', agency:ag.agency||'', poc:ag.poc||'', days, date:v.nextCheckin, u:urgency(days)});
   });
   items.sort((a,b)=>a.days-b.days);
-  const count=items.filter(i=>!i.read).length;
-  const ac=document.getElementById('alertCount'); if(ac){ ac.textContent=count; ac.classList.toggle('zero',count===0); }
-  const bd=document.getElementById('bellDot'); if(bd){ bd.textContent=count; bd.classList.toggle('zero',count===0); }
+  const unread=items.filter(i=>!rd[i.id]).length;
+  $('#alertCount').textContent=unread;
+  $('#alertCount').classList.toggle('zero',unread===0);
+  const bellDot=$('#bellDot'); if(bellDot){ bellDot.textContent=unread; bellDot.classList.toggle('zero',unread===0); }
   if(!items.length){
-    list.innerHTML=`<div class="sb-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 6L9 17l-5-5"/></svg>All clear — no check-ins in this window.</div>`;
+    list.innerHTML=`<div class="sb-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>No check-ins due within ${alertWindow} days${alertPoc!=='all'?' for '+esc(alertPoc):''}. You're all caught up.</div>`;
     return;
   }
-  const z=n=>('0'+n).slice(-2);
-  list.innerHTML=items.map(i=>{
-    const u=urgency(i.days);
-    const dt=z(i.dt.getMonth()+1)+'/'+z(i.dt.getDate())+'/'+i.dt.getFullYear();
-    return `<div class="alert ${u} ${i.read?'read':''}" data-va="${esc(i.v.id)}">
-      <div class="name">${i.read?'':'<span class="pulse"></span>'}${esc(i.v.name||'(unnamed VA)')}</div>
-      <button class="mark ${i.read?'done':''}" data-mark="${esc(i.v.id)}" title="Mark as done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg></button>
-      <div class="meta"><span class="dt">${dt}</span><span class="when ${u}">${whenLabel(i.days)}</span></div>
-      <div class="poc">${esc(i.ag?i.ag.agency:'')}${i.poc?' · '+esc(i.poc):''}</div>
-    </div>`;
-  }).join('');
-  list.querySelectorAll('[data-mark]').forEach(b=>b.onclick=e=>{
-    e.stopPropagation();
-    const id=b.dataset.mark; const isDone=b.classList.contains('done');
-    setRead('va:'+id, !isDone); renderAlerts();
+  const groups={ov:[],today:[],soon:[],up:[]};
+  items.forEach(i=>groups[i.u].push(i));
+  const groupTitle={ov:'Overdue',today:'Today',soon:'This week',up:'Upcoming'};
+  let html='';
+  ['ov','today','soon','up'].forEach(g=>{
+    if(!groups[g].length) return;
+    html+=`<div class="sb-group">${groupTitle[g]}</div>`;
+    html+=groups[g].map(i=>{
+      const isRead=!!rd[i.id];
+      return `<div class="alert ${i.u} ${isRead?'read':''}" data-jump="${esc(i.id)}">
+        <button class="mark ${isRead?'done':''}" data-mark="${esc(i.id)}" title="${isRead?'Mark unread':'Mark as done'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></button>
+        <div class="name">${i.u==='ov'?'<span class="pulse"></span>':''}${esc(i.name)}</div>
+        <div class="meta"><span class="dt">${fmtDispPlain(i.date)}</span><span class="when ${i.u}">${whenLabel(i.days)}</span></div>
+        <div class="poc">${esc(i.agency)}${i.poc?' · '+esc(i.poc):''}</div>
+      </div>`;
+    }).join('');
   });
-  list.querySelectorAll('.alert[data-va]').forEach(el=>el.onclick=()=>{
-    const v=(store.vas||[]).find(x=>x.id===el.dataset.va); if(!v) return;
-    const ag=agencyById(v.agency_id);
+  list.innerHTML=html;
+  list.querySelectorAll('[data-mark]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const id=b.dataset.mark; setRead(id, !reads()[id]); renderAlerts(); });
+  list.querySelectorAll('[data-jump]').forEach(el=>el.onclick=()=>{
+    const v=(store.vas||[]).find(x=>x.id===el.dataset.jump); if(!v) return;
+    const ag=agencyById(v.agency_id); if(!ag) return;
     closeSidebar();
-    setTab('agency');
-    if(ag){ search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); }
-    render();
+    setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
+    expandedAgencies.add(ag.id); render();
   });
 }
-function openSidebar(){ document.getElementById('sidebar').classList.add('show'); document.getElementById('sideScrim').classList.add('open'); }
-function closeSidebar(){ document.getElementById('sidebar').classList.remove('show'); document.getElementById('sideScrim').classList.remove('open'); }
+function openSidebar(){ $('#sidebar').classList.add('show'); $('#sideScrim').classList.add('open'); }
+function closeSidebar(){ $('#sidebar').classList.remove('show'); $('#sideScrim').classList.remove('open'); }
 
-/* ============ drawer: add / edit records + VAs ============ */
-let drawerMode='record';
-let vaAgencyId=null, vaEditId=null;
-
-function fieldInputHTML(f, val){
-  val = val==null?'':val;
+/* ============ drawer add / edit ============ */
+function fieldInputHTML(f,val){
+  if(f.type==='textarea') return `<textarea data-k="${f.k}" placeholder="${esc(f.label)}">${esc(val)}</textarea>`;
   if(f.type==='select'){
-    let opts;
-    if(f.dynamic==='agencies') opts=['',...agencyNames()];
-    else opts=f.opts||[''];
-    return `<select data-k="${f.k}">`+opts.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o||'—')}</option>`).join('')+`</select>`;
+    let opts=f.opts||[];
+    if(f.dynamic==='agencies') opts=[''].concat(agencyNames());
+    return `<select data-k="${f.k}">${opts.map(o=>`<option value="${esc(o)}"${val===o?' selected':''}>${o===''?'—':esc(o)}</option>`).join('')}</select>`;
   }
-  if(f.type==='textarea') return `<textarea data-k="${f.k}">${esc(val)}</textarea>`;
-  if(f.type==='date') return `<input type="date" data-k="${f.k}" class="mono" value="${esc(toISO(val))}">`;
-  if(f.type==='email') return `<input type="email" data-k="${f.k}" value="${esc(val)}">`;
-  return `<input type="text" data-k="${f.k}"${f.mono?' class="mono"':''} value="${esc(val)}">`;
+  if(f.type==='date') return `<input type="date" class="mono" data-k="${f.k}" value="${esc(toISO(val))}">`;
+  const cls=f.mono?'mono':'';
+  return `<input type="${f.type||'text'}" class="${cls}" data-k="${f.k}" value="${esc(val)}" placeholder="${esc(f.label)}">`;
 }
 function openDrawer(index){
-  drawerMode='record';
-  editIndex = (index==null?null:index);
-  const rec = editIndex==null ? {} : store[tab][editIndex];
-  document.getElementById('drawerSub').textContent = editIndex==null?'New':'Edit';
-  document.getElementById('drawerTitle').textContent = SCHEMA[tab].label;
-  document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>`
-    <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k])}</div>`).join('');
+  editIndex=index;
+  const isNew=index===null;
+  const rec=isNew?{}:store[tab][index];
+  $('#drawerSub').textContent=isNew?'New':'Edit';
+  $('#drawerTitle').textContent=SCHEMA[tab].label;
+  $('#drawerBody').innerHTML=SCHEMA[tab].fields.map(f=>`<div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f,rec[f.k]||'')}</div>`).join('');
+  $('#drawerSave').textContent=isNew?'Save record':'Update record';
+  $('#drawerSave').onclick=()=>saveDrawer();
   openDrawerEl();
 }
+let vaDrawerCtx=null;
 function openVaDrawer(agencyId, vaId){
-  drawerMode='va'; vaAgencyId=agencyId; vaEditId=vaId||null;
-  const va = vaId ? (store.vas||[]).find(v=>v.id===vaId) : {};
-  const ag = agencyById(agencyId);
-  document.getElementById('drawerSub').textContent = vaId?'Edit VA':'New VA';
-  document.getElementById('drawerTitle').textContent = (ag?ag.agency+' · ':'')+'Virtual Assistant';
-  document.getElementById('drawerBody').innerHTML = VA_SCHEMA.fields.map(f=>`
-    <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, va[f.k])}</div>`).join('');
+  vaDrawerCtx={agencyId, vaId};
+  const isNew=!vaId;
+  const rec=isNew?{}:(store.vas||[]).find(v=>v.id===vaId)||{};
+  const ag=agencyById(agencyId);
+  $('#drawerSub').textContent=isNew?('New VA · '+(ag?ag.agency:'')):('Edit VA · '+(ag?ag.agency:''));
+  $('#drawerTitle').textContent=VA_SCHEMA.label;
+  $('#drawerBody').innerHTML=VA_SCHEMA.fields.map(f=>`<div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f,rec[f.k]||'')}</div>`).join('');
+  $('#drawerSave').textContent=isNew?'Save VA':'Update VA';
+  $('#drawerSave').onclick=()=>saveVa();
   openDrawerEl();
 }
-function openDrawerEl(){
-  document.getElementById('scrim').classList.add('open');
-  document.getElementById('drawer').classList.add('open');
-  document.getElementById('drawer').setAttribute('aria-hidden','false');
-}
-function closeDrawer(){
-  document.getElementById('scrim').classList.remove('open');
-  document.getElementById('drawer').classList.remove('open');
-  document.getElementById('drawer').setAttribute('aria-hidden','true');
-}
-function readDrawerValues(){
-  const o={};
-  document.querySelectorAll('#drawerBody [data-k]').forEach(el=>{ o[el.dataset.k]=el.value; });
-  return o;
-}
+function openDrawerEl(){ $('#drawer').classList.add('open'); $('#scrim').classList.add('open'); $('#drawer').setAttribute('aria-hidden','false'); }
+function closeDrawer(){ $('#drawer').classList.remove('open'); $('#scrim').classList.remove('open'); $('#drawer').setAttribute('aria-hidden','true'); editIndex=null; vaDrawerCtx=null; }
+function readDrawerValues(){ const o={}; $('#drawerBody').querySelectorAll('[data-k]').forEach(el=>o[el.dataset.k]=el.value.trim()); return o; }
 async function saveDrawer(){
-  if(drawerMode==='va') return saveVa();
   const vals=readDrawerValues();
-  SCHEMA[tab].fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
-  if(editIndex==null){
-    const rec={...vals, id:genId()};
-    store[tab].push(rec);
-    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
-    else save();
-    toast(SCHEMA[tab].label+' added');
+  const t=tab;
+  if(editIndex===null){
+    const rec={id:genId(), ...vals};
+    store[t].unshift(rec);
+    save(); refreshUI(); closeDrawer(); toast('Record added');
+    if(CLOUD && supa){ try{ await supa.from(TABLES[t]).insert({...fieldsOnly(t,rec), id:rec.id, pos:-Date.now()}); }catch(e){ console.error(e); toast('Added locally — cloud sync failed'); } }
   } else {
-    const rec=store[tab][editIndex]; Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
-    else save();
-    toast(SCHEMA[tab].label+' updated');
+    const rec=store[t][editIndex];
+    Object.assign(rec, vals);
+    save(); refreshUI(); closeDrawer(); toast('Record updated');
+    if(CLOUD && supa){ try{ await supa.from(TABLES[t]).update(fieldsOnly(t,rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Updated locally — cloud sync failed'); } }
   }
-  closeDrawer(); refreshUI();
 }
-function fmtDispPlain(s){ const d=parseAnyDate(s); if(!d) return s||''; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
-
 async function saveVa(){
+  if(!vaDrawerCtx) return;
   const vals=readDrawerValues();
-  VA_SCHEMA.fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
-  store.vas = store.vas || [];
-  if(!vaEditId){
-    const rec={...vals, id:genId(), agency_id:vaAgencyId, pos:(store.vas.filter(v=>v.agency_id===vaAgencyId).length)};
-    store.vas.push(rec);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).insert({...vals, id:rec.id, agency_id:vaAgencyId, pos:rec.pos}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
-    else save();
-    toast('VA added');
+  const {agencyId, vaId}=vaDrawerCtx;
+  if(!vaId){
+    const rec={id:genId(), agency_id:agencyId, pos:(store.vas||[]).length, ...vals};
+    store.vas=store.vas||[]; store.vas.push(rec);
+    save(); expandedAgencies.add(agencyId); refreshUI(); closeDrawer(); toast('VA added');
+    if(CLOUD && supa){ try{ const payload={id:rec.id, agency_id:agencyId, pos:rec.pos}; VA_SCHEMA.fields.forEach(f=>payload[f.k]=rec[f.k]||''); await supa.from(TABLES.vas).insert(payload); }catch(e){ console.error(e); toast('Added locally — cloud sync failed'); } }
   } else {
-    const rec=store.vas.find(v=>v.id===vaEditId); if(rec) Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update(vals).eq('id',vaEditId); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
-    else save();
-    toast('VA updated');
+    const rec=(store.vas||[]).find(v=>v.id===vaId); if(!rec) return;
+    Object.assign(rec, vals);
+    save(); refreshUI(); closeDrawer(); toast('VA updated');
+    if(CLOUD && supa){ try{ const payload={}; VA_SCHEMA.fields.forEach(f=>payload[f.k]=rec[f.k]||''); await supa.from(TABLES.vas).update(payload).eq('id',rec.id); }catch(e){ console.error(e); toast('Updated locally — cloud sync failed'); } }
   }
-  if(vaAgencyId) expandedAgencies.add(vaAgencyId);
-  closeDrawer(); refreshUI();
 }
 
-/* ============ delete (with small confirm popover) ============ */
-let _confirmEl=null;
-function removeConfirm(){ if(_confirmEl){ _confirmEl.remove(); _confirmEl=null; } }
+/* ============ delete confirm ============ */
+let removeConfirm=null;
 function showConfirm(e, message, onYes){
-  removeConfirm();
-  const el=document.createElement('div'); el.className='confirm';
-  el.innerHTML=`<p>${esc(message)}</p><div class="row"><button class="btn ghost" data-no>Cancel</button><button class="btn danger" data-yes>Delete</button></div>`;
-  document.body.appendChild(el);
-  const x=Math.min(e.clientX, window.innerWidth-230), y=Math.min(e.clientY, window.innerHeight-90);
-  el.style.left=Math.max(8,x)+'px'; el.style.top=Math.max(8,y)+'px';
-  el.querySelector('[data-no]').onclick=removeConfirm;
-  el.querySelector('[data-yes]').onclick=()=>{ removeConfirm(); onYes(); };
-  _confirmEl=el;
+  if(removeConfirm) removeConfirm.remove();
+  const box=document.createElement('div'); box.className='confirm';
+  box.innerHTML=`<p>${esc(message)}</p><div class="row"><button class="btn ghost" data-no>Cancel</button><button class="btn danger" data-yes>Delete</button></div>`;
+  document.body.appendChild(box);
+  const x=Math.min(e.clientX, window.innerWidth-230), y=Math.min(e.clientY, window.innerHeight-110);
+  box.style.left=x+'px'; box.style.top=y+'px';
+  removeConfirm=box;
+  box.querySelector('[data-no]').onclick=()=>{ box.remove(); removeConfirm=null; };
+  box.querySelector('[data-yes]').onclick=()=>{ box.remove(); removeConfirm=null; onYes(); };
 }
-async function confirmDelete(index, e){
-  const rec=store[tab][index]; if(!rec) return;
-  showConfirm(e, 'Delete this '+SCHEMA[tab].label+'?', async ()=>{
-    const id=rec.id;
-    store[tab].splice(index,1);
-    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).delete().eq('id',id); }catch(err){ console.error(err); toast('Deleted locally — cloud sync failed'); } }
-    else save();
-    toast(SCHEMA[tab].label+' deleted'); refreshUI();
+function confirmDelete(index,e){
+  const t=tab;
+  showConfirm(e,'Delete this record?',async()=>{
+    const rec=store[t][index];
+    store[t].splice(index,1);
+    save(); refreshUI(); toast('Record deleted');
+    if(CLOUD && supa && rec && rec.id){ try{ await supa.from(TABLES[t]).delete().eq('id',rec.id); }catch(err){ console.error(err); } }
   });
 }
-async function confirmDeleteVa(id, e){
-  const rec=(store.vas||[]).find(v=>v.id===id); if(!rec) return;
-  showConfirm(e, 'Remove this VA?', async ()=>{
-    store.vas = store.vas.filter(v=>v.id!==id);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).delete().eq('id',id); }catch(err){ console.error(err); toast('Removed locally — cloud sync failed'); } }
-    else save();
-    toast('VA removed'); refreshUI();
+function confirmDeleteVa(vaId,e){
+  showConfirm(e,'Remove this VA?',async()=>{
+    const rec=(store.vas||[]).find(v=>v.id===vaId);
+    store.vas=(store.vas||[]).filter(v=>v.id!==vaId);
+    save(); refreshUI(); toast('VA removed');
+    if(CLOUD && supa && rec && rec.id){ try{ await supa.from(TABLES.vas).delete().eq('id',rec.id); }catch(err){ console.error(err); } }
   });
 }
 
 /* ============ import / export ============ */
-function download(name, text, mime){
-  const blob=new Blob([text],{type:mime||'text/plain'});
+function download(name, text, type){
+  const blob=new Blob([text],{type:type||'text/plain'});
   const url=URL.createObjectURL(blob);
-  const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click();
-  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },100);
+  const a=document.createElement('a'); a.href=url; a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function csvCell(v){ v=String(v==null?'':v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+function csvCell(v){ v=(v==null?'':''+v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
 function exportCsv(){
   if(tab==='agency-details'||tab==='va-scorecard'){ toast('Switch to a table tab to export CSV'); return; }
   const cols=SCHEMA[tab].cols;
-  const head=cols.map(k=>csvCell(colLabel(tab,k))).join(',');
-  const body=rows().map(r=>cols.map(k=>csvCell(r[k])).join(',')).join('\n');
-  download('lava-'+tab+'-'+stamp()+'.csv', head+'\n'+body, 'text/csv');
+  const header=cols.map(k=>csvCell(colLabel(tab,k))).join(',');
+  const lines=rows().map(r=>cols.map(k=>csvCell(r[k])).join(','));
+  download(`lava-${tab}-${stamp()}.csv`, [header,...lines].join('\n'), 'text/csv');
   toast('CSV exported');
 }
-function exportJson(){
-  const backup={client:store.client,agency:store.agency,vas:store.vas,notes:store.notes,scorecards:store.scorecards};
-  download('lava-tracker-backup-'+stamp()+'.json', JSON.stringify(backup,null,2), 'application/json');
-  toast('Backup downloaded');
-}
-function stamp(){ const d=new Date(); const z=n=>('0'+n).slice(-2); return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate()); }
+function exportJson(){ download(`lava-tracker-backup-${stamp()}.json`, JSON.stringify(store,null,2), 'application/json'); toast('Backup downloaded'); }
+function stamp(){ const d=new Date(); const z=n=>('0'+n).slice(-2); return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes()); }
 function importJson(file){
   const r=new FileReader();
-  r.onload=()=>{
+  r.onload=async()=>{
     try{
       const obj=JSON.parse(r.result);
       store=normalize(obj);
-      saveScorecards(); save();
-      if(CLOUD && supa){ replaceCloud(store).then(()=>{ toast('Imported & synced'); }).catch(err=>{ console.error(err); toast('Imported locally — cloud sync failed'); }); }
-      refreshUI();
-      toast('Backup imported');
-    }catch(e){ console.error(e); toast('That file could not be read as a backup'); }
+      save(); saveScorecards(); refreshUI();
+      toast('Backup imported locally');
+      if(CLOUD && supa){ try{ await replaceCloud(store); toast('Backup imported & pushed to cloud'); }catch(e){ console.error(e); toast('Imported locally — cloud push failed'); } }
+    }catch(e){ toast('Invalid backup file'); }
   };
   r.readAsText(file);
 }
-
 /* ============ wiring ============ */
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-document.getElementById('search').oninput=e=>{ search=e.target.value; render(); };
-document.getElementById('addBtn').onclick=()=>openDrawer(null);
-document.getElementById('drawerClose').onclick=closeDrawer;
-document.getElementById('drawerCancel').onclick=closeDrawer;
-document.getElementById('drawerSave').onclick=saveDrawer;
-document.getElementById('scrim').onclick=closeDrawer;
-document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
-document.getElementById('importFile').onchange=e=>{ if(e.target.files[0]) importJson(e.target.files[0]); e.target.value=''; };
-document.getElementById('exportJson').onclick=exportJson;
-document.getElementById('exportCsv').onclick=exportCsv;
-document.getElementById('resetBtn').onclick=e=>{
-  showConfirm(e,'Restore original data? This clears current records.', async ()=>{
+$('#search').oninput=e=>{ search=e.target.value; render(); };
+$('#addBtn').onclick=()=>openDrawer(null);
+$('#drawerClose').onclick=closeDrawer;
+$('#drawerCancel').onclick=closeDrawer;
+$('#scrim').onclick=closeDrawer;
+$('#importBtn').onclick=()=>$('#importFile').click();
+$('#importFile').onchange=e=>{ if(e.target.files[0]) importJson(e.target.files[0]); e.target.value=''; };
+$('#exportJson').onclick=exportJson;
+$('#exportCsv').onclick=exportCsv;
+$('#resetBtn').onclick=e=>{
+  showConfirm(e,'Restore original data? This clears your changes.',async()=>{
+    try{ localStorage.removeItem(KEY); localStorage.removeItem(SEED_FLAG); localStorage.removeItem(SCKEY); }catch(_){}
     store=normalize(clone(SEED));
-    saveScorecards(); save();
-    if(CLOUD && supa){ try{ await replaceCloud(store); }catch(err){ console.error(err); } }
-    refreshUI(); toast('Data reset');
+    if(CLOUD && supa){ try{ await replaceCloud(store); await deleteAll('vas'); }catch(err){ console.error(err); } }
+    save(); refreshUI(); toast('Data restored');
   });
 };
-document.getElementById('signOutBtn').onclick=signOut;
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); } });
-document.addEventListener('click',e=>{ if(_confirmEl && !_confirmEl.contains(e.target)) removeConfirm(); }, true);
+$('#signOutBtn').onclick=signOut;
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); closeSidebar(); closeScorecard(); closeCarrierModal(); if(removeConfirm){ removeConfirm.remove(); removeConfirm=null; } closeRepDetail(); } });
+document.addEventListener('click',e=>{ if(removeConfirm && !removeConfirm.contains(e.target)){ removeConfirm.remove(); removeConfirm=null; } }, true);
 
-document.getElementById('bellFab').onclick=openSidebar;
-document.getElementById('sideScrim').onclick=closeSidebar;
+$('#bellFab').onclick=openSidebar;
+$('#sideScrim').onclick=closeSidebar;
 document.getElementById('alertWin').querySelectorAll('button').forEach(b=>b.onclick=()=>{
-  alertWindow=+b.dataset.d;
-  document.getElementById('alertWin').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
-  renderAlerts();
+  document.getElementById('alertWin').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); alertWindow=+b.dataset.d; renderAlerts();
 });
 document.getElementById('alertPocSel').querySelectorAll('button').forEach(b=>b.onclick=()=>{
-  alertPoc=b.dataset.poc;
-  document.getElementById('alertPocSel').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
-  renderAlerts();
+  document.getElementById('alertPocSel').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); alertPoc=b.dataset.poc; renderAlerts();
 });
 
-/* top scrollbar mirrors the table's horizontal scroll */
+/* top scrollbar mirror */
+function syncTopScroll(){
+  const top=document.getElementById('tblScrollTop'), inner=document.getElementById('tblScrollTopInner'), scroll=document.getElementById('tblScroll');
+  if(!top||!inner||!scroll) return;
+  const table=scroll.querySelector('table');
+  if(!table){ top.style.display='none'; return; }
+  const w=table.scrollWidth;
+  inner.style.width=w+'px';
+  top.style.display = w>scroll.clientWidth ? 'block':'none';
+}
 (function(){
   const top=document.getElementById('tblScrollTop'), scroll=document.getElementById('tblScroll');
-  if(top&&scroll){
-    let lock=false;
-    top.addEventListener('scroll',()=>{ if(lock)return; lock=true; scroll.scrollLeft=top.scrollLeft; lock=false; });
-    scroll.addEventListener('scroll',()=>{ if(lock)return; lock=true; top.scrollLeft=scroll.scrollLeft; lock=false; });
-  }
+  if(!top||!scroll) return;
+  let lock=false;
+  top.addEventListener('scroll',()=>{ if(lock)return; lock=true; scroll.scrollLeft=top.scrollLeft; lock=false; });
+  scroll.addEventListener('scroll',()=>{ if(lock)return; lock=true; top.scrollLeft=scroll.scrollLeft; lock=false; });
 })();
 window.addEventListener('resize',()=>{ moveSeam(); syncTopScroll(); });
 
 /* login wiring */
-document.getElementById('unlockBtn').onclick=unlock;
-document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
-document.getElementById('loginRole').addEventListener('change',clearLoginError);
+document.getElementById('unlockBtn').addEventListener('click', unlock);
+document.getElementById('loginPass').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); unlock(); } });
+document.getElementById('loginRole').addEventListener('change', ()=>{ clearLoginError(); const p=document.getElementById('loginPass'); if(p) p.focus(); });
 
 /* theme */
 (function(){
   const sel=document.getElementById('themeSelect');
-  let saved='dark'; try{ saved=localStorage.getItem('lava_theme')||'dark'; }catch(e){}
-  if(saved==='dark') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme',saved);
-  if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; if(v==='dark') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',v); try{ localStorage.setItem('lava_theme',v); }catch(e){} }; }
+  const KEYT='lava_theme';
+  function apply(v){ if(v && v!=='dark') document.documentElement.setAttribute('data-theme',v); else document.documentElement.removeAttribute('data-theme'); }
+  let saved='dark'; try{ saved=localStorage.getItem(KEYT)||'dark'; }catch(e){}
+  apply(saved); if(sel){ sel.value=saved; sel.onchange=()=>{ apply(sel.value); try{ localStorage.setItem(KEYT, sel.value); }catch(e){} }; }
 })();
 
-/* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
+/* ============ Reports view ============ */
 let appView='dashboard';
+let repFilters={};
 function setView(v){
-  appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : 'dashboard';
-  const isRep = appView==='reports';
-  const isSop = appView==='sop';
-  const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=(isRep||isSop)?'none':'flex';
-  const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
-  const sv=document.getElementById('sopView'); if(sv) sv.style.display=isSop?'block':'none';
-  if(isRep){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
-    renderReports();
-  } else if(isSop){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
-    renderSop();
-  } else {
-    setTab(tab);
+  appView=v;
+  const isDash=v==='dashboard', isRep=v==='reports', isSop=v==='sop';
+  document.querySelector('.tabs').style.display=isDash?'flex':'none';
+  document.getElementById('reportsView').style.display=isRep?'block':'none';
+  document.getElementById('sopView').style.display=isSop?'block':'none';
+  if(isDash){ setTab(tab); }
+  else {
+    document.getElementById('mainToolbar').style.display='none';
+    document.getElementById('stats').style.display='none';
+    document.getElementById('mainPanel').style.display='none';
+    document.getElementById('agencyDetailsPanel').style.display='none';
+    document.getElementById('vaScorecardPanel').style.display='none';
+    if(isRep) renderReports(); else renderSop();
   }
 }
-function repDonut(segs, centerNum, centerLbl){
-  const total=segs.reduce((s,x)=>s+x.count,0)||1;
-  let acc=0; const stops=[];
-  segs.forEach(s=>{ if(s.count<=0) return; const a=acc/total*100; acc+=s.count; const b=acc/total*100; stops.push(`${s.color} ${a}% ${b}%`); });
-  const grad = stops.length ? `conic-gradient(${stops.join(',')})` : `conic-gradient(var(--basalt-3) 0 100%)`;
-  const legend = segs.map(s=>`<div class="rl"><i style="background:${s.color}"></i>${esc(s.label)}<b>${s.count}</b></div>`).join('');
-  return `<div class="rep-donut-wrap"><div class="rep-donut" style="background:${grad}"><div class="rd-center"><b>${centerNum}</b><span>${esc(centerLbl)}</span></div></div><div class="rep-legend">${legend}</div></div>`;
+function repDistinct(list, fn){ const m=new Map(); list.forEach(x=>{ const v=fn(x); if(v) m.set(v,(m.get(v)||0)+1); }); return [...m.entries()]; }
+function repDonut(entries, colors){
+  const total=entries.reduce((s,e)=>s+e[1],0)||1;
+  let acc=0; const segs=entries.map(([label,count],i)=>{ const from=acc/total*360; acc+=count; const to=acc/total*360; return `${colors[i%colors.length]} ${from}deg ${to}deg`; });
+  return {bg:`conic-gradient(${segs.join(',')})`, total};
 }
-function repSeg(segs){
-  const total=segs.reduce((s,x)=>s+x.count,0)||1;
-  const inner=segs.map(s=>{ const w=s.count/total*100; return w>0?`<div class="sg" style="width:${w}%;background:${s.color}" title="${esc(s.label)}: ${s.count}">${w>=14?esc(s.label)+' '+s.count:''}</div>`:''; }).join('');
-  return `<div class="rep-seg">${inner||'<div class="sg" style="width:100%;background:var(--basalt-3);color:var(--ash-dim)">No trend data yet</div>'}</div>`;
-}
-let repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''};
-let repView=null;
-function repDistinct(arr, key){ return [...new Set(arr.map(x=>(x[key]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)); }
-function repTeamLeaderPanelHTML(vas){
-  const tlMap=new Map();
-  vas.forEach(v=>{
-    const ag=agencyById(v.agency_id);
-    let tl=(ag&&ag.teamLeader?ag.teamLeader:'').trim();
-    if(!tl) tl='Unassigned';
-    if(!tlMap.has(tl)) tlMap.set(tl,[]);
-    tlMap.get(tl).push(v);
-  });
-  const entries=[...tlMap.entries()].sort((a,b)=>b[1].length-a[1].length || a[0].localeCompare(b[0]));
-  if(!entries.length) return `<div class="amh-panel"><h4>VAs per Team Leader</h4><span style="color:var(--ash-dim);font-size:12.5px">No VAs to report yet.</span></div>`;
-  const max=Math.max(1,...entries.map(e=>e[1].length));
-  const rows=entries.map(entry=>{
-    const tl=entry[0], list=entry[1];
-    const names=list.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(v=>{
-      const ag=agencyById(v.agency_id);
-      return `<div class="amh-listrow"><span data-rep-va="${esc(v.id)}" style="cursor:pointer;color:var(--snow)">${esc(v.name||'(unnamed VA)')} <span style="color:var(--ash-dim);font-size:11px">&middot; ${esc(ag?ag.agency:'—')}</span></span>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:''}</div>`;
-    }).join('');
-    return `<div class="rep-tl-group">
-      <div class="amh-bar-row rep-tl-head" style="cursor:pointer" title="Show/hide VAs">
-        <span class="amh-bar-label" style="display:flex;align-items:center;gap:7px"><span class="rep-tl-chev" style="color:var(--ash-dim);font-size:9px;transition:transform .18s;display:inline-block">&#9654;</span>${esc(tl)}</span>
-        <span class="amh-bar-track"><span class="amh-bar-fill" style="width:${list.length/max*100}%"></span></span>
-        <span class="amh-bar-count">${list.length}</span>
-      </div>
-      <div class="rep-tl-names" style="display:none;margin:2px 0 12px 18px;padding-left:12px;border-left:2px solid var(--fissure-soft)">${names}</div>
-    </div>`;
-  }).join('');
-  return `<div class="amh-panel"><h4>VAs per Team Leader</h4>${rows}<div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim)">Tap a Team Leader to show or hide the VAs assigned to them.</div></div>`;
-}
-function renderReports(){
-  const host=document.getElementById('reportsView'); if(!host) return;
-  const F=repFilters;
-  let agencies=(store.agency||[]);
-  if(F.agency) agencies=agencies.filter(a=>(a.agency||'')===F.agency);
-  if(F.poc) agencies=agencies.filter(a=>(a.poc||'')===F.poc);
-  if(F.teamLeader) agencies=agencies.filter(a=>(a.teamLeader||'')===F.teamLeader);
-  if(F.salesRep) agencies=agencies.filter(a=>(a.salesRep||'')===F.salesRep);
-  if(F.status) agencies=agencies.filter(a=>(a.status||'')===F.status);
-  const agIds=new Set(agencies.map(a=>a.id));
-  let vas=(store.vas||[]).filter(v=>agIds.has(v.agency_id));
-  if(F.vaType) vas=vas.filter(v=>(v.typeOfVa||'')===F.vaType);
-  if(F.retention==='__flagged') vas=vas.filter(v=>isFlaggedRetention(v.retention));
-  else if(F.retention) vas=vas.filter(v=>(v.retention||'')===F.retention);
-  const vaIds=new Set(vas.map(v=>v.id));
-  let cards=(store.scorecards||[]).filter(r=>vaIds.has(r.vaId));
-  if(F.cardType) cards=cards.filter(r=>r.type===F.cardType);
-
-  const activeCount=agencies.filter(a=>(a.status||'').trim()==='Active').length;
-  const cancelledCount=agencies.filter(a=>(a.status||'').trim()==='Cancelled').length;
-  const genCount=vas.filter(v=>v.typeOfVa==='General VA').length;
-  const comboCount=vas.filter(v=>v.typeOfVa==='Combo').length;
-  const flaggedVas=vas.filter(v=>isFlaggedRetention(v.retention));
-  let overdue=0,dueSoon=0;
-  vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d.getTime()-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; });
-  const totalCards=cards.length;
-  const weeklyCards=cards.filter(r=>r.type==='weekly').length;
-  const monthlyCards=cards.filter(r=>r.type==='monthly').length;
-  const avgCompany=totalCards?Math.round(cards.reduce((s,r)=>s+(r.totalPct||0),0)/totalCards):null;
-
-  const vaLatest=new Map(), vaHealth=new Map();
-  vas.forEach(v=>{ const recs=cards.filter(r=>r.vaId===v.id).sort((a,b)=>(b.ts||0)-(a.ts||0)); vaLatest.set(v.id, recs[0]||null); vaHealth.set(v.id, recs.length?healthFromRecs(recs):null); });
-
-  const bandCount={Great:0,Good:0,Watch:0,Risk:0}; let noCard=0;
-  vas.forEach(v=>{ const h=vaHealth.get(v.id); if(!h){noCard++;} else bandCount[h.band]++; });
-  const scoredVas=vas.length-noCard;
-  const trend={growth:0,stability:0,risk:0};
-  vas.forEach(v=>{ const l=vaLatest.get(v.id); if(l&&l.trending&&trend[l.trending]!=null) trend[l.trending]++; });
-
-  const kpis=[
-    {n:agencies.length, l:'Agencies', s:`${activeCount} active · ${cancelledCount} cancelled`, d:'agencies'},
-    {n:vas.length, l:'Virtual Assistants', s:`${genCount} General · ${comboCount} Combo`, d:'vas'},
-    {n:flaggedVas.length, l:'Flagged VAs', s:'Resigned / Term / AWOL / Concern', warn:flaggedVas.length>0, d:'flagged'},
-    {n:avgCompany==null?'—':avgCompany+'%', l:'Avg scorecard', s:`${totalCards} submissions`, d:'submissions'},
-    {n:overdue, l:'Overdue check-ins', s:`<span class="rep-sublink" data-rep-detail="dueSoon">${dueSoon} due within 7d</span>`, warn:overdue>0, d:'overdue'},
-    {n:scoredVas, l:'VAs with scores', s:`<span class="rep-sublink" data-rep-detail="noScore">${noCard} without a scorecard</span>`, d:'scored'},
-  ];
-  const kpiHtml=`<div class="rep-kpis">`+kpis.map(k=>`<div class="rep-kpi ${k.warn?'warn':''} ${k.d?'rep-clickable':''}"${k.d?` data-rep-detail="${k.d}"`:''}><div class="rk-num">${k.n}${k.d?' <span class="rep-zoom">&#8599;</span>':''}</div><div class="rk-lbl">${esc(k.l)}</div><div class="rk-sub">${k.s}</div></div>`).join('')+`</div>`;
-
-  const donut=repDonut([
-    {label:'Great',count:bandCount.Great,color:'var(--green)'},
-    {label:'Good',count:bandCount.Good,color:'var(--blue)'},
-    {label:'Watch',count:bandCount.Watch,color:'var(--amber)'},
-    {label:'Risk',count:bandCount.Risk,color:'var(--red)'},
-    {label:'No scorecard',count:noCard,color:'var(--basalt-3)'},
-  ], scoredVas, 'scored');
-  const trendSeg=repSeg([
-    {label:'Growth',count:trend.growth,color:'var(--green)'},
-    {label:'Stability',count:trend.stability,color:'var(--amber)'},
-    {label:'Risk',count:trend.risk,color:'var(--red)'},
-  ]);
-  const healthPanel=`<div class="amh-panel"><h4>VA health distribution</h4>${donut}</div>`;
-  const trendPanel=`<div class="amh-panel"><h4>Account trend (latest per VA)</h4>${trendSeg}<div style="margin-top:12px;font-size:12px;color:var(--ash-dim)">From the most recent scorecard trend of each VA that has one.</div></div>`;
-
-  const byRetention=amhTally(vas, v=>v.retention);
-  const maxRet=Math.max(1,...byRetention.map(e=>e[1]));
-  const retBars=byRetention.length?byRetention.map(([label,count])=>{ const flg=isFlaggedRetention(label); return `<div class="amh-bar-row"><span class="amh-bar-label">${esc(label)}</span><span class="amh-bar-track"><span class="amh-bar-fill" style="width:${count/maxRet*100}%;${flg?'background:linear-gradient(90deg,var(--red),var(--orange))':''}"></span></span><span class="amh-bar-count">${count}</span></div>`; }).join(''):`<span style="color:var(--ash-dim);font-size:12.5px">No retention data yet.</span>`;
-  const retPanel=`<div class="amh-panel"><h4>VAs by retention</h4>${retBars}</div>`;
-
-  const flaggedSorted=[...flaggedVas].sort((a,b)=>amhRetentionRank(b.retention)-amhRetentionRank(a.retention));
-  const flaggedRows=flaggedSorted.length?flaggedSorted.map(v=>{ const ag=agencyById(v.agency_id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td class="mono">${v.nextCheckin?esc(v.nextCheckin):'—'}</td></tr>`; }).join(''):`<tr><td colspan="5" class="va-empty">No flagged VAs — everyone is clear.</td></tr>`;
-  const flaggedPanel=`<div class="panel"><div class="tbl-meta"><span>Flagged VAs — <b>${flaggedSorted.length}</b></span><span style="color:var(--ash-dim)">Resigned · Terminated · AWOL · VA Concern · Client Concern</span></div><div class="tbl-scroll"><table style="min-width:640px"><thead><tr><th>VA</th><th>Agency</th><th>Retention</th><th>Type</th><th>Next check-in</th></tr></thead><tbody>${flaggedRows}</tbody></table></div></div>`;
-
-  const agAvg=agencies.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const rec=cards.filter(r=>av.some(v=>v.id===r.vaId)); const avg=rec.length?Math.round(rec.reduce((s,r)=>s+(r.totalPct||0),0)/rec.length):null; return {a,avg}; }).filter(x=>x.avg!=null).sort((x,y)=>y.avg-x.avg);
-  const agAvgTop=agAvg.slice(0,12);
-  const agAvgBars=agAvgTop.length?agAvgTop.map(x=>`<div class="amh-bar-row"><span class="amh-bar-label">${esc(x.a.agency)}</span><span class="amh-bar-track"><span class="amh-bar-fill" style="width:${x.avg}%"></span></span><span class="amh-bar-count">${x.avg}%</span></div>`).join(''):`<span style="color:var(--ash-dim);font-size:12.5px">No scorecards logged yet.</span>`;
-  const agAvgPanel=`<div class="amh-panel"><h4>Average score by agency${agAvg.length>12?' (top 12)':''}</h4>${agAvgBars}</div>`;
-
-  const scored=vas.map(v=>({v,h:vaHealth.get(v.id)})).filter(x=>x.h);
-  const top=[...scored].sort((a,b)=>b.h.pct-a.h.pct).slice(0,5);
-  const risk=[...scored].sort((a,b)=>a.h.pct-b.h.pct).slice(0,5);
-  const vaLine=x=>{ const ag=agencyById(x.v.agency_id); return `<div class="amh-listrow"><span data-rep-va="${esc(x.v.id)}" style="cursor:pointer;color:var(--snow)">${esc(x.v.name||'(unnamed VA)')} <span style="color:var(--ash-dim);font-size:11px">· ${esc(ag?ag.agency:'—')}</span></span><span class="badge ${x.h.cls}">${x.h.band} · ${x.h.pct}%</span></div>`; };
-  const topPanel=`<div class="amh-panel"><h4>Top performers</h4>${top.length?top.map(vaLine).join(''):'<span style="color:var(--ash-dim);font-size:12.5px">No scored VAs yet.</span>'}</div>`;
-  const riskPanel=`<div class="amh-panel"><h4>Needs attention (lowest scores)</h4>${risk.length?risk.map(vaLine).join(''):'<span style="color:var(--ash-dim);font-size:12.5px">No scored VAs yet.</span>'}</div>`;
-
-  const recent=[...cards].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,8);
-  const recentRows=recent.length?recent.map(r=>{ const v=vas.find(x=>x.id===r.vaId); const ag=agencyById(r.agencyId)||(v?agencyById(v.agency_id):null); const b=vaScBandFor(r.totalPct); return `<tr><td class="mono">${esc(r.date||'—')}</td><td class="primary">${esc(r.vaName||(v?v.name:'')||'—')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td><td><span class="badge ${b.cls}">${b.label} · ${r.totalPct}%</span></td><td>${vaScTrendBadge(r.trending)}</td></tr>`; }).join(''):`<tr><td colspan="6" class="va-empty">No scorecards submitted yet.</td></tr>`;
-  const recentPanel=`<div class="panel"><div class="tbl-meta"><span>Recent scorecard activity</span><span style="color:var(--ash-dim)">${weeklyCards} weekly · ${monthlyCards} monthly</span></div><div class="tbl-scroll"><table style="min-width:720px"><thead><tr><th>Date</th><th>VA</th><th>Agency</th><th>Type</th><th>Health</th><th>Trend</th></tr></thead><tbody>${recentRows}</tbody></table></div></div>`;
-
-  const agRows=agencies.slice().sort((a,b)=>(a.agency||'').localeCompare(b.agency||'')).map(a=>{
-    const av=vas.filter(v=>v.agency_id===a.id);
-    const fl=av.filter(v=>isFlaggedRetention(v.retention)).length;
-    const rec=cards.filter(r=>av.some(v=>v.id===r.vaId));
-    const avg=rec.length?Math.round(rec.reduce((s,r)=>s+(r.totalPct||0),0)/rec.length):null;
-    let nd=null; av.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(d&&(!nd||d<nd)) nd=d; });
-    let ndTxt='—', ndCls='b-ash';
-    if(nd){ const days=Math.round((nd.getTime()-TODAY)/86400000); const u=urgency(days); ndCls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; ndTxt=whenLabel(days); }
-    const statusBadge=a.status?`<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const avgBadge=avg==null?'<span style="color:var(--ash-dim)">—</span>':(()=>{const b=vaScBandFor(avg);return `<span class="badge ${b.cls}">${avg}%</span>`;})();
-    return `<tr data-rep-agency="${esc(a.id)}" style="cursor:pointer"><td class="primary">${esc(a.agency||'(unnamed)')}</td><td>${statusBadge}</td><td>${esc(a.poc||'—')}</td><td>${esc(a.teamLeader||'—')}</td><td>${esc(a.salesRep||'—')}</td><td class="mono">${av.length}</td><td class="mono" style="color:${fl?'var(--red)':'var(--ash-dim)'}">${fl||'—'}</td><td>${avgBadge}</td><td>${nd?`<span class="badge ${ndCls}">${ndTxt}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td></tr>`;
-  }).join('');
-  const agPanel=`<div class="panel"><div class="tbl-meta"><span>Agency status — <b>${agencies.length}</b></span><span style="color:var(--ash-dim)">Tap an agency to open it</span></div><div class="tbl-scroll"><table style="min-width:900px"><thead><tr><th>Agency</th><th>Status</th><th>POC</th><th>Team Leader</th><th>Sales Rep</th><th>VAs</th><th>Flagged</th><th>Avg score</th><th>Next check-in</th></tr></thead><tbody>${agRows}</tbody></table></div></div>`;
-
-  const sec=(title,sub,inner)=>`<div class="rep-section"><h3 class="rep-h"><span class="rep-dot"></span>${esc(title)}${sub?`<span class="rep-sub">${esc(sub)}</span>`:''}</h3>${inner}</div>`;
-
-  repView={agencies, vas, cards, vaHealth, vaLatest};
-
-  host.innerHTML =
-    repFilterBarHTML() +
-    sec('Company overview','Live across all agencies, VAs and scorecards', kpiHtml) +
-    sec('Health & trend','Where every VA stands right now', `<div class="rep-grid2">${healthPanel}${trendPanel}</div>`) +
-    sec('Team Leader workload','How many VAs each Team Leader is responsible for', repTeamLeaderPanelHTML(vas)) +
-    sec('Retention report','Every retention state — flagged states highlighted', `<div class="rep-grid2">${retPanel}${flaggedPanel}</div>`) +
-    sec('Scorecard performance','Averages, leaders and VAs needing attention', `${agAvgPanel}<div class="rep-grid2" style="margin-top:16px">${topPanel}${riskPanel}</div>`) +
-    sec('Recent activity','The latest scorecards logged', recentPanel) +
-    sec('Agency status','Full roster with rolled-up scores and check-ins', agPanel);
-
-  host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
-  host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
-  host.querySelectorAll('.rep-kpi[data-rep-detail]').forEach(el=>el.onclick=()=>openRepDetail(el.dataset.repDetail));
-  host.querySelectorAll('.rep-sublink[data-rep-detail]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); openRepDetail(el.dataset.repDetail); });
-  host.querySelectorAll('[data-rep-filter]').forEach(sel=>sel.onchange=()=>{ repFilters[sel.dataset.repFilter]=sel.value; renderReports(); });
-  host.querySelectorAll('.rep-tl-head').forEach(head=>head.onclick=()=>{ const g=head.closest('.rep-tl-group'); const nm=g.querySelector('.rep-tl-names'); const ch=g.querySelector('.rep-tl-chev'); const open=nm.style.display!=='none'; nm.style.display=open?'none':'block'; if(ch) ch.style.transform=open?'none':'rotate(90deg)'; });
-  const clr=document.getElementById('repClearFilters'); if(clr) clr.onclick=()=>{ repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''}; renderReports(); };
+function repSeg(entries, colors){
+  const total=entries.reduce((s,e)=>s+e[1],0)||1;
+  return entries.map(([label,count],i)=>{ const pct=count/total*100; return `<div class="sg" style="width:${pct}%;background:${colors[i%colors.length]}" title="${esc(label)}: ${count}">${pct>10?esc(label):''}</div>`; }).join('');
 }
 function repFilterBarHTML(){
-  const allAg=(store.agency||[]);
-  const mk=(key,label,opts,cur)=>`<select class="filter" data-rep-filter="${key}"><option value="">${esc(label)}: All</option>${opts.map(o=>{const v=(o&&o.v!=null)?o.v:o;const t=(o&&o.t!=null)?o.t:o;return `<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;}).join('')}</select>`;
-  const retOpts=[{v:'__flagged',t:'Flagged only'}].concat((VA_SCHEMA.fields.find(f=>f.k==='retention').opts||[]).filter(Boolean).map(o=>({v:o,t:o})));
-  const cardOpts=[{v:'weekly',t:'Weekly'},{v:'monthly',t:'Monthly'}];
-  const anyActive=Object.keys(repFilters).some(k=>repFilters[k]);
+  const ags=agencyNames();
+  const pocs=[...new Set((store.agency||[]).map(a=>a.poc).filter(Boolean))].sort();
+  const tls=[...new Set((store.agency||[]).map(a=>a.teamLeader).filter(Boolean))].sort();
   return `<div class="rep-filters">
     <span class="rep-filters-lbl">Filters</span>
-    ${mk('agency','Agency', agencyNames(), repFilters.agency)}
-    ${mk('poc','POC', repDistinct(allAg,'poc'), repFilters.poc)}
-    ${mk('teamLeader','Team Leader', repDistinct(allAg,'teamLeader'), repFilters.teamLeader)}
-    ${mk('salesRep','Sales Rep', repDistinct(allAg,'salesRep'), repFilters.salesRep)}
-    ${mk('status','Status', repDistinct(allAg,'status'), repFilters.status)}
-    ${mk('vaType','VA Type', ['General VA','Combo'], repFilters.vaType)}
-    ${mk('retention','Retention', retOpts, repFilters.retention)}
-    ${mk('cardType','Scorecard', cardOpts, repFilters.cardType)}
-    ${anyActive?`<button class="btn ghost" id="repClearFilters">Clear filters</button>`:''}
+    <select class="filter" data-rep="agency"><option value="">Agency: All</option>${ags.map(a=>`<option${repFilters.agency===a?' selected':''}>${esc(a)}</option>`).join('')}</select>
+    <select class="filter" data-rep="poc"><option value="">POC: All</option>${pocs.map(p=>`<option${repFilters.poc===p?' selected':''}>${esc(p)}</option>`).join('')}</select>
+    <select class="filter" data-rep="teamLeader"><option value="">Team Leader: All</option>${tls.map(t=>`<option${repFilters.teamLeader===t?' selected':''}>${esc(t)}</option>`).join('')}</select>
+    ${Object.values(repFilters).some(Boolean)?`<button class="btn ghost" id="repClearFilters" style="padding:7px 12px">Clear</button>`:''}
   </div>`;
 }
-function repDetailData(kind){
-  const {agencies, vas, cards, vaHealth}=repView;
-  const agName=id=>{ const a=agencyById(id); return a?a.agency:'—'; };
-  const tbl=(cols, rows)=>`<div class="tbl-scroll" style="box-shadow:none"><table style="min-width:${cols.length*120}px"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${cols.length}" class="va-empty">Nothing here.</td></tr>`}</tbody></table></div>`;
-  const nextTxt=v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const days=Math.round((d.getTime()-TODAY)/86400000); const u=urgency(days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; return `<span class="badge ${cls}">${esc(v.nextCheckin)} · ${whenLabel(days)}</span>`; };
-  const vaRow=v=>{ const h=vaHealth.get(v.id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(agName(v.agency_id))}</td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td>${v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'—'}</td><td>${nextTxt(v)}</td><td>${h?`<span class="badge ${h.cls}">${h.band} · ${h.pct}%</span>`:'<span style="color:var(--ash-dim)">No scorecard</span>'}</td></tr>`; };
-  const vaCols=['VA','Agency','Type','Retention','Next check-in','Health'];
-  if(kind==='overdue'){
-    const list=vas.filter(v=>{ const d=parseAnyDate(v.nextCheckin); return d && Math.round((d.getTime()-TODAY)/86400000)<0; }).sort((a,b)=>parseAnyDate(a.nextCheckin)-parseAnyDate(b.nextCheckin));
-    return {title:`Overdue check-ins (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))};
-  }
-  if(kind==='dueSoon'){
-    const list=vas.filter(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return false; const days=Math.round((d.getTime()-TODAY)/86400000); return days>=0&&days<=7; }).sort((a,b)=>parseAnyDate(a.nextCheckin)-parseAnyDate(b.nextCheckin));
-    return {title:`Due within 7 days (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))};
-  }
-  if(kind==='flagged'){
-    const list=vas.filter(v=>isFlaggedRetention(v.retention)).sort((a,b)=>amhRetentionRank(b.retention)-amhRetentionRank(a.retention));
-    return {title:`Flagged VAs (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))};
-  }
-  if(kind==='scored'){ const list=vas.filter(v=>vaHealth.get(v.id)); return {title:`VAs with scorecards (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))}; }
-  if(kind==='noScore'){ const list=vas.filter(v=>!vaHealth.get(v.id)); return {title:`VAs without a scorecard (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))}; }
-  if(kind==='vas'){ const list=[...vas].sort((a,b)=>(a.name||'').localeCompare(b.name||'')); return {title:`Virtual Assistants (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))}; }
-  if(kind==='agencies'){
-    const list=[...agencies].sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
-    const rows=list.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const fl=av.filter(v=>isFlaggedRetention(v.retention)).length; return `<tr data-rep-agency="${esc(a.id)}" style="cursor:pointer"><td class="primary">${esc(a.agency||'(unnamed)')}</td><td>${a.status?`<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>`:'—'}</td><td>${esc(a.poc||'—')}</td><td>${esc(a.salesRep||'—')}</td><td class="mono">${av.length}</td><td class="mono" style="color:${fl?'var(--red)':'var(--ash-dim)'}">${fl||'—'}</td></tr>`; }).join('');
-    return {title:`Agencies (${list.length})`, html:tbl(['Agency','Status','POC','Sales Rep','VAs','Flagged'], rows)};
-  }
-  if(kind==='submissions'){
-    const list=[...cards].sort((a,b)=>(b.ts||0)-(a.ts||0));
-    const rows=list.map(r=>{ const v=vas.find(x=>x.id===r.vaId); const b=vaScBandFor(r.totalPct); return `<tr><td class="mono">${esc(r.date||'—')}</td><td class="primary">${esc(r.vaName||(v?v.name:'')||'—')}</td><td>${esc(v?agName(v.agency_id):'—')}</td><td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td><td><span class="badge ${b.cls}">${b.label} · ${r.totalPct}%</span></td><td>${vaScTrendBadge(r.trending)}</td></tr>`; }).join('');
-    return {title:`Scorecard submissions (${list.length})`, html:tbl(['Date','VA','Agency','Type','Health','Trend'], rows)};
-  }
-  return {title:'Details', html:'<div class="va-empty">Nothing to show.</div>'};
-}
-function openRepDetail(kind){
-  if(!repView) return;
-  const {title, html}=repDetailData(kind);
-  const t=document.getElementById('repModalTitle'), b=document.getElementById('repModalBody');
-  if(t) t.textContent=title;
-  if(b){
-    b.innerHTML=html;
-    b.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; closeRepDetail(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
-    b.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ closeRepDetail(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
-  }
-  document.getElementById('repModal').classList.add('open');
-  document.getElementById('repModalScrim').classList.add('open');
-  document.getElementById('repModal').setAttribute('aria-hidden','false');
-}
-function closeRepDetail(){
-  const m=document.getElementById('repModal'), s=document.getElementById('repModalScrim');
-  if(m){ m.classList.remove('open'); m.setAttribute('aria-hidden','true'); }
-  if(s) s.classList.remove('open');
-}
-const _repMClose=document.getElementById('repModalClose'); if(_repMClose) _repMClose.onclick=closeRepDetail;
-const _repMScrim=document.getElementById('repModalScrim'); if(_repMScrim) _repMScrim.onclick=closeRepDetail;
-const _viewSelEl=document.getElementById('viewSelect');
-if(_viewSelEl) _viewSelEl.onchange=(e)=>setView(e.target.value);
-
-/* ===================== SOP view ===================== */
-/* SOP tracker: one row per VA (auto-populated from Agency Accountability).
-   Editable per-VA fields (SOP link, Status, Training Session, Notes) are
-   stored locally (SOPKEY) and, when the optional Supabase table 'sops'
-   exists, synced to the cloud so the whole team sees the same data. */
-const SOPKEY = 'lava_sop_v1';
-const SOP_TABLE = 'sops';
-const SOP_STATUS_OPTS = ['Initial Review','Done','SOP Sent back to VA','Final Review','Awaiting VA SOP','SOP Received'];
-const SOP_TRAINING_OPTS = ['SOP Course Completed','Enrolled to SOP LAVA U'];
-const sopStatusBadge = {
-  'Initial Review':'b-general',
-  'Done':'b-green',
-  'SOP Sent back to VA':'b-orange',
-  'Final Review':'b-amber',
-  'Awaiting VA SOP':'b-ash',
-  'SOP Received':'b-general'
-};
-let sopData = loadSops();
-let sopSearch='', sopStatusFilter='', sopTrainingFilter='';
-let _sopCloudLoaded=false;
-const _sopSaveTimers = {};
-
-function loadSops(){ try{ const o=JSON.parse(localStorage.getItem(SOPKEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
-function saveSopsLocal(){ try{ localStorage.setItem(SOPKEY, JSON.stringify(sopData)); }catch(e){} }
-function sopFor(vaId){ return sopData[vaId] || {link:'',status:'',training:'',notes:''}; }
-
-/* One-time cloud pull of SOP rows (optional table — falls back to local). */
-async function sopCloudLoad(){
-  if(_sopCloudLoaded || !(CLOUD && supa)) return;
-  _sopCloudLoaded=true;
-  try{
-    const {data,error}=await supa.from(SOP_TABLE).select('*');
-    if(error) throw error;
-    (data||[]).forEach(r=>{
-      if(r && r.va_id){ sopData[r.va_id]={link:r.link||'',status:r.status||'',training:r.training||'',notes:r.notes||''}; }
-    });
-    saveSopsLocal();
-    if(typeof appView!=='undefined' && appView==='sop') renderSop();
-  }catch(e){ console.warn('Optional table '+SOP_TABLE+' unavailable; SOP data is stored locally for now.', e); }
-}
-
-/* Save a patch for one VA — local immediately, cloud (debounced) if available. */
-function sopSet(vaId, patch){
-  const cur=sopFor(vaId);
-  sopData[vaId]={...cur, ...patch};
-  saveSopsLocal();
-  if(CLOUD && supa){
-    clearTimeout(_sopSaveTimers[vaId]);
-    _sopSaveTimers[vaId]=setTimeout(()=>{
-      const rec=sopFor(vaId);
-      supa.from(SOP_TABLE)
-        .upsert({va_id:vaId, link:rec.link||'', status:rec.status||'', training:rec.training||'', notes:rec.notes||''}, {onConflict:'va_id'})
-        .then(({error})=>{ if(error) console.warn('SOP cloud sync unavailable — saved locally.', error); });
-    }, 500);
-  }
-}
-
-function sopRows(){
-  const q=sopSearch.toLowerCase().trim();
-  let list=(store.vas||[]).map(v=>{
-    const ag=agencyById(v.agency_id);
-    return {v, ag, sop:sopFor(v.id)};
+function repApplyAgencyFilter(list){
+  return list.filter(a=>{
+    if(repFilters.agency && (a.agency||'')!==repFilters.agency) return false;
+    if(repFilters.poc && (a.poc||'')!==repFilters.poc) return false;
+    if(repFilters.teamLeader && (a.teamLeader||'')!==repFilters.teamLeader) return false;
+    return true;
   });
-  if(q){
-    list=list.filter(x=>
-      (x.v.name||'').toLowerCase().includes(q) ||
-      (x.v.email||'').toLowerCase().includes(q) ||
-      (x.ag?x.ag.agency||'':'').toLowerCase().includes(q) ||
-      (x.sop.link||'').toLowerCase().includes(q) ||
-      (x.sop.notes||'').toLowerCase().includes(q)
-    );
-  }
-  if(sopStatusFilter) list=list.filter(x=>(x.sop.status||'')===sopStatusFilter);
-  if(sopTrainingFilter) list=list.filter(x=>(x.sop.training||'')===sopTrainingFilter);
-  list.sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||''));
-  return list;
 }
+function renderReports(){
+  const view=document.getElementById('reportsView');
+  let agencies=repApplyAgencyFilter((store.agency||[]).filter(a=>(a.status||'').trim()!=='Cancelled'));
+  const agIds=new Set(agencies.map(a=>a.id));
+  const vas=(store.vas||[]).filter(v=>agIds.has(v.agency_id));
+  const cancelled=(store.agency||[]).filter(a=>(a.status||'').trim()==='Cancelled').length;
+  const totalVas=vas.length;
+  const flagged=vas.filter(v=>isFlaggedRetention(v.retention)).length;
+  let overdue=0, dueSoon=0;
+  vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; });
+  const C=['#FF5A1F','#FFC15E','#5BA4FF','#36D399','#FF4D5E','#FF7A33','#9BA0AE','#B47CFF'];
+  const byPoc=repDistinct(agencies, a=>a.poc);
+  const byStatus=repDistinct(agencies, a=>(a.status||'').trim()||'No status');
+  const byRetention=repDistinct(vas, v=>v.retention);
+  const byType=repDistinct(vas, v=>v.typeOfVa);
+  const pocDonut=repDonut(byPoc, C);
+  const kpis=`<div class="rep-section"><div class="rep-h"><span class="rep-dot"></span>Overview<span class="rep-sub">Live snapshot across ${agencies.length} active accounts</span></div>
+    <div class="rep-kpis">
+      <div class="rep-kpi"><div class="rk-num">${agencies.length}</div><div class="rk-lbl">Active Accounts</div><div class="rk-sub">${cancelled} cancelled</div></div>
+      <div class="rep-kpi"><div class="rk-num">${totalVas}</div><div class="rk-lbl">Total VAs</div><div class="rk-sub">${byType.map(([t,c])=>`${c} ${t}`).join(' · ')||'—'}</div></div>
+      <div class="rep-kpi ${flagged?'warn':''}"><div class="rk-num">${flagged}</div><div class="rk-lbl">Flagged VAs</div><div class="rk-sub">Retention concerns</div></div>
+      <div class="rep-kpi ${overdue?'warn':''}"><div class="rk-num">${overdue}</div><div class="rk-lbl">Overdue Check-ins</div><div class="rk-sub">${dueSoon} due within 7d</div></div>
+    </div></div>`;
+  const pocLegend=byPoc.map(([label,count],i)=>`<div class="rl"><i style="background:${C[i%C.length]}"></i>${esc(label)}<b>${count}</b></div>`).join('')||'<span style="color:var(--ash-dim)">No POC data</span>';
+  const distSection=`<div class="rep-section"><div class="rep-h"><span class="rep-dot"></span>Distribution</div>
+    <div class="rep-grid2">
+      <div class="rep-kpi" style="padding:20px"><div class="rk-lbl" style="margin-bottom:14px">Accounts by POC</div>
+        <div class="rep-donut-wrap"><div class="rep-donut" style="background:${pocDonut.bg}"><div class="rd-center"><b>${pocDonut.total}</b><span>Accounts</span></div></div>
+        <div class="rep-legend">${pocLegend}</div></div>
+      </div>
+      <div class="rep-kpi" style="padding:20px"><div class="rk-lbl" style="margin-bottom:14px">VAs by Retention</div>
+        <div class="rep-legend" style="max-width:none">${byRetention.map(([label,count],i)=>`<div class="rl"><i style="background:${C[i%C.length]}"></i>${esc(label)}<b>${count}</b></div>`).join('')||'<span style="color:var(--ash-dim)">No retention data yet</span>'}</div>
+        <div class="rep-seg" style="margin-top:14px">${repSeg(byRetention,C)}</div>
+      </div>
+    </div></div>`;
+  const teamRows=repDistinct(agencies, a=>a.teamLeader).sort((a,b)=>b[1]-a[1]);
+  const maxTeam=Math.max(1,...teamRows.map(r=>r[1]));
+  const teamSection=`<div class="rep-section"><div class="rep-h"><span class="rep-dot"></span>Team Leader Load</div>
+    <div class="rep-kpi" style="padding:20px">${teamRows.length?teamRows.map(([label,count])=>`<div class="amh-bar-row"><span class="amh-bar-label">${esc(label)}</span><span class="amh-bar-track"><span class="amh-bar-fill" style="width:${count/maxTeam*100}%"></span></span><span class="amh-bar-count">${count}</span></div>`).join(''):'<span style="color:var(--ash-dim)">No team leader assignments</span>'}</div></div>`;
+  view.innerHTML=repFilterBarHTML()+kpis+distSection+teamSection;
+  view.querySelectorAll('[data-rep]').forEach(sel=>sel.onchange=()=>{ repFilters[sel.dataset.rep]=sel.value; renderReports(); });
+  const clr=document.getElementById('repClearFilters'); if(clr) clr.onclick=()=>{ repFilters={}; renderReports(); };
+}
+function closeRepDetail(){ const s=document.getElementById('repModalScrim'), m=document.getElementById('repModal'); if(s)s.classList.remove('open'); if(m){m.classList.remove('open'); m.setAttribute('aria-hidden','true');} }
+document.getElementById('repModalClose').onclick=closeRepDetail;
+document.getElementById('repModalScrim').onclick=closeRepDetail;
 
+/* ============ SOP view ============ */
+const SOPKEY='lava_sops_v1';
+const SOP_STATUS_OPTS=['','Draft','In Review','Published','Needs Update'];
+const sopStatusBadge={Draft:'b-ash','In Review':'b-amber',Published:'b-green','Needs Update':'b-red'};
+function loadSops(){ try{ const a=JSON.parse(localStorage.getItem(SOPKEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function saveSopsLocal(){ try{ localStorage.setItem(SOPKEY, JSON.stringify(store.sops||[])); }catch(e){} }
+if(!store.sops) store.sops=loadSops();
+function sopRows(){ return store.sops||[]; }
 function renderSop(){
-  const host=document.getElementById('sopView'); if(!host) return;
-  sopCloudLoad();
-  const allVas=(store.vas||[]);
-  const total=allVas.length;
-  const withLink=allVas.filter(v=>(sopFor(v.id).link||'').trim()).length;
-  const doneCount=allVas.filter(v=>sopFor(v.id).status==='Done').length;
-  const awaitingCount=allVas.filter(v=>sopFor(v.id).status==='Awaiting VA SOP').length;
-  const list=sopRows();
-
-  const statsRow=`
-    <div class="stats" style="margin-top:22px;">
-      <div class="stat"><div class="num">${total}</div><div class="lbl">Total VAs</div></div>
-      <div class="stat g2"><div class="num">${withLink}</div><div class="lbl">With SOP link</div></div>
-      <div class="stat g3"><div class="num">${doneCount}</div><div class="lbl">Done</div></div>
-      <div class="stat g4"><div class="num">${awaitingCount}</div><div class="lbl">Awaiting VA SOP</div></div>
-    </div>`;
-
-  const toolbar=`
-    <div class="toolbar">
-      <div class="search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
-        <input type="text" id="sopSearchInput" placeholder="Search VA, agency, email, or SOP link…" value="${esc(sopSearch)}">
-      </div>
-      <select class="filter" id="sopStatusFilter">
-        <option value="">Status: All</option>
-        ${SOP_STATUS_OPTS.map(o=>`<option value="${esc(o)}"${sopStatusFilter===o?' selected':''}>${esc(o)}</option>`).join('')}
-      </select>
-      <select class="filter" id="sopTrainingFilter">
-        <option value="">Training Session: All</option>
-        ${SOP_TRAINING_OPTS.map(o=>`<option value="${esc(o)}"${sopTrainingFilter===o?' selected':''}>${esc(o)}</option>`).join('')}
-      </select>
-    </div>`;
-
-  const bodyRows = list.length ? list.map(x=>{
-    const v=x.v, ag=x.ag, s=x.sop;
-    const link=(s.link||'').trim();
-    const openBtn = link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open SOP link" style="display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
-    const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
-    return `<tr>
-      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
-      <td>${esc(ag?ag.agency||'—':'—')||'—'}</td>
-      <td>${v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>'}</td>
-      <td class="sop-link-cell">
-        <div style="display:flex;align-items:center;gap:4px;">
-          <input type="url" class="sop-input" data-sop-link="${esc(v.id)}" placeholder="Paste SOP link…" value="${esc(s.link||'')}">
-          ${openBtn}
-        </div>
-      </td>
-      <td>
-        <select class="filter sop-input" data-sop-status="${esc(v.id)}" style="width:100%;min-width:170px;">
-          <option value="">— Select —</option>
-          ${SOP_STATUS_OPTS.map(o=>`<option value="${esc(o)}"${s.status===o?' selected':''}>${esc(o)}</option>`).join('')}
-        </select>
-        ${statusBadge}
-      </td>
-      <td>
-        <select class="filter sop-input" data-sop-training="${esc(v.id)}" style="width:100%;min-width:190px;">
-          <option value="">— Select —</option>
-          ${SOP_TRAINING_OPTS.map(o=>`<option value="${esc(o)}"${s.training===o?' selected':''}>${esc(o)}</option>`).join('')}
-        </select>
-      </td>
-      <td><textarea class="sop-notes" data-sop-notes="${esc(v.id)}" placeholder="Write details…">${esc(s.notes||'')}</textarea></td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="7"><div class="empty">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
-      <div>${total ? 'No VAs match your filters.' : 'No VAs on record yet. Add VAs under Agency Accountability and they will appear here automatically.'}</div></div></td></tr>`;
-
-  host.innerHTML = statsRow + toolbar + `
-    <div class="panel">
-      <div class="tbl-meta">
-        <span>Showing <b>${list.length}</b> of <b>${total}</b> VAs</span>
-        <span style="color:var(--ash-dim)">SOP links, status, training &amp; notes save automatically</span>
-      </div>
-      <div class="tbl-scroll">
-        <table style="min-width:1180px">
-          <thead><tr>
-            <th>VA Name</th><th>Agency</th><th>VA Email</th><th>SOP Link</th><th>Status</th><th>Training Session</th><th>Notes</th>
-          </tr></thead>
-          <tbody>${bodyRows}</tbody>
-        </table>
-      </div>
-    </div>`;
-
-  /* toolbar wiring */
-  const si=document.getElementById('sopSearchInput');
-  if(si){
-    si.oninput=e=>{
-      sopSearch=e.target.value;
-      renderSop();
-      const el=document.getElementById('sopSearchInput');
-      if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
-    };
-  }
-  const sf=document.getElementById('sopStatusFilter');
-  if(sf) sf.onchange=e=>{ sopStatusFilter=e.target.value; renderSop(); };
-  const tf=document.getElementById('sopTrainingFilter');
-  if(tf) tf.onchange=e=>{ sopTrainingFilter=e.target.value; renderSop(); };
-
-  /* row wiring — inputs save as you type (no re-render, so focus is kept) */
-  host.querySelectorAll('[data-sop-link]').forEach(inp=>{
-    inp.oninput=()=>sopSet(inp.dataset.sopLink, {link:inp.value});
-    inp.onchange=()=>renderSop(); /* re-render on blur so the open button appears */
+  const view=document.getElementById('sopView');
+  const rows=sopRows();
+  const head=`<div class="rep-section"><div class="rep-h"><span class="rep-dot"></span>Standard Operating Procedures<span class="rep-sub">${rows.length} document${rows.length===1?'':'s'}</span></div>
+    <div style="margin-bottom:14px"><button class="btn primary" id="sopAddBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add SOP</button></div>`;
+  if(!rows.length){ view.innerHTML=head+`<div class="amhub-empty">No SOPs yet. Click “Add SOP” to document a process, link a doc, and track its status.</div></div>`; wireSop(); return; }
+  const body=rows.map((r,i)=>`<tr>
+    <td class="primary"><input class="sop-input" data-sop="${i}" data-f="title" value="${esc(r.title||'')}" placeholder="SOP title"></td>
+    <td><input class="sop-input" data-sop="${i}" data-f="owner" value="${esc(r.owner||'')}" placeholder="Owner"></td>
+    <td><select class="filter" data-sop="${i}" data-f="status">${SOP_STATUS_OPTS.map(o=>`<option value="${esc(o)}"${(r.status||'')===o?' selected':''}>${o===''?'—':esc(o)}</option>`).join('')}</select></td>
+    <td class="sop-link-cell"><input class="sop-input" data-sop="${i}" data-f="link" value="${esc(r.link||'')}" placeholder="https://…">${r.link?` <a class="icon-btn" href="${esc(r.link)}" target="_blank" rel="noopener" title="Open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6M10 14L21 3"/></svg></a>`:''}</td>
+    <td><textarea class="sop-notes" data-sop="${i}" data-f="notes" placeholder="Notes…">${esc(r.notes||'')}</textarea></td>
+    <td class="actions"><button class="icon-btn del" data-sop-del="${i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
+  </tr>`).join('');
+  view.innerHTML=head+`<div class="panel"><div class="tbl-scroll"><table><thead><tr><th>Title</th><th>Owner</th><th>Status</th><th>Link</th><th>Notes</th><th></th></tr></thead><tbody>${body}</tbody></table></div></div></div>`;
+  wireSop();
+}
+function wireSop(){
+  const view=document.getElementById('sopView');
+  const add=document.getElementById('sopAddBtn');
+  if(add) add.onclick=()=>{ store.sops=store.sops||[]; store.sops.unshift({id:genId(), title:'', owner:'', status:'Draft', link:'', notes:''}); saveSopsLocal(); renderSop(); };
+  view.querySelectorAll('[data-sop]').forEach(el=>{
+    const handler=()=>{ const i=+el.dataset.sop, f=el.dataset.f; if(store.sops[i]){ store.sops[i][f]=el.value; saveSopsLocal(); if(f==='status'||f==='link') renderSop(); } };
+    if(el.tagName==='SELECT') el.onchange=handler; else el.onblur=handler;
   });
-  host.querySelectorAll('[data-sop-status]').forEach(sel=>{
-    sel.onchange=()=>{ sopSet(sel.dataset.sopStatus, {status:sel.value}); renderSop(); };
-  });
-  host.querySelectorAll('[data-sop-training]').forEach(sel=>{
-    sel.onchange=()=>{ sopSet(sel.dataset.sopTraining, {training:sel.value}); };
-  });
-  host.querySelectorAll('[data-sop-notes]').forEach(ta=>{
-    ta.oninput=()=>sopSet(ta.dataset.sopNotes, {notes:ta.value});
-  });
+  view.querySelectorAll('[data-sop-del]').forEach(b=>b.onclick=e=>{ const i=+b.dataset.sopDel; showConfirm(e,'Delete this SOP?',()=>{ store.sops.splice(i,1); saveSopsLocal(); renderSop(); toast('SOP deleted'); }); });
 }
 
-/* ===================== Top Carriers & Training (NEW) ===================== */
-/* Per-agency "Top Carriers within Lava University", free-text "Other carriers
-   not in Lava U", and "Additional Training Areas". Opened by clicking an
-   agency name in the Account/VA Reports (AM Hub) view. Stored locally
-   (CARRIER_KEY) and, when the optional Supabase table 'agency_carriers'
-   exists, synced to the cloud so teammates see the same data. */
-const TOP_CARRIERS = ['Travelers','Stillwater','Safeco','Auto Owners','Progressive','Citizens','Erie','Cincinnati','State Auto','Chubb','Foremost','Secura','Mercury','Nationwide','Hartford','California FAIR Plan','National General','Acord Training'];
-const TRAINING_AREAS = ['Accounting','Broad Market Training','Executive Assistant Training','Phones','Sales','Social Media'];
-const CARRIER_KEY = 'lava_carriers_v1';
-const CARRIER_TABLE = 'agency_carriers';
-let carrierData = loadCarriers();
-let _carrierAgencyId = null;
-let _carrierSaveTimer = null;
-
-function loadCarriers(){ try{ const o=JSON.parse(localStorage.getItem(CARRIER_KEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
-function saveCarriersLocal(){ try{ localStorage.setItem(CARRIER_KEY, JSON.stringify(carrierData)); }catch(e){} }
-function carAsArr(v){ return Array.isArray(v)?v:[]; }
-function carrierFor(agencyId){ const r=carrierData[agencyId]||{}; return { carriers:carAsArr(r.carriers), other:r.other||'', training:carAsArr(r.training) }; }
-function carrierAgencyById(id){ return (store.agency||[]).find(a=>a.id===id)||null; }
-
-/* Pull one agency's row fresh from the cloud (optional table — silent fallback). */
-async function carrierCloudLoadOne(agencyId){
-  if(!(CLOUD && supa)) return;
-  try{
-    const {data,error}=await supa.from(CARRIER_TABLE).select('*').eq('agency_id',agencyId).maybeSingle();
-    if(error) throw error;
-    if(data){
-      carrierData[agencyId]={
-        carriers: Array.isArray(data.carriers)?data.carriers:carAsArr(data.carriers),
-        other: data.other_carriers||'',
-        training: Array.isArray(data.training)?data.training:carAsArr(data.training)
-      };
-      saveCarriersLocal();
-      if(_carrierAgencyId===agencyId) renderCarrierBody();
-    }
-  }catch(e){ console.warn('Optional table '+CARRIER_TABLE+' unavailable; carrier data is stored locally for now.', e); }
-}
-
-/* Read the current modal inputs, persist locally, then (debounced) to cloud. */
-function carrierCollect(){
-  if(!_carrierAgencyId) return;
-  const body=document.getElementById('carBody'); if(!body) return;
-  const carriers=[...body.querySelectorAll('input[name="carCarrier"]:checked')].map(c=>c.value);
-  const training=[...body.querySelectorAll('input[name="carTraining"]:checked')].map(c=>c.value);
-  const otherEl=document.getElementById('carOther');
-  const other=otherEl?otherEl.value:'';
-  carrierData[_carrierAgencyId]={carriers, other, training};
-  saveCarriersLocal();
-  const savedEl=document.getElementById('carSaved');
-  if(savedEl){ savedEl.classList.add('show'); clearTimeout(_carrierSaveTimer); }
-  if(CLOUD && supa){
-    clearTimeout(_carrierSaveTimer);
-    _carrierSaveTimer=setTimeout(()=>{
-      supa.from(CARRIER_TABLE)
-        .upsert({agency_id:_carrierAgencyId, carriers, other_carriers:other, training, updated_at:new Date().toISOString()}, {onConflict:'agency_id'})
-        .then(({error})=>{ if(error) console.warn('Carrier cloud sync unavailable — saved locally.', error); });
-    }, 500);
-  } else {
-    _carrierSaveTimer=setTimeout(()=>{ if(savedEl) savedEl.classList.remove('show'); }, 1400);
-  }
-}
-
-function renderCarrierBody(){
-  const body=document.getElementById('carBody'); if(!body || !_carrierAgencyId) return;
-  const rec=carrierFor(_carrierAgencyId);
-  const carrierBoxes=TOP_CARRIERS.map(c=>`<label><input type="checkbox" name="carCarrier" value="${esc(c)}"${rec.carriers.indexOf(c)!==-1?' checked':''}> ${esc(c)}</label>`).join('');
-  const trainingBoxes=TRAINING_AREAS.map(t=>`<label><input type="checkbox" name="carTraining" value="${esc(t)}"${rec.training.indexOf(t)!==-1?' checked':''}> ${esc(t)}</label>`).join('');
-  body.innerHTML=`
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
-      <div class="car-hint" style="margin-bottom:0">Track which carriers this agency covers within Lava University, any carriers outside Lava U, and additional training areas. Changes save automatically.</div>
-      <span class="car-saved" id="carSaved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:13px;height:13px"><path d="M20 6L9 17l-5-5"/></svg>Saved</span>
-    </div>
-
-    <h3 class="sc-section-title sc-first">Top Carriers within Lava University</h3>
-    <div class="car-hint">Select every carrier this agency is trained on inside Lava University.</div>
-    <div class="sc-checkbox-grid">${carrierBoxes}</div>
-
-    <h3 class="sc-section-title">Other Carriers not in Lava U</h3>
-    <div class="car-hint">List any additional carriers this agency works with that aren't part of Lava University (comma-separated, e.g. "Trexis, Geico").</div>
-    <textarea id="carOther" placeholder="Type other carriers here…">${esc(rec.other)}</textarea>
-
-    <h3 class="sc-section-title">Additional Training Areas</h3>
-    <div class="car-hint">Select any additional training areas that apply to this agency.</div>
-    <div class="car-training">${trainingBoxes}</div>
-    <div class="car-note">Tip: these lists are shared with your team when cloud sync is on.</div>`;
-
-  body.querySelectorAll('input[name="carCarrier"], input[name="carTraining"]').forEach(el=>el.addEventListener('change', carrierCollect));
-  const otherEl=document.getElementById('carOther');
-  if(otherEl) otherEl.addEventListener('input', carrierCollect);
-}
-
+/* ============ Top Carriers & Training modal ============ */
+const CARKEY='lava_carriers_v1';
+const TRAINING_AREAS=['Auto','Home','Life','Health','Commercial','Medicare','Final Expense','Annuities'];
+function loadCarriers(){ try{ const o=JSON.parse(localStorage.getItem(CARKEY)||'{}'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
+function saveCarriersLocal(){ try{ localStorage.setItem(CARKEY, JSON.stringify(store.carriers||{})); }catch(e){} }
+if(!store.carriers) store.carriers=loadCarriers();
+function carrierFor(agencyId){ return (store.carriers||{})[agencyId] || {carriers:'', training:[], other:''}; }
 function openCarrierModal(agencyId){
-  const ag=carrierAgencyById(agencyId); if(!ag) return;
-  _carrierAgencyId=agencyId;
-  const title=document.getElementById('carTitle');
-  const sub=document.getElementById('carSub');
-  if(sub) sub.textContent='Top Carriers & Training';
-  if(title) title.textContent=(ag.agency||'(unnamed agency)');
-  renderCarrierBody();
+  const ag=agencyById(agencyId); if(!ag) return;
+  const data=carrierFor(agencyId);
+  document.getElementById('carSub').textContent='Top Carriers & Training';
+  document.getElementById('carTitle').textContent=ag.agency||'Agency';
+  const body=document.getElementById('carBody');
+  body.innerHTML=`
+    <div class="sc-section-title sc-first">Top Carriers</div>
+    <div class="car-hint">List the agency's main carriers (comma-separated or one per line).</div>
+    <div class="sc-field"><textarea id="carCarriers" placeholder="e.g. Progressive, Nationwide, Foremost…" style="min-height:80px">${esc(data.carriers||'')}</textarea></div>
+    <div class="sc-section-title">Training Areas</div>
+    <div class="car-training">${TRAINING_AREAS.map(t=>`<label><input type="checkbox" value="${esc(t)}" ${(data.training||[]).indexOf(t)!==-1?'checked':''}> ${esc(t)}</label>`).join('')}</div>
+    <div class="sc-section-title">Other Notes</div>
+    <textarea id="carOther" placeholder="Anything else worth noting about training or carriers…">${esc(data.other||'')}</textarea>
+    <div class="sc-actions"><span class="car-saved" id="carSaved"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg> Saved</span><span style="flex:1"></span><button class="btn ghost" id="carCancelBtn">Close</button><button class="btn primary" id="carSaveBtn">Save</button></div>`;
+  document.getElementById('carCancelBtn').onclick=closeCarrierModal;
+  document.getElementById('carSaveBtn').onclick=()=>carrierSave(agencyId);
   const ov=document.getElementById('carrierOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
-  const body=document.getElementById('carBody'); if(body) body.scrollTop=0;
-  carrierCloudLoadOne(agencyId); /* refresh from cloud, then re-render if newer */
 }
-function closeCarrierModal(){
-  const ov=document.getElementById('carrierOverlay'); if(!ov) return;
-  ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
-  _carrierAgencyId=null;
+function carrierSave(agencyId){
+  const body=document.getElementById('carBody');
+  const carriers=body.querySelector('#carCarriers').value;
+  const training=[...body.querySelectorAll('.car-training input:checked')].map(c=>c.value);
+  const other=body.querySelector('#carOther').value;
+  store.carriers=store.carriers||{};
+  store.carriers[agencyId]={carriers, training, other};
+  saveCarriersLocal();
+  const s=document.getElementById('carSaved'); if(s){ s.classList.add('show'); setTimeout(()=>s.classList.remove('show'),1500); }
+  toast('Carriers & training saved');
 }
+function closeCarrierModal(){ const ov=document.getElementById('carrierOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true'); }
+document.getElementById('carClose').onclick=closeCarrierModal;
+document.getElementById('carrierOverlay').addEventListener('click', e=>{ if(e.target.id==='carrierOverlay') closeCarrierModal(); });
 
-/* carrier modal wiring (self-contained: close button, click-outside, Escape) */
-(function(){
-  const closeBtn=document.getElementById('carClose');
-  if(closeBtn) closeBtn.onclick=closeCarrierModal;
-  const ov=document.getElementById('carrierOverlay');
-  if(ov) ov.addEventListener('click', e=>{ if(e.target.id==='carrierOverlay') closeCarrierModal(); });
-  document.addEventListener('keydown', e=>{
-    if(e.key==='Escape'){ const o=document.getElementById('carrierOverlay'); if(o && o.classList.contains('open')) closeCarrierModal(); }
-  });
-})();
+/* view switcher */
+document.getElementById('viewSelect').onchange=e=>setView(e.target.value);
 
 /* ============ init ============ */
 loginUX();
