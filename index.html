@@ -895,10 +895,13 @@ const SCHEMA = {
       {k:'accountManager',label:'Account Manager',type:'select',opts:['','Alicia','Niccole','Karla'],badge:'accountManager'},
       {k:'notes',label:'Important Notes',type:'textarea',note:true},
       {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Week 1 check-in','Week 2 check-in','Week 3 check-in','Week 4 check-in','Week 5 check-in','Week 6 check-in','Month 3 check-in','Month 4 check-in','Month 5 check-in','Month 6 check-in','Month 7 check-in','Month 8 check-in','Month 9 check-in','Month 10 check-in','Month 11 check-in','Month 12 check-in','Quarterly','Onboarding','Other Meetings']},
+      /* CHANNEL DROPDOWN (added): sits between Check-in / Meeting and Score */
+      {k:'channel',label:'Channel',type:'select',opts:['','E-mail','Zoom','Phone Call'],badge:'channel'},
       {k:'score',label:'Score',mono:true},
       {k:'status',label:'Status',type:'select',opts:['','Show','No show','Skip','Rescheduled'],badge:'noteStatus'},
     ],
-    cols:['date','agency','accountManager','notes','checkinType','score','status'],
+    /* CHANNEL DROPDOWN (added): 'channel' column placed between 'checkinType' and 'score' */
+    cols:['date','agency','accountManager','notes','checkinType','channel','score','status'],
     filters:['agency','accountManager','checkinType','status'],
   }
 };
@@ -911,6 +914,8 @@ const badgeClass = {
   status:{Active:'b-green',Email:'b-blue',VM:'b-ash',Cancelled:'b-red'},
   noteStatus:{'Show':'b-green','No show':'b-red','Skip':'b-ash','Rescheduled':'b-amber'},
   accountManager:{Alicia:'b-poc',Niccole:'b-poc',Karla:'b-poc'},
+  /* CHANNEL DROPDOWN (added): pill colors for the Channel values */
+  channel:{'E-mail':'b-blue','Zoom':'b-green','Phone Call':'b-amber'},
 };
 const colLabel = (tab,k)=> SCHEMA[tab].fields.find(f=>f.k===k).label;
 
@@ -1211,7 +1216,6 @@ async function boot(){
     toast('Synced with Supabase — changes are shared live');
   }catch(e){ console.error(e); toast('Could not reach Supabase — showing local data'); }
 }
-
 /* ============ rendering ============ */
 const $ = s=>document.querySelector(s);
 const tbody=$('#tbody'), thead=$('#thead');
@@ -1628,7 +1632,6 @@ function renderVaSubtable(agency){
     </tr></thead><tbody>${body}</tbody></table></div>
   </div>`;
 }
-
 /* ============ VA Scorecard tab ============ */
 let vaScSearch = '';
 let vaScFilters = {};
@@ -2386,7 +2389,6 @@ document.addEventListener('click', e=>{
 });
 document.getElementById('scNewWeeklyBtn').onclick=()=>{ if(vaScFilters.cascVaId){ const va=(store.vas||[]).find(v=>v.id===vaScFilters.cascVaId); openScorecard('weekly', vaScFilters.cascVaId, va?va.agency_id:null); } };
 document.getElementById('scNewMonthlyBtn').onclick=()=>{ if(vaScFilters.cascVaId){ const va=(store.vas||[]).find(v=>v.id===vaScFilters.cascVaId); openScorecard('monthly', vaScFilters.cascVaId, va?va.agency_id:null); } };
-
 /* ============ helpers ============ */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 let _toastTimer=null;
@@ -2730,7 +2732,6 @@ document.getElementById('loginRole').addEventListener('change',clearLoginError);
   else document.documentElement.setAttribute('data-theme',saved);
   if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; if(v==='dark') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',v); try{ localStorage.setItem('lava_theme',v); }catch(e){} }; }
 })();
-
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
 function setView(v){
@@ -2819,7 +2820,7 @@ function renderReports(){
   const comboCount=vas.filter(v=>v.typeOfVa==='Combo').length;
   const flaggedVas=vas.filter(v=>isFlaggedRetention(v.retention));
   let overdue=0,dueSoon=0;
-  vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d.getTime()-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; });
+  vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; });
   const totalCards=cards.length;
   const weeklyCards=cards.filter(r=>r.type==='weekly').length;
   const monthlyCards=cards.filter(r=>r.type==='monthly').length;
