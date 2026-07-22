@@ -1029,10 +1029,6 @@
           <div class="search-results" id="searchResults"></div>
         </div>
         <div class="topbar-right">
-          <div class="user-switch">
-            <label for="userSwitch">Acting as</label>
-            <select class="select" id="userSwitch"></select>
-          </div>
           <button class="btn btn-soft" id="signOutBtn" title="Sign out" style="display:inline-flex;align-items:center;gap:7px">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
             <span>Sign out</span>
@@ -1214,11 +1210,11 @@
             <div><h1 class="page-title">Team</h1><p class="page-sub">Trainer workloads and assignments</p></div>
             <button class="btn btn-primary" id="addTrainerBtn2">＋ Add Trainer</button>
           </div>
-          <div class="trainer-grid" id="teamGrid"></div>
           <div class="section-head between">
             <h2>Trainer Detail</h2>
             <select class="select" id="teamTrainerSelect" style="max-width:210px"></select>
           </div>
+          <div class="va-widgets" id="teamTrainerStats"></div>
           <div class="ws-grid two">
             <div class="ws-col glass">
               <div class="section-head"><h2 id="wsSub">Tasks</h2></div>
@@ -2599,11 +2595,6 @@ Hint: ${error.hint}` : ''}`);
         dash.innerHTML = list.map(t=>trainerCardHtml(t,true)).join('') || '<div class="empty-block">No trainers yet.</div>';
         dash.querySelectorAll('.trainer-card[data-trainer]').forEach(c=>c.addEventListener('click',()=>{ selectTeamTrainer(c.dataset.trainer); switchView('team'); }));
       }
-      const team = document.getElementById('teamGrid');
-      if(team){
-        team.innerHTML = list.map(t=>trainerCardHtml(t,true)).join('') || '<div class="empty-block">No trainers yet.</div>';
-        team.querySelectorAll('.trainer-card[data-trainer]').forEach(c=>c.addEventListener('click',()=>selectTeamTrainer(c.dataset.trainer)));
-      }
     }
 
     /* ---------------- PROJECTS ---------------- */
@@ -2783,6 +2774,20 @@ Hint: ${error.hint}` : ''}`);
     }
     function renderTeamDetail(){
       const name = teamTrainer();
+      /* Individual trainer dashboard: stat bar for the selected trainer. */
+      const stats = document.getElementById('teamTrainerStats');
+      if(stats){
+        const at = activeTasksFor(name).length;
+        const ap = activeProjectsFor(name).length;
+        const pct = completionPct(name);
+        const wl = workloadOf(name);
+        stats.innerHTML = [
+          ['Active Tasks', at, false],
+          ['Projects', ap, false],
+          ['Completion', pct+'%', false],
+          ['Availability', wl.label, false]
+        ].map(c=>`<div class="va-widget"><div class="w-val">${c[1]}</div><div class="w-lab">${c[0]}</div></div>`).join('');
+      }
       const sub = document.getElementById('wsSub'); if(sub) sub.textContent = `${name} \u00B7 Tasks`;
       const tBox = document.getElementById('wsTasks');
       if(tBox){
