@@ -1730,10 +1730,14 @@
       }
 
       try {
-        const { data, error } = await supabase
+        const query = supabase
           .from(TABLE_NAME)
           .select('*')
           .order('created_at', { ascending: false });
+        /* Fail fast: if the tasks table is missing or the project is asleep,
+           don't hang — fall back to local storage after 3.5s. */
+        const timeout = new Promise((_, rej)=>setTimeout(()=>rej(new Error('tasks query timed out')), 3500));
+        const { data, error } = await Promise.race([query, timeout]);
 
         if(error) throw error;
 
@@ -3118,10 +3122,13 @@ Hint: ${error.hint}` : ''}`);
          so a missing/absent tasks table never forces the roster offline. */
       if(supabase && SUPABASE_ENABLED){
         try{
-          const [ar, vr] = await Promise.all([
+          const fetchBoth = Promise.all([
             supabase.from(IDX_TABLES.agency).select('*').order('pos',{ascending:true}),
             supabase.from(IDX_TABLES.vas).select('*').order('pos',{ascending:true})
           ]);
+          /* Fail fast to local cache if the shared DB is slow/asleep. */
+          const timeout = new Promise((_, rej)=>setTimeout(()=>rej(new Error('roster query timed out')), 6000));
+          const [ar, vr] = await Promise.race([fetchBoth, timeout]);
           if(ar.error) throw ar.error;
           if(vr.error) throw vr.error;
           idxAgencies = ar.data || [];
@@ -4085,21 +4092,42 @@ Hint: ${error.hint}` : ''}`);
       tomsRefresh();
     }
 
-    await loadTasks();
-    tasks = tasks.map(ensureTaskMeta);
-    /* Pull the shared VA roster (names, emails, agencies, agency emails,
-       team leaders, total count) from index.html's Supabase before the UI
-       renders, so everything is dependent on the director console. */
-    await loadRosterFromCloud();
-    setup();
-    render();
-    initTOMS();
-    initPerf();
-    initBackgroundSparkles();
-    /* Keep the roster live: refresh automatically when index.html changes. */
-    subscribeRoster();
-    document.getElementById('bootLoader')?.classList.add('hidden');
+    /* Safety net: never let the boot loader trap the screen. Even if a
+       network call stalls, hide it after a moment. */
+    const _hideBootLoader = ()=>{ document.getElementById('bootLoader')?.classList.add('hidden'); };
+    const _bootSafety = setTimeout(_hideBootLoader, 4000);
+
+    try {
+      await loadTasks();
+    } catch(e){ console.error('loadTasks failed at boot', e); }
+    tasks = (tasks||[]).map(ensureTaskMeta);
+
+    /* Try a quick roster fetch, but DON'T let it block first paint. If the
+       shared database is slow/asleep, boot continues with whatever cache we
+       have and the roster fills in when loadRosterFromCloud resolves. */
+    let _rosterReady = loadRosterFromCloud().catch(e=>{ console.error('Initial roster load failed', e); return false; });
+    /* Give the cloud a brief head start, then paint regardless. */
+    await Promise.race([ _rosterReady, new Promise(r=>setTimeout(r, 1500)) ]);
+
+    /* Paint the UI now (uses whatever roster/cache is available so far). */
+    try { setup(); } catch(e){ console.error('setup() failed', e); }
+    try { render(); } catch(e){ console.error('render() failed', e); }
+    try { initTOMS(); } catch(e){ console.error('initTOMS() failed', e); }
+    try { initPerf(); } catch(e){ console.error('initPerf() failed', e); }
+    try { initBackgroundSparkles(); } catch(e){ console.error('initBackgroundSparkles() failed', e); }
+
+    /* Hide the loader as soon as the UI is up — don't wait on the network. */
+    clearTimeout(_bootSafety);
+    _hideBootLoader();
     setInterval(render, 60000);
+
+    /* When the background roster fetch finishes, refresh the VA views and
+       start live updates. Runs after the screen is already usable. */
+    _rosterReady.then(()=>{
+      try{ vaScopeInit = true; if(typeof refreshVAFilters==='function') refreshVAFilters(); if(typeof renderVADirectory==='function') renderVADirectory(); if(typeof renderVAWidgets==='function'){ renderVAWidgets('vaWidgets'); renderVAWidgets('dashVAWidgets'); } }catch(e){}
+      try{ if(typeof tomsRefresh==='function') tomsRefresh(); }catch(e){}
+      try{ subscribeRoster(); }catch(e){}
+    });
   </script>
 </body>
 </html>
