@@ -1472,7 +1472,11 @@
           <div style="flex:1"><label class="label">Photo</label><input type="file" id="trPhoto" accept="image/*" class="input" /></div>
         </div>
         <div><label class="label">Full Name</label><input class="input" id="tvName" placeholder="Trainee full name" /></div>
-        <div><label class="label">Agency</label><input class="input" id="trAgency" placeholder="Assigned agency" /></div>
+        <div><label class="label">Agency</label><select class="select" id="trAgency"></select></div>
+        <div class="full" id="trAgencyVAsWrap" style="display:none">
+          <label class="label" id="trAgencyVAsLabel">VAs in this agency</label>
+          <div id="trAgencyVAs" style="display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid var(--border-soft);border-radius:12px;background:rgba(255,255,255,.02);min-height:44px;align-items:center"></div>
+        </div>
         <div><label class="label">Assigned Trainer</label><select class="select" id="trTrainer"></select></div>
         <div><label class="label">Team Leader</label><select class="select" id="trTL"></select></div>
         <div><label class="label">Batch</label><input class="input" id="trBatch" placeholder="e.g. Batch 12" /></div>
@@ -1508,8 +1512,11 @@
      used to live here has been removed so it can't override the shared
      data. This empty placeholder is kept only for backwards safety. -->
   <script id="va-seed" type="application/json">[]</script>
+  <!-- Load Supabase the SAME way index.html and TeamLead.html do (CDN script,
+       not an ES-module import) so this page connects exactly like they do. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script type="module">
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+    const createClient = (window.supabase && window.supabase.createClient) ? window.supabase.createClient : null;
 
     /* ===================================================================
        LOGIN GATE (Training portal)
@@ -1548,6 +1555,7 @@
     const IDX_TABLES = { agency:'agency_accountability', vas:'agency_vas' };
 
     const SUPABASE_ENABLED =
+      !!createClient &&
       SUPABASE_URL &&
       SUPABASE_ANON_KEY &&
       SUPABASE_URL !== 'YOUR_SUPABASE_URL' &&
@@ -3051,6 +3059,25 @@ Hint: ${error.hint}` : ''}`);
     let vas = (()=>{ const a = tomsLoad('toms_vas_v1', []); return (Array.isArray(a)?a:[]).filter(v=>v && !v._cloud); })();
 
     function idxAgencyById(id){ return idxAgencies.find(a=>a && a.id===id) || null; }
+
+    /* Sorted, de-duplicated list of agency NAMES from index.html. */
+    function idxAgencyNames(){
+      const set = new Set();
+      (idxAgencies||[]).forEach(a=>{ const n=(a && a.agency||'').trim(); if(n) set.add(n); });
+      return [...set].sort((a,b)=>a.localeCompare(b));
+    }
+    /* VA names (from index.html) that belong to a given agency NAME. */
+    function idxVANamesForAgency(agencyName){
+      const nm = (agencyName||'').trim();
+      if(!nm) return [];
+      const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===nm);
+      if(!ag) return [];
+      return (idxVAs||[])
+        .filter(v=>v && v.agency_id===ag.id)
+        .map(v=>(v.name||'').trim())
+        .filter(Boolean)
+        .sort((a,b)=>a.localeCompare(b));
+    }
     function positionFromType(t){
       t = (t||'').trim();
       if(t==='Combo') return 'Combo VA';
@@ -3622,6 +3649,33 @@ Hint: ${error.hint}` : ''}`);
     function refreshTraineeFormSelects(){
       fillVASelect(document.getElementById('trTrainer'), ['Unassigned', ...trainerList().map(t=>t.name)]);
       fillVASelect(document.getElementById('trTL'), ['', ...teamLeaders]);
+      /* Agency dropdown is driven by index.html's agencies (live). */
+      const agSel = document.getElementById('trAgency');
+      if(agSel){
+        const prev = agSel.value;
+        const names = idxAgencyNames();
+        agSel.innerHTML = '<option value="">— Select agency —</option>'
+          + names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+        if(prev && names.indexOf(prev)!==-1) agSel.value = prev;
+        // avoid stacking duplicate listeners across re-opens
+        agSel.onchange = ()=> renderTraineeAgencyVAs(agSel.value);
+      }
+    }
+
+    /* Show the VA name(s) that belong to the chosen agency (from index.html). */
+    function renderTraineeAgencyVAs(agencyName){
+      const wrap = document.getElementById('trAgencyVAsWrap');
+      const box = document.getElementById('trAgencyVAs');
+      const lbl = document.getElementById('trAgencyVAsLabel');
+      if(!wrap || !box) return;
+      const nm = (agencyName||'').trim();
+      if(!nm){ wrap.style.display='none'; box.innerHTML=''; return; }
+      const names = idxVANamesForAgency(nm);
+      wrap.style.display='block';
+      if(lbl) lbl.textContent = `VAs in ${nm} (${names.length})`;
+      box.innerHTML = names.length
+        ? names.map(n=>`<span class="va-tag" style="font-family:var(--body);font-size:12.5px">${esc(n)}</span>`).join('')
+        : `<span style="color:var(--soft);font-size:12.5px">No VAs on record for this agency in the director console.</span>`;
     }
     function refreshTraineeFilters(){
       fillVASelect(document.getElementById('trTrainerFilter'), ['Unassigned', ...trainerList().map(t=>t.name)], 'All Trainers');
@@ -3713,10 +3767,12 @@ Hint: ${error.hint}` : ''}`);
     function openAddTrainee(){
       editingTraineeId=null; trPhotoData='';
       document.getElementById('trModalTitle').textContent='Add Training VA';
-      ['tvName','trAgency','trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+      ['tvName','trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
       document.getElementById('trStart').value=todayISO();
       document.getElementById('trGrad').value='';
       refreshTraineeFormSelects();
+      const agSel=document.getElementById('trAgency'); if(agSel) agSel.value='';
+      renderTraineeAgencyVAs('');
       const p=document.getElementById('trPhotoPreview'); if(p){ p.style.backgroundImage=''; p.textContent='+'; }
       document.getElementById('trBackdrop').classList.add('show');
     }
@@ -3726,10 +3782,21 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('trModalTitle').textContent='Edit Trainee';
       refreshTraineeFormSelects();
       const set=(i,v)=>{ const e=document.getElementById(i); if(e) e.value=v||''; };
-      set('tvName',t.name); set('trAgency',t.agency); set('trBatch',t.batch); set('trEmail',t.email);
+      set('tvName',t.name); set('trBatch',t.batch); set('trEmail',t.email);
       set('trPhone',t.phone); set('trNotes',t.notes); set('trStart',t.startDate); set('trGrad',t.expectedGraduation);
       document.getElementById('trTrainer').value=t.trainer||'Unassigned';
       document.getElementById('trTL').value=t.teamLeader||'';
+      /* Preselect the saved agency in the dropdown; if it isn't in the live
+         index.html list (e.g. an older free-text value), add it so it shows. */
+      const agSel=document.getElementById('trAgency');
+      if(agSel){
+        const val=t.agency||'';
+        if(val && ![...agSel.options].some(o=>o.value===val)){
+          const o=document.createElement('option'); o.value=val; o.textContent=val; agSel.appendChild(o);
+        }
+        agSel.value=val;
+        renderTraineeAgencyVAs(val);
+      }
       const p=document.getElementById('trPhotoPreview'); if(p){ if(t.photo){ p.style.backgroundImage=`url('${t.photo}')`; p.textContent=''; } else { p.style.backgroundImage=''; p.textContent=esc(initials(t.name)); } }
       document.getElementById('trBackdrop').classList.add('show');
       document.getElementById('trProfileBackdrop').classList.remove('show');
@@ -4126,6 +4193,17 @@ Hint: ${error.hint}` : ''}`);
     _rosterReady.then(()=>{
       try{ vaScopeInit = true; if(typeof refreshVAFilters==='function') refreshVAFilters(); if(typeof renderVADirectory==='function') renderVADirectory(); if(typeof renderVAWidgets==='function'){ renderVAWidgets('vaWidgets'); renderVAWidgets('dashVAWidgets'); } }catch(e){}
       try{ if(typeof tomsRefresh==='function') tomsRefresh(); }catch(e){}
+      /* If the Add/Edit Training VA modal is already open, refresh its agency
+         dropdown now that the live roster has arrived. */
+      try{
+        const trBd=document.getElementById('trBackdrop');
+        if(trBd && trBd.classList.contains('show') && typeof refreshTraineeFormSelects==='function'){
+          const cur=(document.getElementById('trAgency')||{}).value||'';
+          refreshTraineeFormSelects();
+          const agSel=document.getElementById('trAgency'); if(agSel){ agSel.value=cur; }
+          if(typeof renderTraineeAgencyVAs==='function') renderTraineeAgencyVAs(cur);
+        }
+      }catch(e){}
       try{ subscribeRoster(); }catch(e){}
     });
   </script>
