@@ -3952,6 +3952,7 @@ Hint: ${error.hint}` : ''}`);
         <div class="vp-actions">
           <button class="btn btn-primary" onclick="graduateTrainee('${t.id}')">🎓 Graduate</button>
           <button class="btn btn-soft" onclick="editTrainee('${t.id}')">Edit Information</button>
+          <button class="btn btn-soft" onclick="deleteTrainee('${t.id}')" style="color:#f87171;border-color:rgba(239,68,68,.35)">🗑️ Delete</button>
         </div>`;
 
       fillVASelect(document.getElementById('tpTrainer'), ['Unassigned', ...trainerList().map(x=>x.name)]);
@@ -4015,6 +4016,15 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('trProfileBackdrop').classList.remove('show');
       refreshTrainingAll();
       if(typeof refreshVAAll==='function') refreshVAAll();
+    };
+
+    window.deleteTrainee=function(id){
+      const t=trainees.find(x=>x.id===id); if(!t) return;
+      if(!confirm(`Delete ${t.name} from Training VAs?\n\nThis only removes the training card — the VA stays in the director console (index.html) and the Virtual Assistants list.`)) return;
+      trainees = trainees.filter(x=>x.id!==id); trSave();
+      logActivity(`${currentUser} removed ${t.name} from training`, '\uD83D\uDDD1\uFE0F');
+      document.getElementById('trProfileBackdrop').classList.remove('show');
+      refreshTrainingAll();
     };
 
     function refreshTrainingAll(){ renderTraineeDirectory(); renderTraineeWidgets(); }
