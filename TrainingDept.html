@@ -1065,7 +1065,7 @@
 
         <section class="view" id="viewVAs">
           <div class="page-head between">
-            <div><h1 class="page-title">Virtual Assistants</h1><p class="page-sub" id="vaSub">Directory of all VAs — synced live from the director console (index.html)</p></div>
+            <div><h1 class="page-title">Virtual Assistants</h1><p class="page-sub" id="vaSub">Graduated VAs — trainees you've graduated from Training VAs</p></div>
           </div>
           <div class="va-widgets" id="vaWidgets"></div>
           <div class="va-filters glass">
@@ -3316,6 +3316,8 @@ Hint: ${error.hint}` : ''}`);
       const stt = document.getElementById('vaStatusFilter')?.value||'All';
       const ag = document.getElementById('vaAgencyFilter')?.value||'All';
       return vas.filter(v=>{
+        /* Only show VAs that have been graduated from Training VAs. */
+        if(v.trainingStatus!=='Graduated') return false;
         const mq = !q || (v.name||'').toLowerCase().includes(q) || (v.agency||'').toLowerCase().includes(q) || (v.email||'').toLowerCase().includes(q) || (v.employeeId||'').toLowerCase().includes(q);
         const mt = tr==='All' || (v.trainer||'Unassigned')===tr;
         const ml = tl==='All' || v.teamLeader===tl;
@@ -3324,6 +3326,8 @@ Hint: ${error.hint}` : ''}`);
         return mq && mt && ml && ms && ma;
       });
     }
+    /* Count of graduated VAs (the directory's real total). */
+    function graduatedVAs(){ return (vas||[]).filter(v=>v && v.trainingStatus==='Graduated'); }
 
     /* ---------- directory ---------- */
     function vaCardHtml(v){
@@ -3365,10 +3369,10 @@ Hint: ${error.hint}` : ''}`);
       }
       const list = filteredVAs();
       const shown = list.slice(0, vaRenderLimit);
-      grid.innerHTML = shown.map(vaCardHtml).join('') || '<div class="empty-block">No VAs match your filters.</div>';
+      grid.innerHTML = shown.map(vaCardHtml).join('') || '<div class="empty-block">No graduated VAs yet. Graduate a trainee in Training VAs and they\'ll appear here.</div>';
       grid.querySelectorAll('.va-card[data-id]').forEach(c=>c.addEventListener('click',()=>openVAProfile(c.dataset.id)));
       const cnt = document.getElementById('vaCount');
-      if(cnt) cnt.textContent = `Showing ${shown.length} of ${list.length} VAs (${vas.length} total)`;
+      if(cnt) cnt.textContent = `Showing ${shown.length} of ${graduatedVAs().length} graduated VAs`;
       const more = document.getElementById('vaMore');
       if(more){
         if(list.length > vaRenderLimit){
@@ -3383,14 +3387,23 @@ Hint: ${error.hint}` : ''}`);
     function renderVAWidgets(targetId){
       const box = document.getElementById(targetId); if(!box) return;
       const today = todayISO();
-      const total = vas.length;
-      const training = vas.filter(v=>v.status==='Training').length;
-      const onboardingToday = vas.filter(v=>v.startDate===today).length;
-      const graduated = vas.filter(v=>v.trainingStatus==='Graduated' || (v.finalAssessmentScore||0)>=80).length;
-      const deployed = vas.filter(v=>v.status==='Deployed').length;
-      const atRisk = vas.filter(vaAtRisk).length;
-      const attToday = vas.filter(v=>(v.attendance||[]).some(a=>a.date===today && a.status==='Present')).length;
-      const cards = [
+      /* The Virtual Assistants page shows only graduated VAs, so its widgets
+         describe that cohort. The Dashboard keeps the full-roster overview. */
+      const gradOnly = (targetId==='vaWidgets');
+      const src = gradOnly ? (vas||[]).filter(v=>v && v.trainingStatus==='Graduated') : (vas||[]);
+      const total = src.length;
+      const training = src.filter(v=>v.status==='Training').length;
+      const onboardingToday = src.filter(v=>v.startDate===today).length;
+      const graduated = src.filter(v=>v.trainingStatus==='Graduated' || (v.finalAssessmentScore||0)>=80).length;
+      const deployed = src.filter(v=>v.status==='Deployed').length;
+      const atRisk = src.filter(vaAtRisk).length;
+      const attToday = src.filter(v=>(v.attendance||[]).some(a=>a.date===today && a.status==='Present')).length;
+      const cards = gradOnly ? [
+        ['Graduated VAs', total, false],
+        ['Deployed', deployed, false],
+        ['At Risk', atRisk, atRisk>0],
+        ['Attendance Today', attToday, false]
+      ] : [
         ['Total VAs', total, false],
         ['Active Training', training, false],
         ['Onboarding Today', onboardingToday, false],
