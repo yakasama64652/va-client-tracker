@@ -3669,7 +3669,7 @@ Hint: ${error.hint}` : ''}`);
       return 'On Track';
     }
     function trStatusClass(st){
-      return st==='Ready for Graduation'?'vst-deployed':st==='At Risk'?'vst-inactive':st==='Needs Coaching'?'vst-training':'vst-active';
+      return st==='Graduated'?'vst-deployed':st==='Ready for Graduation'?'vst-deployed':st==='At Risk'?'vst-inactive':st==='Needs Coaching'?'vst-training':'vst-active';
     }
     function trDay(t){
       if(!t.startDate) return 0;
@@ -3832,7 +3832,7 @@ Hint: ${error.hint}` : ''}`);
       const box=document.getElementById('trWidgets'); if(!box) return;
       const today=todayISO();
       const total=trainees.length;
-      const training=trainees.filter(t=>trStatus(t)!=='Ready for Graduation').length;
+      const training=trainees.filter(t=>!t.graduated && trStatus(t)!=='Ready for Graduation').length;
       const gradWeek=trainees.filter(t=>{ const s=trStatus(t); if(s==='Ready for Graduation') return true; return t.expectedGraduation && withinDays(t.expectedGraduation,7); }).length;
       const atRisk=trainees.filter(t=>trStatus(t)==='At Risk').length;
       const completedToday=trainees.filter(t=>(t.completions||[]).some(c=>c.at.slice(0,10)===today)).length;
@@ -3998,14 +3998,16 @@ Hint: ${error.hint}` : ''}`);
         </div>
 
         <div class="vp-actions">
-          <button class="btn btn-primary" onclick="graduateTrainee('${t.id}')">🎓 Graduate</button>
+          ${t.graduated
+            ? '<button class="btn btn-soft" disabled style="opacity:.7;cursor:default">🎓 Graduated</button>'
+            : `<button class="btn btn-primary" onclick="graduateTrainee('${t.id}')">🎓 Graduate</button>`}
           <button class="btn btn-soft" onclick="editTrainee('${t.id}')">Edit Information</button>
           <button class="btn btn-soft" onclick="deleteTrainee('${t.id}')" style="color:#f87171;border-color:rgba(239,68,68,.35)">🗑️ Delete</button>
         </div>`;
 
       fillVASelect(document.getElementById('tpTrainer'), ['Unassigned', ...trainerList().map(x=>x.name)]);
       fillVASelect(document.getElementById('tpTL'), ['', ...teamLeaders]);
-      fillVASelect(document.getElementById('tpStatus'), ['Auto','On Track','Needs Coaching','At Risk','Ready for Graduation']);
+      fillVASelect(document.getElementById('tpStatus'), ['Auto','On Track','Needs Coaching','At Risk','Ready for Graduation','Graduated']);
       document.getElementById('tpTrainer').value=t.trainer||'Unassigned';
       document.getElementById('tpTL').value=t.teamLeader||'';
       document.getElementById('tpStatus').value=t.manualStatus||'Auto';
@@ -4037,20 +4039,39 @@ Hint: ${error.hint}` : ''}`);
 
     window.graduateTrainee=function(id){
       const t=trainees.find(x=>x.id===id); if(!t) return;
-      if(!confirm(`Graduate ${t.name}? They will move to the Virtual Assistants page with all history preserved.`)) return;
+      if(t.graduated){ alert(`${t.name} is already graduated.`); return; }
+      if(!confirm(`Graduate ${t.name}? Their card stays here marked as Graduated, and they're flagged Graduated on the Virtual Assistants page.`)) return;
       const stamp=new Date().toISOString();
       const hist=[{at:stamp, text:`Graduated from training (Day ${trDay(t)})`}, ...(t.timeline||[])];
-      if(t.vaId && typeof vas!=='undefined'){
-        const v=vas.find(x=>x.id===t.vaId);
-        if(v){
-          v.status='Active'; v.trainingStatus='Graduated'; v.courseProgress=100;
-          if((v.finalAssessmentScore||0)<85) v.finalAssessmentScore=90;
-          v.coachingNotes=[...(t.coachingNotes||[]), ...(v.coachingNotes||[])];
-          v.attendance=[...(v.attendance||[]), ...(t.attendance||[])];
-          v.timeline=[...hist, ...(v.timeline||[])];
-          vaSave();
+
+      /* Flag the linked index.html VA as graduated. Update the in-memory VA
+         if the roster is loaded; ALWAYS persist to per-VA metadata so the
+         status sticks the next time the roster loads. */
+      if(t.vaId){
+        if(typeof vas!=='undefined'){
+          const v=vas.find(x=>x.id===t.vaId);
+          if(v){
+            v.status='Active'; v.trainingStatus='Graduated'; v.courseProgress=100;
+            if((v.finalAssessmentScore||0)<85) v.finalAssessmentScore=90;
+            v.coachingNotes=[...(t.coachingNotes||[]), ...(v.coachingNotes||[])];
+            v.attendance=[...(v.attendance||[]), ...(t.attendance||[])];
+            v.timeline=[...hist, ...(v.timeline||[])];
+          }
         }
+        /* Persist graduated status onto the VA metadata even if the roster
+           isn't loaded yet, so it shows once index.html data arrives. */
+        try{
+          const meta = vaMeta[t.vaId] || {};
+          meta.trainingStatus='Graduated'; meta.status='Active'; meta.courseProgress=100;
+          if((meta.finalAssessmentScore||0)<85) meta.finalAssessmentScore=90;
+          meta.coachingNotes=[...(t.coachingNotes||[]), ...(meta.coachingNotes||[])];
+          meta.attendance=[...(meta.attendance||[]), ...(t.attendance||[])];
+          meta.timeline=[...hist, ...(meta.timeline||[])];
+          vaMeta[t.vaId]=meta; saveVaMeta();
+        }catch(e){}
+        vaSave();
       } else if(typeof vas!=='undefined'){
+        /* No linked roster VA (rare): add a local-only graduated VA card. */
         vas.unshift({ id:'va'+Date.now(), name:t.name, position:'Virtual Assistant', trainer:t.trainer, teamLeader:t.teamLeader,
           agency:t.agency, email:t.email, phone:t.phone, startDate:t.startDate, status:'Active', trainingStatus:'Graduated',
           remarks:'', employeeId:'', batch:t.batch, shift:'', notes:t.notes, photo:t.photo||'',
@@ -4059,11 +4080,17 @@ Hint: ${error.hint}` : ''}`);
           coachingNotes:t.coachingNotes||[], attendance:t.attendance||[], timeline:hist });
         vaSave();
       }
-      trainees = trainees.filter(x=>x.id!==id); trSave();
-      logActivity(`${currentUser} graduated ${t.name} — moved to Virtual Assistants`, '\uD83C\uDF93');
-      document.getElementById('trProfileBackdrop').classList.remove('show');
+
+      /* Keep the trainee card — just mark it Graduated (don't remove it). */
+      t.graduated=true;
+      t.manualStatus='Graduated';
+      t.stages=(t.stages||[]).map(s=>({...s, state:'Completed'}));
+      t.timeline=hist;
+      trSave();
+      logActivity(`${currentUser} graduated ${t.name} — flagged on Virtual Assistants`, '\uD83C\uDF93');
+      openTraineeProfile(t.id);   // refresh the open profile to reflect graduated state
       refreshTrainingAll();
-      if(typeof refreshVAAll==='function') refreshVAAll();
+      if(typeof refreshVAViews==='function') refreshVAViews();
     };
 
     window.deleteTrainee=function(id){
