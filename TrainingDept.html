@@ -1065,8 +1065,7 @@
 
         <section class="view" id="viewVAs">
           <div class="page-head between">
-            <div><h1 class="page-title">Virtual Assistants</h1><p class="page-sub" id="vaSub">Directory of all VAs — onboarding, training and deployment</p></div>
-            <button class="btn btn-primary" id="addVABtn">＋ Add New VA</button>
+            <div><h1 class="page-title">Virtual Assistants</h1><p class="page-sub" id="vaSub">Directory of all VAs — synced live from the director console (index.html)</p></div>
           </div>
           <div class="va-widgets" id="vaWidgets"></div>
           <div class="va-filters glass">
@@ -1286,7 +1285,6 @@
       <button data-add="task"><span class="qm-ic">✅</span> New Task</button>
       <button data-add="project"><span class="qm-ic">📁</span> New Project</button>
       <button data-add="note"><span class="qm-ic">📝</span> New Note</button>
-      <button data-add="va"><span class="qm-ic">👤</span> New VA</button>
     </div>
     <button class="fab" id="fab" aria-label="Quick add">+</button>
   </div>
@@ -1471,12 +1469,8 @@
           <div class="va-photo-preview" id="trPhotoPreview"></div>
           <div style="flex:1"><label class="label">Photo</label><input type="file" id="trPhoto" accept="image/*" class="input" /></div>
         </div>
-        <div><label class="label">Full Name</label><input class="input" id="tvName" placeholder="Trainee full name" /></div>
         <div><label class="label">Agency</label><select class="select" id="trAgency"></select></div>
-        <div class="full" id="trAgencyVAsWrap" style="display:none">
-          <label class="label" id="trAgencyVAsLabel">VAs in this agency</label>
-          <div id="trAgencyVAs" style="display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid var(--border-soft);border-radius:12px;background:rgba(255,255,255,.02);min-height:44px;align-items:center"></div>
-        </div>
+        <div><label class="label">VA Name</label><select class="select" id="trVaSelect" disabled><option value="">— Select an agency first —</option></select></div>
         <div><label class="label">Assigned Trainer</label><select class="select" id="trTrainer"></select></div>
         <div><label class="label">Team Leader</label><select class="select" id="trTL"></select></div>
         <div><label class="label">Batch</label><input class="input" id="trBatch" placeholder="e.g. Batch 12" /></div>
@@ -3141,36 +3135,57 @@ Hint: ${error.hint}` : ''}`);
       teamLeaders = [...tlSet];
     }
 
+    /* Refresh everything that depends on the roster, safely. */
+    function refreshVAViews(){
+      try{ vaScopeInit = true; if(typeof refreshVAFilters==='function') refreshVAFilters(); }catch(e){}
+      try{ if(typeof renderVADirectory==='function') renderVADirectory(); }catch(e){}
+      try{ if(typeof renderVAWidgets==='function'){ renderVAWidgets('vaWidgets'); renderVAWidgets('dashVAWidgets'); } }catch(e){}
+      try{ if(typeof renderDashboard==='function') renderDashboard(); }catch(e){}
+      /* if the Add/Edit Training VA modal is open, refresh its agency dropdown */
+      try{
+        const trBd=document.getElementById('trBackdrop');
+        if(trBd && trBd.classList.contains('show') && typeof refreshTraineeFormSelects==='function'){
+          const cur=(document.getElementById('trAgency')||{}).value||'';
+          refreshTraineeFormSelects();
+          const agSel=document.getElementById('trAgency'); if(agSel) agSel.value=cur;
+          if(typeof renderTraineeAgencyVAs==='function') renderTraineeAgencyVAs(cur);
+        }
+      }catch(e){}
+    }
+
     /* Pull the shared roster from Supabase (index.html's tables). Falls
        back to index.html's local cache (lava_tracker_v1) when the cloud
-       is unreachable, so the roster still shows on the same browser. */
+       is unreachable, so the roster still shows on the same browser.
+       NOTE: we do NOT race a timeout here — a slow/asleep project can take
+       10-30s to wake, and we must not throw that response away. Boot paints
+       immediately regardless; this simply fills the roster in when it lands. */
     async function loadRosterFromCloud(){
-      /* Uses SUPABASE_ENABLED (config present) rather than supabaseHealthy,
-         so a missing/absent tasks table never forces the roster offline. */
+      let ok = false;
       if(supabase && SUPABASE_ENABLED){
         try{
-          const fetchBoth = Promise.all([
+          const [ar, vr] = await Promise.all([
             supabase.from(IDX_TABLES.agency).select('*').order('pos',{ascending:true}),
             supabase.from(IDX_TABLES.vas).select('*').order('pos',{ascending:true})
           ]);
-          /* Fail fast to local cache if the shared DB is slow/asleep. */
-          const timeout = new Promise((_, rej)=>setTimeout(()=>rej(new Error('roster query timed out')), 6000));
-          const [ar, vr] = await Promise.race([fetchBoth, timeout]);
           if(ar.error) throw ar.error;
           if(vr.error) throw vr.error;
           idxAgencies = ar.data || [];
           idxVAs = vr.data || [];
           rebuildVAs();
-          return true;
-        }catch(e){ handleBackendFailure('Loading shared VA roster', e); }
+          ok = true;
+        }catch(e){ console.warn('Cloud roster load failed, trying local cache', e); }
       }
-      // local fallback: reuse index.html's cached data on this browser
-      try{
-        const raw = localStorage.getItem('lava_tracker_v1');
-        if(raw){ const o = JSON.parse(raw); idxAgencies = o.agency||[]; idxVAs = o.vas||[]; }
-      }catch(e){ idxAgencies = []; idxVAs = []; }
-      rebuildVAs();
-      return false;
+      if(!ok){
+        // local fallback: reuse index.html's cached data on this browser
+        try{
+          const raw = localStorage.getItem('lava_tracker_v1');
+          if(raw){ const o = JSON.parse(raw); idxAgencies = o.agency||[]; idxVAs = o.vas||[]; }
+        }catch(e){ idxAgencies = []; idxVAs = []; }
+        rebuildVAs();
+      }
+      /* Always repaint roster-dependent views once data is in. */
+      refreshVAViews();
+      return ok;
     }
 
     /* Live updates: when index.html changes VAs or agencies, refresh here. */
@@ -3662,20 +3677,34 @@ Hint: ${error.hint}` : ''}`);
       }
     }
 
-    /* Show the VA name(s) that belong to the chosen agency (from index.html). */
-    function renderTraineeAgencyVAs(agencyName){
-      const wrap = document.getElementById('trAgencyVAsWrap');
-      const box = document.getElementById('trAgencyVAs');
-      const lbl = document.getElementById('trAgencyVAsLabel');
-      if(!wrap || !box) return;
+    /* Fill the VA-name dropdown with the VA(s) in the chosen agency (from
+       index.html). Selecting one becomes the trainee's name; email auto-fills. */
+    function renderTraineeAgencyVAs(agencyName, keepSelection){
+      const sel = document.getElementById('trVaSelect');
+      if(!sel) return;
+      const prev = keepSelection ? sel.value : '';
       const nm = (agencyName||'').trim();
-      if(!nm){ wrap.style.display='none'; box.innerHTML=''; return; }
+      if(!nm){
+        sel.innerHTML = '<option value="">— Select an agency first —</option>';
+        sel.disabled = true; sel.onchange = null;
+        return;
+      }
       const names = idxVANamesForAgency(nm);
-      wrap.style.display='block';
-      if(lbl) lbl.textContent = `VAs in ${nm} (${names.length})`;
-      box.innerHTML = names.length
-        ? names.map(n=>`<span class="va-tag" style="font-family:var(--body);font-size:12.5px">${esc(n)}</span>`).join('')
-        : `<span style="color:var(--soft);font-size:12.5px">No VAs on record for this agency in the director console.</span>`;
+      sel.disabled = false;
+      sel.innerHTML = names.length
+        ? '<option value="">— Select VA —</option>' + names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')
+        : '<option value="">No VAs on record for this agency</option>';
+      if(prev && names.indexOf(prev)!==-1) sel.value = prev;
+      /* When a VA is picked, auto-fill their email from index.html. */
+      sel.onchange = ()=>{
+        const vaName = sel.value;
+        const emailEl = document.getElementById('trEmail');
+        if(emailEl && vaName){
+          const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===nm);
+          const rec = ag ? (idxVAs||[]).find(v=>v && v.agency_id===ag.id && (v.name||'').trim()===vaName) : null;
+          if(rec && rec.email) emailEl.value = rec.email;
+        }
+      };
     }
     function refreshTraineeFilters(){
       fillVASelect(document.getElementById('trTrainerFilter'), ['Unassigned', ...trainerList().map(t=>t.name)], 'All Trainers');
@@ -3767,7 +3796,7 @@ Hint: ${error.hint}` : ''}`);
     function openAddTrainee(){
       editingTraineeId=null; trPhotoData='';
       document.getElementById('trModalTitle').textContent='Add Training VA';
-      ['tvName','trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+      ['trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
       document.getElementById('trStart').value=todayISO();
       document.getElementById('trGrad').value='';
       refreshTraineeFormSelects();
@@ -3782,7 +3811,7 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('trModalTitle').textContent='Edit Trainee';
       refreshTraineeFormSelects();
       const set=(i,v)=>{ const e=document.getElementById(i); if(e) e.value=v||''; };
-      set('tvName',t.name); set('trBatch',t.batch); set('trEmail',t.email);
+      set('trBatch',t.batch); set('trEmail',t.email);
       set('trPhone',t.phone); set('trNotes',t.notes); set('trStart',t.startDate); set('trGrad',t.expectedGraduation);
       document.getElementById('trTrainer').value=t.trainer||'Unassigned';
       document.getElementById('trTL').value=t.teamLeader||'';
@@ -3797,14 +3826,25 @@ Hint: ${error.hint}` : ''}`);
         agSel.value=val;
         renderTraineeAgencyVAs(val);
       }
+      /* Preselect the trainee's VA name in the VA dropdown (add it if the
+         agency's live list doesn't contain it, so nothing is lost). */
+      const vaSel=document.getElementById('trVaSelect');
+      if(vaSel){
+        const vn=t.name||'';
+        if(vn && ![...vaSel.options].some(o=>o.value===vn)){
+          const o=document.createElement('option'); o.value=vn; o.textContent=vn; vaSel.appendChild(o);
+          vaSel.disabled=false;
+        }
+        vaSel.value=vn;
+      }
       const p=document.getElementById('trPhotoPreview'); if(p){ if(t.photo){ p.style.backgroundImage=`url('${t.photo}')`; p.textContent=''; } else { p.style.backgroundImage=''; p.textContent=esc(initials(t.name)); } }
       document.getElementById('trBackdrop').classList.add('show');
       document.getElementById('trProfileBackdrop').classList.remove('show');
     };
     function closeTraineeModal(){ document.getElementById('trBackdrop').classList.remove('show'); }
     function saveTrainee(){
-      const name=document.getElementById('tvName').value.trim();
-      if(!name){ alert('Please enter the trainee full name.'); return; }
+      const name=(document.getElementById('trVaSelect')||{}).value ? document.getElementById('trVaSelect').value.trim() : '';
+      if(!name){ alert('Please select an Agency and then choose a VA name.'); return; }
       const g=id=>document.getElementById(id).value.trim();
       const data={ name, agency:g('trAgency'), trainer:document.getElementById('trTrainer').value, teamLeader:document.getElementById('trTL').value,
         batch:g('trBatch'), startDate:document.getElementById('trStart').value, expectedGraduation:document.getElementById('trGrad').value,
@@ -3814,7 +3854,15 @@ Hint: ${error.hint}` : ''}`);
         t.timeline.unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
         logActivity(`${currentUser} updated trainee ${t.name}`, '\u270F\uFE0F');
       } else {
-        const t={ id:'tr'+Date.now(), vaId:null, ...data,
+        /* Link the enrolled trainee to the matching index.html VA (so their
+           training metadata attaches to the real roster record). */
+        let vaId = null;
+        try{
+          const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===(data.agency||'').trim());
+          const rec = ag ? (idxVAs||[]).find(v=>v && v.agency_id===ag.id && (v.name||'').trim()===name) : null;
+          if(rec) vaId = rec.id;
+        }catch(e){}
+        const t={ id:'tr'+Date.now(), vaId, ...data,
           stages:TRAINEE_STAGES.map((n,i)=>({name:n, state:i===0?'In Progress':'Not Started'})),
           coachingNotes:[], attendance:[], completions:[], manualStatus:null,
           timeline:[{at:new Date().toISOString(), text:`Enrolled in training by ${currentUser}`}], createdAt:new Date().toISOString() };
@@ -3822,6 +3870,14 @@ Hint: ${error.hint}` : ''}`);
         logActivity(`${currentUser} enrolled trainee ${t.name}`, '\uD83C\uDF93');
       }
       trSave(); closeTraineeModal(); refreshTrainingAll();
+      /* Show the VA in the Virtual Assistants directory (it lives on the
+         shared index.html roster). Jump there and filter to this VA. */
+      try{
+        switchView('vas');
+        const search=document.getElementById('vaSearch'); if(search){ search.value=name; }
+        const agF=document.getElementById('vaAgencyFilter'); if(agF && [...agF.options].some(o=>o.value===data.agency)) agF.value=data.agency;
+        vaScopeInit=true; renderVADirectory();
+      }catch(e){}
     }
 
     function trLog(t, text, icon){ t.timeline.unshift({ at:new Date().toISOString(), text }); logActivity(text, icon||'\u2022'); }
@@ -4188,22 +4244,10 @@ Hint: ${error.hint}` : ''}`);
     _hideBootLoader();
     setInterval(render, 60000);
 
-    /* When the background roster fetch finishes, refresh the VA views and
-       start live updates. Runs after the screen is already usable. */
+    /* When the background roster fetch finishes, do a full refresh and start
+       live updates. (loadRosterFromCloud already repainted the VA views.) */
     _rosterReady.then(()=>{
-      try{ vaScopeInit = true; if(typeof refreshVAFilters==='function') refreshVAFilters(); if(typeof renderVADirectory==='function') renderVADirectory(); if(typeof renderVAWidgets==='function'){ renderVAWidgets('vaWidgets'); renderVAWidgets('dashVAWidgets'); } }catch(e){}
       try{ if(typeof tomsRefresh==='function') tomsRefresh(); }catch(e){}
-      /* If the Add/Edit Training VA modal is already open, refresh its agency
-         dropdown now that the live roster has arrived. */
-      try{
-        const trBd=document.getElementById('trBackdrop');
-        if(trBd && trBd.classList.contains('show') && typeof refreshTraineeFormSelects==='function'){
-          const cur=(document.getElementById('trAgency')||{}).value||'';
-          refreshTraineeFormSelects();
-          const agSel=document.getElementById('trAgency'); if(agSel){ agSel.value=cur; }
-          if(typeof renderTraineeAgencyVAs==='function') renderTraineeAgencyVAs(cur);
-        }
-      }catch(e){}
       try{ subscribeRoster(); }catch(e){}
     });
   </script>
