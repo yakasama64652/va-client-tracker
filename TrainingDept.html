@@ -677,6 +677,18 @@
     .mini-task .mt-meta{display:flex;gap:8px;align-items:center;margin-top:7px;font-size:11px;color:var(--soft);flex-wrap:wrap}
     .mini-proj{padding:12px;border-radius:12px;background:rgba(0,0,0,.24);border:1px solid var(--border-soft);margin-bottom:10px}
     .mini-proj .mp-name{font-weight:600;font-size:13.5px;margin-bottom:8px}
+    /* Expandable Team task/project detail (click to reveal) */
+    .team-expandable{cursor:pointer;transition:border-color .15s}
+    .team-expandable:hover{border-color:var(--molten)}
+    .team-chev{display:inline-block;font-size:11px;color:var(--soft);transition:transform .2s;margin-left:2px}
+    .team-expandable.open .team-chev{transform:rotate(180deg);color:var(--molten)}
+    .team-detail{display:grid;grid-template-rows:0fr;opacity:0;overflow:hidden;transition:grid-template-rows .22s ease,opacity .22s ease,margin-top .22s ease;margin-top:0}
+    .team-expandable.open .team-detail{grid-template-rows:1fr;opacity:1;margin-top:10px}
+    .team-detail>*{min-height:0}
+    .team-detail .td-row{font-size:12.5px;color:var(--text);margin-bottom:6px;line-height:1.5}
+    .team-detail .td-row b{color:var(--soft);font-weight:600}
+    .team-detail .td-notes{font-size:12.5px;color:var(--text);background:rgba(0,0,0,.28);border:1px solid var(--border-soft);border-radius:10px;padding:9px 11px;margin:8px 0}
+    .team-detail .td-notes-h{font-size:11px;color:var(--soft);font-weight:700;letter-spacing:.04em;margin-bottom:4px}
 
     /* Reports */
     .report-actions{display:flex;gap:10px}
@@ -2793,24 +2805,40 @@ Hint: ${error.hint}` : ''}`);
       if(tBox){
         const list = tasksFor(name);
         tBox.innerHTML = list.length ? list.map(t=>`
-          <div class="mini-task">
-            <div class="mt-top"><span class="mt-title">${esc(t.title)}</span><span class="badge ${priorityClass(t.priority)}">${esc(t.priority)}</span></div>
+          <div class="mini-task team-expandable" data-task="${t.id}">
+            <div class="mt-top"><span class="mt-title">${esc(t.title)} <span class="team-chev">▾</span></span><span class="badge ${priorityClass(t.priority)}">${esc(t.priority)}</span></div>
             <div class="mt-meta">
               <span class="badge ${statusClass(t.status)}">${esc(statusLabel(t.status))}</span>
               <span>Due ${t.dueDate?esc(fmtDate(t.dueDate)):'\u2014'}</span>
               <span>${Math.round(t.progress||0)}%</span>
             </div>
             <div class="pbar" style="margin-top:8px"><i style="width:${Math.max(0,Math.min(100,t.progress||0))}%"></i></div>
+            <div class="team-detail">
+              ${t.category?`<div class="td-row"><b>Category:</b> ${esc(t.category)}</div>`:''}
+              <div class="td-row"><b>Assigned:</b> ${esc(t.assignedTrainer||'Unassigned')}</div>
+              <div class="td-row"><b>Description:</b> ${esc(t.description||'No description added.')}</div>
+              <div class="td-notes"><div class="td-notes-h">📝 Notes</div>${esc(t.notes||'No notes yet.')}</div>
+              <div class="td-row"><b>Due date:</b> ${t.dueDate?esc(fmtDate(t.dueDate)):'No due date'}</div>
+              <div class="td-row"><b>${esc(getThresholdText(t))}</b></div>
+            </div>
           </div>`).join('') : '<div class="empty-block">No tasks assigned.</div>';
+        tBox.querySelectorAll('.mini-task[data-task]').forEach(c=>c.addEventListener('click',()=>c.classList.toggle('open')));
       }
       const pBox = document.getElementById('wsProjects');
       if(pBox){
         const list = projectsFor(name);
         pBox.innerHTML = list.length ? list.map(p=>`
-          <div class="mini-proj">
-            <div class="mp-name">${esc(p.name)} <span class="badge ${projStatusClass(p.status)}" style="float:right">${esc(p.status)}</span></div>
+          <div class="mini-proj team-expandable" data-proj="${p.id}">
+            <div class="mp-name">${esc(p.name)} <span class="team-chev">▾</span> <span class="badge ${projStatusClass(p.status)}" style="float:right">${esc(p.status)}</span></div>
             <div class="pbar"><i style="width:${Math.max(0,Math.min(100,p.progress||0))}%"></i></div>
+            <div class="team-detail">
+              <div class="td-row"><b>Description:</b> ${esc(p.description||'No description.')}</div>
+              <div class="td-row"><b>Trainers:</b> ${(p.assignedTrainers||[]).length?esc((p.assignedTrainers||[]).join(', ')):'Unassigned'}</div>
+              <div class="td-row"><b>Progress:</b> ${Math.round(p.progress||0)}%</div>
+              <div class="td-row"><b>Deadline:</b> ${p.deadline?esc(fmtDate(p.deadline)):'\u2014'}</div>
+            </div>
           </div>`).join('') : '<div class="empty-block">No projects assigned.</div>';
+        pBox.querySelectorAll('.mini-proj[data-proj]').forEach(c=>c.addEventListener('click',()=>c.classList.toggle('open')));
       }
     }
     function renderTeam(){ refreshTeamTrainerSelect(); renderTeamDetail(); }
