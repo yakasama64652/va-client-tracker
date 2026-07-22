@@ -3423,6 +3423,52 @@ Hint: ${error.hint}` : ''}`);
          Adding here would create an orphan not tied to the shared data. */
       alert('The VA roster is managed in the director console (index.html).\n\nAdd or remove VAs there — under Agency Accountability — and they will appear here automatically. In this Training portal you can edit each VA\u2019s training details (trainer, progress, scores, coaching notes, etc.).');
     }
+    /* Delete a card from the Virtual Assistants (graduated) list. Since this
+       list only shows graduated VAs, deleting here removes the VA from this
+       list by clearing its Graduated flag — it does NOT delete the VA from
+       the director console (index.html), which this app can't and shouldn't
+       do. Any linked training card is reset to "in training" too. */
+    window.deleteVACard = function(id){
+      const v = vas.find(x=>x.id===id); if(!v) return;
+      if(!confirm(`Remove ${v.name} from the Virtual Assistants (graduated) list?\n\nThis clears their Graduated status here. The VA stays in the director console (index.html); it is not deleted there.`)) return;
+
+      if(v._cloud){
+        /* Un-graduate the roster VA and persist that to its metadata. */
+        v.trainingStatus = 'In Training';
+        v.status = 'Training';
+        v.courseProgress = 0;
+        try{
+          const meta = vaMeta[id] || {};
+          meta.trainingStatus = 'In Training';
+          meta.status = 'Training';
+          meta.courseProgress = 0;
+          vaMeta[id] = meta; saveVaMeta();
+        }catch(e){}
+        vaSave();
+      } else {
+        /* Purely-local VA (rare) — remove it entirely. */
+        vas = vas.filter(x=>x.id!==id);
+        vaSave();
+      }
+
+      /* Reset any linked trainee back to in-training (undo graduation). */
+      try{
+        (trainees||[]).forEach(t=>{
+          if(t.vaId===id && t.graduated){
+            t.graduated = false;
+            t.manualStatus = null;
+            t.timeline = [{ at:new Date().toISOString(), text:`Graduation reverted by ${currentUser}` }, ...(t.timeline||[])];
+          }
+        });
+        if(typeof trSave==='function') trSave();
+      }catch(e){}
+
+      logActivity(`${currentUser} removed ${v.name} from the graduated list`, '\uD83D\uDDD1\uFE0F');
+      document.getElementById('vaProfileBackdrop').classList.remove('show');
+      if(typeof refreshVAViews==='function') refreshVAViews();
+      if(typeof refreshTrainingAll==='function') refreshTrainingAll();
+    };
+
     window.editVA = function(id){
       const v = vas.find(x=>x.id===id); if(!v) return;
       editingVAId = id; vaPhotoData = v.photo||'';
@@ -3574,6 +3620,7 @@ Hint: ${error.hint}` : ''}`);
 
         <div class="vp-actions">
           <button class="btn btn-primary" onclick="editVA('${v.id}')">Edit Information</button>
+          <button class="btn btn-soft" onclick="deleteVACard('${v.id}')" style="color:#f87171;border-color:rgba(239,68,68,.35)">🗑️ Delete</button>
         </div>`;
 
       // populate selects
