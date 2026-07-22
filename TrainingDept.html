@@ -3054,6 +3054,21 @@ Hint: ${error.hint}` : ''}`);
 
     function idxAgencyById(id){ return idxAgencies.find(a=>a && a.id===id) || null; }
 
+    /* Safely turn a stored startDate into an ISO timestamp. Bad or empty
+       values (e.g. a stray number or blank) must NOT throw — otherwise a
+       single malformed row would abort the whole roster build. */
+    function safeStartISO(startDate){
+      try{
+        if(startDate){
+          const d = new Date(String(startDate) + 'T00:00:00');
+          if(!isNaN(d.getTime())) return d.toISOString();
+          const d2 = new Date(String(startDate));
+          if(!isNaN(d2.getTime())) return d2.toISOString();
+        }
+      }catch(e){}
+      return new Date().toISOString();
+    }
+
     /* Sorted, de-duplicated list of agency NAMES from index.html. */
     function idxAgencyNames(){
       const set = new Set();
@@ -3139,7 +3154,7 @@ Hint: ${error.hint}` : ''}`);
         certificates: meta.certificates || [],
         coachingNotes: meta.coachingNotes || [],
         attendance: meta.attendance || [],
-        timeline: meta.timeline || [{ at:(startDate?new Date(startDate+'T00:00:00').toISOString():new Date().toISOString()), text:'On the shared roster (from director console)' }],
+        timeline: meta.timeline || [{ at:safeStartISO(startDate), text:'On the shared roster (from director console)' }],
         _cloud: true   // marks a roster VA sourced from index.html
       };
     }
@@ -3148,7 +3163,8 @@ Hint: ${error.hint}` : ''}`);
        local metadata, then keep any purely-local VAs (e.g. graduated
        trainees) that don't exist in the cloud yet. */
     function rebuildVAs(){
-      const cloudVAs = (idxVAs||[]).map(buildVaFromCloud);
+      const cloudVAs = [];
+      (idxVAs||[]).forEach(cv=>{ try{ cloudVAs.push(buildVaFromCloud(cv)); }catch(e){ console.warn('Skipped a VA record that failed to build:', e, cv); } });
       const cloudIds = new Set(cloudVAs.map(v=>v.id));
       const localOnly = (Array.isArray(vas)?vas:[]).filter(v=>v && !v._cloud && !cloudIds.has(v.id));
       vas = cloudVAs.concat(localOnly);
