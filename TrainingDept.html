@@ -2804,25 +2804,12 @@ Hint: ${error.hint}` : ''}`);
       const tBox = document.getElementById('wsTasks');
       if(tBox){
         const list = tasksFor(name);
-        tBox.innerHTML = list.length ? list.map(t=>`
-          <div class="mini-task team-expandable" data-task="${t.id}">
-            <div class="mt-top"><span class="mt-title">${esc(t.title)} <span class="team-chev">▾</span></span><span class="badge ${priorityClass(t.priority)}">${esc(t.priority)}</span></div>
-            <div class="mt-meta">
-              <span class="badge ${statusClass(t.status)}">${esc(statusLabel(t.status))}</span>
-              <span>Due ${t.dueDate?esc(fmtDate(t.dueDate)):'\u2014'}</span>
-              <span>${Math.round(t.progress||0)}%</span>
-            </div>
-            <div class="pbar" style="margin-top:8px"><i style="width:${Math.max(0,Math.min(100,t.progress||0))}%"></i></div>
-            <div class="team-detail">
-              ${t.category?`<div class="td-row"><b>Category:</b> ${esc(t.category)}</div>`:''}
-              <div class="td-row"><b>Assigned:</b> ${esc(t.assignedTrainer||'Unassigned')}</div>
-              <div class="td-row"><b>Description:</b> ${esc(t.description||'No description added.')}</div>
-              <div class="td-notes"><div class="td-notes-h">📝 Notes</div>${esc(t.notes||'No notes yet.')}</div>
-              <div class="td-row"><b>Due date:</b> ${t.dueDate?esc(fmtDate(t.dueDate)):'No due date'}</div>
-              <div class="td-row"><b>${esc(getThresholdText(t))}</b></div>
-            </div>
-          </div>`).join('') : '<div class="empty-block">No tasks assigned.</div>';
-        tBox.querySelectorAll('.mini-task[data-task]').forEach(c=>c.addEventListener('click',()=>c.classList.toggle('open')));
+        tBox.innerHTML = '';
+        if(list.length){
+          list.forEach(t=>tBox.appendChild(createTaskCard(t)));   // identical cards to the Tasks page
+        } else {
+          tBox.innerHTML = '<div class="empty-block">No tasks assigned.</div>';
+        }
       }
       const pBox = document.getElementById('wsProjects');
       if(pBox){
