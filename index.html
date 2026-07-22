@@ -892,6 +892,7 @@ const SCHEMA = {
     fields:[
       {k:'date',label:'Date',type:'date',mono:true},
       {k:'agency',label:'Agency',type:'select',dynamic:'agencies'},
+      {k:'va',label:'VA',type:'select',dynamic:'vasByAgency'},
       {k:'accountManager',label:'Account Manager',type:'select',opts:['','Alicia','Niccole','Karla'],badge:'accountManager'},
       {k:'notes',label:'Important Notes',type:'textarea',note:true},
       {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Week 1 check-in','Week 2 check-in','Week 3 check-in','Week 4 check-in','Week 5 check-in','Week 6 check-in','Month 3 check-in','Month 4 check-in','Month 5 check-in','Month 6 check-in','Month 7 check-in','Month 8 check-in','Month 9 check-in','Month 10 check-in','Month 11 check-in','Month 12 check-in','Quarterly','Onboarding','Other Meetings']},
@@ -2512,8 +2513,28 @@ function closeSidebar(){ document.getElementById('sidebar').classList.remove('sh
 let drawerMode='record';
 let vaAgencyId=null, vaEditId=null;
 
-function fieldInputHTML(f, val){
+function vaNamesForAgencyName(name){
+  const ag=(store.agency||[]).find(a=>(a.agency||'').trim()===String(name||'').trim());
+  if(!ag) return [];
+  return [...new Set((store.vas||[]).filter(v=>v.agency_id===ag.id).map(v=>(v.name||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+}
+function rebuildVaDropdown(sel, agencyName, selected){
+  if(!sel) return;
+  const nm=String(agencyName||'').trim();
+  if(!nm){ sel.innerHTML='<option value="">— Choose an agency first —</option>'; sel.disabled=true; return; }
+  sel.disabled=false;
+  const names=vaNamesForAgencyName(nm);
+  sel.innerHTML='<option value="">— Select VA —</option>'+names.map(o=>`<option value="${esc(o)}"${String(selected)===String(o)?' selected':''}>${esc(o)}</option>`).join('');
+}
+function fieldInputHTML(f, val, rec){
   val = val==null?'':val;
+  if(f.dynamic==='vasByAgency'){
+    const nm=String(rec?(rec.agency||''):'').trim();
+    if(!nm) return `<select data-k="${f.k}" data-va-dependent="1" disabled><option value="">— Choose an agency first —</option></select>`;
+    let names=vaNamesForAgencyName(nm);
+    if(val && names.indexOf(val)===-1) names=[val,...names];
+    return `<select data-k="${f.k}" data-va-dependent="1"><option value="">— Select VA —</option>`+names.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o)}</option>`).join('')+`</select>`;
+  }
   if(f.type==='select'){
     let opts;
     if(f.dynamic==='agencies') opts=['',...agencyNames()];
@@ -2532,7 +2553,14 @@ function openDrawer(index){
   document.getElementById('drawerSub').textContent = editIndex==null?'New':'Edit';
   document.getElementById('drawerTitle').textContent = SCHEMA[tab].label;
   document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>`
-    <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k])}</div>`).join('');
+    <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k], rec)}</div>`).join('');
+  if(tab==='notes'){
+    const agencySel = document.querySelector('#drawerBody select[data-k="agency"]');
+    const vaSel = document.querySelector('#drawerBody select[data-va-dependent="1"]');
+    if(agencySel && vaSel){
+      agencySel.addEventListener('change', ()=>{ rebuildVaDropdown(vaSel, agencySel.value, ''); });
+    }
+  }
   openDrawerEl();
 }
 function openVaDrawer(agencyId, vaId){
