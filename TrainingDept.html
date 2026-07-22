@@ -3072,6 +3072,29 @@ Hint: ${error.hint}` : ''}`);
         .filter(Boolean)
         .sort((a,b)=>a.localeCompare(b));
     }
+    /* Read a "team leader" value from a row regardless of how the column is
+       named in the database (teamLeader / teamleader / team_leader / etc). */
+    function pickTeamLeader(row){
+      if(!row) return '';
+      const keys = ['teamLeader','teamleader','team_leader','TeamLeader','team leader','tl','TL'];
+      for(const k of keys){ if(row[k]!=null && String(row[k]).trim()!=='') return String(row[k]).trim(); }
+      // last resort: any key that looks like a team-leader column
+      for(const k in row){ if(/team.?lead/i.test(k) && row[k]!=null && String(row[k]).trim()!=='') return String(row[k]).trim(); }
+      return '';
+    }
+    /* The Team Leader for an agency: prefer the agency row's value; if that's
+       blank, fall back to a VA in that agency that has one. */
+    function idxTeamLeaderForAgency(agencyName){
+      const nm = (agencyName||'').trim();
+      if(!nm) return '';
+      const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===nm);
+      let tl = pickTeamLeader(ag);
+      if(!tl && ag){
+        const va = (idxVAs||[]).find(v=>v && v.agency_id===ag.id && pickTeamLeader(v));
+        if(va) tl = pickTeamLeader(va);
+      }
+      return tl;
+    }
     function positionFromType(t){
       t = (t||'').trim();
       if(t==='Combo') return 'Combo VA';
@@ -3673,8 +3696,15 @@ Hint: ${error.hint}` : ''}`);
           + names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
         if(prev && names.indexOf(prev)!==-1) agSel.value = prev;
         // avoid stacking duplicate listeners across re-opens
-        agSel.onchange = ()=> renderTraineeAgencyVAs(agSel.value);
+        agSel.onchange = ()=> onTraineeAgencyChange(agSel.value);
       }
+    }
+
+    /* When an agency is chosen: fill the VA-name dropdown AND auto-assign the
+       Team Leader from index.html (the same TL shown in the director console). */
+    function onTraineeAgencyChange(agencyName){
+      renderTraineeAgencyVAs(agencyName);
+      setTraineeTL(idxTeamLeaderForAgency(agencyName));
     }
 
     /* Fill the VA-name dropdown with the VA(s) in the chosen agency (from
@@ -3695,16 +3725,34 @@ Hint: ${error.hint}` : ''}`);
         ? '<option value="">— Select VA —</option>' + names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')
         : '<option value="">No VAs on record for this agency</option>';
       if(prev && names.indexOf(prev)!==-1) sel.value = prev;
-      /* When a VA is picked, auto-fill their email from index.html. */
+      /* When a VA is picked, auto-fill their email + team leader from index.html. */
       sel.onchange = ()=>{
         const vaName = sel.value;
+        if(!vaName) return;
+        const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===nm);
+        const rec = ag ? (idxVAs||[]).find(v=>v && v.agency_id===ag.id && (v.name||'').trim()===vaName) : null;
         const emailEl = document.getElementById('trEmail');
-        if(emailEl && vaName){
-          const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===nm);
-          const rec = ag ? (idxVAs||[]).find(v=>v && v.agency_id===ag.id && (v.name||'').trim()===vaName) : null;
-          if(rec && rec.email) emailEl.value = rec.email;
-        }
+        if(emailEl && rec && rec.email) emailEl.value = rec.email;
+        /* Prefer the VA's own team leader, then the agency's. */
+        const tl = pickTeamLeader(rec) || idxTeamLeaderForAgency(nm);
+        setTraineeTL(tl);
       };
+    }
+
+    /* Set the Team Leader dropdown value, adding the option if it's not
+       already one of the known team leaders. */
+    function setTraineeTL(tl){
+      const tlSel = document.getElementById('trTL');
+      if(!tlSel) return;
+      tl = (tl||'').trim();
+      if(tl){
+        if(![...tlSel.options].some(o=>o.value===tl)){
+          const o=document.createElement('option'); o.value=tl; o.textContent=tl; tlSel.appendChild(o);
+        }
+        tlSel.value = tl;
+      } else {
+        tlSel.value = '';
+      }
     }
     function refreshTraineeFilters(){
       fillVASelect(document.getElementById('trTrainerFilter'), ['Unassigned', ...trainerList().map(t=>t.name)], 'All Trainers');
