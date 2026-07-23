@@ -2824,21 +2824,17 @@ function repTeamLeaderPanelHTML(vas){
   }).join('');
   return `<div class="amh-panel"><h4>VAs per Team Leader</h4>${rows}<div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim)">Tap a Team Leader to show or hide the VAs assigned to them.</div></div>`;
 }
-  /* ============ Reports: monthly line charts (Accounts + VA retention) ============ */
+/* ============ Reports: monthly line charts (Accounts + VA retention) ============ */
 const REP_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-function repMonthRangeFromDates(dates){
-  const keys=[];
-  dates.forEach(d=>{ if(d) keys.push(d.getFullYear()*12 + d.getMonth()); });
-  if(!keys.length) return [];
-  let min=Math.min.apply(null,keys), max=Math.max.apply(null,keys);
-  if(max-min > 23) min = max-23;               /* cap to the most recent 24 months */
-  const out=[];
-  for(let k=min;k<=max;k++) out.push({ y:Math.floor(k/12), m:k%12, key:k });
-  return out;
-}
-function repMonthLabels(range){
-  const multiYear = range.length && range[0].y !== range[range.length-1].y;
-  return range.map(r => multiYear ? (REP_MONTHS[r.m]+" '"+String(r.y).slice(-2)) : REP_MONTHS[r.m]);
+const REP_MONTHS_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+/* Selected year per chart (null = "all years combined"). Persist across re-renders. */
+let repAcctYear = null, repVAYear = null;
+
+/* Distinct years present in a set of dates, newest first. */
+function repYearsFromDates(dates){
+  const set=new Set();
+  dates.forEach(d=>{ if(d) set.add(d.getFullYear()); });
+  return [...set].sort((a,b)=>b-a);
 }
 function repNiceScale(max, target){
   target = target||6;
@@ -2850,12 +2846,15 @@ function repNiceScale(max, target){
   step*=pow;
   return { max:Math.ceil(max/step)*step, step };
 }
+/* Year <select> markup. `sel` is the current value ('all' or a year). */
+function repYearSelect(id, years, sel){
+  const opts=['<option value="all"'+(sel==null?' selected':'')+'>All years</option>']
+    .concat(years.map(y=>`<option value="${y}"${String(sel)===String(y)?' selected':''}>${y}</option>`));
+  return `<select class="filter" data-rep-year="${id}" style="padding:6px 26px 6px 10px;font-size:12px">${opts.join('')}</select>`;
+}
+
+/* Core chart. labels = 12 month names; series = [{name,color,values[12]}]. */
 function repLineChartSVG(labels, series){
-  if(!labels.length){
-    return `<div class="empty" style="padding:40px 16px">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
-      <div>Not enough dated records to plot a monthly trend yet.</div></div>`;
-  }
   const W=520,H=300,padL=40,padR=16,padT=14,padB=46;
   const plotW=W-padL-padR, plotH=H-padT-padB;
   let maxVal=0; series.forEach(s=>s.values.forEach(v=>{ if(v>maxVal) maxVal=v; }));
@@ -2872,59 +2871,115 @@ function repLineChartSVG(labels, series){
   let xlabels='';
   labels.forEach((lb,i)=>{
     if(i % labelStep !== 0 && i !== N-1) return;
-    xlabels+=`<text x="${xAt(i).toFixed(1)}" y="${(padT+plotH+18).toFixed(1)}" text-anchor="middle" style="fill:var(--ash-dim);font-family:var(--body)" font-size="11">${esc(lb)}</text>`;
+    xlabels+=`<text x="${xAt(i).toFixed(1)}" y="${(padT+plotH+18).toFixed(1)}" text-anchor="middle" style="fill:var(--ash-dim);font-family:var(--body)" font-size="10">${esc(lb)}</text>`;
   });
   let lines='';
   series.forEach(s=>{
     const pts=s.values.map((v,i)=>`${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(' ');
     lines+=`<polyline points="${pts}" fill="none" style="stroke:${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-    s.values.forEach((v,i)=>{ lines+=`<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.2" style="fill:${s.color}"/>`; });
+    s.values.forEach((v,i)=>{ lines+=`<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3" style="fill:${s.color}"/>`; });
   });
   const axis=`<line x1="${padL}" y1="${padT+plotH}" x2="${padL+plotW}" y2="${padT+plotH}" style="stroke:var(--fissure)" stroke-width="1.5"/>`;
-  const legend=`<div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:12px">
-    ${series.map(s=>`<span style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ash)"><span style="width:16px;height:3px;border-radius:2px;background:${s.color};display:inline-block"></span>${esc(s.name)}</span>`).join('')}
+  const legend=`<div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:10px">
+    ${series.map(s=>`<span style="display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ash)"><span style="width:15px;height:3px;border-radius:2px;background:${s.color};display:inline-block"></span>${esc(s.name)}</span>`).join('')}
   </div>`;
   return `<div style="width:100%;overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:340px;display:block" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Monthly line chart">
     ${grid}${axis}${xlabels}${lines}
   </svg></div>${legend}`;
 }
+
+/* Bucket dated records into 12 months for the chosen year (or all years). */
+function repMonthlyBuckets(dated, year, classify){
+  const buckets={}; /* seriesKey -> number[12] */
+  const ensure=k=>{ if(!buckets[k]) buckets[k]=new Array(12).fill(0); return buckets[k]; };
+  dated.forEach(x=>{
+    if(year!=null && x.d.getFullYear()!==+year) return;
+    const k=classify(x); if(!k) return;
+    ensure(k)[x.d.getMonth()]++;
+  });
+  return buckets;
+}
+
+/* Build a plain-English summary of a chart. */
+function repNarrative(scopeLabel, series){
+  const total=series.reduce((s,ser)=>s+ser.values.reduce((a,b)=>a+b,0),0);
+  if(!total) return `No dated records fall in ${scopeLabel}, so there's nothing to summarise for this period yet.`;
+  const parts=[];
+  parts.push(`Across ${scopeLabel}, ${total} record${total===1?'':'s'} ${total===1?'is':'are'} plotted.`);
+  series.forEach(ser=>{
+    const sum=ser.values.reduce((a,b)=>a+b,0);
+    if(!sum){ parts.push(`No ${ser.name.toLowerCase()} were recorded.`); return; }
+    let peak=0, peakM=0;
+    ser.values.forEach((v,i)=>{ if(v>peak){ peak=v; peakM=i; } });
+    const pctShare=Math.round(sum/total*100);
+    const firstHalf=ser.values.slice(0,6).reduce((a,b)=>a+b,0);
+    const secondHalf=ser.values.slice(6).reduce((a,b)=>a+b,0);
+    const dir = secondHalf>firstHalf ? 'rising toward the later months'
+              : secondHalf<firstHalf ? 'easing off in the later months'
+              : 'holding fairly steady through the year';
+    parts.push(`${ser.name} totalled ${sum} (${pctShare}% of the total), peaking in ${REP_MONTHS_FULL[peakM]} with ${peak}, and ${dir}.`);
+  });
+  /* A closing comparison for the first two series (e.g. active vs cancelled). */
+  if(series.length>=2){
+    const a=series[0].values.reduce((x,y)=>x+y,0), b=series[1].values.reduce((x,y)=>x+y,0);
+    if(a>b) parts.push(`Overall, ${series[0].name.toLowerCase()} outnumber ${series[1].name.toLowerCase()} for this period.`);
+    else if(b>a) parts.push(`Overall, ${series[1].name.toLowerCase()} outnumber ${series[0].name.toLowerCase()} for this period.`);
+    else parts.push(`${series[0].name} and ${series[1].name} are evenly matched for this period.`);
+  }
+  return parts.join(' ');
+}
+function repNarrativeBox(text){
+  return `<div style="margin-top:12px;padding:11px 14px;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-left:3px solid var(--magma);border-radius:var(--r-sm);font-size:12.5px;color:var(--ash);line-height:1.65">
+    <div style="font-family:var(--display);font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin-bottom:5px">Summary</div>${esc(text)}</div>`;
+}
+
 function repAcctChartPanel(agencies){
   const dated=(agencies||[]).map(a=>({a, d:parseAnyDate(a.obDate)})).filter(x=>x.d);
-  const range=repMonthRangeFromDates(dated.map(x=>x.d));
-  const labels=repMonthLabels(range);
-  const idx=new Map(); range.forEach((r,i)=>idx.set(r.key,i));
-  const active=new Array(range.length).fill(0), cancelled=new Array(range.length).fill(0);
-  dated.forEach(x=>{
-    const i=idx.get(x.d.getFullYear()*12 + x.d.getMonth()); if(i==null) return;
-    if((x.a.status||'').trim()==='Cancelled') cancelled[i]++; else active[i]++;
-  });
-  const chart=repLineChartSVG(labels, [
-    {name:'Active accounts', color:'var(--green)', values:active},
-    {name:'Cancelled accounts', color:'var(--red)', values:cancelled}
-  ]);
-  return `<div class="amh-panel"><h4>Accounts — Active vs Cancelled (monthly)</h4>${chart}
-    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Accounts are grouped by their onboarding month (OB Date). “Active” counts every account not marked Cancelled. Accounts without an OB Date aren't plotted.</div></div>`;
+  const years=repYearsFromDates(dated.map(x=>x.d));
+  if(repAcctYear==null && years.length) repAcctYear=years[0];        /* default to newest year */
+  if(repAcctYear!=null && years.indexOf(+repAcctYear)===-1) repAcctYear = years.length?years[0]:null;
+  const buckets=repMonthlyBuckets(dated, repAcctYear, x=> (x.a.status||'').trim()==='Cancelled' ? 'Cancelled accounts' : 'Active accounts');
+  const series=[
+    {name:'Active accounts', color:'var(--green)', values:buckets['Active accounts']||new Array(12).fill(0)},
+    {name:'Cancelled accounts', color:'var(--red)', values:buckets['Cancelled accounts']||new Array(12).fill(0)}
+  ];
+  const scopeLabel = repAcctYear!=null ? String(repAcctYear) : 'all years';
+  return `<div class="amh-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <h4 style="margin:0">Accounts — Active vs Cancelled</h4>
+      ${repYearSelect('acct', years, repAcctYear)}
+    </div>
+    ${repLineChartSVG(REP_MONTHS, series)}
+    ${repNarrativeBox(repNarrative(scopeLabel, series))}
+    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Accounts are grouped by their onboarding month (OB Date). “Active” counts every account not marked Cancelled.</div>
+  </div>`;
 }
 function repVAChartPanel(vas){
   const dated=(vas||[]).map(v=>({v, d:parseAnyDate(v.startDate)})).filter(x=>x.d);
-  const range=repMonthRangeFromDates(dated.map(x=>x.d));
-  const labels=repMonthLabels(range);
-  const idx=new Map(); range.forEach((r,i)=>idx.set(r.key,i));
-  const active=new Array(range.length).fill(0), resigned=new Array(range.length).fill(0), terminated=new Array(range.length).fill(0);
-  dated.forEach(x=>{
-    const i=idx.get(x.d.getFullYear()*12 + x.d.getMonth()); if(i==null) return;
+  const years=repYearsFromDates(dated.map(x=>x.d));
+  if(repVAYear==null && years.length) repVAYear=years[0];
+  if(repVAYear!=null && years.indexOf(+repVAYear)===-1) repVAYear = years.length?years[0]:null;
+  const buckets=repMonthlyBuckets(dated, repVAYear, x=>{
     const r=(x.v.retention||'').trim();
-    if(r==='Resigned') resigned[i]++;
-    else if(r==='Terminated') terminated[i]++;
-    else active[i]++;
+    if(r==='Resigned') return 'Resigned';
+    if(r==='Terminated') return 'Terminated';
+    return 'Active';
   });
-  const chart=repLineChartSVG(labels, [
-    {name:'Active', color:'var(--green)', values:active},
-    {name:'Resigned', color:'var(--amber)', values:resigned},
-    {name:'Terminated', color:'var(--red)', values:terminated}
-  ]);
-  return `<div class="amh-panel"><h4>Virtual Assistants — Active vs Resigned vs Terminated (monthly)</h4>${chart}
-    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">VAs are grouped by their Start Date month. “Active” counts every VA not marked Resigned or Terminated. VAs without a start date aren't plotted.</div></div>`;
+  const series=[
+    {name:'Active', color:'var(--green)', values:buckets['Active']||new Array(12).fill(0)},
+    {name:'Resigned', color:'var(--amber)', values:buckets['Resigned']||new Array(12).fill(0)},
+    {name:'Terminated', color:'var(--red)', values:buckets['Terminated']||new Array(12).fill(0)}
+  ];
+  const scopeLabel = repVAYear!=null ? String(repVAYear) : 'all years';
+  return `<div class="amh-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <h4 style="margin:0">VAs — Active vs Resigned vs Terminated</h4>
+      ${repYearSelect('va', years, repVAYear)}
+    </div>
+    ${repLineChartSVG(REP_MONTHS, series)}
+    ${repNarrativeBox(repNarrative(scopeLabel, series))}
+    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">VAs are grouped by their Start Date month. “Active” counts every VA not marked Resigned or Terminated.</div>
+  </div>`;
 }
 function renderReports(){
   const host=document.getElementById('reportsView'); if(!host) return;
@@ -3050,6 +3105,7 @@ function renderReports(){
   host.querySelectorAll('.rep-kpi[data-rep-detail]').forEach(el=>el.onclick=()=>openRepDetail(el.dataset.repDetail));
   host.querySelectorAll('.rep-sublink[data-rep-detail]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); openRepDetail(el.dataset.repDetail); });
   host.querySelectorAll('[data-rep-filter]').forEach(sel=>sel.onchange=()=>{ repFilters[sel.dataset.repFilter]=sel.value; renderReports(); });
+  host.querySelectorAll('[data-rep-year]').forEach(sel=>sel.onchange=()=>{ const which=sel.dataset.repYear; const val=sel.value==='all'?null:sel.value; if(which==='acct') repAcctYear=val; else repVAYear=val; renderReports(); });
   host.querySelectorAll('.rep-tl-head').forEach(head=>head.onclick=()=>{ const g=head.closest('.rep-tl-group'); const nm=g.querySelector('.rep-tl-names'); const ch=g.querySelector('.rep-tl-chev'); const open=nm.style.display!=='none'; nm.style.display=open?'none':'block'; if(ch) ch.style.transform=open?'none':'rotate(90deg)'; });
   const clr=document.getElementById('repClearFilters'); if(clr) clr.onclick=()=>{ repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''}; renderReports(); };
 }
