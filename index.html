@@ -2887,6 +2887,7 @@ function repSeg(segs){
   return `<div class="rep-seg">${inner||'<div class="sg" style="width:100%;background:var(--basalt-3);color:var(--ash-dim)">No trend data yet</div>'}</div>`;
 }
 let repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''};
+let repAgencyPage=1; const REP_AGENCY_PAGE_SIZE=10;
 let repView=null;
 function repDistinct(arr, key){ return [...new Set(arr.map(x=>(x[key]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)); }
 function repTeamLeaderPanelHTML(vas){
@@ -3122,8 +3123,49 @@ function repScoreRadarSVG(items){
   s+=`<circle cx="${cx}" cy="${cy}" r="3" fill="var(--ash-dim)"/></svg>`;
   return s;
 }
+/* Renders the "Average score by agency" radar + manifest into #agAvgPanelHost,
+   paginated at REP_AGENCY_PAGE_SIZE (10) agencies per page with prev/next. */
+function renderAgencyScorePanel(){
+  const hostEl=document.getElementById('agAvgPanelHost'); if(!hostEl||!repView) return;
+  const agAvg=repView.agAvg||[];
+  if(!agAvg.length){ hostEl.innerHTML=`<div class="amh-panel"><h4>Average score by agency</h4><span style="color:var(--ash-dim);font-size:12.5px">No scorecards logged yet.</span></div>`; return; }
+  const total=agAvg.length;
+  const totalPages=Math.max(1, Math.ceil(total/REP_AGENCY_PAGE_SIZE));
+  if(repAgencyPage>totalPages) repAgencyPage=totalPages;
+  if(repAgencyPage<1) repAgencyPage=1;
+  const start=(repAgencyPage-1)*REP_AGENCY_PAGE_SIZE;
+  const pageItems=agAvg.slice(start, start+REP_AGENCY_PAGE_SIZE).map(x=>({id:x.a.id, name:x.a.agency||'(unnamed)', avg:x.avg}));
+  const radarSVG=repScoreRadarSVG(pageItems);
+  const manifest=pageItems.map(it=>{ const b=repScoreBand(it.avg); return `<div class="amh-listrow" data-rep-agency="${esc(it.id)}" style="cursor:pointer"><span style="display:flex;align-items:center;gap:8px;min-width:0"><span style="width:9px;height:9px;border-radius:50%;background:${b.c};flex:none"></span><span style="color:var(--snow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.name)}</span></span><span class="badge ${vaScBandFor(it.avg).cls}">${it.avg}%</span></div>`; }).join('');
+  const legend=`<div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--ash-dim)">
+      <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:var(--green)"></span>Great ≥90%</span>
+      <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:var(--blue)"></span>Good 75–89%</span>
+      <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:var(--amber)"></span>Watch 60–74%</span>
+      <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:var(--red)"></span>Risk &lt;60%</span>
+    </div>`;
+  const pager= totalPages>1 ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--fissure-soft);flex-wrap:wrap">
+      <span style="font-size:12px;color:var(--ash-dim)">Showing <b style="color:var(--snow);font-family:var(--mono)">${start+1}\u2013${Math.min(start+REP_AGENCY_PAGE_SIZE,total)}</b> of <b style="color:var(--snow);font-family:var(--mono)">${total}</b> · Page <b style="color:var(--snow);font-family:var(--mono)">${repAgencyPage}</b> of <b style="color:var(--snow);font-family:var(--mono)">${totalPages}</b></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" id="agAvgPrev"${repAgencyPage<=1?' disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg> Previous</button>
+        <button class="btn ghost" id="agAvgNext"${repAgencyPage>=totalPages?' disabled':''}>Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+    </div>` : '';
+  hostEl.innerHTML=`<div class="amh-panel"><h4>Average score by agency${total>REP_AGENCY_PAGE_SIZE?` (${total} total)`:''}</h4>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+        <div style="flex:0 0 auto">${radarSVG}</div>
+        <div style="flex:1 1 220px;min-width:200px">${manifest}</div>
+      </div>
+      ${legend}
+      <div style="margin-top:8px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Distance from the center = average scorecard score. Agencies on the outer ring are at 100%; those pulled toward the core need attention. Tap an agency to open it.</div>
+      ${pager}
+    </div>`;
+  const pv=document.getElementById('agAvgPrev'); if(pv) pv.onclick=()=>{ if(repAgencyPage>1){ repAgencyPage--; renderAgencyScorePanel(); } };
+  const nx=document.getElementById('agAvgNext'); if(nx) nx.onclick=()=>{ if(repAgencyPage<totalPages){ repAgencyPage++; renderAgencyScorePanel(); } };
+  hostEl.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
+}
 function renderReports(){
   const host=document.getElementById('reportsView'); if(!host) return;
+  repAgencyPage=1;
   const F=repFilters;
   let agencies=(store.agency||[]);
   if(F.agency) agencies=agencies.filter(a=>(a.agency||'')===F.agency);
@@ -3188,26 +3230,7 @@ function renderReports(){
   const flaggedRows=flaggedSorted.length?flaggedSorted.map(v=>{ const ag=agencyById(v.agency_id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td class="mono">${v.nextCheckin?esc(v.nextCheckin):'—'}</td></tr>`; }).join(''):`<tr><td colspan="5" class="va-empty">No flagged VAs — everyone is clear.</td></tr>`;
   const flaggedPanel=`<div class="panel"><div class="tbl-meta"><span>Flagged VAs — <b>${flaggedSorted.length}</b></span><span style="color:var(--ash-dim)">Resigned · Terminated · AWOL · VA Concern · Client Concern</span></div><div class="tbl-scroll"><table style="min-width:640px"><thead><tr><th>VA</th><th>Agency</th><th>Retention</th><th>Type</th><th>Next check-in</th></tr></thead><tbody>${flaggedRows}</tbody></table></div></div>`;
   const agAvg=agencies.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const rec=cards.filter(r=>av.some(v=>v.id===r.vaId)); const avg=rec.length?Math.round(rec.reduce((s,r)=>s+(r.totalPct||0),0)/rec.length):null; return {a,avg}; }).filter(x=>x.avg!=null).sort((x,y)=>y.avg-x.avg);
-  const agAvgTop=agAvg.slice(0,12);
-  const radarItems=agAvgTop.map(x=>({id:x.a.id, name:x.a.agency||'(unnamed)', avg:x.avg}));
-  const radarSVG=repScoreRadarSVG(radarItems);
-  const radarManifest=radarItems.slice().sort((p,q)=>q.avg-p.avg).map(it=>{ const b=repScoreBand(it.avg); return `<div class="amh-listrow" data-rep-agency="${esc(it.id)}" style="cursor:pointer"><span style="display:flex;align-items:center;gap:8px;min-width:0"><span style="width:9px;height:9px;border-radius:50%;background:${b.c};flex:none"></span><span style="color:var(--snow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.name)}</span></span><span class="badge ${vaScBandFor(it.avg).cls}">${it.avg}%</span></div>`; }).join('');
-  const radarLegend=`<div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--ash-dim)">
-      <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:var(--green)"></span>Great ≥90%</span>
-      <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:var(--blue)"></span>Good 75–89%</span>
-      <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:var(--amber)"></span>Watch 60–74%</span>
-      <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:var(--red)"></span>Risk &lt;60%</span>
-    </div>`;
-  const agAvgPanel = agAvgTop.length
-    ? `<div class="amh-panel"><h4>Average score by agency${agAvg.length>12?' (top 12)':''}</h4>
-        <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
-          <div style="flex:0 0 auto">${radarSVG}</div>
-          <div style="flex:1 1 220px;min-width:200px">${radarManifest}</div>
-        </div>
-        ${radarLegend}
-        <div style="margin-top:8px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Distance from the center = average scorecard score. Agencies on the outer ring are at 100%; those pulled toward the core need attention. Tap an agency to open it.</div>
-      </div>`
-    : `<div class="amh-panel"><h4>Average score by agency</h4><span style="color:var(--ash-dim);font-size:12.5px">No scorecards logged yet.</span></div>`;
+  const agAvgPanel = `<div id="agAvgPanelHost"></div>`;
   const scored=vas.map(v=>({v,h:vaHealth.get(v.id)})).filter(x=>x.h);
   const top=[...scored].sort((a,b)=>b.h.pct-a.h.pct).slice(0,5);
   const risk=[...scored].sort((a,b)=>a.h.pct-b.h.pct).slice(0,5);
@@ -3231,7 +3254,7 @@ function renderReports(){
   }).join('');
   const agPanel=`<div class="panel"><div class="tbl-meta"><span>Agency status — <b>${agencies.length}</b></span><span style="color:var(--ash-dim)">Tap an agency to open it</span></div><div class="tbl-scroll"><table style="min-width:900px"><thead><tr><th>Agency</th><th>Status</th><th>POC</th><th>Team Leader</th><th>Sales Rep</th><th>VAs</th><th>Flagged</th><th>Avg score</th><th>Next check-in</th></tr></thead><tbody>${agRows}</tbody></table></div></div>`;
   const sec=(title,sub,inner)=>`<div class="rep-section"><h3 class="rep-h"><span class="rep-dot"></span>${esc(title)}${sub?`<span class="rep-sub">${esc(sub)}</span>`:''}</h3>${inner}</div>`;
-  repView={agencies, vas, cards, vaHealth, vaLatest};
+  repView={agencies, vas, cards, vaHealth, vaLatest, agAvg};
   host.innerHTML =
     repFilterBarHTML() +
     sec('Company overview','Live across all agencies, VAs and scorecards', kpiHtml) +
@@ -3251,6 +3274,7 @@ function renderReports(){
   host.querySelectorAll('[data-rep-year]').forEach(sel=>sel.onchange=()=>{ const which=sel.dataset.repYear; const val=sel.value==='all'?null:sel.value; if(which==='acct') repAcctYear=val; else repVAYear=val; renderReports(); });
   host.querySelectorAll('[data-rep-tl]').forEach(el=>el.onclick=()=>openRepTeamLeader(el.dataset.repTl));
   const clr=document.getElementById('repClearFilters'); if(clr) clr.onclick=()=>{ repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''}; renderReports(); };
+  renderAgencyScorePanel();
 }
 function repFilterBarHTML(){
   const allAg=(store.agency||[]);
