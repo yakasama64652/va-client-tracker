@@ -2856,7 +2856,7 @@ function repLineChartSVG(labels, series){
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
       <div>Not enough dated records to plot a monthly trend yet.</div></div>`;
   }
-  const W=760,H=360,padL=44,padR=20,padT=16,padB=52;
+  const W=520,H=300,padL=40,padR=16,padT=14,padB=46;
   const plotW=W-padL-padR, plotH=H-padT-padB;
   let maxVal=0; series.forEach(s=>s.values.forEach(v=>{ if(v>maxVal) maxVal=v; }));
   const sc=repNiceScale(maxVal,6), yMax=sc.max||5, N=labels.length;
@@ -2884,7 +2884,7 @@ function repLineChartSVG(labels, series){
   const legend=`<div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:12px">
     ${series.map(s=>`<span style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ash)"><span style="width:16px;height:3px;border-radius:2px;background:${s.color};display:inline-block"></span>${esc(s.name)}</span>`).join('')}
   </div>`;
-  return `<div style="width:100%;overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:520px;display:block" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Monthly line chart">
+  return `<div style="width:100%;overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:340px;display:block" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Monthly line chart">
     ${grid}${axis}${xlabels}${lines}
   </svg></div>${legend}`;
 }
@@ -3042,8 +3042,8 @@ function renderReports(){
     sec('Retention report','Every retention state — flagged states highlighted', `<div class="rep-grid2">${retPanel}${flaggedPanel}</div>`) +
     sec('Scorecard performance','Averages, leaders and VAs needing attention', `${agAvgPanel}<div class="rep-grid2" style="margin-top:16px">${topPanel}${riskPanel}</div>`) +
     sec('Recent activity','The latest scorecards logged', recentPanel) +
-    sec('Account trend','Cancelled vs active accounts, month over month', repAcctChartPanel(agencies)) +
-    sec('VA retention trend','Active, resigned & terminated VAs, month over month', repVAChartPanel(vas));
+    sec('Trends','Accounts and VA retention, month over month',
+      `<div class="rep-grid2">${repAcctChartPanel(agencies)}${repVAChartPanel(vas)}</div>`);
   
   host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
   host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
