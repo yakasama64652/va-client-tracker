@@ -2903,20 +2903,45 @@ function repTeamLeaderPanelHTML(vas){
   const max=Math.max(1,...entries.map(e=>e[1].length));
   const rows=entries.map(entry=>{
     const tl=entry[0], list=entry[1];
-    const names=list.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(v=>{
-      const ag=agencyById(v.agency_id);
-      return `<div class="amh-listrow"><span data-rep-va="${esc(v.id)}" style="cursor:pointer;color:var(--snow)">${esc(v.name||'(unnamed VA)')} <span style="color:var(--ash-dim);font-size:11px">&middot; ${esc(ag?ag.agency:'—')}</span></span>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:''}</div>`;
-    }).join('');
-    return `<div class="rep-tl-group">
-      <div class="amh-bar-row rep-tl-head" style="cursor:pointer" title="Show/hide VAs">
-        <span class="amh-bar-label" style="display:flex;align-items:center;gap:7px"><span class="rep-tl-chev" style="color:var(--ash-dim);font-size:9px;transition:transform .18s;display:inline-block">&#9654;</span>${esc(tl)}</span>
-        <span class="amh-bar-track"><span class="amh-bar-fill" style="width:${list.length/max*100}%"></span></span>
-        <span class="amh-bar-count">${list.length}</span>
-      </div>
-      <div class="rep-tl-names" style="display:none;margin:2px 0 12px 18px;padding-left:12px;border-left:2px solid var(--fissure-soft)">${names}</div>
+    return `<div class="amh-bar-row rep-tl-head" data-rep-tl="${esc(tl)}" style="cursor:pointer" title="Click to see the VAs assigned to ${esc(tl)}">
+      <span class="amh-bar-label">${esc(tl)}</span>
+      <span class="amh-bar-track"><span class="amh-bar-fill" style="width:${list.length/max*100}%"></span></span>
+      <span class="amh-bar-count">${list.length}</span>
     </div>`;
   }).join('');
-  return `<div class="amh-panel"><h4>VAs per Team Leader</h4>${rows}<div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim)">Tap a Team Leader to show or hide the VAs assigned to them.</div></div>`;
+  return `<div class="amh-panel"><h4>VAs per Team Leader</h4>${rows}<div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim)">Click a Team Leader to open the list of VAs assigned to them.</div></div>`;
+}
+/* Open the floating report modal listing every VA under one Team Leader. */
+function openRepTeamLeader(tl){
+  if(!repView) return;
+  const list=(repView.vas||[]).filter(v=>{
+    const ag=agencyById(v.agency_id);
+    const t=(ag&&ag.teamLeader?ag.teamLeader:'').trim() || 'Unassigned';
+    return t===tl;
+  }).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const bodyRows=list.length?list.map(v=>{
+    const ag=agencyById(v.agency_id);
+    const h=repView.vaHealth?repView.vaHealth.get(v.id):null;
+    const nextTxt=(()=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const days=Math.round((d.getTime()-TODAY)/86400000); const u=urgency(days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; return `<span class="badge ${cls}">${esc(v.nextCheckin)} · ${whenLabel(days)}</span>`; })();
+    return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer">
+      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td>${esc(ag?ag.agency:'—')}</td>
+      <td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td>${v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td>${nextTxt}</td>
+      <td>${h?`<span class="badge ${h.cls}">${h.band} · ${h.pct}%</span>`:'<span style="color:var(--ash-dim)">No scorecard</span>'}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="6" class="va-empty">No VAs assigned to this Team Leader.</td></tr>`;
+  const html=`<div class="tbl-scroll" style="box-shadow:none"><table style="min-width:680px"><thead><tr><th>VA</th><th>Agency</th><th>Type</th><th>Retention</th><th>Next check-in</th><th>Health</th></tr></thead><tbody>${bodyRows}</tbody></table></div>`;
+  const t=document.getElementById('repModalTitle'), b=document.getElementById('repModalBody');
+  if(t) t.textContent=`${tl} — ${list.length} VA${list.length===1?'':'s'}`;
+  if(b){
+    b.innerHTML=html;
+    b.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ closeRepDetail(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
+  }
+  document.getElementById('repModal').classList.add('open');
+  document.getElementById('repModalScrim').classList.add('open');
+  document.getElementById('repModal').setAttribute('aria-hidden','false');
 }
 /* ============ Reports: monthly line charts (Accounts + VA retention) ============ */
 const REP_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -3180,7 +3205,7 @@ function renderReports(){
   host.querySelectorAll('.rep-sublink[data-rep-detail]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); openRepDetail(el.dataset.repDetail); });
   host.querySelectorAll('[data-rep-filter]').forEach(sel=>sel.onchange=()=>{ repFilters[sel.dataset.repFilter]=sel.value; renderReports(); });
   host.querySelectorAll('[data-rep-year]').forEach(sel=>sel.onchange=()=>{ const which=sel.dataset.repYear; const val=sel.value==='all'?null:sel.value; if(which==='acct') repAcctYear=val; else repVAYear=val; renderReports(); });
-  host.querySelectorAll('.rep-tl-head').forEach(head=>head.onclick=()=>{ const g=head.closest('.rep-tl-group'); const nm=g.querySelector('.rep-tl-names'); const ch=g.querySelector('.rep-tl-chev'); const open=nm.style.display!=='none'; nm.style.display=open?'none':'block'; if(ch) ch.style.transform=open?'none':'rotate(90deg)'; });
+  host.querySelectorAll('[data-rep-tl]').forEach(el=>el.onclick=()=>openRepTeamLeader(el.dataset.repTl));
   const clr=document.getElementById('repClearFilters'); if(clr) clr.onclick=()=>{ repFilters={agency:'',poc:'',teamLeader:'',salesRep:'',status:'',vaType:'',retention:'',cardType:''}; renderReports(); };
 }
 function repFilterBarHTML(){
