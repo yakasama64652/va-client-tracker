@@ -956,6 +956,21 @@ function logActivity(e){
   const ca=document.getElementById('cnt-activity'); if(ca) ca.textContent=(store.activity||[]).length;
   if(tab==='activity') renderActivity();
 }
+/* Compare two records across a set of schema fields and return the fields that
+   actually changed, each with its label and old/new value. Used so that ANY
+   edit — not just status/retention — gets recorded in Activity History. */
+function diffFields(schemaFields, before, after){
+  const changes=[];
+  (schemaFields||[]).forEach(f=>{
+    const a=(before[f.k]==null?'':String(before[f.k])).trim();
+    const b=(after[f.k]==null?'':String(after[f.k])).trim();
+    if(a!==b) changes.push({k:f.k, label:f.label, prev:a, next:b});
+  });
+  return changes;
+}
+function changeSummary(changes){
+  return changes.map(c=>`${c.label}: ${c.prev||'(empty)'} \u2192 ${c.next||'(empty)'}`).join('; ');
+}
 /* ============ Supabase cloud sync ============ */
 const SUPABASE_URL      = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
@@ -2313,12 +2328,14 @@ let activitySearch='', activityTypeFilter='';
 const ACTIVITY_TYPE_LABELS={
   'account-status':'Account status','va-retention':'VA retention','note-added':'Note added',
   'account-added':'Account added','va-added':'VA added','account-deleted':'Account deleted',
-  'va-deleted':'VA deleted','note-deleted':'Note deleted'
+  'va-deleted':'VA deleted','note-deleted':'Note deleted',
+  'account-updated':'Account updated','va-updated':'VA updated','note-updated':'Note updated','client-updated':'Record updated'
 };
 const ACTIVITY_TYPE_BADGE={
   'account-status':'b-amber','va-retention':'b-orange','note-added':'b-green',
   'account-added':'b-general','va-added':'b-general','account-deleted':'b-red',
-  'va-deleted':'b-red','note-deleted':'b-ash'
+  'va-deleted':'b-red','note-deleted':'b-ash',
+  'account-updated':'b-amber','va-updated':'b-orange','note-updated':'b-general','client-updated':'b-general'
 };
 function renderActivity(){
   const host=document.getElementById('activityPanel'); if(!host) return;
@@ -2593,8 +2610,23 @@ async function saveDrawer(){
     if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
     else save();
     toast(SCHEMA[tab].label+' updated');
-    if(tab==='agency' && (_before.status||'')!==(rec.status||''))
-      logActivity({type:'account-status', entity:rec.agency||'(unnamed agency)', prev:_before.status||'(none)', next:rec.status||'(none)', detail:`Account “${rec.agency||'—'}” status changed from ${_before.status||'(none)'} to ${rec.status||'(none)'}`});
+    /* Log EVERY changed field. Status changes keep their dedicated type so the
+       reports stay filterable; anything else is logged as a general update. */
+    const changes=diffFields(SCHEMA[tab].fields, _before, rec);
+    if(changes.length){
+      const name = tab==='agency' ? (rec.agency||'(unnamed agency)')
+                 : tab==='notes'  ? (rec.agency||rec.va||'Client note')
+                 : (rec.client||'Client check-in');
+      const kindLabel = tab==='agency' ? 'Account' : tab==='notes' ? 'Client note' : 'Client check-in';
+      const statusChange = (tab==='agency') ? changes.find(c=>c.k==='status') : null;
+      const type = statusChange ? 'account-status'
+                 : tab==='agency' ? 'account-updated'
+                 : tab==='notes'  ? 'note-updated'
+                 : 'client-updated';
+      const prev = statusChange ? (statusChange.prev||'(none)') : (changes.length===1 ? (changes[0].prev||'(empty)') : '');
+      const next = statusChange ? (statusChange.next||'(none)') : (changes.length===1 ? (changes[0].next||'(empty)') : '');
+      logActivity({type, entity:name, prev, next, detail:`${kindLabel} “${name}” updated — ${changeSummary(changes)}`});
+    }
   }
   closeDrawer(); refreshUI();
 }
@@ -2613,14 +2645,24 @@ async function saveVa(){
     logActivity({type:'va-added', entity:rec.name||'(unnamed VA)', detail:`New VA “${rec.name||'—'}”${_ag?` added to ${_ag.agency}`:''}`});
   } else {
     const rec=store.vas.find(v=>v.id===vaEditId);
-    const _beforeRet=rec?(rec.retention||''):'';
+    const _before=rec?{...rec}:{};
     if(rec) Object.assign(rec, vals);
     if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update(vals).eq('id',vaEditId); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
     else save();
     toast('VA updated');
-    if(rec && (_beforeRet!==(rec.retention||''))){
-      const _ag=agencyById(rec.agency_id);
-      logActivity({type:'va-retention', entity:rec.name||'(unnamed VA)', prev:_beforeRet||'(none)', next:rec.retention||'(none)', detail:`VA “${rec.name||'—'}”${_ag?` (${_ag.agency})`:''} retention changed from ${_beforeRet||'(none)'} to ${rec.retention||'(none)'}`});
+    /* Log EVERY changed VA field (Next Check-in, Start Date, email, notes, …).
+       Retention keeps its dedicated type so the reports stay filterable. */
+    if(rec){
+      const changes=diffFields(VA_SCHEMA.fields, _before, rec);
+      if(changes.length){
+        const _ag=agencyById(rec.agency_id);
+        const nm=rec.name||'(unnamed VA)';
+        const retChange=changes.find(c=>c.k==='retention');
+        const type=retChange?'va-retention':'va-updated';
+        const prev=retChange?(retChange.prev||'(none)'):(changes.length===1?(changes[0].prev||'(empty)'):'');
+        const next=retChange?(retChange.next||'(none)'):(changes.length===1?(changes[0].next||'(empty)'):'');
+        logActivity({type, entity:nm, prev, next, detail:`VA “${nm}”${_ag?` (${_ag.agency})`:''} updated — ${changeSummary(changes)}`});
+      }
     }
   }
   if(vaAgencyId) expandedAgencies.add(vaAgencyId);
