@@ -716,6 +716,7 @@
         <tbody id="tbody"></tbody>
       </table>
     </div>
+    <div id="mainPager"></div>
   </div>
   <div class="panel" id="agencyDetailsPanel" style="display:none; padding:24px 20px; min-height: 400px;">
     <div class="amhub" id="amHub" style="margin-top:0;padding-top:0;border-top:none;">
@@ -910,6 +911,7 @@ function loadActivity(){ try{ const a=JSON.parse(localStorage.getItem(ACTIVITY_K
 function saveActivityLocal(){ try{ localStorage.setItem(ACTIVITY_KEY, JSON.stringify(store.activity||[])); }catch(e){} }
 let store = load();
 let tab='agency', sortKey=null, sortDir=1, search='', filters={};
+let notesPage=1; const NOTES_PAGE_SIZE=50;
 let editIndex=null;
 let expandedAgencies=new Set();
 let searchExpand=new Set();
@@ -1220,7 +1222,7 @@ async function boot(){
 const $ = s=>document.querySelector(s);
 const tbody=$('#tbody'), thead=$('#thead');
 function setTab(t){
-  tab=t; sortKey=null; search=''; filters={};
+  tab=t; sortKey=null; search=''; filters={}; notesPage=1;
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
   moveSeam();
   const isAd = (t === 'agency-details');
@@ -1463,7 +1465,7 @@ function buildFilters(){
     const weeks=distinctWeeks();
     wsel.innerHTML=`<option value="">Week: All</option>`+
       weeks.map(w=>`<option value="${esc(w.key)}"${filters.__week===w.key?' selected':''}>${esc(w.label)}</option>`).join('');
-    wsel.onchange=()=>{ filters.__week=wsel.value; renderStats(); render(); };
+    wsel.onchange=()=>{ filters.__week=wsel.value; notesPage=1; renderStats(); render(); };
     box.appendChild(wsel);
   }
   SCHEMA[tab].filters.forEach(key=>{
@@ -1489,7 +1491,7 @@ function buildFilters(){
     }
     sel.innerHTML=`<option value="">${labelText||colLabel(tab,key)}: All</option>`+
       opts.map(o=>`<option value="${esc(o)}"${filters[key]===o?' selected':''}>${esc(o)}</option>`).join('');
-    sel.onchange=()=>{ filters[key]=sel.value; if(tab==='notes') renderStats(); render(); };
+    sel.onchange=()=>{ filters[key]=sel.value; if(tab==='notes'){ notesPage=1; renderStats(); } render(); };
     box.appendChild(sel);
   });
 }
@@ -1552,14 +1554,41 @@ function render(){
   $('#totalCount').textContent=store[tab].length;
   const active=Object.values(filters).filter(Boolean).length+(search?1:0);
   $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
+  const pager=document.getElementById('mainPager');
   if(!data.length){
     tbody.innerHTML=`<tr><td colspan="${cols.length+1}"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>No records match your filters.</div></div></td></tr>`;
+    if(pager) pager.innerHTML='';
     syncTopScroll();
     return;
   }
-  tbody.innerHTML=data.map(r=>{
+  /* Client Notes/Records is paginated at NOTES_PAGE_SIZE (50) per page.
+     Other tabs render every row as before. */
+  let pageData=data, notesTotalPages=1;
+  if(tab==='notes'){
+    notesTotalPages=Math.max(1, Math.ceil(data.length/NOTES_PAGE_SIZE));
+    if(notesPage>notesTotalPages) notesPage=notesTotalPages;
+    if(notesPage<1) notesPage=1;
+    const start=(notesPage-1)*NOTES_PAGE_SIZE;
+    pageData=data.slice(start, start+NOTES_PAGE_SIZE);
+  }
+  if(pager){
+    if(tab==='notes' && notesTotalPages>1){
+      const start=(notesPage-1)*NOTES_PAGE_SIZE;
+      const from=start+1, to=Math.min(start+NOTES_PAGE_SIZE, data.length);
+      pager.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--fissure-soft);flex-wrap:wrap">
+        <span style="font-size:12px;color:var(--ash-dim)">Showing <b style="color:var(--snow);font-family:var(--mono)">${from}\u2013${to}</b> of <b style="color:var(--snow);font-family:var(--mono)">${data.length}</b> &middot; Page <b style="color:var(--snow);font-family:var(--mono)">${notesPage}</b> of <b style="color:var(--snow);font-family:var(--mono)">${notesTotalPages}</b></span>
+        <div style="display:flex;gap:8px">
+          <button class="btn ghost" id="notesPrev"${notesPage<=1?' disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg> Previous</button>
+          <button class="btn ghost" id="notesNext"${notesPage>=notesTotalPages?' disabled':''}>Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+      </div>`;
+      const pv=document.getElementById('notesPrev'); if(pv) pv.onclick=()=>{ if(notesPage>1){ notesPage--; render(); } };
+      const nx=document.getElementById('notesNext'); if(nx) nx.onclick=()=>{ if(notesPage<notesTotalPages){ notesPage++; render(); } };
+    } else { pager.innerHTML=''; }
+  }
+  tbody.innerHTML=pageData.map(r=>{
     const tds=cols.map(k=>{
       const f=SCHEMA[tab].fields.find(x=>x.k===k);
       const v=r[k]||'';
@@ -2770,7 +2799,7 @@ function importJson(file){
 }
 /* ============ wiring ============ */
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-document.getElementById('search').oninput=e=>{ search=e.target.value; render(); };
+document.getElementById('search').oninput=e=>{ search=e.target.value; if(tab==='notes') notesPage=1; render(); };
 document.getElementById('addBtn').onclick=()=>openDrawer(null);
 document.getElementById('drawerClose').onclick=closeDrawer;
 document.getElementById('drawerCancel').onclick=closeDrawer;
