@@ -3263,6 +3263,7 @@ function repDetailData(kind){
 }
 function openRepDetail(kind){
   if(!repView) return;
+  if(kind==='submissions'){ openRepSubmissions(); return; }
   const {title, html}=repDetailData(kind);
   const t=document.getElementById('repModalTitle'), b=document.getElementById('repModalBody');
   if(t) t.textContent=title;
@@ -3279,6 +3280,64 @@ function closeRepDetail(){
   const m=document.getElementById('repModal'), s=document.getElementById('repModalScrim');
   if(m){ m.classList.remove('open'); m.setAttribute('aria-hidden','true'); }
   if(s) s.classList.remove('open');
+}
+/* Filterable "Scorecard submissions" floating window (from the AVG scorecard KPI).
+   Filters by Agency, VA name, Type (weekly/monthly) and Date; clicking a VA
+   name opens that VA's scorecard details. */
+let subFilters={agency:'',name:'',type:'',date:''};
+function openRepSubmissions(){
+  if(!repView) return;
+  subFilters={agency:'',name:'',type:'',date:''};
+  document.getElementById('repModal').classList.add('open');
+  document.getElementById('repModalScrim').classList.add('open');
+  document.getElementById('repModal').setAttribute('aria-hidden','false');
+  renderRepSubmissionsBody();
+}
+function renderRepSubmissionsBody(){
+  const b=document.getElementById('repModalBody'); if(!b||!repView) return;
+  const {vas, cards}=repView;
+  const agencyOf=r=>{ const v=vas.find(x=>x.id===r.vaId); return agencyById(r.agencyId)||(v?agencyById(v.agency_id):null); };
+  const F=subFilters;
+  let list=[...cards].sort((a,b)=>(b.ts||0)-(a.ts||0));
+  if(F.agency) list=list.filter(r=>{ const ag=agencyOf(r); return (ag?ag.agency:'')===F.agency; });
+  if(F.type) list=list.filter(r=>r.type===F.type);
+  if(F.date) list=list.filter(r=>toISO(r.date)===F.date);
+  if(F.name){ const q=F.name.toLowerCase().trim(); list=list.filter(r=>{ const v=vas.find(x=>x.id===r.vaId); return (r.vaName||(v?v.name:'')||'').toLowerCase().includes(q); }); }
+  const agencyNamesSet=[...new Set(cards.map(r=>{ const ag=agencyOf(r); return ag?ag.agency:''; }).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const agencyOpts=`<option value="">Agency: All</option>`+agencyNamesSet.map(n=>`<option value="${esc(n)}"${F.agency===n?' selected':''}>${esc(n)}</option>`).join('');
+  const typeOpts=`<option value="">Type: All</option><option value="weekly"${F.type==='weekly'?' selected':''}>Weekly</option><option value="monthly"${F.type==='monthly'?' selected':''}>Monthly</option>`;
+  const rowsHtml=list.length?list.map(r=>{
+    const v=vas.find(x=>x.id===r.vaId); const ag=agencyOf(r); const bd=vaScBandFor(r.totalPct);
+    const vid=r.vaId||(v?v.id:'');
+    const nameLabel=esc(r.vaName||(v?v.name:'')||'—');
+    const nameCell=vid?`<span data-rep-va="${esc(vid)}" style="cursor:pointer;color:var(--snow);border-bottom:1px dotted var(--magma)" title="Open this VA's scorecard">${nameLabel}</span>`:nameLabel;
+    return `<tr>
+      <td class="mono" style="white-space:nowrap">${esc(r.date||'—')}</td>
+      <td class="primary">${nameCell}</td>
+      <td>${esc(ag?ag.agency:'—')}</td>
+      <td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td>
+      <td><span class="badge ${bd.cls}">${bd.label} · ${r.totalPct}%</span></td>
+      <td>${vaScTrendBadge(r.trending)}</td>
+    </tr>`;
+  }).join(''):`<tr><td colspan="6" class="va-empty">No submissions match your filters.</td></tr>`;
+  const anyActive=!!(F.agency||F.name||F.type||F.date);
+  const dateStyle="background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13px;padding:9px 10px;color-scheme:dark";
+  const filterBar=`<div class="toolbar" style="margin:0 0 10px;padding:0">
+    <div class="search" style="flex:1 1 190px;min-width:170px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" id="subName" placeholder="Search VA name…" value="${esc(F.name)}"></div>
+    <select class="filter" id="subAgency" style="min-width:150px">${agencyOpts}</select>
+    <select class="filter" id="subType" style="min-width:120px">${typeOpts}</select>
+    <input type="date" id="subDate" value="${esc(F.date)}" style="${dateStyle}">
+    ${anyActive?`<button class="btn ghost" id="subClear">Clear</button>`:''}
+  </div>`;
+  b.innerHTML=filterBar+`<div style="font-size:11.5px;color:var(--ash-dim);margin:0 0 8px">Showing <b style="color:var(--snow);font-family:var(--mono)">${list.length}</b> of <b style="color:var(--snow);font-family:var(--mono)">${cards.length}</b> submissions${F.date?` on ${esc(fmtDispPlain(F.date))}`:''}</div>`+
+    `<div class="tbl-scroll" style="box-shadow:none"><table style="min-width:720px"><thead><tr><th>Date</th><th>VA</th><th>Agency</th><th>Type</th><th>Health</th><th>Trend</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+  const t=document.getElementById('repModalTitle'); if(t) t.textContent=`Scorecard submissions (${list.length})`;
+  const nm=document.getElementById('subName'); if(nm) nm.oninput=e=>{ subFilters.name=e.target.value; renderRepSubmissionsBody(); const el=document.getElementById('subName'); if(el){ el.focus(); const n=el.value.length; try{el.setSelectionRange(n,n);}catch(err){} } };
+  const ag=document.getElementById('subAgency'); if(ag) ag.onchange=e=>{ subFilters.agency=e.target.value; renderRepSubmissionsBody(); };
+  const ty=document.getElementById('subType'); if(ty) ty.onchange=e=>{ subFilters.type=e.target.value; renderRepSubmissionsBody(); };
+  const dt=document.getElementById('subDate'); if(dt) dt.onchange=e=>{ subFilters.date=e.target.value; renderRepSubmissionsBody(); };
+  const cl=document.getElementById('subClear'); if(cl) cl.onclick=()=>{ subFilters={agency:'',name:'',type:'',date:''}; renderRepSubmissionsBody(); };
+  b.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ closeRepDetail(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
 }
 const _repMClose=document.getElementById('repModalClose'); if(_repMClose) _repMClose.onclick=closeRepDetail;
 const _repMScrim=document.getElementById('repModalScrim'); if(_repMScrim) _repMScrim.onclick=closeRepDetail;
