@@ -2324,7 +2324,8 @@ function goToVaScorecard(vaId){
   renderVaScorecard();
 }
 /* ============ Activity History ============ */
-let activitySearch='', activityTypeFilter='';
+let activitySearch='', activityTypeFilter='', activityPage=1;
+const ACTIVITY_PAGE_SIZE=10;
 const ACTIVITY_TYPE_LABELS={
   'account-status':'Account status','va-retention':'VA retention','note-added':'Note added',
   'account-added':'Account added','va-added':'VA added','account-deleted':'Account deleted',
@@ -2351,7 +2352,14 @@ function renderActivity(){
   const todayCount=all.filter(r=>(r.date||'').indexOf(todayStr)===0).length;
   const typesPresent=[...new Set(all.map(r=>r.type))];
   const typeOpts=`<option value="">Type: All</option>`+typesPresent.map(t=>`<option value="${esc(t)}"${activityTypeFilter===t?' selected':''}>${esc(ACTIVITY_TYPE_LABELS[t]||t)}</option>`).join('');
-  const rows=list.length?list.map(r=>{
+  /* Pagination: show ACTIVITY_PAGE_SIZE (10) rows per page. */
+  const totalPages=Math.max(1, Math.ceil(list.length/ACTIVITY_PAGE_SIZE));
+  if(activityPage>totalPages) activityPage=totalPages;
+  if(activityPage<1) activityPage=1;
+  const startIdx=(activityPage-1)*ACTIVITY_PAGE_SIZE;
+  const pageList=list.slice(startIdx, startIdx+ACTIVITY_PAGE_SIZE);
+  const rangeFrom=list.length?startIdx+1:0, rangeTo=Math.min(startIdx+ACTIVITY_PAGE_SIZE, list.length);
+  const rows=pageList.length?pageList.map(r=>{
     const badge=`<span class="badge ${ACTIVITY_TYPE_BADGE[r.type]||'b-ash'}">${esc(ACTIVITY_TYPE_LABELS[r.type]||r.type)}</span>`;
     const change=(r.prev||r.next)
       ? `<span class="mono" style="color:var(--ash-dim)">${esc(r.prev||'—')}</span> <span style="color:var(--magma)">&rarr;</span> <span class="mono" style="color:var(--snow)">${esc(r.next||'—')}</span>`
@@ -2368,7 +2376,7 @@ function renderActivity(){
       <div>${all.length?'No activity matches your filters.':'No activity recorded yet. Changes you make — account status, VA retention, new notes, and more — will be timestamped and listed here automatically.'}</div></div></td></tr>`;
   host.innerHTML=`
     <div class="tbl-meta" style="border-bottom:1px solid var(--fissure-soft)">
-      <span>Showing <b>${list.length}</b> of <b>${all.length}</b> logged change${all.length===1?'':'s'} &middot; <b>${todayCount}</b> today</span>
+      <span>Showing <b>${rangeFrom}\u2013${rangeTo}</b> of <b>${list.length}</b> logged change${list.length===1?'':'s'} &middot; <b>${todayCount}</b> today</span>
       <span style="color:var(--ash-dim)">Every change is timestamped automatically to keep future reports accurate</span>
     </div>
     <div class="toolbar" style="padding:14px 16px;margin:0;border-bottom:1px solid var(--fissure-soft)">
@@ -2383,11 +2391,23 @@ function renderActivity(){
         <thead><tr><th>Date &amp; Time</th><th>Type</th><th>Item</th><th>Change</th><th>Details</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-    </div>`;
+    </div>
+    ${totalPages>1?`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--fissure-soft);flex-wrap:wrap">
+      <span style="font-size:12px;color:var(--ash-dim)">Page <b style="color:var(--snow);font-family:var(--mono)">${activityPage}</b> of <b style="color:var(--snow);font-family:var(--mono)">${totalPages}</b></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" id="actPrev"${activityPage<=1?' disabled':''}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg> Prev</button>
+        <button class="btn ghost" id="actNext"${activityPage>=totalPages?' disabled':''}>
+          Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+    </div>`:''}`;
   const si=document.getElementById('activitySearch');
-  if(si){ si.oninput=e=>{ activitySearch=e.target.value; renderActivity(); const el=document.getElementById('activitySearch'); if(el){ el.focus(); const n=el.value.length; try{el.setSelectionRange(n,n);}catch(err){} } }; }
+  if(si){ si.oninput=e=>{ activitySearch=e.target.value; activityPage=1; renderActivity(); const el=document.getElementById('activitySearch'); if(el){ el.focus(); const n=el.value.length; try{el.setSelectionRange(n,n);}catch(err){} } }; }
   const tf=document.getElementById('activityTypeFilter');
-  if(tf) tf.onchange=e=>{ activityTypeFilter=e.target.value; renderActivity(); };
+  if(tf) tf.onchange=e=>{ activityTypeFilter=e.target.value; activityPage=1; renderActivity(); };
+  const pv=document.getElementById('actPrev'); if(pv) pv.onclick=()=>{ if(activityPage>1){ activityPage--; renderActivity(); } };
+  const nx=document.getElementById('actNext'); if(nx) nx.onclick=()=>{ if(activityPage<totalPages){ activityPage++; renderActivity(); } };
 }
 /* scorecard modal wiring */
 document.getElementById('scClose').onclick=closeScorecard;
