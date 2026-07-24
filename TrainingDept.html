@@ -1560,6 +1560,30 @@
     const TABLE_NAME = 'training_manager_tasks';
     /* Read-only source tables owned by index.html (do not write to these). */
     const IDX_TABLES = { agency:'agency_accountability', vas:'agency_vas' };
+    // --- Email notifications (Google Apps Script) ---
+const MAIL_ENDPOINT = 'https://script.google.com/macros/s/AKfycbx8fQRhRDNgjb20Bg7rIz-gJhWqJcXkj5k1EpN5GYAU27FlmzcFpA9m8JkXn7d7Xd5LQg/exec';
+const MAIL_SECRET   = 'lava-mail-7Kq2xP9mZ4rT8wN3vB6cH1dF';
+const TRAINER_EMAILS = {
+  'Leo':     'leo@lavaautomation.com',
+  'Au':      'au@lavaautomation.com',
+  'Shandyl': 'shandyl.s@lavaautomation.com',
+  'Nash':    'jonas@lavaautomation.com'
+};
+    function toast(msg){
+  try{
+    let t = document.getElementById('_toast');
+    if(!t){
+      t = document.createElement('div');
+      t.id = '_toast';
+      t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;background:rgba(20,16,16,.96);color:#fff;border:1px solid rgba(255,106,0,.45);padding:12px 18px;border-radius:12px;font-family:Inter,sans-serif;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .25s';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(()=>{ t.style.opacity='0'; }, 3000);
+  }catch(e){ console.log('toast:', msg); }
+}
     function trainerEmailFor(name){
   if(TRAINER_EMAILS[name]) return TRAINER_EMAILS[name];
   const first = String(name||'').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9.]/g,'');
@@ -1594,17 +1618,6 @@ async function notifyTrainerByEmail(trainerName, task){
     toast('Could not send the email notification');
   }
 }
-    // --- Email notifications (Google Apps Script) ---
-const MAIL_ENDPOINT = 'PASTE_YOUR_WEB_APP_URL_HERE';       // the /exec URL from Part A
-const MAIL_SECRET   = 'CHANGE_ME_TO_A_LONG_RANDOM_STRING'; // must match SECRET in the script
-// Real work emails for your trainers (safest — exact addresses):
-const TRAINER_EMAILS = {
-  'Leo':     'leo@lavaautomation.com',
-  'Au':      'au@lavaautomation.com',
-  'Shandyl': 'shandyl.s@lavaautomation.com'
-  'Nash':    'jonas@lavaautomation.com'
-};
-
     const SUPABASE_ENABLED =
       !!createClient &&
       SUPABASE_URL &&
