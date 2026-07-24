@@ -1352,6 +1352,11 @@
           <label class="label">Progress <span class="range-val" id="taskProgressVal">0%</span></label>
           <input class="range" type="range" min="0" max="100" step="5" value="0" id="taskProgress" />
         </div>
+        
+        <div class="full" style="display:flex;align-items:center;gap:10px;padding-top:4px">
+          <input type="checkbox" id="taskNotify" style="width:18px;height:18px;accent-color:var(--molten);cursor:pointer">
+          <label for="taskNotify" style="margin:0;color:var(--muted);font-size:13.5px;cursor:pointer">Email this trainer at their @lavaautomation.com address when I save</label>
+        </div>
       </div>
 
       <div class="modal-actions">
@@ -1555,6 +1560,50 @@
     const TABLE_NAME = 'training_manager_tasks';
     /* Read-only source tables owned by index.html (do not write to these). */
     const IDX_TABLES = { agency:'agency_accountability', vas:'agency_vas' };
+    function trainerEmailFor(name){
+  if(TRAINER_EMAILS[name]) return TRAINER_EMAILS[name];
+  const first = String(name||'').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9.]/g,'');
+  return first ? first + '@lavaautomation.com' : '';
+}
+
+async function notifyTrainerByEmail(trainerName, task){
+  const to = trainerEmailFor(trainerName);
+  if(!to){ toast('No email on file for ' + trainerName); return; }
+  if(!MAIL_ENDPOINT || MAIL_ENDPOINT.indexOf('http') !== 0){ toast('Email endpoint not set up yet'); return; }
+  const due = task.dueDate ? ('Due: ' + task.dueDate) : 'No due date';
+  const body =
+    '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
+    + '<p>Hi ' + esc(trainerName) + ',</p>'
+    + '<p>You have a new task assigned in TOMS:</p>'
+    + '<p style="font-size:16px;font-weight:bold;margin:0 0 8px">' + esc(task.title||'Untitled') + '</p>'
+    + '<p style="margin:6px 0"><b>Category:</b> ' + esc(task.category||'—') + '<br>'
+    + '<b>Priority:</b> ' + esc(task.priority||'—') + '<br>'
+    + '<b>Status:</b> ' + esc(task.status||'—') + '<br><b>' + esc(due) + '</b></p>'
+    + (task.description ? '<p><b>Description:</b><br>' + esc(task.description).replace(/\n/g,'<br>') + '</p>' : '')
+    + (task.notes ? '<p><b>Notes:</b><br>' + esc(task.notes).replace(/\n/g,'<br>') + '</p>' : '')
+    + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Training Ops tracker.</p></div>';
+  try{
+    await fetch(MAIL_ENDPOINT, {
+      method:'POST',
+      headers:{ 'Content-Type':'text/plain;charset=utf-8' }, // avoids a CORS preflight to Apps Script
+      body: JSON.stringify({ token: MAIL_SECRET, to, subject: 'New task assigned: ' + (task.title||'Untitled'), body })
+    });
+    toast('Email sent to ' + trainerName);
+  }catch(err){
+    console.error('Email notify failed', err);
+    toast('Could not send the email notification');
+  }
+}
+    // --- Email notifications (Google Apps Script) ---
+const MAIL_ENDPOINT = 'PASTE_YOUR_WEB_APP_URL_HERE';       // the /exec URL from Part A
+const MAIL_SECRET   = 'CHANGE_ME_TO_A_LONG_RANDOM_STRING'; // must match SECRET in the script
+// Real work emails for your trainers (safest — exact addresses):
+const TRAINER_EMAILS = {
+  'Leo':     'leo@lavaautomation.com',
+  'Au':      'au@lavaautomation.com',
+  'Shandyl': 'shandyl.s@lavaautomation.com'
+  'Nash':    'jonas@lavaautomation.com'
+};
 
     const SUPABASE_ENABLED =
       !!createClient &&
@@ -2059,6 +2108,7 @@
       els.taskDueDate.value = '';
       if(els.taskTrainer) els.taskTrainer.value = 'Unassigned';
       if(els.taskProgress){ els.taskProgress.value = 0; if(els.taskProgressVal) els.taskProgressVal.textContent = '0%'; }
+      const _n = document.getElementById('taskNotify'); if(_n) _n.checked = false;
     }
 
     function openAdd(){
@@ -2153,6 +2203,12 @@ Hint: ${error.hint}` : ''}`);
         if(payload.status === 'Done'){ _metaEntry.completedAt = (taskMeta[String(savedId)] && taskMeta[String(savedId)].completedAt) || new Date().toISOString(); }
         taskMeta[String(savedId)] = _metaEntry;
         saveTaskMeta();
+        try {
+          const _notify = document.getElementById('taskNotify');
+          if(_notify && _notify.checked && payload.assignedTrainer && payload.assignedTrainer !== 'Unassigned'){
+            notifyTrainerByEmail(payload.assignedTrainer, { ...payload, id: savedId });
+          }
+        } catch(e){ console.error('notify failed', e); }
 
         try { logActivity(`${currentUser} ${editingId ? 'updated' : 'created'} task \u201C${title}\u201D`, editingId ? '\u270F\uFE0F' : '\u2795'); } catch(e){}
 
