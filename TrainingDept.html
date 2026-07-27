@@ -677,18 +677,6 @@
     .mini-task .mt-meta{display:flex;gap:8px;align-items:center;margin-top:7px;font-size:11px;color:var(--soft);flex-wrap:wrap}
     .mini-proj{padding:12px;border-radius:12px;background:rgba(0,0,0,.24);border:1px solid var(--border-soft);margin-bottom:10px}
     .mini-proj .mp-name{font-weight:600;font-size:13.5px;margin-bottom:8px}
-    /* Expandable Team task/project detail (click to reveal) */
-    .team-expandable{cursor:pointer;transition:border-color .15s}
-    .team-expandable:hover{border-color:var(--molten)}
-    .team-chev{display:inline-block;font-size:11px;color:var(--soft);transition:transform .2s;margin-left:2px}
-    .team-expandable.open .team-chev{transform:rotate(180deg);color:var(--molten)}
-    .team-detail{display:grid;grid-template-rows:0fr;opacity:0;overflow:hidden;transition:grid-template-rows .22s ease,opacity .22s ease,margin-top .22s ease;margin-top:0}
-    .team-expandable.open .team-detail{grid-template-rows:1fr;opacity:1;margin-top:10px}
-    .team-detail>*{min-height:0}
-    .team-detail .td-row{font-size:12.5px;color:var(--text);margin-bottom:6px;line-height:1.5}
-    .team-detail .td-row b{color:var(--soft);font-weight:600}
-    .team-detail .td-notes{font-size:12.5px;color:var(--text);background:rgba(0,0,0,.28);border:1px solid var(--border-soft);border-radius:10px;padding:9px 11px;margin:8px 0}
-    .team-detail .td-notes-h{font-size:11px;color:var(--soft);font-weight:700;letter-spacing:.04em;margin-bottom:4px}
 
     /* Reports */
     .report-actions{display:flex;gap:10px}
@@ -882,6 +870,48 @@
       .notes-add{flex-direction:column}
       .notes-add .btn{width:100%}
     }
+    /* ===================== ROLE / LOGIN ===================== */
+    .login-overlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:20px;
+      background:radial-gradient(1200px 800px at 50% -10%, rgba(255,106,0,.14), transparent 60%), rgba(6,4,3,.92);
+      backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+    .login-overlay.show{display:flex}
+    .login-card{width:min(420px,100%);padding:26px;border-radius:20px}
+    .login-brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+    .login-logo{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:Manrope;
+      font-weight:800;font-size:20px;color:#1a0d06;background:linear-gradient(135deg,var(--gold),var(--molten))}
+    .login-title{font-family:Manrope;font-weight:800;font-size:18px;letter-spacing:.02em}
+    .login-sub{font-size:11px;color:var(--soft);letter-spacing:.14em;text-transform:uppercase}
+    .login-card h2{margin:0 0 4px;font-family:Manrope;font-size:20px}
+    .login-hint{margin:0 0 16px;color:var(--soft);font-size:13px}
+    .login-card .login-opt{width:100%;margin-bottom:10px;justify-content:center}
+    .login-card .input{width:100%;margin-bottom:12px}
+    .login-actions{display:flex;gap:10px}
+    .login-actions .btn{flex:1;justify-content:center}
+    .login-err{color:#ff8a6a;font-size:12.5px;margin-top:10px;min-height:16px}
+    .identity{display:flex;align-items:center;gap:9px}
+    .id-avatar{width:34px;height:34px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+      font-weight:800;font-size:12.5px;color:#1a0d06;background:linear-gradient(135deg,var(--gold),var(--molten))}
+    .id-name{font-size:13px;font-weight:700;line-height:1.1}
+    .id-role{font-size:10.5px;color:var(--soft);text-transform:uppercase;letter-spacing:.08em}
+    .logout-btn{padding:8px 14px}
+    /* trainers: hide manager-only controls/areas */
+    body.role-trainer .global-search{display:none}
+    body.role-trainer .quick-add{display:none}
+    @media (max-width:680px){ .identity .id-meta{display:none} }
+
+    /* ===================== TEAM (per-trainer dashboard) ===================== */
+    .team-select-bar{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:16px;flex-wrap:wrap}
+    .team-select-bar .tsb-label{font-size:12px;color:var(--soft);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+    .team-select-bar .select{max-width:260px}
+    .team-select-bar #removeTrainerBtn{margin-left:auto}
+    .team-select-bar #removeTrainerBtn:not(:disabled){color:#ff8a6a;border-color:rgba(255,59,0,.35)}
+    .team-select-bar #removeTrainerBtn:not(:disabled):hover{background:rgba(183,28,28,.16)}
+    .team-empty{padding:52px 22px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;border:1px dashed var(--border)}
+    .team-empty .te-ic{color:var(--soft);opacity:.75;margin-bottom:4px}
+    .team-empty h3{margin:0;font-family:Manrope;font-size:17px}
+    .team-empty p{margin:0;color:var(--soft);font-size:13.5px;max-width:380px;line-height:1.5}
+    .team-solo-wrap{max-width:360px;margin-bottom:18px}
+
     /* ===================== VA MANAGEMENT MODULE ===================== */
     .va-widgets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:18px}
     .va-widget{padding:14px 15px;border-radius:14px;position:relative;overflow:hidden;
@@ -972,6 +1002,26 @@
       .va-grid{grid-template-columns:1fr}
     }
     /* ===================== TRAINING VAs MODULE ===================== */
+    .vst-ready{background:rgba(168,85,247,.16);color:#c084fc;border:1px solid rgba(168,85,247,.4)}
+    .vst-onboard{background:rgba(148,163,184,.14);color:#cbd5e1;border:1px solid rgba(148,163,184,.32)}
+    .form-subhead{font-family:Manrope;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+      color:var(--gold);margin:4px 0 -4px;padding-top:6px;border-top:1px solid var(--border-soft)}
+    .tr-empty{grid-column:1/-1;text-align:center;padding:56px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;
+      background:linear-gradient(180deg,var(--glass-top),var(--glass-bottom)),var(--panel);border:1px dashed var(--border);border-radius:var(--radius)}
+    .tr-empty-ic{font-size:44px;filter:drop-shadow(0 0 12px rgba(255,106,0,.4))}
+    .tr-empty h3{margin:6px 0 0;font-family:Manrope;font-size:17px}
+    .tr-empty p{margin:0 0 12px;color:var(--soft);font-size:13.5px}
+    .mod-card{padding:12px 13px;border-radius:12px;background:rgba(0,0,0,.2);border:1px solid var(--border-soft);margin-bottom:10px}
+    .mod-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+    .mod-num{width:22px;height:22px;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+      font-size:11px;font-weight:800;color:#1a0d06;background:linear-gradient(135deg,var(--gold),var(--molten))}
+    .mod-name{font-size:13px;font-weight:600;flex:1;line-height:1.25}
+    .mod-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+    .mod-grid .full{grid-column:1/-1}
+    .mod-grid textarea{min-height:44px}
+    .grad-lock{font-size:12.5px;color:#5fd68a;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);
+      border-radius:10px;padding:9px 12px;display:inline-block}
+    @media (max-width:680px){ .mod-grid{grid-template-columns:1fr} }
     .tr-day{font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(255,106,0,.12);border:1px solid rgba(255,106,0,.28);color:#ffab73}
     .stage-list{display:flex;flex-direction:column;gap:6px}
     .stage-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.2);
@@ -1014,16 +1064,17 @@
         <div class="brand-text"><strong>TOMS</strong><span>Training Ops</span></div>
       </div>
       <nav class="nav" id="nav">
-        <button class="nav-item active" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg><span>Dashboard</span></button>
-        <button class="nav-item" data-view="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Team</span></button>
-        <button class="nav-item" data-view="vas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 11 2 2 4-4"/></svg><span>Virtual Assistants</span></button>
-        <button class="nav-item" data-view="training"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1 2.5 3 6 3s6-2 6-3v-5"/><path d="M22 10v6"/></svg><span>Training VAs</span></button>
-        <button class="nav-item" data-view="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Tasks</span></button>
-        <button class="nav-item" data-view="projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></button>
-        <button class="nav-item" data-view="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Calendar</span></button>
-        <button class="nav-item" data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg><span>Notes</span></button>
-        <button class="nav-item" data-view="reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>Reports</span></button>
-        <button class="nav-item" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button>
+        <button class="nav-item" data-view="mydash" data-roles="trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg><span>My Dashboard</span></button>
+        <button class="nav-item active" data-view="dashboard" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg><span>Dashboard</span></button>
+        <button class="nav-item" data-view="team" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Team</span></button>
+        <button class="nav-item" data-view="vas" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 11 2 2 4-4"/></svg><span>Virtual Assistants</span></button>
+        <button class="nav-item" data-view="training" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1 2.5 3 6 3s6-2 6-3v-5"/><path d="M22 10v6"/></svg><span>Training VAs</span></button>
+        <button class="nav-item" data-view="tasks" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Tasks</span></button>
+        <button class="nav-item" data-view="projects" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></button>
+        <button class="nav-item" data-view="calendar" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Calendar</span></button>
+        <button class="nav-item" data-view="notes" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg><span>Notes</span></button>
+        <button class="nav-item" data-view="reports" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>Reports</span></button>
+        <button class="nav-item" data-view="settings" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button>
       </nav>
       <div class="sidebar-foot">
         <div class="mode-note" id="sideModeNote">Local storage</div>
@@ -1041,14 +1092,20 @@
           <div class="search-results" id="searchResults"></div>
         </div>
         <div class="topbar-right">
-          <button class="btn btn-soft" id="signOutBtn" title="Sign out" style="display:inline-flex;align-items:center;gap:7px">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
-            <span>Sign out</span>
-          </button>
+          <div class="identity" id="identityChip">
+            <span class="id-avatar" id="idAvatar"></span>
+            <div class="id-meta"><div class="id-name" id="idName">Manager</div><div class="id-role" id="idRole">Manager</div></div>
+          </div>
+          <button class="btn btn-soft logout-btn" id="logoutBtn">Logout</button>
         </div>
       </header>
 
       <main class="views">
+        <section class="view" id="viewMyDash">
+          <div class="page-head"><h1 class="page-title">My Dashboard</h1><p class="page-sub">Your assigned tasks and progress</p></div>
+          <div id="myDashBody"></div>
+        </section>
+
         <section class="view active" id="viewDashboard">
           <div class="page-head">
             <h1 class="page-title">Dashboard</h1>
@@ -1073,7 +1130,8 @@
 
         <section class="view" id="viewVAs">
           <div class="page-head between">
-            <div><h1 class="page-title">Virtual Assistants</h1><p class="page-sub" id="vaSub">Graduated VAs — trainees you've graduated from Training VAs</p></div>
+            <div><h1 class="page-title">Virtual Assistants</h1><p class="page-sub" id="vaSub">Directory of all VAs — onboarding, training and deployment</p></div>
+            <button class="btn btn-primary" id="addVABtn">＋ Add New VA</button>
           </div>
           <div class="va-widgets" id="vaWidgets"></div>
           <div class="va-filters glass">
@@ -1204,7 +1262,7 @@
               <button class="btn btn-soft icon-only" id="calPrev" aria-label="Previous month">‹</button>
               <div class="cal-month" id="calMonthLabel"></div>
               <button class="btn btn-soft icon-only" id="calNext" aria-label="Next month">›</button>
-              <button class="btn btn-primary mgr-only" id="addEventBtn">＋ Event</button>
+              <button class="btn btn-primary" id="addEventBtn">＋ Schedule</button>
             </div>
           </div>
           <div class="calendar glass" id="calendarGrid"></div>
@@ -1219,24 +1277,15 @@
 
         <section class="view" id="viewTeam">
           <div class="page-head between">
-            <div><h1 class="page-title">Team</h1><p class="page-sub">Trainer workloads and assignments</p></div>
+            <div><h1 class="page-title">Team</h1><p class="page-sub">Select a trainer to view their dashboard</p></div>
             <button class="btn btn-primary" id="addTrainerBtn2">＋ Add Trainer</button>
           </div>
-          <div class="section-head between">
-            <h2>Trainer Detail</h2>
-            <select class="select" id="teamTrainerSelect" style="max-width:210px"></select>
+          <div class="team-select-bar glass">
+            <span class="tsb-label">Trainer</span>
+            <select class="select" id="teamTrainerSelect"></select>
+            <button class="btn btn-soft" id="removeTrainerBtn" disabled>Remove Trainer</button>
           </div>
-          <div class="va-widgets" id="teamTrainerStats"></div>
-          <div class="ws-grid two">
-            <div class="ws-col glass">
-              <div class="section-head"><h2 id="wsSub">Tasks</h2></div>
-              <div id="wsTasks"></div>
-            </div>
-            <div class="ws-col glass">
-              <div class="section-head"><h2>Projects</h2></div>
-              <div id="wsProjects"></div>
-            </div>
-          </div>
+          <div id="teamDash"></div>
         </section>
 
         <section class="view" id="viewReports">
@@ -1274,6 +1323,15 @@
               <button class="btn btn-soft" id="addTrainerBtn3" style="margin-top:12px">＋ Add Trainer</button>
             </div>
             <div class="glass settings-card">
+              <h2>Login &amp; Access</h2>
+              <p class="page-sub" style="margin:0 0 12px">Set the Manager password and the shared Team password.</p>
+              <label class="label">Manager password</label>
+              <input type="password" class="input" id="setMgrPass" placeholder="Leave blank to keep current" />
+              <label class="label" style="margin-top:8px">Team password</label>
+              <input type="password" class="input" id="setTeamPass" placeholder="Leave blank to keep current" />
+              <button class="btn btn-primary" id="savePassBtn" style="margin-top:12px">Save Passwords</button>
+            </div>
+            <div class="glass settings-card">
               <h2>Backup &amp; Restore</h2>
               <p class="page-sub" style="margin:0 0 12px">Export all local data (tasks, projects, notes, trainers, events) to a file, or restore it.</p>
               <div class="settings-actions">
@@ -1293,6 +1351,7 @@
       <button data-add="task"><span class="qm-ic">✅</span> New Task</button>
       <button data-add="project"><span class="qm-ic">📁</span> New Project</button>
       <button data-add="note"><span class="qm-ic">📝</span> New Note</button>
+      <button data-add="va"><span class="qm-ic">👤</span> New VA</button>
     </div>
     <button class="fab" id="fab" aria-label="Quick add">+</button>
   </div>
@@ -1351,11 +1410,6 @@
         <div>
           <label class="label">Progress <span class="range-val" id="taskProgressVal">0%</span></label>
           <input class="range" type="range" min="0" max="100" step="5" value="0" id="taskProgress" />
-        </div>
-        
-        <div class="full" style="display:flex;align-items:center;gap:10px;padding-top:4px">
-          <input type="checkbox" id="taskNotify" style="width:18px;height:18px;accent-color:var(--molten);cursor:pointer">
-          <label for="taskNotify" style="margin:0;color:var(--muted);font-size:13.5px;cursor:pointer">Email this trainer at their @lavaautomation.com address when I save</label>
         </div>
       </div>
 
@@ -1482,8 +1536,9 @@
           <div class="va-photo-preview" id="trPhotoPreview"></div>
           <div style="flex:1"><label class="label">Photo</label><input type="file" id="trPhoto" accept="image/*" class="input" /></div>
         </div>
-        <div><label class="label">Agency</label><select class="select" id="trAgency"></select></div>
-        <div><label class="label">VA Name</label><select class="select" id="trVaSelect" disabled><option value="">— Select an agency first —</option></select></div>
+        <div class="full form-subhead">Personal Information</div>
+        <div><label class="label">Full Name</label><input class="input" id="tvName" placeholder="Trainee full name" /></div>
+        <div><label class="label">Agency</label><input class="input" id="trAgency" placeholder="Assigned agency" /></div>
         <div><label class="label">Assigned Trainer</label><select class="select" id="trTrainer"></select></div>
         <div><label class="label">Team Leader</label><select class="select" id="trTL"></select></div>
         <div><label class="label">Batch</label><input class="input" id="trBatch" placeholder="e.g. Batch 12" /></div>
@@ -1491,7 +1546,9 @@
         <div><label class="label">Expected Graduation</label><input class="input" type="date" id="trGrad" /></div>
         <div><label class="label">Email</label><input class="input" id="trEmail" type="email" placeholder="name@email.com" /></div>
         <div><label class="label">Contact Number</label><input class="input" id="trPhone" placeholder="Contact number" /></div>
-        <div class="full"><label class="label">Notes</label><textarea class="textarea" id="trNotes" placeholder="Any onboarding notes..."></textarea></div>
+        <div><label class="label">Status</label><select class="select" id="tvStatus"></select></div>
+        <div class="full form-subhead">General Notes</div>
+        <div class="full"><label class="label">Notes</label><textarea class="textarea" id="trNotes" placeholder="Any general notes..."></textarea></div>
       </div>
       <div class="modal-actions">
         <button class="btn btn-soft" id="tvCancel">Cancel</button>
@@ -1511,115 +1568,52 @@
     </div>
   </div>
 
+  <div class="login-overlay" id="loginOverlay" aria-hidden="true">
+    <div class="login-card glass">
+      <div class="login-brand"><div class="login-logo">L</div><div><div class="login-title">TOMS</div><div class="login-sub">Training Ops Center</div></div></div>
+      <div id="loginChoose">
+        <h2>Sign in</h2>
+        <p class="login-hint">Choose how you want to sign in.</p>
+        <button class="btn btn-primary login-opt" data-login="manager">Manager Login</button>
+        <button class="btn btn-soft login-opt" data-login="team">Team Login</button>
+      </div>
+      <div id="loginManager" style="display:none">
+        <h2>Manager Login</h2>
+        <p class="login-hint">For the Training Manager only.</p>
+        <input type="password" id="mgrPass" class="input" placeholder="Manager password" />
+        <div class="login-actions"><button class="btn btn-soft" data-back>Back</button><button class="btn btn-primary" id="mgrLoginBtn">Login</button></div>
+        <div class="login-err" id="mgrErr"></div>
+      </div>
+      <div id="loginTeam" style="display:none">
+        <h2>Team Login</h2>
+        <p class="login-hint">Shared login for all trainers.</p>
+        <input type="password" id="teamPass" class="input" placeholder="Team password" />
+        <div class="login-actions"><button class="btn btn-soft" data-back>Back</button><button class="btn btn-primary" id="teamLoginBtn">Continue</button></div>
+        <div class="login-err" id="teamErr"></div>
+        <div id="teamPick" style="display:none">
+          <p class="login-hint" style="margin-top:14px">Select your name:</p>
+          <select class="select" id="teamName"></select>
+          <button class="btn btn-primary" id="teamEnterBtn" style="width:100%;margin-top:10px">Enter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="bootLoader"><div class="lava-ring"></div><div class="boot-label">Igniting Operations Center</div></div>
 
 
-  <!-- The VA roster is now read LIVE from index.html's Supabase
-     (agency_vas + agency_accountability). The old hardcoded seed that
-     used to live here has been removed so it can't override the shared
-     data. This empty placeholder is kept only for backwards safety. -->
-  <script id="va-seed" type="application/json">[]</script>
-  <!-- Load Supabase the SAME way index.html and TeamLead.html do (CDN script,
-       not an ES-module import) so this page connects exactly like they do. -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script id="va-seed" type="application/json">[{"name": "Aimee Fernandez", "position": "Gen VA", "trainer": "Au", "teamLeader": "Martin", "agency": "Classic Coverage Group", "email": "fernandezaimee224@gmail.com", "phone": "9669949149", "startDate": "2026-06-17", "status": "Active", "remarks": "-Writing notesShort Quiz: Insurance 101 - 11/15Short Quiz: Insurance Documents - 10/15Short Quiz: English 101 - 23/25Short Quiz: Insurance CSR- 13/15Week 1 Summative Test - 46/50"}, {"name": "Akela Paulene Antalan", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Mosaic Insurance Alliance", "email": "akela.paulene@gmail.com", "phone": "", "startDate": "2026-05-26", "status": "Deployed", "remarks": ""}, {"name": "Alex James William Lu", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Combo Training Timeline"}, {"name": "Alexandra Guro", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "She has a positive attitude. She has the initiative to reach out to me for training as soon as she get off client training. She easily understands the lesson and is very attentive."}, {"name": "Alyannah Villarosa", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "-More of a listener-Participates when prompted-Soft-spoken-Asked her to: Share ideas, suggestions, or observations more often-Short Quiz: All About Auto - 14/15-Short Activity: Hom"}, {"name": "Ana Katrina Faraon", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "iamkatey04@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Andrea Arce", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "aarce0813@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Angelica Berondo", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "PrimeWest", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Responsive and proactive"}, {"name": "Anna Leah Rodrigo", "position": "Gen VA", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "2026-05-11", "status": "Deployed", "remarks": ""}, {"name": "Anna Patricia Fara-On", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rez", "agency": "Hifi", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Responsive and she's taking initiave about to ask her concern."}, {"name": "Ariel Jay Oclarit", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Arlene Joy Cabase", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "", "email": "arlenezoi29@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Aziljun Fontaños", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "He is responsive and approachable. He's currently working to catch up with the Dev training and automation, and he remains eager and excited to learn."}, {"name": "Bernadette Cal", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Rj", "agency": "Scheier Insurance Agency", "email": "calbernadette24@gmail.com", "phone": "639055573462", "startDate": "2026-06-15", "status": "Active", "remarks": "- Asks relevant questions- Attentive to the class- A director of a short filmShort Quiz: Insurance 101 - 15/15Short Quiz: Insurance 101 - 15/15Short Quiz: English 101 - 21/23Short "}, {"name": "Blessy Lariwan", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Slightly passive• Participative• Taking Down Notes• Encourage her to speak louder"}, {"name": "Brechie Bedico", "position": "Gen VA", "trainer": "Au", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "2026-03-16", "status": "Deployed", "remarks": "-Timid-Has nearly 2 years of BPO experience-Always taking down notes-Proactively seeks clarification when uncertain-Should analyze situations before acting-Creative/Artsy-Short Qui"}, {"name": "Brisbane Alexander Cordero", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "Rj", "agency": "Lundell Insurance", "email": "brisbanecordero46@gmail.com", "phone": "639635580460", "startDate": "2026-06-15", "status": "Inactive", "remarks": "- A reprofiled VA, so he already knows about insurance, and he also shares his experiences/tasks to the new VAs.- Was paying attention during the class and a bit serious-looking.Sh"}, {"name": "Bryan Silva", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "Brokers Agency", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Cariela Otod", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Welcome to lava/Roles of Lava VA 10/10Insurance 101 10/10Insurance Documents 10/10English 101 Set A 11/15Set B 8/8-Consistently arrive on time and are always ready to start the ses"}, {"name": "Carl Jasper Sarad", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Endorsed to WFH • Proactive• Attentive• Polite• Quoting Progressive• Taking notes• Finished LAVA U Courses• Participative during CL discussion"}, {"name": "Ceide Tan", "position": "Virtual Assistant", "trainer": "Shandyl", "teamLeader": "Rj", "agency": "Lundell Insurance", "email": "ceide999@gmail.com", "phone": "9231026424", "startDate": "2026-06-29", "status": "Active", "remarks": "- Trainee has insights that he relates to his previous job.-I noticed that he is not taking notes always.- Trainee is absent due to family emergency. Short quiz: Insurance 101 -12/"}, {"name": "Cesar Ryan Ladringan", "position": "Gen VA", "trainer": "Leo", "teamLeader": "", "agency": "", "email": "cesarryanladringan@gmail.com", "phone": "639311511953", "startDate": "2026-05-14", "status": "Deployed", "remarks": "- Asked great questions during the session and was very curious.- Ryan was serious during the entire session, asked great questions, and was participative.- Loves a little bit of f"}, {"name": "Chelsea Canete", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "ResponsiveParticipativeAlways active and availableProactiveObedientPunctual"}, {"name": "Christianne Ellie Antonio", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "Creekside Risk Management", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Claire Celeste", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Ramey King Insurance Agency", "email": "claire.celeste23@gmail.com", "phone": "", "startDate": "2026-06-01", "status": "Deployed", "remarks": ""}, {"name": "Clint Warren Decierdo", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "Creekside Risk Management", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Cybille Charriz Icoy", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Martin", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "VA listens well and comprehends the lessonShe is inquisitive and logical• Short Quiz ScoresEnglish 101 Quiz"}, {"name": "Daniel Llavor", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Insurance 101 10/10Insurance Documents 6/10English 101 Set A 13/15Set B 8/8-Consistently arrive on time and are always ready to start the session.-Attentive and respectful during d"}, {"name": "Daniela Generalao", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Ed", "agency": "Marenco Insurance Agency", "email": "danielageneralao77@gmail.com", "phone": "", "startDate": "2026-06-08", "status": "Active", "remarks": "- Outspoken- She loves discussion and always asks questions whenever she's confused about somethingShort Quiz: Insurance 101 - 15/15Short Quiz: Insurance 101 - 14/15Short Quiz: Eng"}, {"name": "Daryl Tagadiad", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "darylptagadiad@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Dhel Navacilla", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "ResponsiveParticipativeAlways active and availableProactiveObedientPunctual"}, {"name": "Dhencel Concon", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Attendance & PunctualityArrives on time*Positive Attitude* Interested the topic* Answer relatevant question* Easily to understand any Scenario."}, {"name": "Dianne Hubay", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Keen on details• Attentive• Taking down notes• Always asking questions when in doubt• Proactive if there's any topic/word she didn't know• If she needs to go back to a slide, she"}, {"name": "Dianne Nicole Manalo", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Taking initiative, Responsive, empathetic. proactive, fast learner"}, {"name": "Diosdado Dalisay", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Rj", "agency": "JBLB Insurance Group", "email": "diosdadodalisay1095@gmail.com", "phone": "9653868192", "startDate": "2026-06-15", "status": "Active", "remarks": "- He was paying attention while we were having our discussion- I don't see him taking down notes, but so far, his scores have been great.Short Quiz: Insurance 101 - 14/15Short Quiz"}, {"name": "Dominic Dianne Parada", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Reluctant to ask questions when in doubt."}, {"name": "Doris Mae Tabuno", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rj", "agency": "Terral Insurance, LLC", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Always active and availableCommunicativeEasy to get along withPositive outlook"}, {"name": "Dwight Padalapat", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "He needs to be informed of the specific details, but he's doing well with the current tasks."}, {"name": "Edhen Amores", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Lafaro Inaurance Agency", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Edsel John Arcales", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "", "email": "ejarcales@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Elaiza Eve Ramos", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Martin", "agency": "South City Insurance", "email": "ramos.elaizaeve@gmail.com", "phone": "", "startDate": "2026-05-11", "status": "Deployed", "remarks": "- A bit shy, but is cooperative and attentive to the lesson.Short Quiz: Insurance 101 - 12/15Short Quiz: Insurance Documents - 15/15Short Quiz: Admin Tasks - 15/15Short Quiz: Engli"}, {"name": "Elisa Alexandra Lazarraga", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "lazarragaelisa@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Ella Marie Jamio", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "Ejamio@trailstoneinsurance.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Eric Luke Buluran", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "ResponsiveParticipativeAlways active and availableProactiveObedientPunctual"}, {"name": "Ezekiel Luis Arellano", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Terminated"}, {"name": "Fe Angeli Tomale", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Advantage Auto Tag and Insurance", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Fe does her work diligently. She makes sure everything is inorder before proceeding to a different task"}, {"name": "Ferlene Carillo", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Lafaro Inaurance Agency", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Fernando Sabijon", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "Brighton Financial & Insurance Services", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Combo Training Timeline"}, {"name": "Fiona Maurice Bahian", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "The Salvati Insurance Group", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Fiona Maurrice Bahian", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Asking questionsFast learnerEfficientPunctual"}, {"name": "Francis Anthony Gabriento", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "work.fgabriento@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Gabriel Zion Cimafranca", "position": "Combo VA", "trainer": "Leo", "teamLeader": "Rj", "agency": "Steve Pore Insurance", "email": "cimafrancagabriel@gmail.com", "phone": "639055525340", "startDate": "2026-05-11", "status": "Deployed", "remarks": "- Asked great questions during the session and was very curious.- Gab also asked great questions, which showed his interest in the topic. He's a bit serious sometimes, but he also "}, {"name": "George Michael Presilda", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "George is diligent, panctual and a proactive learner."}, {"name": "Gian Tristian Apostol", "position": "Gen VA", "trainer": "Leo", "teamLeader": "", "agency": "RMIN Consulting", "email": "giantristianapostol@gmail.com", "phone": "", "startDate": "2026-05-11", "status": "Deployed", "remarks": "- AttentiveShort Quiz: Insurance 101 - 13/15Short Quiz: Insurance Documents - 15/15Short Quiz: Admin Tasks - 15/15Short Quiz: English 101 - 22/23Short Quiz: Insurance CSR - 15/15"}, {"name": "Gilbert Aba-a", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Glaisa Escatror", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Has a good tone of voice during mock call practice• Provides insights based on past experiences• Collaborative• Works well with leaders/superiors• Started taking in phone calls ("}, {"name": "Hanna Mae Eduria", "position": "Combo VA", "trainer": "Leo", "teamLeader": "Rj", "agency": "Bly Insurance Group", "email": "xiungeun@gmail.com", "phone": "639054538697", "startDate": "2026-05-11", "status": "Deployed", "remarks": "- Interactive.- She was taking note the whole time.- I like how she reacts to what I'm saying; it shows that she understands the topic.Short Quiz: Insurance 101 - 13/15Short Quiz: "}, {"name": "Hans Matthew Delos Santos", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "Kwan Insurance", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Hanzelm Santos", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Taking down notes• Attentive• Can Sing and Dance• Fast learner• Done with his Insurance 101• Was happy because of LAVA Christmas basket"}, {"name": "Harold Wilson Lastima", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Attendance & PunctualityArrives on time*Positive Attitude* Interested the topic* Ask questions* VA is also taking notes. Curios about the topic and raise relevant question about th"}, {"name": "Harvey Maranan", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Rj", "agency": "Bly Insurance Group", "email": "harveymaranan19251@gmail.com", "phone": "639054582910", "startDate": "2026-06-15", "status": "Active", "remarks": "- Very quiet, but he pays attention to small details.Short Quiz: Insurance 101 - 15/15Short Quiz: Insurance 101 - 14/15Short Quiz: English 101 - 22/23Short Quiz: Insurance CSR - 11"}, {"name": "Hazel Grace Umacob", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "* Positive Attitude*Capable and Smart*Asking question related to the topic*Taking Notes and Tracker the Task* PunctualVA is also taking notes. Curios about the topic and raise rele"}, {"name": "Ira Mae Basalan", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Ed", "agency": "Cord Insurance", "email": "basalaniramaelopez@gmail.com", "phone": "6309272414151", "startDate": "2026-05-11", "status": "Deployed", "remarks": "- A bit quiet- She doesn't really ask questions, but she is listeningShort Quiz: Insurance 101 - 12/15Short Quiz: Insurance Documents - 15/15Short Quiz: Admin Tasks - 15/15Short Qu"}, {"name": "Irig Florian Tarona", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Proactively asks questions to clarify areas she does not fully understand.Actively contributes to discussions by sharing relevant experiences and insights.Demonstrates the ability "}, {"name": "Isaiah Melchor Tan", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Martin", "agency": "Jackie Dees Insurance", "email": "isaiahmelchortan@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": "ProactiveParticipativePunctual"}, {"name": "Ivan Kent Cano", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Inquisitive, Attentive"}, {"name": "Ivan Louie Malicsi", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Agency Automate", "email": "ivanlouiemalicsi@gmail.com", "phone": "", "startDate": "2026-06-29", "status": "Active", "remarks": ""}, {"name": "James Andrei Cardinales", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "- Asked great questions during the session and was very curious.- James had a lot of questions during the discussion, which shows how curious he is about the topic.- Loves a little"}, {"name": "James Erick Leorito", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Hardenbergh Insurance Group", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "James Klien Caluyong", "position": "Combo VA", "trainer": "Au", "teamLeader": "Martin", "agency": "", "email": "", "phone": "", "startDate": "2026-03-02", "status": "Deployed", "remarks": "-Has a good tone of voice (in case for phone)-MAPUA fresh graduate (Comsci)-Punctual and reliable-Shows initiative without being asked-Quickly learns new tools, processes, or topic"}, {"name": "James Paul Sargado", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Luminary Insurance Group", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Jan Alfred Ranile", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "CSP", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "He can grasp new concept quickly but might easily be distracted"}, {"name": "Jan Jocef Juanillo", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Hardenbergh Insurance Group", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Jane Pearl Lagaac", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Martin", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Attendance & PunctualityArrives on timeParticipation & EngagementShows understanding by giving correctSpeaks clearly and respectfullyDemonstrates confidence when answeringShows res"}, {"name": "Jason Kyle Veroy", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Positive attitude• Enthusiastic• Inquisitive• Ask Questions• Trying his best to cope and process the information on the lesson, even though it's super fast-paced as their lessons"}, {"name": "Jayson Lauresta", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Enthusiastic, Diligent"}, {"name": "Jayvee Boy Fuertes", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Combo Training Timeline"}, {"name": "Jayvee Fuertes", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "fuertesjayveeboy@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Jefer Sera", "position": "Gen VA", "trainer": "Leo", "teamLeader": "", "agency": "Vault Insurance & Risk Management", "email": "jefersera26@gmail.com", "phone": "639381928203", "startDate": "2026-05-11", "status": "Deployed", "remarks": "- Already knows the lesson and loves to share his previous experiences to the new VAs.Short Quiz: Insurance 101 - 13/15Short Quiz: Insurance Documents - 15/15Short Quiz: Admin Task"}, {"name": "Jemimah Jazzle Cristobal", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Jennifer Pelle", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "jpelle@grimesinsurance.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Jhoanne Malla", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Integrity Insurance Group", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Jhonel Alfaro", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "-With Leadership Experience-Optimistic-Enthusiastic-Shows up on time and prepared-Proactively looks for ways to improve processes-Communicates clearly and respectfully with teammat"}, {"name": "Jianelle Kristine Pataray", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Joan Lapinid", "position": "Gen VA", "trainer": "Leo", "teamLeader": "", "agency": "Priority Risk Management", "email": "joanlapinidofficial@gmail.com", "phone": "", "startDate": "2026-06-15", "status": "Active", "remarks": "- Good communication skills- Attentive- She was quiet most of the time.Short Quiz: Insurance 101 - 14/15Short Quiz: Insurance 101 - 14/15Short Quiz: English 101 - 21/23Short Quiz: "}, {"name": "Joan Marie Gelicame", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Share her thoughts openly• Participative• Task observation / Peer shadowing with teammate Romarjay• Taking Notes• Retention Rate (Tr observation): 9/10• Loves painting during fre"}, {"name": "Joanna Bubutan", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "She is attentive and studious, and her communication skills are good"}, {"name": "Joash Gili", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Joash is a passive learner. Doesnt ask that much but learns independently."}, {"name": "Joed Aguilar", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Martin", "agency": "Dulles Insurance", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Responsive and empathetic, Joed has already seen his client start using the build he created. He remains eager to deepen his knowledge of automation and is looking forward to futur"}, {"name": "Joel Rey Bueno", "position": "NPPW", "trainer": "Unassigned", "teamLeader": "", "agency": "NPPW Services", "email": "bueno.joelrey@gmail.com", "phone": "9175177578", "startDate": "2026-06-01", "status": "Deployed", "remarks": ""}, {"name": "John Dave Baylon", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Martin", "agency": "South City Insurance", "email": "johndavebaylon@gmail.com", "phone": "639950727440", "startDate": "2026-05-11", "status": "Deployed", "remarks": "- Was paying attention to the discussionShort Quiz: Insurance 101 - 15/15Short Quiz: Insurance Documents - 13/15Short Quiz: Admin Tasks - 15/15Short Quiz: English 101 - 21/23Short "}, {"name": "John Ian Gubalani", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Welcome to lava/Roles of Lava VA 9/10Insurance 101 9/10Insurance Documents 10/10English 101 Set A 12/15Set B 8/8-Consistently arrive on time and are always ready to start the sessi"}, {"name": "John Vincent Chua", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "John is proactive and PunctualAsking logical question that related to the TopicAttention in the Class during discussionWilling to understand all the process in Insurance in the top"}, {"name": "Joren Carcallas", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Enthusiastic, Participative, Very Diligent (To both tasks and lessons)"}, {"name": "Jorey Israel Bendanillo", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Timid but smart. Listens carefully. Understands the insurance concept fast."}, {"name": "Joseph Ferrer", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Combo Week"}, {"name": "Joshua Elijah Sindao", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Browning Reagle Insurance Agency", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Juleinee Tayao", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Participative• Attentive• Funny• Ask Questions• Trying her best to cope and process the information on the lesson even though it's super fast paced as their lessons are compresse"}, {"name": "Kaiyou Serra", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Agency Automate", "email": "kserra@addu.edu.ph", "phone": "", "startDate": "2026-06-29", "status": "Active", "remarks": ""}, {"name": "Kathy Beghanilum", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Martin", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Attendance & PunctualityArrives on time* Silent but the she was so interested to learn about insurance.* Punctual* Asking question related to the topic* Participative* Willing to w"}, {"name": "Kenji Miranda", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Lava", "email": "kenjimiranda2009@gmail.com", "phone": "639764824376", "startDate": "2026-06-01", "status": "Deployed", "remarks": ""}, {"name": "Kenn Peter Viscayno", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "kptviscayno@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": "Has a laid-back personality, but demonstrates strong in-depth knowledge of how CRMs work"}, {"name": "Kenny Salvaña", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "forcaster93@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Kevin Rey Tsuchida", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "", "email": "kevintsuchida411@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Kiarra Nichole Arabejo", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Barfield Insurance Agency", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Kie An Hannah Hernane", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Enthusiastic and enjoys quoting, but experiences slight nervousness when handling calls."}, {"name": "Kimberly Brooke Orbeta", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "ENCODED IN HUBSPOT"}, {"name": "Kimberly Royo", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "royo.kimberly@gmail.com", "email": "royo.kimberly@gmail.com", "phone": "639384150654", "startDate": "2026-06-15", "status": "Active", "remarks": ""}, {"name": "Krishia Mae Del Rosario", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Great Park Insurance", "email": "krishiamaemdelrosario@gmail.com", "phone": "", "startDate": "2026-06-15", "status": "Inactive", "remarks": ""}, {"name": "Kristine Mae Aldamia", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "1.) Excellent attendance and punctuality. Consistently arrive on time and are always ready to start the session.2.) Attentive and respectful during discussions. When I’m speaking, "}, {"name": "Kristoffer Randy Ramayla", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Attentive during lessons, Asks Relevant Questions, Perceptive"}, {"name": "Lauro Bunda", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "ACG Insure", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Respectful• Communicative• Diligent• Always active and available• Collaborative"}, {"name": "Leo Cesar Maboloc", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Consistently asks relevant and insightful questions during training sessions.Demonstrates strong active listening skills and provides accurate responses when prompted.Shows good kn"}, {"name": "Leo Niño Gasque", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Great Park", "email": "leontheabsurd@gmail.com", "phone": "639560244967", "startDate": "2026-06-29", "status": "Active", "remarks": ""}, {"name": "Leslie Montenegro", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "Creekside Risk Management", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Lindsay Cañete", "position": "Combo VA", "trainer": "Au", "teamLeader": "Ed", "agency": "Mosaic Insurance Alliance", "email": "lcanete833@gmail.com", "phone": "639524797249", "startDate": "2026-06-15", "status": "Active", "remarks": "-Writing notes-PunctualShort Quiz: Insurance 101 - 13/15Short Quiz: Insurance Documents - 13/15Short Quiz: English 101 - 24/25Short Quiz: Insurance CSR- 13/15Week 1 Summative Test "}, {"name": "Louie Jay Elio", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "EnthusiasticCritical ThinkerShares Ideas per experienceConversationalGood retention"}, {"name": "Lourrence Ed Senajon", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Agency Automate", "email": "orenedsenajon@gmail.com", "phone": "", "startDate": "2026-06-29", "status": "Active", "remarks": ""}, {"name": "Luke Angelo Velez", "position": "Virtual Assistant", "trainer": "Shandyl", "teamLeader": "Rj", "agency": "Ameriguard Agency Inc.", "email": "velezlukeangelo11@gmail.com", "phone": "639979326294", "startDate": "2026-06-29", "status": "Active", "remarks": "- Trainee is listening attentively.- He is very curious with the possible scenarios for his job, a good sign.- Very active in discussion.- Responsive & Proactive.Short quiz: Insura"}, {"name": "Lynzette Mae Estrada", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Ed", "agency": "Duncan Insurance", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Attendance & PunctualityArrives on time*Positive Attitude* Interested the topic* Ask questions* VA is also taking notes. Curios about the topic and raise relevant question about th"}, {"name": "Ma. Ross \"Flame\" Rica Villanueva", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Take notes diligently and always ask the right questions."}, {"name": "Marella Patiño", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "*Positive Attitude* Interested the topic* Ask questions* VA is also taking notes. Curios about the topic and raise relevant question about the topic Shows respect to classmates and"}, {"name": "Maria Cristine Rañoa", "position": "Gen VA", "trainer": "Leo", "teamLeader": "", "agency": "ACG Insure LLC", "email": "mariacristineranoa1126@gmail.com", "phone": "639972969229", "startDate": "2026-05-11", "status": "Deployed", "remarks": "- Was paying attentionShort Quiz: Insurance 101 - 13/15Short Quiz: Insurance Documents - 12/15Short Quiz: Admin Tasks - 14/15Short Quiz: English 101 - 18/23Short Quiz: Insurance CS"}, {"name": "Maria Luz Marañon", "position": "Gen VA", "trainer": "Au", "teamLeader": "Martin", "agency": "South City Insurance", "email": "mariamaranon017@gmail.com", "phone": "639062308349", "startDate": "2026-05-18", "status": "Deployed", "remarks": "-Has over 1 year of experience in BPO-Phone Agent (CSR)-Maintains punctuality-Attentive-Optimistic-Consistently noting things down-Raising relevant questions-Shares real-life clien"}, {"name": "Maria Ulibeth Canvas", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "- Asked great questions during the session and was very curious.- She was very curious about the topic, she participated, and had a lot of questions.- Loves a little bit of fun to "}, {"name": "Marie Franchesca Placer", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Rj", "agency": "Scheier Insurance Agency", "email": "mariefranchescaplacer@gmail.com", "phone": "", "startDate": "2026-06-15", "status": "Active", "remarks": "- Smart & professional- Asks questions whenever neededShort Quiz: Insurance 101 - 13/15Short Quiz: Insurance 101 - 14/15Short Quiz: English 101 - 17/23Short Quiz: Insurance CSR - 1"}, {"name": "Marielle Pajo", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "- Asked great questions during the session and was very curious.- Marielle showed interest in her role as a VA, a bit serious sometimes, but was also participative in the class.- L"}, {"name": "Mark Kenny Gesmalin", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Mosaic Insurance Alliance", "email": "gesmalinmarkkenny@gmail.com", "phone": "", "startDate": "2026-06-08", "status": "Active", "remarks": ""}, {"name": "Marlou Queen Fernandez", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Belmont Insurance Services", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Mary Barbette Baldestamon", "position": "Gen VA", "trainer": "Leo", "teamLeader": "Martin", "agency": "Hoery Insurance - Farmers", "email": "marybarbette@gmail.com", "phone": "639156607225", "startDate": "2026-06-15", "status": "Active", "remarks": "- Has good communication skills- Confident- Makes sure to ask questions when confusedShort Quiz: Insurance 101 - 14/15Short Quiz: Insurance 101 - 14/15Short Quiz: English 101 - 21/"}, {"name": "Mary Rose Navarro", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Visual Learner• Asking questions when in doubt• Always writing notes for reference• Efficient• Punctual• Short Quiz ScoresInsurance 101: 10/10English 101: 16/16"}, {"name": "Mc Luize Laurence Saral", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Always proactive in asking for other task• On time with his tasks• Responsive"}, {"name": "Mekka Ella Bulan", "position": "Gen VA", "trainer": "Au", "teamLeader": "Rj", "agency": "Greco Insurance Group", "email": "bulanmekka98@gmail.com", "phone": "9485375052", "startDate": "2026-06-22", "status": "Active", "remarks": "-Writing notes-Observant-Responsive-PunctualShort Quiz: Insurance 101 - 13/15Short Quiz: Insurance Documents - 11/15Short Quiz: English 101 - 21/25Short Quiz: Insurance CSR- 14/15W"}, {"name": "Michael John Klyde Recto", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Michaella Fhaira Matalam", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "1.) Excellent attendance and punctuality. Consistently arrive on time and are always ready to start the session.2.) Attentive and respectful during discussions. When I’m speaking, "}, {"name": "Mizpah Joy Gavile", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Nathalie Mae Santisas", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "nathsantisas@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Neil John Misoles", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Combo Training Timeline"}, {"name": "Nikka Tyra Baquiran", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "1.) Excellent attendance and punctuality. Consistently arrive on time and are always ready to start the session.2.) Attentive and respectful during discussions. When I’m speaking, "}, {"name": "Onmejey Obus", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Taking down notes, responsive, empathetic, proactive, fast learner,"}, {"name": "Orpha Tumala", "position": "Gen VA", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "2026-03-16", "status": "Deployed", "remarks": "Orpha does pretty well in class. She pays full attention. Respectful. She also has a really good and fast comprehension.She is a ray of sunshine. QuizzesInsurance 101 - 10/10Insura"}, {"name": "Paige Demavibas", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "pksdemavibas@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Paige Kimberly Sue Demavibas", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "1.) Excellent attendance and punctuality. Consistently arrive on time and are always ready to start the session.2.) Attentive and respectful during discussions. When I’m speaking, "}, {"name": "Patriz Bianca Clarion", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "- Asked great questions during the session and was very curious- Bianca can easily understand things. She asked great questions and was also participative.- Loves a little bit of f"}, {"name": "Paul Janray Billones", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Asking situational and logical questions• Fast learner• Needs to have his notes for discussions• Doing LAVA U"}, {"name": "Pierre Anthony Marc Santos", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Prince Oncada", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "Mosaic Insurance Alliance", "email": "prince.oncada@gmail.com", "phone": "639776369680", "startDate": "2026-05-26", "status": "Deployed", "remarks": ""}, {"name": "PRINCESS JOLISSE SASTRILLAS", "position": "Gen VA", "trainer": "Au", "teamLeader": "Martin", "agency": "World Insurance", "email": "princessmondee@gmail.com", "phone": "639477566366", "startDate": "2026-06-22", "status": "Active", "remarks": "-Punctual-Proactive in asking relevant questionsShort Quiz: Insurance 101 - 14/15Short Quiz: Insurance Documents - 12/15Short Quiz: English 101 - 23/25Short Quiz: Insurance CSR- 15"}, {"name": "Ramadinah Aleah Beruar", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "1.) Excellent attendance and punctuality. Consistently arrive on time and are always ready to start the session.2.) Attentive and respectful during discussions. When I’m speaking, "}, {"name": "Raymond Mara", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "- Asked great questions during the session and was very curious.- Though Raymond did not ask a lot of questions, he showed that he was interested and was listening throughout the e"}, {"name": "Razdyl Jade Banghal", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "ResponsiveParticipativeAlways active and availableProactiveObedientPunctual"}, {"name": "Rey Angely Saines", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Welcome to lava/Roles of Lava VA 10/10Insurance 101 10/10Insurance Documents 10/10English 101 Set A 15/15Set B 8/8-Consistently arrive on time and are always ready to start the ses"}, {"name": "Reyjol Jumawan", "position": "Gen VA", "trainer": "Au", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "2026-03-16", "status": "Deployed", "remarks": "-Has 10 years BPO experience-Shares knowledge and best practices-Responds promptly and clearly-Produces accurate and thorough work-Works well with colleagues-I observed that during"}, {"name": "Rhea Mecaela Curayag", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "", "email": "rheacurayag@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Rhona May Bahidi", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "Nusure Insurance", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Roberto Escovidal", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Roland Jason Gulanes", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "AttentiveCritical ThinkerEnthusiastic LearnerGrasps concepts easily"}, {"name": "Romarjay Talara", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Attentive and ProunctualParticiapte Always ask question during the classHe is always courious and asking question for the process. He easily understand the discuss and provide his "}, {"name": "Rona Mae Ramo", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "ronamaeramo@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Ronald Allan Jr Sy", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "TimidHas good grasp of insurance conceptsAble to answer when askedHas a positive attitude towards learning"}, {"name": "Ronald Sy Jr.", "position": "Combo VA", "trainer": "Unassigned", "teamLeader": "", "agency": "Reilly Insurance LLC", "email": "ronjrsy22@gmail.com", "phone": "639261217241", "startDate": "2026-06-08", "status": "Active", "remarks": ""}, {"name": "Ronna Jay Pejano", "position": "Combo VA", "trainer": "Leo", "teamLeader": "Martin", "agency": "Synergy Insurance Advisors", "email": "ronnapejano@gmail.com", "phone": "", "startDate": "2026-06-15", "status": "Active", "remarks": "- So far, she has the lowest scores in the 1st two quizzes, but she is attentive during the class, and I can see that she's also taking down notes.Short Quiz: Insurance 101 - 10/15"}, {"name": "Sara Oani", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "saramieoani@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Sean Sala", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "jrsalaalsean@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Sergei Vaughn Calumpong", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "He is very optimistic with his tasks eventhough he encounters many challenges"}, {"name": "Shaira Gayle Loregas", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "• Good recall• Attentive• Taking notes• Participative during CL discussion• Short Quiz ScoreInsurance 101 = 9/10"}, {"name": "Shannen Lurot", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Shannen enjoys her work. She shows genuine interest in the tasks shes doing."}, {"name": "Sherry Nikolette Edmilao", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rez", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Very Proactive in asking questions and assertive in doing task during training with the client"}, {"name": "Sid Vicious Cagula", "position": "Gen VA", "trainer": "Au", "teamLeader": "Rez", "agency": "Hardenbergh Insurance Group", "email": "cagulasid4@gmail.com", "phone": "9095486711", "startDate": "2026-06-22", "status": "Active", "remarks": "-Consistently demonstrates strong work ethics-Attentive-Writing notes-Expresses his viewpoints clearly and respectfully- He started to socialize with his co-VAs.Short Quiz: Insuran"}, {"name": "Sitty Nazerin Aseri", "position": "Virtual Assistant", "trainer": "Nash", "teamLeader": "Martin", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "She is responsive and takes the initiative to ask about her tasks and the possible tools she will be using"}, {"name": "Sunshine Marie Seriña", "position": "Virtual Assistant", "trainer": "Shandyl", "teamLeader": "Rj", "agency": "Ameriguard Agency Inc.", "email": "sersunsh1@gmail.com", "phone": "639195022797", "startDate": "2026-06-29", "status": "Active", "remarks": "- Trainee is passive when it comes to participation but answers correctly if she is being called.- She has an idea about the topic but requires reminders.- Curious and shares her i"}, {"name": "Sydney Navarro", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Ed", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Welcome to lava/Roles of Lava VA 10/10Insurance 101 9/10Insurance Documents 9/10English 101 Set A 11/15Set B 8/8 -Consistently arrive on time and are always ready to start the sess"}, {"name": "Thea Arns Timbal", "position": "Virtual Assistant", "trainer": "Au", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Responsive"}, {"name": "Via Pagara", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "-TL Via showed interest during the lesson. She participated and asked great questions.-Visual Learner-Enjoys collaborative sessions-Expressed happiness in being part of LAVA-Enjoys"}, {"name": "Vience Jhon Banzali", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Attentive, Interactive"}, {"name": "Vito Bitanghol", "position": "Virtual Assistant", "trainer": "Leo", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "- The VA has a background in health insurance as a trainer, but they only focus on CSR processes.- The VA is still new to how insurance works in the US, especially with the types o"}, {"name": "Winslet Jul Napala", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Displays a proactive and self-driven attitude toward learning.Shows enthusiasm during training activities and discussions.Demonstrates strong logical thinking and applies concepts "}, {"name": "Xymon Franz De Jesus", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Martin", "agency": "", "email": "dejesusxfl@gmail.com", "phone": "", "startDate": "", "status": "Training", "remarks": ""}, {"name": "Xyrelle Voughn Maquiling", "position": "Virtual Assistant", "trainer": "Unassigned", "teamLeader": "Rj", "agency": "", "email": "", "phone": "", "startDate": "", "status": "Training", "remarks": "Critical ThinkerParticipates ActivelyThinks outside the boxGood retention"}, {"name": "Zigfred Gementiza", "position": "Gen VA", "trainer": "Nash", "teamLeader": "Rez", "agency": "Crawford Butz & Associates", "email": "zigfredg@gmail.com", "phone": "639660636467", "startDate": "2026-06-15", "status": "Active", "remarks": "Attentive, Tenacious, Inquisitive"}]</script>
   <script type="module">
-    const createClient = (window.supabase && window.supabase.createClient) ? window.supabase.createClient : null;
-
-    /* ===================================================================
-       LOGIN GATE (Training portal)
-       index.html is the single login page. When a trainer signs in there
-       with the Training passcode, it stores the hash under
-       'lava_auth_training' and redirects here. If that token is missing,
-       bounce straight back to the login. (Comment out the redirect line
-       below only if you want to open this file directly while testing.)
-       =================================================================== */
-    (function trainingGate(){
-      try{
-        if(!localStorage.getItem('lava_auth_training')){
-          window.location.replace('index.html');
-        }
-      }catch(e){}
-    })();
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
 
     const STORAGE_KEY = 'lava_training_manager_task_tracker_html_v3';
 
-    /* ===================================================================
-       SUPABASE — SAME PROJECT AS index.html (single source of truth)
-       This portal reads the VA roster (names, emails, agencies, agency
-       emails, team leaders, total VA count) LIVE from the same tables the
-       director console (index.html) writes to. Training-only details
-       (trainer, progress, quiz/mock scores, coaching notes, etc.) stay in
-       this browser, layered on top per VA id.
-       =================================================================== */
-    const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
-    /* Tasks table lives in the SAME project. Create a table named
-       'training_manager_tasks' in the index.html Supabase project to sync
-       tasks to the cloud; until then, tasks fall back to local storage
-       automatically (nothing breaks). */
+    // Replace these values to enable Supabase saving
+    const SUPABASE_URL = 'https://jaonzawmfwrikiebhlxa.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imphb256YXdtZndyaWtpZWJobHhhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0NzU0NjQsImV4cCI6MjA5MzA1MTQ2NH0.D5XZkNNGaJ_gLHQt5VmzZ8waFKdI29lL-yu3UGRgHz4';
     const TABLE_NAME = 'training_manager_tasks';
-    /* Read-only source tables owned by index.html (do not write to these). */
-    const IDX_TABLES = { agency:'agency_accountability', vas:'agency_vas' };
-    // --- Email notifications (Google Apps Script) ---
-const MAIL_ENDPOINT = 'https://script.google.com/macros/s/AKfycbx8fQRhRDNgjb20Bg7rIz-gJhWqJcXkj5k1EpN5GYAU27FlmzcFpA9m8JkXn7d7Xd5LQg/exec';
-const MAIL_SECRET   = 'lava-mail-7Kq2xP9mZ4rT8wN3vB6cH1dF';
-const TRAINER_EMAILS = {
-  'Leo':     'leo@lavaautomation.com',
-  'Au':      'au@lavaautomation.com',
-  'Shandyl': 'shandyl.s@lavaautomation.com',
-  'Nash':    'jonas@lavaautomation.com'
-};
-    function toast(msg){
-  try{
-    let t = document.getElementById('_toast');
-    if(!t){
-      t = document.createElement('div');
-      t.id = '_toast';
-      t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;background:rgba(20,16,16,.96);color:#fff;border:1px solid rgba(255,106,0,.45);padding:12px 18px;border-radius:12px;font-family:Inter,sans-serif;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .25s';
-      document.body.appendChild(t);
-    }
-    t.textContent = msg;
-    t.style.opacity = '1';
-    clearTimeout(t._timer);
-    t._timer = setTimeout(()=>{ t.style.opacity='0'; }, 3000);
-  }catch(e){ console.log('toast:', msg); }
-}
-    function trainerEmailFor(name){
-  if(TRAINER_EMAILS[name]) return TRAINER_EMAILS[name];
-  const first = String(name||'').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9.]/g,'');
-  return first ? first + '@lavaautomation.com' : '';
-}
 
-async function notifyTrainerByEmail(trainerName, task){
-  const to = trainerEmailFor(trainerName);
-  if(!to){ toast('No email on file for ' + trainerName); return; }
-  if(!MAIL_ENDPOINT || MAIL_ENDPOINT.indexOf('http') !== 0){ toast('Email endpoint not set up yet'); return; }
-  const due = task.dueDate ? ('Due: ' + task.dueDate) : 'No due date';
-  const body =
-    '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
-    + '<p>Hi ' + esc(trainerName) + ',</p>'
-    + '<p>You have a new task assigned in TOMS:</p>'
-    + '<p style="font-size:16px;font-weight:bold;margin:0 0 8px">' + esc(task.title||'Untitled') + '</p>'
-    + '<p style="margin:6px 0"><b>Category:</b> ' + esc(task.category||'—') + '<br>'
-    + '<b>Priority:</b> ' + esc(task.priority||'—') + '<br>'
-    + '<b>Status:</b> ' + esc(task.status||'—') + '<br><b>' + esc(due) + '</b></p>'
-    + (task.description ? '<p><b>Description:</b><br>' + esc(task.description).replace(/\n/g,'<br>') + '</p>' : '')
-    + (task.notes ? '<p><b>Notes:</b><br>' + esc(task.notes).replace(/\n/g,'<br>') + '</p>' : '')
-    + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Training Ops tracker.</p></div>';
-  try{
-    await fetch(MAIL_ENDPOINT, {
-      method:'POST',
-      headers:{ 'Content-Type':'text/plain;charset=utf-8' }, // avoids a CORS preflight to Apps Script
-      body: JSON.stringify({ token: MAIL_SECRET, to, subject: 'New task assigned: ' + (task.title||'Untitled'), body })
-    });
-    toast('Email sent to ' + trainerName);
-  }catch(err){
-    console.error('Email notify failed', err);
-    toast('Could not send the email notification');
-  }
-}
     const SUPABASE_ENABLED =
-      !!createClient &&
       SUPABASE_URL &&
       SUPABASE_ANON_KEY &&
       SUPABASE_URL !== 'YOUR_SUPABASE_URL' &&
@@ -1636,8 +1630,7 @@ async function notifyTrainerByEmail(trainerName, task){
     function handleBackendFailure(context, error){
       console.error(context + ' — Supabase request failed, switching to local storage:', error);
       if(supabaseHealthy){
-        supabaseHealthy = false;
-        showStatusNote('Supabase is unavailable right now — your tasks are being saved in this browser instead.');
+        supabaseHealthy = false;   // fail silently — no user-facing warning
       }
     }
 
@@ -1802,14 +1795,10 @@ async function notifyTrainerByEmail(trainerName, task){
       }
 
       try {
-        const query = supabase
+        const { data, error } = await supabase
           .from(TABLE_NAME)
           .select('*')
           .order('created_at', { ascending: false });
-        /* Fail fast: if the tasks table is missing or the project is asleep,
-           don't hang — fall back to local storage after 3.5s. */
-        const timeout = new Promise((_, rej)=>setTimeout(()=>rej(new Error('tasks query timed out')), 3500));
-        const { data, error } = await Promise.race([query, timeout]);
 
         if(error) throw error;
 
@@ -1817,8 +1806,7 @@ async function notifyTrainerByEmail(trainerName, task){
         showStatusNote('Saving mode: Supabase database');
       } catch(error) {
         console.error('Supabase load failed:', error);
-        supabaseHealthy = false;
-        showStatusNote('Supabase is unavailable right now — loading and saving from this browser instead.');
+        supabaseHealthy = false;   // fail silently — no user-facing warning
         localLoadTasks();
       }
     }
@@ -2121,7 +2109,6 @@ async function notifyTrainerByEmail(trainerName, task){
       els.taskDueDate.value = '';
       if(els.taskTrainer) els.taskTrainer.value = 'Unassigned';
       if(els.taskProgress){ els.taskProgress.value = 0; if(els.taskProgressVal) els.taskProgressVal.textContent = '0%'; }
-      const _n = document.getElementById('taskNotify'); if(_n) _n.checked = false;
     }
 
     function openAdd(){
@@ -2216,12 +2203,6 @@ Hint: ${error.hint}` : ''}`);
         if(payload.status === 'Done'){ _metaEntry.completedAt = (taskMeta[String(savedId)] && taskMeta[String(savedId)].completedAt) || new Date().toISOString(); }
         taskMeta[String(savedId)] = _metaEntry;
         saveTaskMeta();
-        try {
-          const _notify = document.getElementById('taskNotify');
-          if(_notify && _notify.checked && payload.assignedTrainer && payload.assignedTrainer !== 'Unassigned'){
-            notifyTrainerByEmail(payload.assignedTrainer, { ...payload, id: savedId });
-          }
-        } catch(e){ console.error('notify failed', e); }
 
         try { logActivity(`${currentUser} ${editingId ? 'updated' : 'created'} task \u201C${title}\u201D`, editingId ? '\u270F\uFE0F' : '\u2795'); } catch(e){}
 
@@ -2569,12 +2550,15 @@ Hint: ${error.hint}` : ''}`);
 
     /* ---------------- NAVIGATION ---------------- */
     function switchView(view){
+      const _role = document.body.classList.contains('role-trainer') ? 'trainer' : 'manager';
+      const _allowed = _role==='trainer' ? ['mydash','vas','training','calendar'] : ['mydash','dashboard','team','vas','training','tasks','projects','calendar','notes','reports','settings'];
+      if(!_allowed.includes(view)) view = _role==='trainer' ? 'mydash' : 'dashboard';
       activeView = view;
       document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      const map = { dashboard:'viewDashboard', team:'viewTeam', vas:'viewVAs', training:'viewTraining', tasks:'viewTasks', projects:'viewProjects', calendar:'viewCalendar', notes:'viewNotes', reports:'viewReports', settings:'viewSettings' };
+      const map = { mydash:'viewMyDash', dashboard:'viewDashboard', team:'viewTeam', vas:'viewVAs', training:'viewTraining', tasks:'viewTasks', projects:'viewProjects', calendar:'viewCalendar', notes:'viewNotes', reports:'viewReports', settings:'viewSettings' };
       const el = document.getElementById(map[view]); if(el) el.classList.add('active');
-      const titles = { dashboard:'Dashboard', team:'Team', vas:'Virtual Assistants', training:'Training VAs', tasks:'Tasks', projects:'Projects', calendar:'Calendar', notes:'Team Notes', reports:'Reports', settings:'Settings' };
+      const titles = { mydash:'My Dashboard', dashboard:'Dashboard', team:'Team', vas:'Virtual Assistants', training:'Training VAs', tasks:'Tasks', projects:'Projects', calendar:document.body.classList.contains('role-trainer')?'Training Schedule':'Calendar', notes:'Team Notes', reports:'Reports', settings:'Settings' };
       const tt = document.getElementById('topbarTitle'); if(tt) tt.textContent = titles[view] || 'Dashboard';
       const shell = document.getElementById('appShell'); if(shell){ shell.dataset.view = view; shell.classList.remove('nav-open'); }
       tomsRefresh();
@@ -2675,6 +2659,11 @@ Hint: ${error.hint}` : ''}`);
       if(dash){
         dash.innerHTML = list.map(t=>trainerCardHtml(t,true)).join('') || '<div class="empty-block">No trainers yet.</div>';
         dash.querySelectorAll('.trainer-card[data-trainer]').forEach(c=>c.addEventListener('click',()=>{ selectTeamTrainer(c.dataset.trainer); switchView('team'); }));
+      }
+      const team = document.getElementById('teamGrid');
+      if(team){
+        team.innerHTML = list.map(t=>trainerCardHtml(t,true)).join('') || '<div class="empty-block">No trainers yet.</div>';
+        team.querySelectorAll('.trainer-card[data-trainer]').forEach(c=>c.addEventListener('click',()=>selectTeamTrainer(c.dataset.trainer)));
       }
     }
 
@@ -2804,15 +2793,16 @@ Hint: ${error.hint}` : ''}`);
       // Upcoming list (next 14 days across all sources)
       const up = [];
       projects.forEach(p=>{ if(p.status!=='Completed' && withinDays(p.deadline,14)) up.push({ date:p.deadline, type:'Deadline', label:p.name, cls:'ev-deadline' }); });
-      events.forEach(e=>{ if(withinDays(e.date,14)) up.push({ date:e.date, type:e.type, label:e.title, cls:'ev-'+e.type.toLowerCase() }); });
+      events.forEach(e=>{ if(withinDays(e.date,14)) up.push({ date:e.date, type:e.type, label:e.title, cls:'ev-'+e.type.toLowerCase(), id:e.id, by:e.createdBy||'' , canDel:canManageEvent(e) }); });
       up.sort((a,b)=> (a.date||'').localeCompare(b.date||''));
       const upBox = document.getElementById('calUpcoming');
       if(upBox){
         upBox.innerHTML = up.length ? up.slice(0,10).map(u=>`
           <div class="up-row">
             <span class="u-date">${fmtDate(u.date)}</span>
-            <span>${esc(u.label)}</span>
+            <span>${esc(u.label)}${u.by?` <span style="color:var(--soft);font-size:11px">· by ${esc(u.by)}</span>`:''}</span>
             <span class="u-type ${u.cls}">${esc(u.type)}</span>
+            ${u.id && u.canDel ? `<button class="note-del" title="Remove" onclick="deleteEvent('${u.id}')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>`:''}
           </div>`).join('') : '<div class="empty-block">Nothing scheduled in the next 14 days.</div>';
       }
     }
@@ -2829,73 +2819,105 @@ Hint: ${error.hint}` : ''}`);
       const date = document.getElementById('evDate').value;
       if(!title || !date){ alert('Please enter a title and date.'); return; }
       const _et = document.getElementById('evType').value;
-      events.unshift({ id:'e'+Date.now(), title, date, type:_et, trainer:document.getElementById('evTrainer').value });
+      events.unshift({ id:'e'+Date.now(), title, date, type:_et, trainer:document.getElementById('evTrainer').value, createdBy:currentUser });
       tomsSave('toms_events_v1', events);
       logActivity(`${currentUser} scheduled ${_et.toLowerCase()} \u201C${title}\u201D`, '\uD83D\uDCC5');
       document.getElementById('eventBackdrop').classList.remove('show');
       tomsRefresh();
     }
 
+    window.deleteVA = function(id){
+      const v = vas.find(x=>x.id===id); if(!v) return;
+      if(!canManageVA(v)){ alert('You can only remove VAs you created.'); return; }
+      if(!confirm(`Remove VA ${v.name}? This cannot be undone.`)) return;
+      vas = vas.filter(x=>x.id!==id); vaSave();
+      logActivity(`${currentUser} removed VA ${v.name}`, '\uD83D\uDDD1\uFE0F');
+      document.getElementById('vaProfileBackdrop').classList.remove('show');
+      refreshVAAll();
+    };
+    window.deleteTrainee = function(id){
+      const t = trainees.find(x=>x.id===id); if(!t) return;
+      if(!canManageTrainee(t)){ alert('You can only remove trainees you created.'); return; }
+      if(!confirm(`Remove trainee ${t.name}? This cannot be undone.`)) return;
+      trainees = trainees.filter(x=>x.id!==id); trSave();
+      logActivity(`${currentUser} removed trainee ${t.name}`, '\uD83D\uDDD1\uFE0F');
+      document.getElementById('trProfileBackdrop').classList.remove('show');
+      refreshTrainingAll();
+    };
+    window.deleteEvent = function(id){
+      const e = events.find(x=>x.id===id); if(!e) return;
+      if(!canManageEvent(e)){ alert('You can only remove schedules you created.'); return; }
+      if(!confirm('Remove this schedule entry?')) return;
+      events = events.filter(x=>x.id!==id); tomsSave('toms_events_v1', events);
+      logActivity(`${currentUser} removed a schedule entry`, '\uD83D\uDDD1\uFE0F');
+      tomsRefresh();
+    };
+
     /* ---------------- TEAM DETAIL ---------------- */
+    let teamSelected = '';   // Team page shows ONE trainer's dashboard at a time; empty = nothing selected
     function refreshTeamTrainerSelect(){
       const sel = document.getElementById('teamTrainerSelect'); if(!sel) return;
-      const prev = sel.value;
       sel.innerHTML = '';
+      const ph = document.createElement('option'); ph.value=''; ph.textContent='\u2014 Select a trainer \u2014'; sel.appendChild(ph);
       trainerList().forEach(t=>{ const o=document.createElement('option'); o.value=t.name; o.textContent=t.name; sel.appendChild(o); });
-      if(prev && [...sel.options].some(o=>o.value===prev)) sel.value = prev;
+      if(teamSelected && [...sel.options].some(o=>o.value===teamSelected)) sel.value = teamSelected; else { sel.value=''; teamSelected=''; }
     }
-    function teamTrainer(){
-      const sel = document.getElementById('teamTrainerSelect');
-      return (sel && sel.value) || (trainerList()[0] && trainerList()[0].name) || 'Unassigned';
-    }
+    function teamTrainer(){ return teamSelected; }
     function selectTeamTrainer(name){
+      teamSelected = name || '';
       const sel = document.getElementById('teamTrainerSelect');
-      if(sel && [...sel.options].some(o=>o.value===name)) sel.value = name;
+      if(sel){ if(![...sel.options].some(o=>o.value===teamSelected)) refreshTeamTrainerSelect(); sel.value = teamSelected; }
       renderTeamDetail();
     }
     function renderTeamDetail(){
-      const name = teamTrainer();
-      /* Individual trainer dashboard: stat bar for the selected trainer. */
-      const stats = document.getElementById('teamTrainerStats');
-      if(stats){
-        const at = activeTasksFor(name).length;
-        const ap = activeProjectsFor(name).length;
-        const pct = completionPct(name);
-        const wl = workloadOf(name);
-        stats.innerHTML = [
-          ['Active Tasks', at, false],
-          ['Projects', ap, false],
-          ['Completion', pct+'%', false],
-          ['Availability', wl.label, false]
-        ].map(c=>`<div class="va-widget"><div class="w-val">${c[1]}</div><div class="w-lab">${c[0]}</div></div>`).join('');
+      const dash = document.getElementById('teamDash'); if(!dash) return;
+      const rmBtn = document.getElementById('removeTrainerBtn');
+      const name = teamSelected;
+      if(!name || !trainerList().some(t=>t.name===name)){
+        if(rmBtn) rmBtn.disabled = true;
+        dash.innerHTML = `<div class="team-empty glass">
+          <div class="te-ic"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+          <h3>Select a trainer</h3>
+          <p>Choose a trainer above to open their dashboard \u2014 stats, tasks, and projects. Other trainers stay hidden until selected.</p>
+        </div>`;
+        return;
       }
-      const sub = document.getElementById('wsSub'); if(sub) sub.textContent = `${name} \u00B7 Tasks`;
-      const tBox = document.getElementById('wsTasks');
-      if(tBox){
-        const list = tasksFor(name);
-        tBox.innerHTML = '';
-        if(list.length){
-          list.forEach(t=>tBox.appendChild(createTaskCard(t)));   // identical cards to the Tasks page
-        } else {
-          tBox.innerHTML = '<div class="empty-block">No tasks assigned.</div>';
-        }
-      }
-      const pBox = document.getElementById('wsProjects');
-      if(pBox){
-        const list = projectsFor(name);
-        pBox.innerHTML = list.length ? list.map(p=>`
-          <div class="mini-proj team-expandable" data-proj="${p.id}">
-            <div class="mp-name">${esc(p.name)} <span class="team-chev">▾</span> <span class="badge ${projStatusClass(p.status)}" style="float:right">${esc(p.status)}</span></div>
-            <div class="pbar"><i style="width:${Math.max(0,Math.min(100,p.progress||0))}%"></i></div>
-            <div class="team-detail">
-              <div class="td-row"><b>Description:</b> ${esc(p.description||'No description.')}</div>
-              <div class="td-row"><b>Trainers:</b> ${(p.assignedTrainers||[]).length?esc((p.assignedTrainers||[]).join(', ')):'Unassigned'}</div>
-              <div class="td-row"><b>Progress:</b> ${Math.round(p.progress||0)}%</div>
-              <div class="td-row"><b>Deadline:</b> ${p.deadline?esc(fmtDate(p.deadline)):'\u2014'}</div>
-            </div>
-          </div>`).join('') : '<div class="empty-block">No projects assigned.</div>';
-        pBox.querySelectorAll('.mini-proj[data-proj]').forEach(c=>c.addEventListener('click',()=>c.classList.toggle('open')));
-      }
+      if(rmBtn) rmBtn.disabled = false;
+      const t = trainers.find(x=>x.name===name) || { name, position:'Trainer' };
+
+      const cols = [
+        { key:'To Do',       badge:'status-todo' },
+        { key:'In Progress', badge:'status-progress' },
+        { key:'Done',        badge:'status-done' }
+      ];
+      const list = tasksFor(name);
+      const boardHtml = cols.map(c=>{
+        const items = list.filter(x=>x.status===c.key);
+        const cards = items.length ? items.map(x=>`
+          <div class="mini-task">
+            <div class="mt-top"><span class="mt-title">${esc(x.title)}</span><span class="badge ${priorityClass(x.priority)}">${esc(x.priority)}</span></div>
+            <div class="mt-meta"><span>Due ${x.dueDate?esc(fmtDate(x.dueDate)):'\u2014'}</span><span>${Math.round(x.progress||0)}%</span></div>
+            <div class="pbar" style="margin-top:8px"><i style="width:${Math.max(0,Math.min(100,x.progress||0))}%"></i></div>
+          </div>`).join('') : '<div class="empty" style="padding:10px;color:var(--soft);font-size:12px">No tasks</div>';
+        return `<div class="column glass">
+          <div class="column-head">
+            <div><h2>${esc(statusLabel(c.key))}</h2><div class="count">${items.length} task${items.length!==1?'s':''}</div></div>
+            <span class="badge ${c.badge}">${esc(statusLabel(c.key))}</span>
+          </div>
+          <div class="task-list">${cards}</div>
+        </div>`;
+      }).join('');
+
+      const plist = projectsFor(name);
+      const projHtml = plist.length ? plist.map(p=>`
+        <div class="mini-proj"><div class="mp-name">${esc(p.name)} <span class="badge ${projStatusClass(p.status)}" style="float:right">${esc(p.status)}</span></div><div class="pbar"><i style="width:${Math.max(0,Math.min(100,p.progress||0))}%"></i></div></div>`).join('') : '<div class="empty-block">No projects assigned.</div>';
+
+      dash.innerHTML =
+        `<div class="team-solo-wrap">${trainerCardHtml(t,false)}</div>`
+        + `<div class="section-head" style="margin-bottom:8px"><h2>${esc(name)} \u00B7 Tasks</h2></div>`
+        + `<section class="board team-board">${boardHtml}</section>`
+        + `<div class="section-head"><h2>Projects</h2></div>`
+        + `<div class="ws-col glass">${projHtml}</div>`;
     }
     function renderTeam(){ refreshTeamTrainerSelect(); renderTeamDetail(); }
 
@@ -2952,6 +2974,7 @@ Hint: ${error.hint}` : ''}`);
       trainers = trainers.filter(t=>t.name!==name);
       tomsSave('toms_trainers_v1', trainers);
       if(currentUser===name) currentUser='Manager';
+      if(typeof teamSelected!=='undefined' && teamSelected===name) teamSelected='';
       refreshAllTrainerSelects();
       logActivity(`Removed trainer ${name}`, '\uD83D\uDC64');
       tomsRefresh();
@@ -3112,256 +3135,43 @@ Hint: ${error.hint}` : ''}`);
 
     /* ---------------- MASTER REFRESH ---------------- */
     /* ============================================================
-       VA MANAGEMENT MODULE — ROSTER IS DEPENDENT ON index.html.
-       The VA list (names, emails, agencies, agency emails, team leaders
-       and the total VA count) is read LIVE from the SAME Supabase tables
-       that index.html writes to (agency_vas + agency_accountability).
-       Those identity fields are read-only here — they are managed in the
-       director console.
-
-       Training-only details (trainer, training status, course progress,
-       quiz/mock/final scores, coaching notes, attendance, timeline,
-       employee id, batch, shift, photo, notes) are NOT in index.html, so
-       they are stored per VA id in this browser under 'toms_va_meta_v1'
-       and merged on top of the live roster.
+       VA MANAGEMENT MODULE — local-only (key toms_vas_v1); does not
+       touch tasks / Supabase. Seeded once from the embedded #va-seed.
        ============================================================ */
     let teamLeaders = tomsLoad('toms_tls_v1', ['Rj','Ed','Martin','Rez']);
-
-    /* Raw copies of the shared cloud tables (populated by loadRosterFromCloud). */
-    let idxAgencies = [];
-    let idxVAs = [];
-
-    /* Local, training-only metadata keyed by the index.html VA id. */
-    let vaMeta = tomsLoad('toms_va_meta_v1', {}) || {};
-    function saveVaMeta(){ tomsSave('toms_va_meta_v1', vaMeta); }
-
-    /* The working array the rest of the app renders from. Rebuilt from the
-       cloud roster + local metadata whenever data changes. Any purely-local
-       VAs (e.g. graduated trainees not yet in the director console) are
-       cached separately and preserved across rebuilds. */
-    let vas = (()=>{ const a = tomsLoad('toms_vas_v1', []); return (Array.isArray(a)?a:[]).filter(v=>v && !v._cloud); })();
-
-    function idxAgencyById(id){ return idxAgencies.find(a=>a && a.id===id) || null; }
-
-    /* Safely turn a stored startDate into an ISO timestamp. Bad or empty
-       values (e.g. a stray number or blank) must NOT throw — otherwise a
-       single malformed row would abort the whole roster build. */
-    function safeStartISO(startDate){
-      try{
-        if(startDate){
-          const d = new Date(String(startDate) + 'T00:00:00');
-          if(!isNaN(d.getTime())) return d.toISOString();
-          const d2 = new Date(String(startDate));
-          if(!isNaN(d2.getTime())) return d2.toISOString();
-        }
-      }catch(e){}
-      return new Date().toISOString();
+    let vas = tomsLoad('toms_vas_v1', null);
+    if(!vas){
+      let seed = [];
+      try { seed = JSON.parse(document.getElementById('va-seed').textContent); } catch(e){ seed = []; }
+      const baseTs = Date.now();
+      vas = seed.map((v,i)=>{
+        const st = v.status || 'Training';
+        const tStatus = st==='Deployed' ? 'Deployed' : st==='Inactive' ? 'Inactive' : st==='Active' ? 'Working' : 'In Training';
+        return {
+          id:'va'+(baseTs+i),
+          name:v.name, position:v.position||'Virtual Assistant',
+          trainer:v.trainer||'Unassigned', teamLeader:v.teamLeader||'',
+          agency:v.agency||'', email:v.email||'', phone:v.phone||'',
+          startDate:v.startDate||'', status:st, trainingStatus:tStatus,
+          remarks:v.remarks||'', employeeId:'', batch:'', shift:'', notes:'', photo:'',
+          courseProgress: st==='Deployed'?100 : st==='Active'?80 : st==='Training'?25 : 0,
+          attendanceRate: st==='Inactive'?0:95,
+          quizAverage:0, mockCallScore:0,
+          finalAssessmentScore: st==='Deployed'?88:0,
+          currentCourse: st==='Training'?'Insurance 101':'', completedCourses:[], certificates:[],
+          coachingNotes: v.remarks?[{by:v.trainer||'Trainer', at:new Date().toISOString(), text:v.remarks}]:[],
+          attendance:[],
+          timeline:[{at:(v.startDate?new Date(v.startDate+'T00:00:00').toISOString():new Date().toISOString()), text:'Onboarded to the department'}]
+        };
+      });
+      tomsSave('toms_vas_v1', vas);
     }
-
-    /* Sorted, de-duplicated list of agency NAMES from index.html. */
-    function idxAgencyNames(){
-      const set = new Set();
-      (idxAgencies||[]).forEach(a=>{ const n=(a && a.agency||'').trim(); if(n) set.add(n); });
-      return [...set].sort((a,b)=>a.localeCompare(b));
-    }
-    /* VA names (from index.html) that belong to a given agency NAME. */
-    function idxVANamesForAgency(agencyName){
-      const nm = (agencyName||'').trim();
-      if(!nm) return [];
-      const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===nm);
-      if(!ag) return [];
-      return (idxVAs||[])
-        .filter(v=>v && v.agency_id===ag.id)
-        .map(v=>(v.name||'').trim())
-        .filter(Boolean)
-        .sort((a,b)=>a.localeCompare(b));
-    }
-    /* Read a "team leader" value from a row regardless of how the column is
-       named in the database (teamLeader / teamleader / team_leader / etc). */
-    function pickTeamLeader(row){
-      if(!row) return '';
-      const keys = ['teamLeader','teamleader','team_leader','TeamLeader','team leader','tl','TL'];
-      for(const k of keys){ if(row[k]!=null && String(row[k]).trim()!=='') return String(row[k]).trim(); }
-      // last resort: any key that looks like a team-leader column
-      for(const k in row){ if(/team.?lead/i.test(k) && row[k]!=null && String(row[k]).trim()!=='') return String(row[k]).trim(); }
-      return '';
-    }
-    /* The Team Leader for an agency: prefer the agency row's value; if that's
-       blank, fall back to a VA in that agency that has one. */
-    function idxTeamLeaderForAgency(agencyName){
-      const nm = (agencyName||'').trim();
-      if(!nm) return '';
-      const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===nm);
-      let tl = pickTeamLeader(ag);
-      if(!tl && ag){
-        const va = (idxVAs||[]).find(v=>v && v.agency_id===ag.id && pickTeamLeader(v));
-        if(va) tl = pickTeamLeader(va);
-      }
-      return tl;
-    }
-    function positionFromType(t){
-      t = (t||'').trim();
-      if(t==='Combo') return 'Combo VA';
-      if(t==='General VA') return 'Gen VA';
-      return 'Virtual Assistant';
-    }
-
-    /* Build one working VA object: identity from index.html, training
-       details from local metadata (with sensible defaults). */
-    function buildVaFromCloud(cv){
-      const ag = idxAgencyById(cv.agency_id) || {};
-      const meta = vaMeta[cv.id] || {};
-      const startDate = meta.startDate || cv.startDate || '';
-      return {
-        id: cv.id,
-        /* ----- DEPENDENT ON index.html (read-only mirror) ----- */
-        name: cv.name || '',
-        email: cv.email || '',
-        agency: ag.agency || '',
-        agencyEmail: ag.mustContact || '',          // "Agency Contact e-mail" in index.html
-        teamLeader: (ag.teamLeader || '').trim(),
-        /* ----- TRAINING-ONLY (editable, saved locally) ----- */
-        position: meta.position || positionFromType(cv.typeOfVa),
-        trainer: meta.trainer || 'Unassigned',
-        phone: meta.phone || '',
-        startDate,
-        status: meta.status || 'Training',
-        trainingStatus: meta.trainingStatus || 'In Training',
-        remarks: meta.remarks || '',
-        employeeId: meta.employeeId || '',
-        batch: meta.batch || '',
-        shift: meta.shift || '',
-        notes: meta.notes || '',
-        photo: meta.photo || '',
-        courseProgress: (typeof meta.courseProgress==='number') ? meta.courseProgress : 0,
-        attendanceRate: (typeof meta.attendanceRate==='number') ? meta.attendanceRate : 0,
-        quizAverage: (typeof meta.quizAverage==='number') ? meta.quizAverage : 0,
-        mockCallScore: (typeof meta.mockCallScore==='number') ? meta.mockCallScore : 0,
-        finalAssessmentScore: (typeof meta.finalAssessmentScore==='number') ? meta.finalAssessmentScore : 0,
-        currentCourse: meta.currentCourse || '',
-        completedCourses: meta.completedCourses || [],
-        certificates: meta.certificates || [],
-        coachingNotes: meta.coachingNotes || [],
-        attendance: meta.attendance || [],
-        timeline: meta.timeline || [{ at:safeStartISO(startDate), text:'On the shared roster (from director console)' }],
-        _cloud: true   // marks a roster VA sourced from index.html
-      };
-    }
-
-    /* Rebuild the working `vas` array from the current cloud roster +
-       local metadata, then keep any purely-local VAs (e.g. graduated
-       trainees) that don't exist in the cloud yet. */
-    function rebuildVAs(){
-      const cloudVAs = [];
-      (idxVAs||[]).forEach(cv=>{ try{ cloudVAs.push(buildVaFromCloud(cv)); }catch(e){ console.warn('Skipped a VA record that failed to build:', e, cv); } });
-      const cloudIds = new Set(cloudVAs.map(v=>v.id));
-      const localOnly = (Array.isArray(vas)?vas:[]).filter(v=>v && !v._cloud && !cloudIds.has(v.id));
-      vas = cloudVAs.concat(localOnly);
-      // keep the team-leader dropdowns in sync with whatever index.html uses
-      const tlSet = new Set(teamLeaders);
-      (idxAgencies||[]).forEach(a=>{ const tl=(a.teamLeader||'').trim(); if(tl) tlSet.add(tl); });
-      teamLeaders = [...tlSet];
-    }
-
-    /* Refresh everything that depends on the roster, safely. */
-    function refreshVAViews(){
-      try{ vaScopeInit = true; if(typeof refreshVAFilters==='function') refreshVAFilters(); }catch(e){}
-      try{ if(typeof renderVADirectory==='function') renderVADirectory(); }catch(e){}
-      try{ if(typeof renderVAWidgets==='function'){ renderVAWidgets('vaWidgets'); renderVAWidgets('dashVAWidgets'); } }catch(e){}
-      try{ if(typeof renderDashboard==='function') renderDashboard(); }catch(e){}
-      /* if the Add/Edit Training VA modal is open, refresh its agency dropdown */
-      try{
-        const trBd=document.getElementById('trBackdrop');
-        if(trBd && trBd.classList.contains('show') && typeof refreshTraineeFormSelects==='function'){
-          const cur=(document.getElementById('trAgency')||{}).value||'';
-          refreshTraineeFormSelects();
-          const agSel=document.getElementById('trAgency'); if(agSel) agSel.value=cur;
-          if(typeof renderTraineeAgencyVAs==='function') renderTraineeAgencyVAs(cur);
-        }
-      }catch(e){}
-    }
-
-    /* Pull the shared roster from Supabase (index.html's tables). Falls
-       back to index.html's local cache (lava_tracker_v1) when the cloud
-       is unreachable, so the roster still shows on the same browser.
-       NOTE: we do NOT race a timeout here — a slow/asleep project can take
-       10-30s to wake, and we must not throw that response away. Boot paints
-       immediately regardless; this simply fills the roster in when it lands. */
-    async function loadRosterFromCloud(){
-      let ok = false;
-      if(supabase && SUPABASE_ENABLED){
-        try{
-          const [ar, vr] = await Promise.all([
-            supabase.from(IDX_TABLES.agency).select('*').order('pos',{ascending:true}),
-            supabase.from(IDX_TABLES.vas).select('*').order('pos',{ascending:true})
-          ]);
-          if(ar.error) throw ar.error;
-          if(vr.error) throw vr.error;
-          idxAgencies = ar.data || [];
-          idxVAs = vr.data || [];
-          rebuildVAs();
-          ok = true;
-        }catch(e){ console.warn('Cloud roster load failed, trying local cache', e); }
-      }
-      if(!ok){
-        // local fallback: reuse index.html's cached data on this browser
-        try{
-          const raw = localStorage.getItem('lava_tracker_v1');
-          if(raw){ const o = JSON.parse(raw); idxAgencies = o.agency||[]; idxVAs = o.vas||[]; }
-        }catch(e){ idxAgencies = []; idxVAs = []; }
-        rebuildVAs();
-      }
-      /* Always repaint roster-dependent views once data is in. */
-      refreshVAViews();
-      return ok;
-    }
-
-    /* Live updates: when index.html changes VAs or agencies, refresh here. */
-    let _rosterReloadTimer = null;
-    function subscribeRoster(){
-      if(!(supabase && SUPABASE_ENABLED)) return;
-      try{
-        supabase.channel('lava-training-roster')
-          .on('postgres_changes',{event:'*',schema:'public',table:IDX_TABLES.vas}, onRosterRemote)
-          .on('postgres_changes',{event:'*',schema:'public',table:IDX_TABLES.agency}, onRosterRemote)
-          .subscribe();
-      }catch(e){ console.warn('Realtime roster subscription unavailable', e); }
-    }
-    function onRosterRemote(){
-      clearTimeout(_rosterReloadTimer);
-      _rosterReloadTimer = setTimeout(async ()=>{
-        await loadRosterFromCloud();
-        try{ vaScopeInit = true; refreshVAFilters(); renderVADirectory(); renderVAWidgets('vaWidgets'); renderVAWidgets('dashVAWidgets'); }catch(e){}
-        try{ if(typeof tomsRefresh==='function') tomsRefresh(); }catch(e){}
-      }, 250);
-    }
-
     let vaPhotoData = '';
     let editingVAId = null;
     let vaRenderLimit = 60;
     let vaScopeInit = false;
 
-    /* Persist ONLY training-only fields locally, keyed by VA id. Identity
-       fields (name/email/agency/agencyEmail/teamLeader) belong to
-       index.html and are never written back from here. */
-    function vaSave(){
-      (vas||[]).forEach(v=>{
-        if(!v || !v._cloud) return;   // local-only VAs handled below
-        vaMeta[v.id] = {
-          position:v.position, trainer:v.trainer, phone:v.phone, startDate:v.startDate,
-          status:v.status, trainingStatus:v.trainingStatus, remarks:v.remarks,
-          employeeId:v.employeeId, batch:v.batch, shift:v.shift, notes:v.notes, photo:v.photo,
-          courseProgress:v.courseProgress, attendanceRate:v.attendanceRate, quizAverage:v.quizAverage,
-          mockCallScore:v.mockCallScore, finalAssessmentScore:v.finalAssessmentScore,
-          currentCourse:v.currentCourse, completedCourses:v.completedCourses, certificates:v.certificates,
-          coachingNotes:v.coachingNotes, attendance:v.attendance, timeline:v.timeline
-        };
-      });
-      saveVaMeta();
-      // any purely-local VAs (e.g. graduated trainees) are still cached whole
-      const localOnly = (vas||[]).filter(v=>v && !v._cloud);
-      tomsSave('toms_vas_v1', localOnly);
-    }
+    function vaSave(){ tomsSave('toms_vas_v1', vas); }
     function vaStatusClass(st){ return 'vst-' + String(st||'Training').toLowerCase(); }
     function wahDate(startISO){
       if(!startISO) return null;
@@ -3405,18 +3215,15 @@ Hint: ${error.hint}` : ''}`);
       const stt = document.getElementById('vaStatusFilter')?.value||'All';
       const ag = document.getElementById('vaAgencyFilter')?.value||'All';
       return vas.filter(v=>{
-        /* Only show VAs that have been graduated from Training VAs. */
-        if(v.trainingStatus!=='Graduated') return false;
         const mq = !q || (v.name||'').toLowerCase().includes(q) || (v.agency||'').toLowerCase().includes(q) || (v.email||'').toLowerCase().includes(q) || (v.employeeId||'').toLowerCase().includes(q);
         const mt = tr==='All' || (v.trainer||'Unassigned')===tr;
         const ml = tl==='All' || v.teamLeader===tl;
         const ms = stt==='All' || v.status===stt;
         const ma = ag==='All' || v.agency===ag;
-        return mq && mt && ml && ms && ma;
+        const mo = !isTrainer() || v.owner===currentUser;
+        return mq && mt && ml && ms && ma && mo;
       });
     }
-    /* Count of graduated VAs (the directory's real total). */
-    function graduatedVAs(){ return (vas||[]).filter(v=>v && v.trainingStatus==='Graduated'); }
 
     /* ---------- directory ---------- */
     function vaCardHtml(v){
@@ -3451,17 +3258,13 @@ Hint: ${error.hint}` : ''}`);
     function renderVADirectory(){
       const grid = document.getElementById('vaGrid'); if(!grid) return;
       refreshVAFilters();
-      if(!vaScopeInit){
-        const tf = document.getElementById('vaTrainerFilter');
-        if(tf && trainerList().some(t=>t.name===currentUser)) tf.value = currentUser; // trainers default to their own VAs
-        vaScopeInit = true;
-      }
+      if(!vaScopeInit){ vaScopeInit = true; }  // trainer visibility is handled by owner scoping in filteredVAs()
       const list = filteredVAs();
       const shown = list.slice(0, vaRenderLimit);
-      grid.innerHTML = shown.map(vaCardHtml).join('') || '<div class="empty-block">No graduated VAs yet. Graduate a trainee in Training VAs and they\'ll appear here.</div>';
+      grid.innerHTML = shown.map(vaCardHtml).join('') || '<div class="empty-block">No VAs match your filters.</div>';
       grid.querySelectorAll('.va-card[data-id]').forEach(c=>c.addEventListener('click',()=>openVAProfile(c.dataset.id)));
       const cnt = document.getElementById('vaCount');
-      if(cnt) cnt.textContent = `Showing ${shown.length} of ${graduatedVAs().length} graduated VAs`;
+      if(cnt) cnt.textContent = `Showing ${shown.length} of ${list.length} VAs (${scopedVAs().length} total)`;
       const more = document.getElementById('vaMore');
       if(more){
         if(list.length > vaRenderLimit){
@@ -3476,10 +3279,7 @@ Hint: ${error.hint}` : ''}`);
     function renderVAWidgets(targetId){
       const box = document.getElementById(targetId); if(!box) return;
       const today = todayISO();
-      /* The Virtual Assistants page shows only graduated VAs, so its widgets
-         describe that cohort. The Dashboard keeps the full-roster overview. */
-      const gradOnly = (targetId==='vaWidgets');
-      const src = gradOnly ? (vas||[]).filter(v=>v && v.trainingStatus==='Graduated') : (vas||[]);
+      const src = scopedVAs();
       const total = src.length;
       const training = src.filter(v=>v.status==='Training').length;
       const onboardingToday = src.filter(v=>v.startDate===today).length;
@@ -3487,12 +3287,7 @@ Hint: ${error.hint}` : ''}`);
       const deployed = src.filter(v=>v.status==='Deployed').length;
       const atRisk = src.filter(vaAtRisk).length;
       const attToday = src.filter(v=>(v.attendance||[]).some(a=>a.date===today && a.status==='Present')).length;
-      const cards = gradOnly ? [
-        ['Graduated VAs', total, false],
-        ['Deployed', deployed, false],
-        ['At Risk', atRisk, atRisk>0],
-        ['Attendance Today', attToday, false]
-      ] : [
+      const cards = [
         ['Total VAs', total, false],
         ['Active Training', training, false],
         ['Onboarding Today', onboardingToday, false],
@@ -3507,57 +3302,14 @@ Hint: ${error.hint}` : ''}`);
 
     /* ---------- add / edit ---------- */
     function openAddVA(){
-      /* The VA roster is dependent on the director console (index.html).
-         VAs are added there (Agency Accountability) and appear here live.
-         Adding here would create an orphan not tied to the shared data. */
-      alert('The VA roster is managed in the director console (index.html).\n\nAdd or remove VAs there — under Agency Accountability — and they will appear here automatically. In this Training portal you can edit each VA\u2019s training details (trainer, progress, scores, coaching notes, etc.).');
+      editingVAId = null; vaPhotoData = '';
+      document.getElementById('vaModalTitle').textContent = 'Add New VA';
+      ['vaName','vaEmpId','vaBatch','vaPosition','vaAgency','vaEmail','vaPhone','vaShift','vaNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+      const sd=document.getElementById('vaStart'); if(sd) sd.value = todayISO();
+      refreshVAFormSelects();
+      const prev=document.getElementById('vaPhotoPreview'); if(prev){ prev.style.backgroundImage=''; prev.textContent='+'; }
+      document.getElementById('vaBackdrop').classList.add('show');
     }
-    /* Delete a card from the Virtual Assistants (graduated) list. Since this
-       list only shows graduated VAs, deleting here removes the VA from this
-       list by clearing its Graduated flag — it does NOT delete the VA from
-       the director console (index.html), which this app can't and shouldn't
-       do. Any linked training card is reset to "in training" too. */
-    window.deleteVACard = function(id){
-      const v = vas.find(x=>x.id===id); if(!v) return;
-      if(!confirm(`Remove ${v.name} from the Virtual Assistants (graduated) list?\n\nThis clears their Graduated status here. The VA stays in the director console (index.html); it is not deleted there.`)) return;
-
-      if(v._cloud){
-        /* Un-graduate the roster VA and persist that to its metadata. */
-        v.trainingStatus = 'In Training';
-        v.status = 'Training';
-        v.courseProgress = 0;
-        try{
-          const meta = vaMeta[id] || {};
-          meta.trainingStatus = 'In Training';
-          meta.status = 'Training';
-          meta.courseProgress = 0;
-          vaMeta[id] = meta; saveVaMeta();
-        }catch(e){}
-        vaSave();
-      } else {
-        /* Purely-local VA (rare) — remove it entirely. */
-        vas = vas.filter(x=>x.id!==id);
-        vaSave();
-      }
-
-      /* Reset any linked trainee back to in-training (undo graduation). */
-      try{
-        (trainees||[]).forEach(t=>{
-          if(t.vaId===id && t.graduated){
-            t.graduated = false;
-            t.manualStatus = null;
-            t.timeline = [{ at:new Date().toISOString(), text:`Graduation reverted by ${currentUser}` }, ...(t.timeline||[])];
-          }
-        });
-        if(typeof trSave==='function') trSave();
-      }catch(e){}
-
-      logActivity(`${currentUser} removed ${v.name} from the graduated list`, '\uD83D\uDDD1\uFE0F');
-      document.getElementById('vaProfileBackdrop').classList.remove('show');
-      if(typeof refreshVAViews==='function') refreshVAViews();
-      if(typeof refreshTrainingAll==='function') refreshTrainingAll();
-    };
-
     window.editVA = function(id){
       const v = vas.find(x=>x.id===id); if(!v) return;
       editingVAId = id; vaPhotoData = v.photo||'';
@@ -3569,15 +3321,6 @@ Hint: ${error.hint}` : ''}`);
       set('vaNotes',v.notes); set('vaStart',v.startDate);
       const tr=document.getElementById('vaTrainer'); if(tr) tr.value=v.trainer||'Unassigned';
       const tl=document.getElementById('vaTL'); if(tl) tl.value=v.teamLeader||'';
-      /* Identity fields come from index.html — lock them so they aren't
-         edited here (they are read-only mirrors of the shared roster). */
-      if(v._cloud){
-        ['vaName','vaEmail','vaAgency'].forEach(id=>{ const e=document.getElementById(id); if(e){ e.readOnly=true; e.title='Managed in the director console (index.html)'; e.style.opacity='0.75'; } });
-        const tlSel=document.getElementById('vaTL'); if(tlSel){ tlSel.disabled=true; tlSel.title='Team Leader is set on the agency in index.html'; }
-      } else {
-        ['vaName','vaEmail','vaAgency'].forEach(id=>{ const e=document.getElementById(id); if(e){ e.readOnly=false; e.style.opacity=''; } });
-        const tlSel=document.getElementById('vaTL'); if(tlSel){ tlSel.disabled=false; }
-      }
       const prev=document.getElementById('vaPhotoPreview'); if(prev){ if(v.photo){ prev.style.backgroundImage=`url('${v.photo}')`; prev.textContent=''; } else { prev.style.backgroundImage=''; prev.textContent=esc(initials(v.name)); } }
       document.getElementById('vaBackdrop').classList.add('show');
       document.getElementById('vaProfileBackdrop').classList.remove('show');
@@ -3595,15 +3338,8 @@ Hint: ${error.hint}` : ''}`);
       };
       if(editingVAId){
         const v = vas.find(x=>x.id===editingVAId); const oldTrainer = v.trainer;
-        if(v._cloud){
-          /* Roster VA: keep index.html identity (name/email/agency/teamLeader);
-             only training-owned details are editable here. */
-          const { name:_n, email:_e, agency:_a, teamLeader:_tl, ...trainingData } = data;
-          Object.assign(v, trainingData);
-        } else {
-          Object.assign(v, data);
-        }
-        v.timeline.unshift({ at:new Date().toISOString(), text:`Training details updated by ${currentUser}` });
+        Object.assign(v, data);
+        v.timeline.unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
         if(oldTrainer!==v.trainer) logActivity(`${currentUser} assigned trainer ${v.trainer} to ${v.name}`, '\uD83D\uDC64');
         else logActivity(`${currentUser} updated VA ${v.name}`, '\u270F\uFE0F');
       } else {
@@ -3613,6 +3349,7 @@ Hint: ${error.hint}` : ''}`);
           currentCourse:'Insurance 101', completedCourses:[], certificates:[], coachingNotes:[], attendance:[],
           timeline:[{ at:new Date().toISOString(), text:`Onboarded by ${currentUser}` }]
         };
+        v.owner = currentUser;
         vas.unshift(v);
         logActivity(`${currentUser} onboarded new VA ${v.name}`, '\uD83C\uDD95');
       }
@@ -3709,7 +3446,7 @@ Hint: ${error.hint}` : ''}`);
 
         <div class="vp-actions">
           <button class="btn btn-primary" onclick="editVA('${v.id}')">Edit Information</button>
-          <button class="btn btn-soft" onclick="deleteVACard('${v.id}')" style="color:#f87171;border-color:rgba(239,68,68,.35)">🗑️ Delete</button>
+          <button class="btn btn-soft" style="color:#ff8a6a;border-color:rgba(255,59,0,.35)" onclick="deleteVA('${v.id}')">Remove VA</button>
         </div>`;
 
       // populate selects
@@ -3788,63 +3525,82 @@ Hint: ${error.hint}` : ''}`);
        "Training" status. On graduation, a trainee moves to the
        Virtual Assistants directory with full history preserved.
        ============================================================ */
-    const TRAINEE_STAGES = ['Orientation','Insurance 101','Admin Tasks','Personal Lines','Commercial Lines','AMS Training','Mock Calls','Final Assessment','Graduation'];
-    let trainees = tomsLoad('toms_trainees_v1', null);
-    if(!trainees){
-      const base = Date.now();
-      trainees = (typeof vas!=='undefined'?vas:[]).filter(v=>v.status==='Training').map((v,i)=>{
-        const done = Math.max(0, Math.min(TRAINEE_STAGES.length, Math.round((v.courseProgress||0)/100*TRAINEE_STAGES.length)));
-        const stages = TRAINEE_STAGES.map((name,idx)=>({ name, state: idx<done?'Completed':(idx===done?'In Progress':'Not Started') }));
-        return {
-          id:'tr'+(base+i), vaId:v.id, name:v.name, photo:v.photo||'', agency:v.agency||'',
-          teamLeader:v.teamLeader||'', trainer:v.trainer||'Unassigned', batch:v.batch||'',
-          startDate:v.startDate||'', expectedGraduation:'', email:v.email||'', phone:v.phone||'',
-          notes:v.notes||'', stages, coachingNotes:(v.coachingNotes||[]).slice(),
-          attendance:(v.attendance||[]).slice(), completions:[],
-          manualStatus:null,
-          timeline:[{ at:(v.startDate?new Date(v.startDate+'T00:00:00').toISOString():new Date().toISOString()), text:'Entered training' }],
-          createdAt:new Date().toISOString()
-        };
-      });
-      tomsSave('toms_trainees_v1', trainees);
+    /* ============================================================
+       TRAINING VAs MODULE (v2) — a manual digital training record.
+       Starts EMPTY; trainers add their own trainees. No seeding, no
+       link to the Virtual Assistants directory. Local only.
+       ============================================================ */
+    const TR_STATUSES = ['Onboarding','In Training','Needs Coaching','Ready for Final Exam','Graduated'];
+    const MOD_STATES = ['Not Started','In Progress','Completed'];
+    const CURRICULUM = [
+      'Orientation',
+      'Insurance 101 and Policy Cycle',
+      'Insurance Documents and Admin Task',
+      'English 101',
+      'Home Insurance Types, Coverage and Construction Knowledge',
+      'Introduction to Auto Insurance',
+      'Common Fields You Will See When Quoting Home & Auto',
+      'Home and Auto Quoting',
+      'Analyzing a Sample Home Declaration Page',
+      'Analyzing a Sample Auto Declaration Page',
+      'Home Quote Simulation',
+      'Auto Quote Simulation',
+      'Trailer, RV and Boat Overview',
+      'AMS, CRM and Rater Discussion',
+      'Personal and Commercial Insurance ACORD Forms',
+      'SOP',
+      'Personal Review / Practice Test',
+      'Summative Test / Review / ChatGPT Assessment',
+      'Insurance Final Exam',
+      'Graduation'
+    ];
+    function newStages(){ return CURRICULUM.map(n=>({ name:n, state:'Not Started', score:'', remarks:'', feedback:'', completedDate:'' })); }
+
+    // One-time cleanup: clear any trainees that were auto-seeded by earlier versions.
+    // Runs once per browser; trainees added by trainers afterward are never touched.
+    if(!localStorage.getItem('toms_trainees_reset_v1')){
+      try { localStorage.setItem('toms_trainees_v1', '[]'); } catch(e){}
+      try { localStorage.setItem('toms_trainees_reset_v1', '1'); } catch(e){}
     }
+    let trainees = tomsLoad('toms_trainees_v1', []);   // EMPTY by default — no seeded data
     let trPhotoData = '';
     let editingTraineeId = null;
     let trRenderLimit = 60;
     let trScopeInit = false;
 
     function trSave(){ tomsSave('toms_trainees_v1', trainees); }
+    function isGrad(t){ return t.status==='Graduated'; }
     function trStageCount(t, state){ return (t.stages||[]).filter(s=>s.state===state).length; }
     function trOverall(t){
       const total=(t.stages||[]).length||1;
       return Math.round((trStageCount(t,'Completed') + 0.5*trStageCount(t,'In Progress'))/total*100);
     }
-    function trAllDone(t){ return trStageCount(t,'Completed')===(t.stages||[]).length; }
+    function trAvgScore(t){
+      const nums=(t.stages||[]).map(s=>parseFloat(s.score)).filter(n=>!isNaN(n));
+      return nums.length ? Math.round(nums.reduce((a,b)=>a+b,0)/nums.length) : 0;
+    }
+    function trAllCoreDone(t){ return (t.stages||[]).slice(0,-1).every(s=>s.state==='Completed'); }
     function trAttRate(t){
       const a=t.attendance||[]; if(!a.length) return 0;
       const score=a.reduce((n,x)=> n + (x.status==='Present'||x.status==='Excused'?1:(x.status==='Late'?0.5:0)), 0);
       return Math.round(score/a.length*100);
     }
-    function trStatus(t){
-      if(t.manualStatus) return t.manualStatus;
-      if(trAllDone(t) || trOverall(t)>=100) return 'Ready for Graduation';
-      const att=trAttRate(t);
-      if(att>0 && att<75) return 'At Risk';
-      if(att>0 && att<88) return 'Needs Coaching';
-      return 'On Track';
-    }
+    function trStatus(t){ return t.status || 'Onboarding'; }
     function trStatusClass(st){
-      return st==='Graduated'?'vst-deployed':st==='Ready for Graduation'?'vst-deployed':st==='At Risk'?'vst-inactive':st==='Needs Coaching'?'vst-training':'vst-active';
+      return st==='Graduated'?'vst-active':st==='Needs Coaching'?'vst-inactive':st==='Ready for Final Exam'?'vst-ready':st==='In Training'?'vst-training':'vst-onboard';
     }
+    function modPillClass(state){ return state==='Completed'?'vst-active':state==='In Progress'?'vst-training':'vst-onboard'; }
     function trDay(t){
       if(!t.startDate) return 0;
       const d=new Date(t.startDate+'T00:00:00'); if(isNaN(d)) return 0;
       const today=new Date(); today.setHours(0,0,0,0);
       return Math.max(0, Math.floor((today-d)/86400000)+1);
     }
+    function trGradDate(t){ return t.graduatedAt || (t.stages && t.stages[t.stages.length-1] && t.stages[t.stages.length-1].completedDate) || ''; }
     function trCurrentModule(t){
+      if(isGrad(t)) return 'Graduated';
       const p=(t.stages||[]).find(s=>s.state==='In Progress') || (t.stages||[]).find(s=>s.state==='Not Started');
-      return p ? p.name : 'Ready for graduation';
+      return p ? p.name : 'Ready for final exam';
     }
     function trBatches(){ return [...new Set(trainees.map(t=>t.batch).filter(Boolean))].sort(); }
     function trAgencies(){ return [...new Set(trainees.map(t=>t.agency).filter(Boolean))].sort(); }
@@ -3852,79 +3608,14 @@ Hint: ${error.hint}` : ''}`);
     function refreshTraineeFormSelects(){
       fillVASelect(document.getElementById('trTrainer'), ['Unassigned', ...trainerList().map(t=>t.name)]);
       fillVASelect(document.getElementById('trTL'), ['', ...teamLeaders]);
-      /* Agency dropdown is driven by index.html's agencies (live). */
-      const agSel = document.getElementById('trAgency');
-      if(agSel){
-        const prev = agSel.value;
-        const names = idxAgencyNames();
-        agSel.innerHTML = '<option value="">— Select agency —</option>'
-          + names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
-        if(prev && names.indexOf(prev)!==-1) agSel.value = prev;
-        // avoid stacking duplicate listeners across re-opens
-        agSel.onchange = ()=> onTraineeAgencyChange(agSel.value);
-      }
-    }
-
-    /* When an agency is chosen: fill the VA-name dropdown AND auto-assign the
-       Team Leader from index.html (the same TL shown in the director console). */
-    function onTraineeAgencyChange(agencyName){
-      renderTraineeAgencyVAs(agencyName);
-      setTraineeTL(idxTeamLeaderForAgency(agencyName));
-    }
-
-    /* Fill the VA-name dropdown with the VA(s) in the chosen agency (from
-       index.html). Selecting one becomes the trainee's name; email auto-fills. */
-    function renderTraineeAgencyVAs(agencyName, keepSelection){
-      const sel = document.getElementById('trVaSelect');
-      if(!sel) return;
-      const prev = keepSelection ? sel.value : '';
-      const nm = (agencyName||'').trim();
-      if(!nm){
-        sel.innerHTML = '<option value="">— Select an agency first —</option>';
-        sel.disabled = true; sel.onchange = null;
-        return;
-      }
-      const names = idxVANamesForAgency(nm);
-      sel.disabled = false;
-      sel.innerHTML = names.length
-        ? '<option value="">— Select VA —</option>' + names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')
-        : '<option value="">No VAs on record for this agency</option>';
-      if(prev && names.indexOf(prev)!==-1) sel.value = prev;
-      /* When a VA is picked, auto-fill their email + team leader from index.html. */
-      sel.onchange = ()=>{
-        const vaName = sel.value;
-        if(!vaName) return;
-        const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===nm);
-        const rec = ag ? (idxVAs||[]).find(v=>v && v.agency_id===ag.id && (v.name||'').trim()===vaName) : null;
-        const emailEl = document.getElementById('trEmail');
-        if(emailEl && rec && rec.email) emailEl.value = rec.email;
-        /* Prefer the VA's own team leader, then the agency's. */
-        const tl = pickTeamLeader(rec) || idxTeamLeaderForAgency(nm);
-        setTraineeTL(tl);
-      };
-    }
-
-    /* Set the Team Leader dropdown value, adding the option if it's not
-       already one of the known team leaders. */
-    function setTraineeTL(tl){
-      const tlSel = document.getElementById('trTL');
-      if(!tlSel) return;
-      tl = (tl||'').trim();
-      if(tl){
-        if(![...tlSel.options].some(o=>o.value===tl)){
-          const o=document.createElement('option'); o.value=tl; o.textContent=tl; tlSel.appendChild(o);
-        }
-        tlSel.value = tl;
-      } else {
-        tlSel.value = '';
-      }
+      fillVASelect(document.getElementById('tvStatus'), TR_STATUSES);
     }
     function refreshTraineeFilters(){
       fillVASelect(document.getElementById('trTrainerFilter'), ['Unassigned', ...trainerList().map(t=>t.name)], 'All Trainers');
       fillVASelect(document.getElementById('trBatchFilter'), trBatches(), 'All Batches');
       fillVASelect(document.getElementById('trAgencyFilter'), trAgencies(), 'All Agencies');
       fillVASelect(document.getElementById('trTLFilter'), teamLeaders, 'All Team Leaders');
-      fillVASelect(document.getElementById('trStatusFilter'), ['On Track','Needs Coaching','At Risk','Ready for Graduation'], 'All Status');
+      fillVASelect(document.getElementById('trStatusFilter'), TR_STATUSES, 'All Status');
     }
     function filteredTrainees(){
       const q=(document.getElementById('trSearch')?.value||'').trim().toLowerCase();
@@ -3940,12 +3631,13 @@ Hint: ${error.hint}` : ''}`);
         const ma=ag==='All' || t.agency===ag;
         const ml=tl==='All' || t.teamLeader===tl;
         const ms=stt==='All' || trStatus(t)===stt;
-        return mq && mt && mb && ma && ml && ms;
+        const mo=!isTrainer() || t.owner===currentUser;
+        return mq && mt && mb && ma && ml && ms && mo;
       });
     }
 
     function traineeCardHtml(t){
-      const st=trStatus(t); const pct=trOverall(t); const att=trAttRate(t);
+      const st=trStatus(t); const pct=trOverall(t); const att=trAttRate(t); const avg=trAvgScore(t);
       const av=t.photo?`style="background-image:url('${t.photo}')"`:''; const avTxt=t.photo?'':esc(initials(t.name));
       return `
         <div class="va-card" data-id="${t.id}">
@@ -3967,6 +3659,7 @@ Hint: ${error.hint}` : ''}`);
             <div class="pbar"><i style="width:${pct}%"></i></div>
           </div>
           <div class="vc-chips" style="margin-top:8px;margin-bottom:0">
+            <span class="vc-chip">Avg score <b>${avg?avg+'%':'—'}</b></span>
             <span class="vc-chip">Attendance <b>${att?att+'%':'—'}</b></span>
           </div>
         </div>`;
@@ -3974,18 +3667,25 @@ Hint: ${error.hint}` : ''}`);
     function renderTraineeDirectory(){
       const grid=document.getElementById('trGrid'); if(!grid) return;
       refreshTraineeFilters();
-      if(!trScopeInit){
-        const tf=document.getElementById('trTrainerFilter');
-        if(tf && trainerList().some(t=>t.name===currentUser)) tf.value=currentUser; // trainers see their trainees
-        trScopeInit=true;
+      const cnt=document.getElementById('trCount');
+      const more=document.getElementById('trMore');
+      if(scopedTrainees().length===0){
+        grid.innerHTML=`<div class="tr-empty">
+          <div class="tr-empty-ic">\uD83C\uDF93</div>
+          <h3>No trainees have been added yet.</h3>
+          <p>Click "Add Training VA" to create your first trainee.</p>
+          <button class="btn btn-primary" id="trEmptyAdd">\uFF0B Add Training VA</button>
+        </div>`;
+        document.getElementById('trEmptyAdd')?.addEventListener('click', openAddTrainee);
+        if(cnt) cnt.textContent=''; if(more) more.innerHTML='';
+        return;
       }
+      if(!trScopeInit){ trScopeInit=true; }  // trainer visibility handled by owner scoping in filteredTrainees()
       const list=filteredTrainees();
       const shown=list.slice(0,trRenderLimit);
       grid.innerHTML = shown.map(traineeCardHtml).join('') || '<div class="empty-block">No trainees match your filters.</div>';
       grid.querySelectorAll('.va-card[data-id]').forEach(c=>c.addEventListener('click',()=>openTraineeProfile(c.dataset.id)));
-      const cnt=document.getElementById('trCount');
-      if(cnt) cnt.textContent=`Showing ${shown.length} of ${list.length} trainees (${trainees.length} in training)`;
-      const more=document.getElementById('trMore');
+      if(cnt) cnt.textContent=`Showing ${shown.length} of ${list.length} trainees (${scopedTrainees().length} total)`;
       if(more){
         if(list.length>trRenderLimit){
           more.innerHTML=`<button class="btn btn-soft" id="trLoadMore">Load more (${list.length-trRenderLimit} remaining)</button>`;
@@ -3996,25 +3696,25 @@ Hint: ${error.hint}` : ''}`);
     function renderTraineeWidgets(){
       const box=document.getElementById('trWidgets'); if(!box) return;
       const today=todayISO();
-      const total=trainees.length;
-      const training=trainees.filter(t=>!t.graduated && trStatus(t)!=='Ready for Graduation').length;
-      const gradWeek=trainees.filter(t=>{ const s=trStatus(t); if(s==='Ready for Graduation') return true; return t.expectedGraduation && withinDays(t.expectedGraduation,7); }).length;
-      const atRisk=trainees.filter(t=>trStatus(t)==='At Risk').length;
-      const completedToday=trainees.filter(t=>(t.completions||[]).some(c=>c.at.slice(0,10)===today)).length;
-      const attToday=trainees.filter(t=>(t.attendance||[]).some(a=>a.date===today && (a.status==='Present'||a.status==='Late'))).length;
-      const cards=[['Total Trainees',total,false],['Currently Training',training,false],['Graduating This Week',gradWeek,false],['At Risk',atRisk,atRisk>0],['Completed Today',completedToday,false],['Attendance Today',attToday,false]];
+      const src=scopedTrainees();
+      const total=src.length;
+      const training=src.filter(t=>trStatus(t)==='In Training').length;
+      const gradWeek=src.filter(t=>trStatus(t)==='Ready for Final Exam' || (t.expectedGraduation && withinDays(t.expectedGraduation,7))).length;
+      const coaching=src.filter(t=>trStatus(t)==='Needs Coaching').length;
+      const completedToday=src.filter(t=>(t.completions||[]).some(c=>c.at.slice(0,10)===today)).length;
+      const attToday=src.filter(t=>(t.attendance||[]).some(a=>a.date===today && (a.status==='Present'||a.status==='Late'))).length;
+      const cards=[['Total Trainees',total,false],['Currently Training',training,false],['Graduating This Week',gradWeek,false],['Needs Coaching',coaching,coaching>0],['Completed Today',completedToday,false],['Attendance Today',attToday,false]];
       box.innerHTML=cards.map(c=>`<div class="va-widget ${c[2]?'warn':''}"><div class="w-val">${c[1]}</div><div class="w-lab">${c[0]}</div></div>`).join('');
     }
 
     function openAddTrainee(){
       editingTraineeId=null; trPhotoData='';
       document.getElementById('trModalTitle').textContent='Add Training VA';
-      ['trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+      refreshTraineeFormSelects();
+      ['tvName','trAgency','trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
       document.getElementById('trStart').value=todayISO();
       document.getElementById('trGrad').value='';
-      refreshTraineeFormSelects();
-      const agSel=document.getElementById('trAgency'); if(agSel) agSel.value='';
-      renderTraineeAgencyVAs('');
+      const s=document.getElementById('tvStatus'); if(s) s.value='Onboarding';
       const p=document.getElementById('trPhotoPreview'); if(p){ p.style.backgroundImage=''; p.textContent='+'; }
       document.getElementById('trBackdrop').classList.add('show');
     }
@@ -4024,115 +3724,98 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('trModalTitle').textContent='Edit Trainee';
       refreshTraineeFormSelects();
       const set=(i,v)=>{ const e=document.getElementById(i); if(e) e.value=v||''; };
-      set('trBatch',t.batch); set('trEmail',t.email);
+      set('tvName',t.name); set('trAgency',t.agency); set('trBatch',t.batch); set('trEmail',t.email);
       set('trPhone',t.phone); set('trNotes',t.notes); set('trStart',t.startDate); set('trGrad',t.expectedGraduation);
       document.getElementById('trTrainer').value=t.trainer||'Unassigned';
       document.getElementById('trTL').value=t.teamLeader||'';
-      /* Preselect the saved agency in the dropdown; if it isn't in the live
-         index.html list (e.g. an older free-text value), add it so it shows. */
-      const agSel=document.getElementById('trAgency');
-      if(agSel){
-        const val=t.agency||'';
-        if(val && ![...agSel.options].some(o=>o.value===val)){
-          const o=document.createElement('option'); o.value=val; o.textContent=val; agSel.appendChild(o);
-        }
-        agSel.value=val;
-        renderTraineeAgencyVAs(val);
-      }
-      /* Preselect the trainee's VA name in the VA dropdown (add it if the
-         agency's live list doesn't contain it, so nothing is lost). */
-      const vaSel=document.getElementById('trVaSelect');
-      if(vaSel){
-        const vn=t.name||'';
-        if(vn && ![...vaSel.options].some(o=>o.value===vn)){
-          const o=document.createElement('option'); o.value=vn; o.textContent=vn; vaSel.appendChild(o);
-          vaSel.disabled=false;
-        }
-        vaSel.value=vn;
-      }
+      const s=document.getElementById('tvStatus'); if(s) s.value=t.status||'Onboarding';
       const p=document.getElementById('trPhotoPreview'); if(p){ if(t.photo){ p.style.backgroundImage=`url('${t.photo}')`; p.textContent=''; } else { p.style.backgroundImage=''; p.textContent=esc(initials(t.name)); } }
       document.getElementById('trBackdrop').classList.add('show');
       document.getElementById('trProfileBackdrop').classList.remove('show');
     };
     function closeTraineeModal(){ document.getElementById('trBackdrop').classList.remove('show'); }
     function saveTrainee(){
-      const name=(document.getElementById('trVaSelect')||{}).value ? document.getElementById('trVaSelect').value.trim() : '';
-      if(!name){ alert('Please select an Agency and then choose a VA name.'); return; }
+      const name=document.getElementById('tvName').value.trim();
+      if(!name){ alert('Please enter the trainee full name.'); return; }
       const g=id=>document.getElementById(id).value.trim();
       const data={ name, agency:g('trAgency'), trainer:document.getElementById('trTrainer').value, teamLeader:document.getElementById('trTL').value,
         batch:g('trBatch'), startDate:document.getElementById('trStart').value, expectedGraduation:document.getElementById('trGrad').value,
-        email:g('trEmail'), phone:g('trPhone'), notes:g('trNotes'), photo:trPhotoData||'' };
+        email:g('trEmail'), phone:g('trPhone'), notes:g('trNotes'), status:(document.getElementById('tvStatus').value||'Onboarding'), photo:trPhotoData||'' };
       if(editingTraineeId){
         const t=trainees.find(x=>x.id===editingTraineeId); Object.assign(t,data);
         t.timeline.unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
         logActivity(`${currentUser} updated trainee ${t.name}`, '\u270F\uFE0F');
       } else {
-        /* Link the enrolled trainee to the matching index.html VA (so their
-           training metadata attaches to the real roster record). */
-        let vaId = null;
-        try{
-          const ag = (idxAgencies||[]).find(a=>(a && a.agency||'').trim()===(data.agency||'').trim());
-          const rec = ag ? (idxVAs||[]).find(v=>v && v.agency_id===ag.id && (v.name||'').trim()===name) : null;
-          if(rec) vaId = rec.id;
-        }catch(e){}
-        const t={ id:'tr'+Date.now(), vaId, ...data,
-          stages:TRAINEE_STAGES.map((n,i)=>({name:n, state:i===0?'In Progress':'Not Started'})),
-          coachingNotes:[], attendance:[], completions:[], manualStatus:null,
+        const t={ id:'tr'+Date.now(), ...data,
+          stages:newStages(), coachingNotes:[], attendance:[], completions:[], graduatedAt:'', owner:currentUser,
           timeline:[{at:new Date().toISOString(), text:`Enrolled in training by ${currentUser}`}], createdAt:new Date().toISOString() };
         trainees.unshift(t);
-        logActivity(`${currentUser} enrolled trainee ${t.name}`, '\uD83C\uDF93');
+        logActivity(`${currentUser} added trainee ${t.name}`, '\uD83C\uDF93');
       }
       trSave(); closeTraineeModal(); refreshTrainingAll();
-      /* Show the VA in the Virtual Assistants directory (it lives on the
-         shared index.html roster). Jump there and filter to this VA. */
-      try{
-        switchView('vas');
-        const search=document.getElementById('vaSearch'); if(search){ search.value=name; }
-        const agF=document.getElementById('vaAgencyFilter'); if(agF && [...agF.options].some(o=>o.value===data.agency)) agF.value=data.agency;
-        vaScopeInit=true; renderVADirectory();
-      }catch(e){}
     }
 
     function trLog(t, text, icon){ t.timeline.unshift({ at:new Date().toISOString(), text }); logActivity(text, icon||'\u2022'); }
 
+    function trUpdateProgUI(t){
+      const pct=trOverall(t), avg=trAvgScore(t);
+      const set=(id,val)=>{ const e=document.getElementById(id); if(e) e.textContent=val; };
+      const bar=document.getElementById('tpProgBar'); if(bar) bar.style.width=pct+'%';
+      set('tpProgPct', pct+'%'); set('tpSumProgress', pct+'%');
+      set('tpSumAvg', avg?avg+'%':'—'); set('tpSumCurrent', trCurrentModule(t));
+      const gb=document.getElementById('tpGradBtn');
+      if(gb){ const ok=trAllCoreDone(t) && !isGrad(t); gb.disabled=!ok; gb.title=ok?'':'Complete all modules to enable graduation'; }
+    }
+
     function openTraineeProfile(id){
       const t=trainees.find(x=>x.id===id); if(!t) return;
+      const lock = isGrad(t) ? 'disabled' : '';
       document.getElementById('tpAvatar').setAttribute('style', t.photo?`background-image:url('${t.photo}')`:'');
       document.getElementById('tpAvatar').textContent=t.photo?'':initials(t.name);
       document.getElementById('tpName').textContent=t.name;
-      const st=trStatus(t);
+      const st=trStatus(t); const gd=trGradDate(t);
       document.getElementById('tpSub').textContent=`${t.agency||'No agency'} · ${t.batch||'No batch'} · Day ${trDay(t)}`;
       const field=(k,v)=>`<div class="vp-field"><div class="k">${k}</div><div class="v">${esc(v||'—')}</div></div>`;
       const body=document.getElementById('tpBody');
       body.innerHTML=`
         <div class="vp-sec">
-          <h4>Personal Information <span class="vst ${trStatusClass(st)}">${esc(st)}</span></h4>
+          <h4>Student Profile <span class="vst ${trStatusClass(st)}" id="tpSumStatus">${esc(st)}</span></h4>
           <div class="vp-info">
-            ${field('Email',t.email)} ${field('Phone',t.phone)} ${field('Agency',t.agency)} ${field('Batch',t.batch)}
-            ${field('Start Date',t.startDate?fmtDate(t.startDate):'')} ${field('Expected Graduation',t.expectedGraduation?fmtDate(t.expectedGraduation):'')}
-            ${field('Training Day',`Day ${trDay(t)}`)} ${field('Current Module',trCurrentModule(t))}
+            ${field('Full Name',t.name)}
+            ${field('Agency',t.agency)}
+            <div class="vp-field"><div class="k">Assigned Trainer</div><div class="v"><select class="select" id="tpTrainer" style="margin-top:4px" ${lock}></select></div></div>
+            <div class="vp-field"><div class="k">Team Leader</div><div class="v"><select class="select" id="tpTL" style="margin-top:4px" ${lock}></select></div></div>
+            ${field('Batch',t.batch)}
+            <div class="vp-field"><div class="k">Training Status</div><div class="v"><select class="select" id="tpStatus" style="margin-top:4px" ${lock}></select></div></div>
+            <div class="vp-field"><div class="k">Overall Progress</div><div class="v"><b id="tpSumProgress">${trOverall(t)}%</b></div></div>
+            <div class="vp-field"><div class="k">Average Score</div><div class="v"><b id="tpSumAvg">${trAvgScore(t)?trAvgScore(t)+'%':'—'}</b></div></div>
+            <div class="vp-field"><div class="k">Attendance</div><div class="v">${trAttRate(t)?trAttRate(t)+'%':'—'}</div></div>
+            ${field('Start Date',t.startDate?fmtDate(t.startDate):'')}
+            ${field('Graduation Date', gd?fmtDate(gd):'')}
+            <div class="vp-field"><div class="k">Current Module</div><div class="v" id="tpSumCurrent">${esc(trCurrentModule(t))}</div></div>
           </div>
         </div>
 
         <div class="vp-sec">
-          <h4>Assignment & Status</h4>
-          <div class="vp-info">
-            <div class="vp-field"><div class="k">Assigned Trainer</div><div class="v"><select class="select" id="tpTrainer" style="margin-top:4px"></select></div></div>
-            <div class="vp-field"><div class="k">Team Leader</div><div class="v"><select class="select" id="tpTL" style="margin-top:4px"></select></div></div>
-            <div class="vp-field"><div class="k">Status Override</div><div class="v"><select class="select" id="tpStatus" style="margin-top:4px"></select></div></div>
-          </div>
-        </div>
-
-        <div class="vp-sec">
-          <h4>Training Progress <span style="margin-left:auto;font-weight:700;color:var(--gold)">${trOverall(t)}%</span></h4>
-          <div class="pbar" style="margin-bottom:12px"><i style="width:${trOverall(t)}%"></i></div>
-          <div class="stage-list" id="tpStages">
+          <h4>Training Curriculum <span style="margin-left:auto;font-weight:700;color:var(--gold)"><span id="tpProgPct">${trOverall(t)}%</span></span></h4>
+          <div class="pbar" style="margin-bottom:14px"><i id="tpProgBar" style="width:${trOverall(t)}%"></i></div>
+          ${isGrad(t)?'<div class="grad-lock" style="margin-bottom:12px">\u2714 Graduated'+(gd?(' on '+fmtDate(gd)):'')+' — training record locked (read-only)</div>':''}
+          <div id="tpModules">
             ${(t.stages||[]).map((sg,i)=>{
-              const cls=sg.state==='Completed'?'done':sg.state==='In Progress'?'prog':'';
-              return `<div class="stage-row ${cls}" data-i="${i}"><span class="stage-dot"></span><span class="stage-name">${esc(sg.name)}</span><span class="stage-state">${esc(sg.state)}</span></div>`;
+              const isG = i===t.stages.length-1;
+              return `<div class="mod-card">
+                <div class="mod-head"><span class="mod-num">${i+1}</span><span class="mod-name">${esc(sg.name)}</span><span class="vst ${modPillClass(sg.state)}" id="mstate-${i}">${esc(sg.state)}</span></div>
+                <div class="mod-grid">
+                  <div><label class="label">Status</label><select class="select mod-f" data-i="${i}" data-f="state" ${lock}>${MOD_STATES.map(o=>`<option ${o===sg.state?'selected':''}>${o}</option>`).join('')}</select></div>
+                  ${isG
+                    ? `<div><label class="label">Completed Date</label><input type="date" class="input mod-f" data-i="${i}" data-f="completedDate" value="${sg.completedDate||''}" ${lock}></div>`
+                    : `<div><label class="label">Score</label><input type="number" min="0" max="100" class="input mod-f" data-i="${i}" data-f="score" value="${sg.score||''}" placeholder="0-100" ${lock}></div>
+                       <div><label class="label">Remarks</label><input class="input mod-f" data-i="${i}" data-f="remarks" value="${esc(sg.remarks||'')}" placeholder="e.g. Excellent participation" ${lock}></div>`}
+                  <div class="full"><label class="label">Trainer Feedback</label><textarea class="textarea mod-f" data-i="${i}" data-f="feedback" placeholder="Trainer feedback..." ${lock}>${esc(sg.feedback||'')}</textarea></div>
+                </div>
+              </div>`;
             }).join('')}
           </div>
-          <p class="page-sub" style="margin:8px 0 0;font-size:11px">Click a stage to cycle: Not Started → In Progress → Completed</p>
         </div>
 
         <div class="vp-sec">
@@ -4163,31 +3846,46 @@ Hint: ${error.hint}` : ''}`);
         </div>
 
         <div class="vp-actions">
-          ${t.graduated
-            ? '<button class="btn btn-soft" disabled style="opacity:.7;cursor:default">🎓 Graduated</button>'
-            : `<button class="btn btn-primary" onclick="graduateTrainee('${t.id}')">🎓 Graduate</button>`}
+          <button class="btn btn-primary" id="tpGradBtn" ${(!trAllCoreDone(t)||isGrad(t))?'disabled':''} title="${(!trAllCoreDone(t)&&!isGrad(t))?'Complete all modules to enable graduation':''}" onclick="graduateTrainee('${t.id}')">\uD83C\uDF93 Graduate Trainee</button>
           <button class="btn btn-soft" onclick="editTrainee('${t.id}')">Edit Information</button>
-          <button class="btn btn-soft" onclick="deleteTrainee('${t.id}')" style="color:#f87171;border-color:rgba(239,68,68,.35)">🗑️ Delete</button>
+          <button class="btn btn-soft" style="color:#ff8a6a;border-color:rgba(255,59,0,.35)" onclick="deleteTrainee('${t.id}')">Remove Trainee</button>
         </div>`;
 
       fillVASelect(document.getElementById('tpTrainer'), ['Unassigned', ...trainerList().map(x=>x.name)]);
       fillVASelect(document.getElementById('tpTL'), ['', ...teamLeaders]);
-      fillVASelect(document.getElementById('tpStatus'), ['Auto','On Track','Needs Coaching','At Risk','Ready for Graduation','Graduated']);
+      fillVASelect(document.getElementById('tpStatus'), TR_STATUSES);
       document.getElementById('tpTrainer').value=t.trainer||'Unassigned';
       document.getElementById('tpTL').value=t.teamLeader||'';
-      document.getElementById('tpStatus').value=t.manualStatus||'Auto';
+      document.getElementById('tpStatus').value=st;
 
-      document.getElementById('tpTrainer').addEventListener('change',e=>{ t.trainer=e.target.value; trLog(t,`${currentUser} assigned trainer ${t.trainer} to ${t.name}`,'\uD83D\uDC64'); trSave(); refreshTrainingAll(); });
-      document.getElementById('tpTL').addEventListener('change',e=>{ t.teamLeader=e.target.value; trSave(); refreshTrainingAll(); });
-      document.getElementById('tpStatus').addEventListener('change',e=>{ t.manualStatus = e.target.value==='Auto'?null:e.target.value; trSave(); openTraineeProfile(t.id); refreshTrainingAll(); });
+      if(!isGrad(t)){
+        document.getElementById('tpTrainer').addEventListener('change',e=>{ t.trainer=e.target.value; trLog(t,`${currentUser} assigned trainer ${t.trainer} to ${t.name}`,'\uD83D\uDC64'); trSave(); refreshTrainingAll(); });
+        document.getElementById('tpTL').addEventListener('change',e=>{ t.teamLeader=e.target.value; trSave(); refreshTrainingAll(); });
+        document.getElementById('tpStatus').addEventListener('change',e=>{
+          t.status=e.target.value;
+          if(t.status==='Graduated'){ t.graduatedAt=todayISO(); const g=t.stages[t.stages.length-1]; g.state='Completed'; g.completedDate=todayISO(); }
+          trLog(t,`${currentUser} set ${t.name} status to ${t.status}`, t.status==='Graduated'?'\uD83C\uDF93':'\uD83D\uDD04');
+          trSave(); openTraineeProfile(t.id); refreshTrainingAll();
+        });
+        // module fields — auto-save
+        body.querySelectorAll('.mod-f').forEach(el=>{
+          const evt = el.tagName==='SELECT' ? 'change' : 'input';
+          el.addEventListener(evt, ()=>{
+            const i=+el.dataset.i, f=el.dataset.f;
+            if(f==='state'){
+              const prev=t.stages[i].state; t.stages[i].state=el.value;
+              const pill=document.getElementById('mstate-'+i);
+              if(pill){ pill.textContent=el.value; pill.className='vst '+modPillClass(el.value); }
+              if(el.value==='Completed' && prev!=='Completed'){ (t.completions=t.completions||[]).push({stage:t.stages[i].name, at:new Date().toISOString()}); trLog(t,`${t.name} completed ${t.stages[i].name}`,'\u2705'); }
+              trSave(); trUpdateProgUI(t); refreshTrainingAll();
+            } else {
+              t.stages[i][f] = (f==='score') ? el.value.replace(/[^0-9.]/g,'') : el.value;
+              trSave(); if(f==='score') trUpdateProgUI(t);
+            }
+          });
+        });
+      }
 
-      body.querySelectorAll('#tpStages .stage-row').forEach(row=>row.addEventListener('click',()=>{
-        const i=+row.dataset.i; const cur=t.stages[i].state;
-        const next = cur==='Not Started'?'In Progress':cur==='In Progress'?'Completed':'Not Started';
-        t.stages[i].state=next;
-        if(next==='Completed'){ (t.completions=t.completions||[]).push({stage:t.stages[i].name, at:new Date().toISOString()}); trLog(t,`${t.name} completed ${t.stages[i].name}`,'\u2705'); }
-        trSave(); openTraineeProfile(t.id); refreshTrainingAll();
-      }));
       body.querySelectorAll('[data-att]').forEach(btn=>btn.addEventListener('click',()=>{
         const status=btn.dataset.att, date=todayISO();
         t.attendance=(t.attendance||[]).filter(a=>a.date!==date); t.attendance.push({date,status});
@@ -4204,67 +3902,13 @@ Hint: ${error.hint}` : ''}`);
 
     window.graduateTrainee=function(id){
       const t=trainees.find(x=>x.id===id); if(!t) return;
-      if(t.graduated){ alert(`${t.name} is already graduated.`); return; }
-      if(!confirm(`Graduate ${t.name}? Their card stays here marked as Graduated, and they're flagged Graduated on the Virtual Assistants page.`)) return;
-      const stamp=new Date().toISOString();
-      const hist=[{at:stamp, text:`Graduated from training (Day ${trDay(t)})`}, ...(t.timeline||[])];
-
-      /* Flag the linked index.html VA as graduated. Update the in-memory VA
-         if the roster is loaded; ALWAYS persist to per-VA metadata so the
-         status sticks the next time the roster loads. */
-      if(t.vaId){
-        if(typeof vas!=='undefined'){
-          const v=vas.find(x=>x.id===t.vaId);
-          if(v){
-            v.status='Active'; v.trainingStatus='Graduated'; v.courseProgress=100;
-            if((v.finalAssessmentScore||0)<85) v.finalAssessmentScore=90;
-            v.coachingNotes=[...(t.coachingNotes||[]), ...(v.coachingNotes||[])];
-            v.attendance=[...(v.attendance||[]), ...(t.attendance||[])];
-            v.timeline=[...hist, ...(v.timeline||[])];
-          }
-        }
-        /* Persist graduated status onto the VA metadata even if the roster
-           isn't loaded yet, so it shows once index.html data arrives. */
-        try{
-          const meta = vaMeta[t.vaId] || {};
-          meta.trainingStatus='Graduated'; meta.status='Active'; meta.courseProgress=100;
-          if((meta.finalAssessmentScore||0)<85) meta.finalAssessmentScore=90;
-          meta.coachingNotes=[...(t.coachingNotes||[]), ...(meta.coachingNotes||[])];
-          meta.attendance=[...(meta.attendance||[]), ...(t.attendance||[])];
-          meta.timeline=[...hist, ...(meta.timeline||[])];
-          vaMeta[t.vaId]=meta; saveVaMeta();
-        }catch(e){}
-        vaSave();
-      } else if(typeof vas!=='undefined'){
-        /* No linked roster VA (rare): add a local-only graduated VA card. */
-        vas.unshift({ id:'va'+Date.now(), name:t.name, position:'Virtual Assistant', trainer:t.trainer, teamLeader:t.teamLeader,
-          agency:t.agency, email:t.email, phone:t.phone, startDate:t.startDate, status:'Active', trainingStatus:'Graduated',
-          remarks:'', employeeId:'', batch:t.batch, shift:'', notes:t.notes, photo:t.photo||'',
-          courseProgress:100, attendanceRate:trAttRate(t), quizAverage:0, mockCallScore:0, finalAssessmentScore:90,
-          currentCourse:'', completedCourses:t.stages.filter(s=>s.state==='Completed').map(s=>s.name), certificates:[],
-          coachingNotes:t.coachingNotes||[], attendance:t.attendance||[], timeline:hist });
-        vaSave();
-      }
-
-      /* Keep the trainee card — just mark it Graduated (don't remove it). */
-      t.graduated=true;
-      t.manualStatus='Graduated';
-      t.stages=(t.stages||[]).map(s=>({...s, state:'Completed'}));
-      t.timeline=hist;
-      trSave();
-      logActivity(`${currentUser} graduated ${t.name} — flagged on Virtual Assistants`, '\uD83C\uDF93');
-      openTraineeProfile(t.id);   // refresh the open profile to reflect graduated state
-      refreshTrainingAll();
-      if(typeof refreshVAViews==='function') refreshVAViews();
-    };
-
-    window.deleteTrainee=function(id){
-      const t=trainees.find(x=>x.id===id); if(!t) return;
-      if(!confirm(`Delete ${t.name} from Training VAs?\n\nThis only removes the training card — the VA stays in the director console (index.html) and the Virtual Assistants list.`)) return;
-      trainees = trainees.filter(x=>x.id!==id); trSave();
-      logActivity(`${currentUser} removed ${t.name} from training`, '\uD83D\uDDD1\uFE0F');
-      document.getElementById('trProfileBackdrop').classList.remove('show');
-      refreshTrainingAll();
+      if(isGrad(t)) return;
+      if(!trAllCoreDone(t)){ alert('Complete all modules before graduating this trainee.'); return; }
+      if(!confirm(`Graduate ${t.name}? All training modules will be locked as read-only. Scores and feedback are preserved.`)) return;
+      t.status='Graduated'; t.graduatedAt=todayISO();
+      const grad=t.stages[t.stages.length-1]; grad.state='Completed'; grad.completedDate=todayISO();
+      trLog(t, `${currentUser} graduated ${t.name}`, '\uD83C\uDF93');
+      trSave(); openTraineeProfile(t.id); refreshTrainingAll();
     };
 
     function refreshTrainingAll(){ renderTraineeDirectory(); renderTraineeWidgets(); }
@@ -4288,6 +3932,153 @@ Hint: ${error.hint}` : ''}`);
       });
     }
 
+    /* ============================================================
+       ROLE-BASED ACCESS — Manager login (full control) and a shared
+       Team login (each trainer picks their name and sees only their
+       own tasks, VAs, trainees, plus the shared training schedule).
+       Local only; no backend/schema changes.
+       ============================================================ */
+    let auth = tomsLoad('toms_auth_v1', { mgr:'admin', team:'team' });
+    let session = tomsLoad('toms_session_v1', null);
+
+    function isTrainer(){ return document.body.classList.contains('role-trainer'); }
+    function isManager(){ return !isTrainer(); }
+    function scopedVAs(){ return isTrainer() ? vas.filter(v=>v.owner===currentUser) : vas; }
+    function scopedTrainees(){ return isTrainer() ? trainees.filter(t=>t.owner===currentUser) : trainees; }
+    function canManageVA(v){ return isManager() || v.owner===currentUser; }
+    function canManageTrainee(t){ return isManager() || t.owner===currentUser; }
+    function canManageEvent(e){ return isManager() || e.createdBy===currentUser; }
+
+    const ROLE_VIEWS = {
+      manager: ['dashboard','team','vas','training','tasks','projects','calendar','notes','reports','settings','mydash'],
+      trainer: ['mydash','vas','training','calendar']
+    };
+
+    function applyRole(sess){
+      session = sess; tomsSave('toms_session_v1', sess);
+      const role = sess.role;
+      document.body.classList.toggle('role-trainer', role==='trainer');
+      document.body.classList.toggle('role-manager', role==='manager');
+      currentUser = role==='manager' ? 'Manager' : sess.name;
+      const nm=document.getElementById('idName'), rl=document.getElementById('idRole'), av=document.getElementById('idAvatar');
+      if(nm) nm.textContent = currentUser;
+      if(rl) rl.textContent = role==='manager' ? 'Manager' : 'Trainer';
+      if(av) av.textContent = initials(currentUser);
+      document.querySelectorAll('.nav-item').forEach(n=>{
+        const roles = (n.dataset.roles || 'manager trainer').split(' ');
+        n.style.display = roles.includes(role) ? '' : 'none';
+      });
+      vaScopeInit = false; trScopeInit = false; teamSelected = '';
+      const lo = document.getElementById('loginOverlay'); if(lo) lo.classList.remove('show');
+      switchView(role==='manager' ? 'dashboard' : 'mydash');
+      renderActivity();
+    }
+
+    function showLogin(){
+      const lo = document.getElementById('loginOverlay'); if(lo) lo.classList.add('show');
+      const set=(id,disp)=>{ const e=document.getElementById(id); if(e) e.style.display=disp; };
+      set('loginChoose','block'); set('loginManager','none'); set('loginTeam','none'); set('teamPick','none');
+      ['mgrPass','teamPass'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+      ['mgrErr','teamErr'].forEach(id=>{ const e=document.getElementById(id); if(e) e.textContent=''; });
+    }
+    function logout(){
+      session = null; try{ localStorage.removeItem('toms_session_v1'); }catch(e){}
+      document.body.classList.remove('role-trainer','role-manager');
+      showLogin();
+    }
+    function loginManager(){
+      const pass = document.getElementById('mgrPass').value;
+      if(pass === auth.mgr){ applyRole({ role:'manager' }); }
+      else { document.getElementById('mgrErr').textContent = 'Incorrect manager password.'; }
+    }
+    function loginTeam(){
+      const pass = document.getElementById('teamPass').value;
+      if(pass === auth.team){
+        const sel = document.getElementById('teamName');
+        sel.innerHTML = trainerList().map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('') || '<option value="">No trainers yet — ask your manager to add you</option>';
+        document.getElementById('teamPick').style.display = 'block';
+        document.getElementById('teamErr').textContent = '';
+      } else { document.getElementById('teamErr').textContent = 'Incorrect team password.'; }
+    }
+    function teamEnter(){
+      const name = document.getElementById('teamName').value;
+      if(!name){ document.getElementById('teamErr').textContent = 'Select your name to continue.'; return; }
+      applyRole({ role:'trainer', name });
+    }
+
+    function initAuth(){
+      document.querySelectorAll('.login-opt').forEach(b=>b.addEventListener('click', ()=>{
+        const which = b.dataset.login;
+        document.getElementById('loginChoose').style.display='none';
+        document.getElementById('loginManager').style.display = which==='manager' ? 'block':'none';
+        document.getElementById('loginTeam').style.display = which==='team' ? 'block':'none';
+      }));
+      document.querySelectorAll('#loginOverlay [data-back]').forEach(b=>b.addEventListener('click', showLogin));
+      document.getElementById('mgrLoginBtn')?.addEventListener('click', loginManager);
+      document.getElementById('mgrPass')?.addEventListener('keydown', e=>{ if(e.key==='Enter') loginManager(); });
+      document.getElementById('teamLoginBtn')?.addEventListener('click', loginTeam);
+      document.getElementById('teamPass')?.addEventListener('keydown', e=>{ if(e.key==='Enter') loginTeam(); });
+      document.getElementById('teamEnterBtn')?.addEventListener('click', teamEnter);
+      document.getElementById('logoutBtn')?.addEventListener('click', logout);
+      // Settings: manager can change passwords
+      document.getElementById('savePassBtn')?.addEventListener('click', ()=>{
+        const m=document.getElementById('setMgrPass').value.trim(), t=document.getElementById('setTeamPass').value.trim();
+        if(m) auth.mgr=m; if(t) auth.team=t;
+        tomsSave('toms_auth_v1', auth);
+        document.getElementById('setMgrPass').value=''; document.getElementById('setTeamPass').value='';
+        alert('Login passwords updated.');
+      });
+
+      if(session && session.role){ applyRole(session); }
+      else { showLogin(); }
+    }
+
+    /* ---------------- MY DASHBOARD (trainer) ---------------- */
+    function renderMyDash(){
+      const box = document.getElementById('myDashBody'); if(!box) return;
+      const name = currentUser;
+      const mine = tasksFor(name);
+      const pending = mine.filter(t=>t.status==='To Do').length;
+      const active = mine.filter(t=>t.status==='In Progress').length;
+      const done = mine.filter(t=>t.status==='Done').length;
+      const myVACount = vas.filter(v=>v.owner===name).length;
+      const myTraineeCount = trainees.filter(t=>t.owner===name).length;
+      const cards = [
+        ['My Active Tasks', active],
+        ['Completed', done],
+        ['Pending', pending],
+        ['My VAs', myVACount],
+        ['My Trainees', myTraineeCount]
+      ];
+      const cols = [
+        { key:'To Do', badge:'status-todo' },
+        { key:'In Progress', badge:'status-progress' },
+        { key:'Done', badge:'status-done' }
+      ];
+      const board = cols.map(c=>{
+        const items = mine.filter(x=>x.status===c.key);
+        const inner = items.length ? items.map(x=>`
+          <div class="mini-task">
+            <div class="mt-top"><span class="mt-title">${esc(x.title)}</span><span class="badge ${priorityClass(x.priority)}">${esc(x.priority)}</span></div>
+            <div class="mt-meta"><span>Due ${x.dueDate?esc(fmtDate(x.dueDate)):'\u2014'}</span><span>${Math.round(x.progress||0)}%</span></div>
+            <div class="pbar" style="margin-top:8px"><i style="width:${Math.max(0,Math.min(100,x.progress||0))}%"></i></div>
+          </div>`).join('') : '<div class="empty" style="padding:10px;color:var(--soft);font-size:12px">No tasks</div>';
+        return `<div class="column glass">
+          <div class="column-head"><div><h2>${esc(statusLabel(c.key))}</h2><div class="count">${items.length} task${items.length!==1?'s':''}</div></div><span class="badge ${c.badge}">${esc(statusLabel(c.key))}</span></div>
+          <div class="task-list">${inner}</div>
+        </div>`;
+      }).join('');
+      const plist = projectsFor(name);
+      const proj = plist.length ? plist.map(p=>`
+        <div class="mini-proj"><div class="mp-name">${esc(p.name)} <span class="badge ${projStatusClass(p.status)}" style="float:right">${esc(p.status)}</span></div><div class="pbar"><i style="width:${Math.max(0,Math.min(100,p.progress||0))}%"></i></div></div>`).join('') : '<div class="empty-block">No projects assigned.</div>';
+      box.innerHTML =
+        `<div class="dash-cards">${cards.map(c=>`<div class="dash-card"><div class="dc-value">${c[1]}</div><div class="dc-label">${esc(c[0])}</div></div>`).join('')}</div>`
+        + `<div class="section-head" style="margin-bottom:8px"><h2>My Tasks</h2></div>`
+        + `<section class="board team-board">${board}</section>`
+        + `<div class="section-head"><h2>My Projects</h2></div>`
+        + `<div class="ws-col glass">${proj}</div>`;
+    }
+
     function tomsRefresh(){
       try { renderDashboard(); } catch(e){ console.error(e); }
       try { renderTrainerGrid(); } catch(e){ console.error(e); }
@@ -4302,6 +4093,7 @@ Hint: ${error.hint}` : ''}`);
       try { renderVAWidgets('dashVAWidgets'); } catch(e){ console.error(e); }
       try { renderTraineeDirectory(); } catch(e){ console.error(e); }
       try { renderTraineeWidgets(); } catch(e){ console.error(e); }
+      try { renderMyDash(); } catch(e){ console.error(e); }
       const side = document.getElementById('sideModeNote');
       if(side && els.saveModeNote) side.textContent = els.saveModeNote.textContent.replace('Saving mode: ','').replace(' database',' DB');
     }
@@ -4341,10 +4133,6 @@ Hint: ${error.hint}` : ''}`);
       const us = document.getElementById('userSwitch');
       if(us) us.addEventListener('change', e => setUser(e.target.value));
 
-      // sign out — clears the Training token and returns to the login (index.html)
-      const so = document.getElementById('signOutBtn');
-      if(so) so.addEventListener('click', ()=>{ try{ localStorage.removeItem('lava_auth_training'); }catch(e){} window.location.href='index.html'; });
-
       // trainer filter
       const tf = document.getElementById('trainerFilter');
       if(tf) tf.addEventListener('change', e => { taskTrainerScope = e.target.value; render(); });
@@ -4378,7 +4166,8 @@ Hint: ${error.hint}` : ''}`);
 
       // team detail
       const tts = document.getElementById('teamTrainerSelect');
-      if(tts) tts.addEventListener('change', renderTeamDetail);
+      if(tts) tts.addEventListener('change', e=>{ teamSelected = e.target.value; renderTeamDetail(); });
+      const rmb = document.getElementById('removeTrainerBtn'); if(rmb) rmb.addEventListener('click', ()=>{ if(teamSelected) removeTrainer(teamSelected); });
       const at2 = document.getElementById('addTrainerBtn2'); if(at2) at2.addEventListener('click', openTrainerModal);
       const at3 = document.getElementById('addTrainerBtn3'); if(at3) at3.addEventListener('click', openTrainerModal);
 
@@ -4445,8 +4234,6 @@ Hint: ${error.hint}` : ''}`);
         };
       }
 
-      setUser('Manager');
-      switchView('dashboard');
       render();
     }
 
@@ -4465,41 +4252,16 @@ Hint: ${error.hint}` : ''}`);
       tomsRefresh();
     }
 
-    /* Safety net: never let the boot loader trap the screen. Even if a
-       network call stalls, hide it after a moment. */
-    const _hideBootLoader = ()=>{ document.getElementById('bootLoader')?.classList.add('hidden'); };
-    const _bootSafety = setTimeout(_hideBootLoader, 4000);
-
-    try {
-      await loadTasks();
-    } catch(e){ console.error('loadTasks failed at boot', e); }
-    tasks = (tasks||[]).map(ensureTaskMeta);
-
-    /* Try a quick roster fetch, but DON'T let it block first paint. If the
-       shared database is slow/asleep, boot continues with whatever cache we
-       have and the roster fills in when loadRosterFromCloud resolves. */
-    let _rosterReady = loadRosterFromCloud().catch(e=>{ console.error('Initial roster load failed', e); return false; });
-    /* Give the cloud a brief head start, then paint regardless. */
-    await Promise.race([ _rosterReady, new Promise(r=>setTimeout(r, 1500)) ]);
-
-    /* Paint the UI now (uses whatever roster/cache is available so far). */
-    try { setup(); } catch(e){ console.error('setup() failed', e); }
-    try { render(); } catch(e){ console.error('render() failed', e); }
-    try { initTOMS(); } catch(e){ console.error('initTOMS() failed', e); }
-    try { initPerf(); } catch(e){ console.error('initPerf() failed', e); }
-    try { initBackgroundSparkles(); } catch(e){ console.error('initBackgroundSparkles() failed', e); }
-
-    /* Hide the loader as soon as the UI is up — don't wait on the network. */
-    clearTimeout(_bootSafety);
-    _hideBootLoader();
+    await loadTasks();
+    tasks = tasks.map(ensureTaskMeta);
+    setup();
+    render();
+    initTOMS();
+    initAuth();
+    initPerf();
+    initBackgroundSparkles();
+    document.getElementById('bootLoader')?.classList.add('hidden');
     setInterval(render, 60000);
-
-    /* When the background roster fetch finishes, do a full refresh and start
-       live updates. (loadRosterFromCloud already repainted the VA views.) */
-    _rosterReady.then(()=>{
-      try{ if(typeof tomsRefresh==='function') tomsRefresh(); }catch(e){}
-      try{ subscribeRoster(); }catch(e){}
-    });
   </script>
 </body>
 </html>
