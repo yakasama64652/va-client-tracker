@@ -4091,9 +4091,14 @@ Hint: ${error.hint}` : ''}`);
       ['mgrErr','teamErr'].forEach(id=>{ const e=document.getElementById(id); if(e) e.textContent=''; });
     }
     function logout(){
-      session = null; try{ localStorage.removeItem('toms_session_v1'); }catch(e){}
+      session = null;
+      try{
+        localStorage.removeItem('toms_session_v1');
+        localStorage.removeItem('lava_auth_training-manager');
+        localStorage.removeItem('lava_auth_training-team');
+      }catch(e){}
       document.body.classList.remove('role-trainer','role-manager');
-      showLogin();
+      window.location.href = 'index.html';
     }
     function loginManager(){
       const pass = document.getElementById('mgrPass').value;
