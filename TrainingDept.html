@@ -1538,7 +1538,8 @@
         </div>
         <div class="full form-subhead">Personal Information</div>
         <div><label class="label">Full Name</label><input class="input" id="tvName" placeholder="Trainee full name" /></div>
-        <div><label class="label">Agency</label><input class="input" id="trAgency" placeholder="Assigned agency" /></div>
+        <div><label class="label">Agency</label><select class="select" id="trAgency"><option value="">— Select agency —</option></select></div>
+        <div class="full"><label class="label">VA on Record <span style="color:var(--soft);font-weight:400">(optional — auto-fills name, team leader &amp; email)</span></label><select class="select" id="trVaSelect" disabled><option value="">— Select an agency first —</option></select></div>
         <div><label class="label">Assigned Trainer</label><select class="select" id="trTrainer"></select></div>
         <div><label class="label">Team Leader</label><select class="select" id="trTL"></select></div>
         <div><label class="label">Batch</label><input class="input" id="trBatch" placeholder="e.g. Batch 12" /></div>
@@ -3609,6 +3610,52 @@ Hint: ${error.hint}` : ''}`);
       fillVASelect(document.getElementById('trTrainer'), ['Unassigned', ...trainerList().map(t=>t.name)]);
       fillVASelect(document.getElementById('trTL'), ['', ...teamLeaders]);
       fillVASelect(document.getElementById('tvStatus'), TR_STATUSES);
+      const agSel=document.getElementById('trAgency');
+      if(agSel){
+        const prev=agSel.value;
+        const names=traineeAgencyOptions();
+        agSel.innerHTML='<option value="">— Select agency —</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+        if(prev && names.indexOf(prev)===-1){ const o=document.createElement('option'); o.value=prev; o.textContent=prev; agSel.appendChild(o); }
+        agSel.value=prev;
+        // avoid stacking duplicate listeners across re-opens
+        agSel.onchange=()=>renderTraineeVaOptions(agSel.value);
+      }
+    }
+    /* Agencies known either from the local VA roster or from existing trainee records. */
+    function traineeAgencyOptions(){ return [...new Set([...vaAgencies(), ...trAgencies()])].sort(); }
+    /* VA names (from the local Virtual Assistants roster) that belong to a given agency. */
+    function vaNamesForAgency(agency){
+      const nm=(agency||'').trim(); if(!nm) return [];
+      return vas.filter(v=>(v.agency||'').trim()===nm).map(v=>v.name).filter(Boolean).sort();
+    }
+    /* Fill the VA-name dropdown with the VA(s) on record for the chosen agency.
+       Selecting one auto-fills the trainee's name, team leader and email. */
+    function renderTraineeVaOptions(agencyName, keepSelection){
+      const sel=document.getElementById('trVaSelect'); if(!sel) return;
+      const prev=keepSelection?sel.value:'';
+      const nm=(agencyName||'').trim();
+      if(!nm){ sel.innerHTML='<option value="">— Select an agency first —</option>'; sel.disabled=true; sel.onchange=null; return; }
+      const names=vaNamesForAgency(nm);
+      sel.disabled=false;
+      sel.innerHTML = names.length
+        ? '<option value="">— Select VA —</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')
+        : '<option value="">No VAs on record for this agency</option>';
+      if(prev && names.indexOf(prev)!==-1) sel.value=prev;
+      sel.onchange=()=>{
+        const vaName=sel.value; if(!vaName) return;
+        const rec=vas.find(v=>(v.agency||'').trim()===nm && (v.name||'').trim()===vaName);
+        if(!rec) return;
+        const nameEl=document.getElementById('tvName'); if(nameEl) nameEl.value=rec.name||vaName;
+        const emailEl=document.getElementById('trEmail'); if(emailEl && rec.email) emailEl.value=rec.email;
+        setTraineeTL(rec.teamLeader||'');
+      };
+    }
+    /* Set the Team Leader dropdown value, adding the option if it's not already known. */
+    function setTraineeTL(tl){
+      const tlSel=document.getElementById('trTL'); if(!tlSel) return;
+      tl=(tl||'').trim(); if(!tl) return;
+      if(![...tlSel.options].some(o=>o.value===tl)){ const o=document.createElement('option'); o.value=tl; o.textContent=tl; tlSel.appendChild(o); }
+      tlSel.value=tl;
     }
     function refreshTraineeFilters(){
       fillVASelect(document.getElementById('trTrainerFilter'), ['Unassigned', ...trainerList().map(t=>t.name)], 'All Trainers');
@@ -3712,6 +3759,7 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('trModalTitle').textContent='Add Training VA';
       refreshTraineeFormSelects();
       ['tvName','trAgency','trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+      renderTraineeVaOptions('');
       document.getElementById('trStart').value=todayISO();
       document.getElementById('trGrad').value='';
       const s=document.getElementById('tvStatus'); if(s) s.value='Onboarding';
@@ -3724,10 +3772,19 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('trModalTitle').textContent='Edit Trainee';
       refreshTraineeFormSelects();
       const set=(i,v)=>{ const e=document.getElementById(i); if(e) e.value=v||''; };
-      set('tvName',t.name); set('trAgency',t.agency); set('trBatch',t.batch); set('trEmail',t.email);
+      set('tvName',t.name); set('trBatch',t.batch); set('trEmail',t.email);
       set('trPhone',t.phone); set('trNotes',t.notes); set('trStart',t.startDate); set('trGrad',t.expectedGraduation);
       document.getElementById('trTrainer').value=t.trainer||'Unassigned';
-      document.getElementById('trTL').value=t.teamLeader||'';
+      /* Preselect the saved agency; if it's not a known option (e.g. an older
+         free-text value), add it so nothing is lost. */
+      const agSel=document.getElementById('trAgency');
+      if(agSel){
+        const val=t.agency||'';
+        if(val && ![...agSel.options].some(o=>o.value===val)){ const o=document.createElement('option'); o.value=val; o.textContent=val; agSel.appendChild(o); }
+        agSel.value=val;
+      }
+      renderTraineeVaOptions(t.agency);
+      setTraineeTL(t.teamLeader||'');
       const s=document.getElementById('tvStatus'); if(s) s.value=t.status||'Onboarding';
       const p=document.getElementById('trPhotoPreview'); if(p){ if(t.photo){ p.style.backgroundImage=`url('${t.photo}')`; p.textContent=''; } else { p.style.backgroundImage=''; p.textContent=esc(initials(t.name)); } }
       document.getElementById('trBackdrop').classList.add('show');
