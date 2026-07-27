@@ -4029,6 +4029,22 @@ Hint: ${error.hint}` : ''}`);
         alert('Login passwords updated.');
       });
 
+      const incomingRole = new URLSearchParams(location.search).get('role');
+      if(!session && (incomingRole==='manager' || incomingRole==='team')){
+        history.replaceState(null,'',location.pathname);
+        if(incomingRole==='manager'){ applyRole({ role:'manager' }); return; }
+        const lo=document.getElementById('loginOverlay'); if(lo) lo.classList.add('show');
+        document.getElementById('loginChoose').style.display='none';
+        document.getElementById('loginManager').style.display='none';
+        document.getElementById('loginTeam').style.display='block';
+        document.getElementById('teamPass').style.display='none';
+        document.getElementById('teamLoginBtn').style.display='none';
+        const sel=document.getElementById('teamName');
+        sel.innerHTML=trainerList().map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('') || '<option value="">No trainers yet — ask your manager to add you</option>';
+        document.getElementById('teamPick').style.display='block';
+        return;
+      }
+
       if(session && session.role){ applyRole(session); }
       else { showLogin(); }
     }

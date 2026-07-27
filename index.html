@@ -430,6 +430,7 @@
   .lg-role-select select:hover, .lg-role-select select:focus {background: rgba(0, 0, 0, 0.25);border-color: rgba(255, 255, 255, 0.4);}
   .lg-role-select select option {background: var(--obsidian);color: var(--snow);}
   .lg-role-select::after {content: "";position: absolute;right: 12px;top: 50%;transform: translateY(-50%);width: 10px;height: 10px;background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");background-size: contain;background-repeat: no-repeat;pointer-events: none;}
+  .lg-role-select.lg-role-select-sub {top: 74px;}
   .lg-media{position:relative;z-index:2;width:100%;max-width:330px;display:grid;place-items:center}
   .lg-media video,.lg-media img{width:100%;height:auto;display:block;object-fit:contain;filter:drop-shadow(0 14px 34px rgba(0,0,0,.35));border-radius:12px}
   .lg-media .lg-fallback{display:none;max-width:62%}
@@ -608,6 +609,13 @@
           <option value="account-directors">For account director/managers</option>
           <option value="training">Training department</option>
           <option value="team-leaders">Team Leaders</option>
+        </select>
+      </div>
+      <div class="lg-role-select lg-role-select-sub" id="trainingSubRoleWrap" style="display:none">
+        <select id="loginTrainingRole" aria-label="Select your training role">
+          <option value="" disabled selected>Select your role...</option>
+          <option value="training-manager">Training Manager</option>
+          <option value="training-team">Training Team</option>
         </select>
       </div>
       <div class="lg-media">
@@ -1004,7 +1012,8 @@ const ACCESS_TABLE = 'app_access';
 const AUTH_FLAG    = 'lava_auth_ok';
 const ROLE_CONFIG = {
   'account-directors': { dbId: 'tracker', hash: '7bf37ce7472e39c03ae80c7f8443c8480e203aeb01b59d4efbd9f4f5c6f5f7fe', redirect: null },
-  'training': { dbId: 'training', hash: 'cf12c8b746c18f6f6efd7a96116823b1f52b610c14b6fc7088b7754d9c79f90f', redirect: 'TrainingDept.html' },
+  'training-manager': { dbId: 'training-manager', hash: 'b61b83d2fb12544bc785bb4c01fd3e55345eae563f2d877e44e95913e30a662a', redirect: 'TrainingDept.html?role=manager' },
+  'training-team': { dbId: 'training-team', hash: 'dfa37125a9e8c0578978a641ebaeaadab0043213505d86611aadaa2a966b71e0', redirect: 'TrainingDept.html?role=team' },
   'team-leaders': { dbId: 'team-leaders', hash: 'e83713f64cda8e411ef1bdf483b8e4e941a540abf19bb2c5a08ab8ccfae8d89e', redirect: 'TeamLead.html' }
 };
 let _dashStarted = false;
@@ -1056,7 +1065,7 @@ window.lavaHash = sha256;
 async function loadCloudHashes(){
   const c=ensureSupa(); if(!c) return;
   try{
-    const {data,error}=await c.from(ACCESS_TABLE).select('id, passcode_hash').in('id', ['tracker', 'training', 'team-leaders']);
+    const {data,error}=await c.from(ACCESS_TABLE).select('id, passcode_hash').in('id', ['tracker', 'training-manager', 'training-team', 'team-leaders']);
     if(error) throw error;
     if(data) {
       data.forEach(row => {
@@ -1079,6 +1088,12 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
 function unlock(){
   const role = document.getElementById('loginRole').value;
   if(!role){ showLoginError('Please select your portal first.'); return; }
+  let effectiveRole = role;
+  if(role === 'training'){
+    const sub = document.getElementById('loginTrainingRole').value;
+    if(!sub){ showLoginError('Please select Training Manager or Training Team.'); return; }
+    effectiveRole = sub;
+  }
   const pass = document.getElementById('loginPass').value;
   if(!pass){ showLoginError('Please enter the team passcode.'); return; }
   clearLoginError();
@@ -1086,9 +1101,9 @@ function unlock(){
   setTimeout(() => {
     try{
       const h = sha256(pass);
-      const config = ROLE_CONFIG[role];
+      const config = ROLE_CONFIG[effectiveRole];
       if(h === config.hash){
-        if(config.redirect) { try{ localStorage.setItem('lava_auth_' + role, h); }catch(e){} window.location.href = config.redirect; }
+        if(config.redirect) { try{ localStorage.setItem('lava_auth_' + effectiveRole, h); }catch(e){} window.location.href = config.redirect; }
         else { try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} enterApp(); }
       }
       else showLoginError('Incorrect passcode for the selected portal. Please try again.');
@@ -2859,7 +2874,14 @@ window.addEventListener('resize',()=>{ moveSeam(); syncTopScroll(); });
 /* login wiring */
 document.getElementById('unlockBtn').onclick=unlock;
 document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
-document.getElementById('loginRole').addEventListener('change',clearLoginError);
+document.getElementById('loginRole').addEventListener('change',function(){
+  clearLoginError();
+  const wrap=document.getElementById('trainingSubRoleWrap');
+  const sub=document.getElementById('loginTrainingRole');
+  if(this.value==='training'){ wrap.style.display=''; }
+  else { wrap.style.display='none'; if(sub) sub.value=''; }
+});
+document.getElementById('loginTrainingRole').addEventListener('change',clearLoginError);
 /* theme */
 (function(){
   const sel=document.getElementById('themeSelect');
