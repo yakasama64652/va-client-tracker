@@ -1537,9 +1537,8 @@
           <div style="flex:1"><label class="label">Photo</label><input type="file" id="trPhoto" accept="image/*" class="input" /></div>
         </div>
         <div class="full form-subhead">Personal Information</div>
-        <div><label class="label">Full Name</label><input class="input" id="tvName" placeholder="Trainee full name" /></div>
         <div><label class="label">Agency</label><select class="select" id="trAgency"><option value="">— Select agency —</option></select></div>
-        <div class="full"><label class="label">VA on Record <span style="color:var(--soft);font-weight:400">(optional — auto-fills name, team leader &amp; email)</span></label><select class="select" id="trVaSelect" disabled><option value="">— Select an agency first —</option></select></div>
+        <div><label class="label">VA Name <span style="color:var(--soft);font-weight:400">(auto-fills team leader &amp; email)</span></label><select class="select" id="trVaSelect" disabled><option value="">— Select an agency first —</option></select></div>
         <div><label class="label">Assigned Trainer</label><select class="select" id="trTrainer"></select></div>
         <div><label class="label">Team Leader</label><select class="select" id="trTL"></select></div>
         <div><label class="label">Batch</label><input class="input" id="trBatch" placeholder="e.g. Batch 12" /></div>
@@ -1633,6 +1632,60 @@
       if(supabaseHealthy){
         supabaseHealthy = false;   // fail silently — no user-facing warning
       }
+    }
+
+    /* Read-only client for index.html's shared agency/VA roster (same
+       project + tables the director console reads and writes). Used only to
+       populate the Agency / VA-on-record pickers in Add Training VA —
+       never written to from here. */
+    const IDX_SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
+    const IDX_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
+    const IDX_TABLES = { agency: 'agency_accountability', vas: 'agency_vas' };
+    const idxSupabase = createClient(IDX_SUPABASE_URL, IDX_SUPABASE_ANON_KEY);
+    let idxAgencies = [];
+    let idxVAs = [];
+    async function loadIdxRoster(){
+      try{
+        const [ar, vr] = await Promise.all([
+          idxSupabase.from(IDX_TABLES.agency).select('id,agency,teamLeader'),
+          idxSupabase.from(IDX_TABLES.vas).select('id,name,agency_id,email')
+        ]);
+        if(ar.error) throw ar.error;
+        if(vr.error) throw vr.error;
+        idxAgencies = ar.data || [];
+        idxVAs = vr.data || [];
+      }catch(e){ console.warn('Could not load the agency/VA roster from index.html:', e); }
+      // if Add Training VA is open, refresh its dropdowns without losing the current picks
+      const trBd=document.getElementById('trBackdrop');
+      if(trBd && trBd.classList.contains('show')){
+        const agSel=document.getElementById('trAgency'), vaSel=document.getElementById('trVaSelect');
+        const curAgency=agSel?agSel.value:'', curVa=vaSel?vaSel.value:'';
+        refreshTraineeFormSelects();
+        if(agSel) agSel.value=curAgency;
+        renderTraineeVaOptions(curAgency, curVa);
+      }
+    }
+    function idxAgencyNames(){
+      const set=new Set();
+      (idxAgencies||[]).forEach(a=>{ const n=(a && a.agency||'').trim(); if(n) set.add(n); });
+      return [...set].sort((a,b)=>a.localeCompare(b));
+    }
+    function idxAgencyByName(name){
+      const nm=(name||'').trim();
+      return (idxAgencies||[]).find(a=>a && (a.agency||'').trim()===nm) || null;
+    }
+    function idxVANamesForAgency(agencyName){
+      const ag=idxAgencyByName(agencyName); if(!ag) return [];
+      return (idxVAs||[]).filter(v=>v && v.agency_id===ag.id).map(v=>(v.name||'').trim()).filter(Boolean).sort((a,b)=>a.localeCompare(b));
+    }
+    function idxVAByAgencyAndName(agencyName, vaName){
+      const ag=idxAgencyByName(agencyName); if(!ag) return null;
+      const nm=(vaName||'').trim();
+      return (idxVAs||[]).find(v=>v && v.agency_id===ag.id && (v.name||'').trim()===nm) || null;
+    }
+    function idxTeamLeaderForAgency(agencyName){
+      const ag=idxAgencyByName(agencyName);
+      return (ag && ag.teamLeader) ? String(ag.teamLeader).trim() : '';
     }
 
     const categories = [
@@ -3613,7 +3666,7 @@ Hint: ${error.hint}` : ''}`);
       const agSel=document.getElementById('trAgency');
       if(agSel){
         const prev=agSel.value;
-        const names=traineeAgencyOptions();
+        const names=idxAgencyNames();
         agSel.innerHTML='<option value="">— Select agency —</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
         if(prev && names.indexOf(prev)===-1){ const o=document.createElement('option'); o.value=prev; o.textContent=prev; agSel.appendChild(o); }
         agSel.value=prev;
@@ -3621,33 +3674,29 @@ Hint: ${error.hint}` : ''}`);
         agSel.onchange=()=>renderTraineeVaOptions(agSel.value);
       }
     }
-    /* Agencies known either from the local VA roster or from existing trainee records. */
-    function traineeAgencyOptions(){ return [...new Set([...vaAgencies(), ...trAgencies()])].sort(); }
-    /* VA names (from the local Virtual Assistants roster) that belong to a given agency. */
-    function vaNamesForAgency(agency){
-      const nm=(agency||'').trim(); if(!nm) return [];
-      return vas.filter(v=>(v.agency||'').trim()===nm).map(v=>v.name).filter(Boolean).sort();
-    }
-    /* Fill the VA-name dropdown with the VA(s) on record for the chosen agency.
-       Selecting one auto-fills the trainee's name, team leader and email. */
-    function renderTraineeVaOptions(agencyName, keepSelection){
+    /* Fill the VA-name dropdown with the VA(s) on record (from index.html) for
+       the chosen agency. Selecting one auto-fills the trainee's team leader
+       and email; the VA's name IS the trainee's name. `presetName` preselects
+       a value (adding it as an extra option first if it isn't in the live
+       list, so nothing is lost when editing an older record). */
+    function renderTraineeVaOptions(agencyName, presetName){
       const sel=document.getElementById('trVaSelect'); if(!sel) return;
-      const prev=keepSelection?sel.value:'';
       const nm=(agencyName||'').trim();
       if(!nm){ sel.innerHTML='<option value="">— Select an agency first —</option>'; sel.disabled=true; sel.onchange=null; return; }
-      const names=vaNamesForAgency(nm);
+      const names=idxVANamesForAgency(nm);
       sel.disabled=false;
       sel.innerHTML = names.length
         ? '<option value="">— Select VA —</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')
         : '<option value="">No VAs on record for this agency</option>';
-      if(prev && names.indexOf(prev)!==-1) sel.value=prev;
+      if(presetName){
+        if(![...sel.options].some(o=>o.value===presetName)){ const o=document.createElement('option'); o.value=presetName; o.textContent=presetName; sel.appendChild(o); }
+        sel.value=presetName;
+      }
       sel.onchange=()=>{
         const vaName=sel.value; if(!vaName) return;
-        const rec=vas.find(v=>(v.agency||'').trim()===nm && (v.name||'').trim()===vaName);
-        if(!rec) return;
-        const nameEl=document.getElementById('tvName'); if(nameEl) nameEl.value=rec.name||vaName;
-        const emailEl=document.getElementById('trEmail'); if(emailEl && rec.email) emailEl.value=rec.email;
-        setTraineeTL(rec.teamLeader||'');
+        const rec=idxVAByAgencyAndName(nm, vaName);
+        const emailEl=document.getElementById('trEmail'); if(emailEl && rec && rec.email) emailEl.value=rec.email;
+        setTraineeTL(idxTeamLeaderForAgency(nm));
       };
     }
     /* Set the Team Leader dropdown value, adding the option if it's not already known. */
@@ -3758,8 +3807,9 @@ Hint: ${error.hint}` : ''}`);
       editingTraineeId=null; trPhotoData='';
       document.getElementById('trModalTitle').textContent='Add Training VA';
       refreshTraineeFormSelects();
-      ['tvName','trAgency','trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+      ['trAgency','trBatch','trEmail','trPhone','trNotes'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
       renderTraineeVaOptions('');
+      loadIdxRoster();
       document.getElementById('trStart').value=todayISO();
       document.getElementById('trGrad').value='';
       const s=document.getElementById('tvStatus'); if(s) s.value='Onboarding';
@@ -3772,7 +3822,7 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('trModalTitle').textContent='Edit Trainee';
       refreshTraineeFormSelects();
       const set=(i,v)=>{ const e=document.getElementById(i); if(e) e.value=v||''; };
-      set('tvName',t.name); set('trBatch',t.batch); set('trEmail',t.email);
+      set('trBatch',t.batch); set('trEmail',t.email);
       set('trPhone',t.phone); set('trNotes',t.notes); set('trStart',t.startDate); set('trGrad',t.expectedGraduation);
       document.getElementById('trTrainer').value=t.trainer||'Unassigned';
       /* Preselect the saved agency; if it's not a known option (e.g. an older
@@ -3783,7 +3833,8 @@ Hint: ${error.hint}` : ''}`);
         if(val && ![...agSel.options].some(o=>o.value===val)){ const o=document.createElement('option'); o.value=val; o.textContent=val; agSel.appendChild(o); }
         agSel.value=val;
       }
-      renderTraineeVaOptions(t.agency);
+      renderTraineeVaOptions(t.agency, t.name);
+      loadIdxRoster();
       setTraineeTL(t.teamLeader||'');
       const s=document.getElementById('tvStatus'); if(s) s.value=t.status||'Onboarding';
       const p=document.getElementById('trPhotoPreview'); if(p){ if(t.photo){ p.style.backgroundImage=`url('${t.photo}')`; p.textContent=''; } else { p.style.backgroundImage=''; p.textContent=esc(initials(t.name)); } }
@@ -3792,8 +3843,9 @@ Hint: ${error.hint}` : ''}`);
     };
     function closeTraineeModal(){ document.getElementById('trBackdrop').classList.remove('show'); }
     function saveTrainee(){
-      const name=document.getElementById('tvName').value.trim();
-      if(!name){ alert('Please enter the trainee full name.'); return; }
+      const vaSel=document.getElementById('trVaSelect');
+      const name=(vaSel && vaSel.value) ? vaSel.value.trim() : '';
+      if(!name){ alert('Please select an Agency, then choose the VA from the list.'); return; }
       const g=id=>document.getElementById(id).value.trim();
       const data={ name, agency:g('trAgency'), trainer:document.getElementById('trTrainer').value, teamLeader:document.getElementById('trTL').value,
         batch:g('trBatch'), startDate:document.getElementById('trStart').value, expectedGraduation:document.getElementById('trGrad').value,
@@ -4333,6 +4385,7 @@ Hint: ${error.hint}` : ''}`);
     initAuth();
     initPerf();
     initBackgroundSparkles();
+    loadIdxRoster();
     document.getElementById('bootLoader')?.classList.add('hidden');
     setInterval(render, 60000);
   </script>
