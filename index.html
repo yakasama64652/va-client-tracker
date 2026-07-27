@@ -493,6 +493,7 @@
   .rep-h{font-family:var(--display);font-size:16px;font-weight:700;color:var(--snow);margin:0 0 14px;display:flex;align-items:center;gap:10px}
   .rep-h .rep-dot{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--magma),var(--gold));box-shadow:0 0 10px 1px rgba(255,90,31,.6);flex:none}
   .rep-h .rep-sub{margin-left:auto;font-family:var(--body);font-weight:500;font-size:11.5px;color:var(--ash-dim);text-transform:none;letter-spacing:0}
+  .rep-h2{font-family:var(--display);font-size:13px;font-weight:700;color:var(--ash);margin:22px 0 12px;text-transform:uppercase;letter-spacing:.8px}
   .rep-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
   .rep-kpi{position:relative;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);padding:16px 18px;overflow:hidden}
   .rep-kpi::after{content:"";position:absolute;right:-18px;top:-18px;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle,rgba(255,90,31,.16),transparent 70%);pointer-events:none}
@@ -3133,6 +3134,29 @@ function repVAChartPanel(vas){
     <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">VAs are grouped by their Start Date month. “Active” counts every VA not marked Resigned or Terminated.</div>
   </div>`;
 }
+/* Client Show Rate: compares Show vs No show status among Client Notes/
+   Records whose Check-in / Meeting type matches the given regex (weekly vs
+   monthly check-ins). Records logged as Skip/Rescheduled/blank, or of a
+   different meeting type entirely, are excluded from the rate itself. */
+function repShowRateStats(notesList, typeRegex){
+  const matched=(notesList||[]).filter(n=>typeRegex.test((n.checkinType||'').trim()));
+  const show=matched.filter(n=>(n.status||'').trim()==='Show').length;
+  const noShow=matched.filter(n=>(n.status||'').trim()==='No show').length;
+  const total=show+noShow;
+  return { show, noShow, total, rate: total?Math.round(show/total*100):null };
+}
+function repShowRateChartPanel(title, hint, notesList, typeRegex){
+  const s=repShowRateStats(notesList, typeRegex);
+  const donut=repDonut([
+    {label:'Show', count:s.show, color:'var(--green)'},
+    {label:'No show', count:s.noShow, color:'var(--red)'},
+  ], s.rate==null?'—':s.rate+'%', 'show rate');
+  return `<div class="amh-panel">
+    <h4 style="margin:0 0 10px">${esc(title)}</h4>
+    ${donut}
+    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">${esc(hint)}${s.total?` — ${s.show} show, ${s.noShow} no show out of ${s.total} logged check-ins.`:' — no Show / No show check-ins logged yet.'}</div>
+  </div>`;
+}
 /* Score band -> LAVA theme color + label. Used by the agency score radar. */
 function repScoreBand(v){ if(v>=90) return {c:'var(--green)',l:'Great'}; if(v>=75) return {c:'var(--blue)',l:'Good'}; if(v>=60) return {c:'var(--amber)',l:'Watch'}; return {c:'var(--red)',l:'Risk'}; }
 /* Tactical-radar SVG: distance from center = average score. Outer ring = 100%.
@@ -3235,6 +3259,8 @@ function renderReports(){
   if(F.salesRep) agencies=agencies.filter(a=>(a.salesRep||'')===F.salesRep);
   if(F.status) agencies=agencies.filter(a=>(a.status||'')===F.status);
   const agIds=new Set(agencies.map(a=>a.id));
+  const agNameSet=new Set(agencies.map(a=>(a.agency||'').trim()).filter(Boolean));
+  const notes=(store.notes||[]).filter(n=>agNameSet.has((n.agency||'').trim()));
   let vas=(store.vas||[]).filter(v=>agIds.has(v.agency_id));
   if(F.vaType) vas=vas.filter(v=>(v.typeOfVa||'')===F.vaType);
   if(F.retention==='__flagged') vas=vas.filter(v=>isFlaggedRetention(v.retention));
@@ -3325,7 +3351,9 @@ function renderReports(){
     sec('Scorecard performance','Averages, leaders and VAs needing attention', `${agAvgPanel}<div class="rep-grid2" style="margin-top:16px">${topPanel}${riskPanel}</div>`) +
     sec('Recent activity','The latest scorecards logged', recentPanel) +
     sec('Trends','Accounts and VA retention, month over month',
-      `<div class="rep-grid2">${repAcctChartPanel(agencies)}${repVAChartPanel(vas)}</div>`);
+      `<div class="rep-grid2">${repAcctChartPanel(agencies)}${repVAChartPanel(vas)}</div>
+       <h4 class="rep-h2">Client Show Rate</h4>
+       <div class="rep-grid2">${repShowRateChartPanel('Weekly Check-in (Week 1–6)','From Client Notes/Records logged as a Week 1–6 check-in.', notes, /^week\s/i)}${repShowRateChartPanel('Monthly Check-in (Month 3–12)','From Client Notes/Records logged as a Month 3–12 check-in.', notes, /^month\s/i)}</div>`);
 
   host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
   host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
