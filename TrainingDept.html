@@ -1688,6 +1688,68 @@
       return (ag && ag.teamLeader) ? String(ag.teamLeader).trim() : '';
     }
 
+    /* ===================================================================
+       EMAIL NOTIFICATIONS (existing Google Apps Script)
+       When a task is saved with an Assigned Trainer, the trainer gets an
+       emailed summary at their @lavaautomation.com work address.
+       =================================================================== */
+    const MAIL_ENDPOINT = 'https://script.google.com/macros/s/AKfycbx8fQRhRDNgjb20Bg7rIz-gJhWqJcXkj5k1EpN5GYAU27FlmzcFpA9m8JkXn7d7Xd5LQg/exec';
+    const MAIL_SECRET   = 'lava-mail-7Kq2xP9mZ4rT8wN3vB6cH1dF';
+    const TRAINER_EMAILS = {
+      'Leo':     'leo@lavaautomation.com',
+      'Au':      'au@lavaautomation.com',
+      'Shandyl': 'shandyl.s@lavaautomation.com',
+      'Nash':    'jonas@lavaautomation.com'
+    };
+    function toast(msg){
+      try{
+        let t = document.getElementById('_toast');
+        if(!t){
+          t = document.createElement('div');
+          t.id = '_toast';
+          t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;background:rgba(20,16,16,.96);color:#fff;border:1px solid rgba(255,106,0,.45);padding:12px 18px;border-radius:12px;font-family:Inter,sans-serif;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .25s';
+          document.body.appendChild(t);
+        }
+        t.textContent = msg;
+        t.style.opacity = '1';
+        clearTimeout(t._timer);
+        t._timer = setTimeout(()=>{ t.style.opacity='0'; }, 3000);
+      }catch(e){ console.log('toast:', msg); }
+    }
+    function trainerEmailFor(name){
+      if(TRAINER_EMAILS[name]) return TRAINER_EMAILS[name];
+      const first = String(name||'').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9.]/g,'');
+      return first ? first + '@lavaautomation.com' : '';
+    }
+    async function notifyTrainerByEmail(trainerName, task){
+      const to = trainerEmailFor(trainerName);
+      if(!to){ toast('No email on file for ' + trainerName); return; }
+      if(!MAIL_ENDPOINT || MAIL_ENDPOINT.indexOf('http') !== 0){ toast('Email endpoint not set up yet'); return; }
+      const due = task.dueDate ? ('Due: ' + task.dueDate) : 'No due date';
+      const body =
+        '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
+        + '<p>Hi ' + esc(trainerName) + ',</p>'
+        + '<p>You have a task assigned in TOMS:</p>'
+        + '<p style="font-size:16px;font-weight:bold;margin:0 0 8px">' + esc(task.title||'Untitled') + '</p>'
+        + '<p style="margin:6px 0"><b>Category:</b> ' + esc(task.category||'—') + '<br>'
+        + '<b>Priority:</b> ' + esc(task.priority||'—') + '<br>'
+        + '<b>Status:</b> ' + esc(task.status||'—') + '<br><b>' + esc(due) + '</b></p>'
+        + (task.description ? '<p><b>Description:</b><br>' + esc(task.description).replace(/\n/g,'<br>') + '</p>' : '')
+        + (task.notes ? '<p><b>Notes:</b><br>' + esc(task.notes).replace(/\n/g,'<br>') + '</p>' : '')
+        + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Training Ops tracker.</p></div>';
+      try{
+        await fetch(MAIL_ENDPOINT, {
+          method:'POST',
+          headers:{ 'Content-Type':'text/plain;charset=utf-8' }, // avoids a CORS preflight to Apps Script
+          body: JSON.stringify({ token: MAIL_SECRET, to, subject: 'New task assigned: ' + (task.title||'Untitled'), body })
+        });
+        toast('Email sent to ' + trainerName);
+      }catch(err){
+        console.error('Email notify failed', err);
+        toast('Could not send the email notification');
+      }
+    }
+
     const categories = [
       'Training Operations & Curriculum',
       'Team Leadership & Accountability',
@@ -2257,6 +2319,12 @@ Hint: ${error.hint}` : ''}`);
         if(payload.status === 'Done'){ _metaEntry.completedAt = (taskMeta[String(savedId)] && taskMeta[String(savedId)].completedAt) || new Date().toISOString(); }
         taskMeta[String(savedId)] = _metaEntry;
         saveTaskMeta();
+
+        try {
+          if(payload.assignedTrainer && payload.assignedTrainer !== 'Unassigned'){
+            notifyTrainerByEmail(payload.assignedTrainer, { ...payload, id: savedId });
+          }
+        } catch(e){ console.error('notify failed', e); }
 
         try { logActivity(`${currentUser} ${editingId ? 'updated' : 'created'} task \u201C${title}\u201D`, editingId ? '\u270F\uFE0F' : '\u2795'); } catch(e){}
 
