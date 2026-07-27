@@ -2423,12 +2423,13 @@ function renderActivity(){
     const change=(r.prev||r.next)
       ? `<span class="mono" style="color:var(--ash-dim)">${esc(r.prev||'—')}</span> <span style="color:var(--magma)">&rarr;</span> <span class="mono" style="color:var(--snow)">${esc(r.next||'—')}</span>`
       : '<span style="color:var(--ash-dim)">—</span>';
+    const changeTitle=(r.prev||r.next) ? `${r.prev||'—'} → ${r.next||'—'}` : '';
     return `<tr>
       <td class="mono" style="white-space:nowrap">${esc(r.date||'—')}</td>
       <td>${badge}</td>
       <td class="primary">${esc(r.entity||'—')}</td>
-      <td style="white-space:nowrap">${change}</td>
-      <td class="note">${esc(r.detail||'')}</td>
+      <td class="note" title="${esc(changeTitle)}"><div class="clip">${change}</div></td>
+      <td class="note" title="${esc(r.detail||'')}"><div class="clip">${esc(r.detail||'')||'—'}</div></td>
     </tr>`;
   }).join('') : `<tr><td colspan="5"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 8v4l3 3M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg>
