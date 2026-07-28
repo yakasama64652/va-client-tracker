@@ -836,6 +836,27 @@
     </div>
   </div>
 </div>
+<div class="sc-overlay" id="cancelOverlay" aria-hidden="true">
+  <div class="sc-panel" style="width:min(420px,100%)">
+    <div class="sc-head">
+      <div>
+        <div class="sc-sub">Confirm Cancellation</div>
+        <h2 id="cancelTitle">Agency</h2>
+      </div>
+      <button class="icon-btn" id="cancelModalClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body">
+      <div class="field">
+        <label>Cancellation Date</label>
+        <input type="date" id="cancelDateInput" class="mono">
+      </div>
+    </div>
+    <div class="sc-foot">
+      <button class="btn ghost" id="cancelModalCloseBtn">Don't cancel</button>
+      <button class="btn primary" id="cancelModalSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script id="seed" type="application/json">{"client": [], "agency": []}</script>
 <script>
@@ -873,6 +894,7 @@ const SCHEMA = {
       {k:'mustContact',label:'Agency Contact e-mail',mono:true},
       {k:'salesRep',label:'Sales Rep',type:'select',opts:['','Celina','Johnny','Mike','Austin'],badge:'salesRep'},
       {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Cancelled'],badge:'status'},
+      {k:'cancelDate',label:'Cancellation Date',type:'date',mono:true},
       {k:'notes',label:'Notes',type:'textarea',note:true},
       {k:'update',label:'Update',type:'textarea',note:true},
     ],
@@ -2650,6 +2672,16 @@ function openDrawer(index){
       agencySel.addEventListener('change', ()=>{ rebuildVaDropdown(vaSel, agencySel.value, ''); });
     }
   }
+  if(tab==='agency'){
+    const statusSel = document.querySelector('#drawerBody select[data-k="status"]');
+    if(statusSel){
+      _lastAgencyStatus = statusSel.value;
+      statusSel.addEventListener('change', ()=>{
+        if(statusSel.value==='Cancelled') openCancelModal();
+        else _lastAgencyStatus = statusSel.value;
+      });
+    }
+  }
   const obBtn=document.getElementById('drawerLaunchOB');
   if(obBtn) obBtn.style.display = (tab==='agency') ? '' : 'none';
   openDrawerEl();
@@ -2754,6 +2786,62 @@ async function launchOBSheet(){
   }
   closeDrawer(); refreshUI();
   openCarrierModal(agencyId, true);
+}
+/* Confirm-cancellation modal: fires when the Status field in the Agency
+   Account drawer is changed to "Cancelled". Saving here commits the whole
+   agency form immediately (same as Save record) with the chosen date, so it
+   shows up right away in Reports > Trends > Accounts. Backing out reverts
+   the Status dropdown to what it was before. */
+let _lastAgencyStatus = '';
+function openCancelModal(){
+  const rec = editIndex==null ? {} : store.agency[editIndex];
+  const title=document.getElementById('cancelTitle');
+  const nameEl=document.querySelector('#drawerBody [data-k="agency"]');
+  if(title) title.textContent = (nameEl && nameEl.value) || rec.agency || '(unnamed agency)';
+  const dateInput=document.getElementById('cancelDateInput');
+  if(dateInput) dateInput.value = toISO(rec.cancelDate) || toISO(new Date().toISOString());
+  const ov=document.getElementById('cancelOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+}
+function closeCancelModal(revert){
+  const ov=document.getElementById('cancelOverlay'); if(ov){ ov.classList.remove('open'); ov.setAttribute('aria-hidden','true'); }
+  if(revert){
+    const statusSel=document.querySelector('#drawerBody select[data-k="status"]');
+    if(statusSel) statusSel.value=_lastAgencyStatus;
+  }
+}
+async function commitAgencyCancellation(){
+  const dateInput=document.getElementById('cancelDateInput');
+  if(!dateInput || !dateInput.value){ alert('Please choose a cancellation date.'); return; }
+  const vals=readDrawerValues();
+  SCHEMA.agency.fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
+  vals.status='Cancelled';
+  vals.cancelDate=fmtDispPlain(dateInput.value);
+  _lastAgencyStatus='Cancelled';
+  if(editIndex==null){
+    const rec={...vals, id:genId()};
+    store.agency.push(rec);
+    if(CLOUD && supa){ try{ await supa.from(TABLES.agency).insert({...fieldsOnly('agency',rec), id:rec.id, pos:store.agency.length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    else save();
+    toast('Agency account added');
+    logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`New agency account “${rec.agency||'—'}” added`});
+  } else {
+    const rec=store.agency[editIndex];
+    const _before={...rec};
+    Object.assign(rec, vals);
+    if(CLOUD && supa){ try{ await supa.from(TABLES.agency).update(fieldsOnly('agency',rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    else save();
+    toast('Agency account updated');
+    const changes=diffFields(SCHEMA.agency.fields, _before, rec);
+    if(changes.length){
+      const statusChange=changes.find(c=>c.k==='status');
+      const type=statusChange?'account-status':'account-updated';
+      const prev=statusChange?(statusChange.prev||'(none)'):(changes.length===1?(changes[0].prev||'(empty)'):'');
+      const next=statusChange?(statusChange.next||'(none)'):(changes.length===1?(changes[0].next||'(empty)'):'');
+      logActivity({type, entity:rec.agency||'(unnamed agency)', prev, next, detail:`Account “${rec.agency||'—'}” updated — ${changeSummary(changes)}`});
+    }
+  }
+  closeCancelModal(false);
+  closeDrawer(); refreshUI();
 }
 function fmtDispPlain(s){ const d=parseAnyDate(s); if(!d) return s||''; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
 async function saveVa(){
@@ -3134,7 +3222,15 @@ function repNarrativeBox(text){
     <div style="font-family:var(--display);font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin-bottom:5px">Summary</div>${esc(text)}</div>`;
 }
 function repAcctChartPanel(agencies){
-  const dated=(agencies||[]).map(a=>({a, d:parseAnyDate(a.obDate)})).filter(x=>x.d);
+  /* Active accounts are grouped by onboarding month (OB Date). Cancelled
+     accounts are grouped by their Cancellation Date when one was recorded;
+     older cancellations without one fall back to OB Date so nothing drops
+     off the chart. */
+  const dated=(agencies||[]).map(a=>{
+    const cancelled=(a.status||'').trim()==='Cancelled';
+    const d = cancelled ? (parseAnyDate(a.cancelDate) || parseAnyDate(a.obDate)) : parseAnyDate(a.obDate);
+    return {a, d};
+  }).filter(x=>x.d);
   const years=repYearsFromDates(dated.map(x=>x.d));
   if(repAcctYear==null && years.length) repAcctYear=years[0];        /* default to newest year */
   if(repAcctYear!=null && years.indexOf(+repAcctYear)===-1) repAcctYear = years.length?years[0]:null;
@@ -3151,7 +3247,7 @@ function repAcctChartPanel(agencies){
     </div>
     ${repLineChartSVG(REP_MONTHS, series)}
     ${repNarrativeBox(repNarrative(scopeLabel, series))}
-    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Accounts are grouped by their onboarding month (OB Date). “Active” counts every account not marked Cancelled.</div>
+    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Active accounts are grouped by onboarding month (OB Date); cancelled accounts by their Cancellation Date (falling back to OB Date for older records without one).</div>
   </div>`;
 }
 function repVAChartPanel(vas){
@@ -3882,6 +3978,20 @@ function cancelCarrierModal(){
   if(ov) ov.addEventListener('click', e=>{ if(e.target.id==='carrierOverlay') closeCarrierModal(); });
   document.addEventListener('keydown', e=>{
     if(e.key==='Escape'){ const o=document.getElementById('carrierOverlay'); if(o && o.classList.contains('open')) closeCarrierModal(); }
+  });
+})();
+/* cancellation-confirm modal wiring (self-contained: close button, click-outside, Escape) */
+(function(){
+  const closeIcon=document.getElementById('cancelModalClose');
+  if(closeIcon) closeIcon.onclick=()=>closeCancelModal(true);
+  const closeBtn=document.getElementById('cancelModalCloseBtn');
+  if(closeBtn) closeBtn.onclick=()=>closeCancelModal(true);
+  const saveBtn=document.getElementById('cancelModalSaveBtn');
+  if(saveBtn) saveBtn.onclick=commitAgencyCancellation;
+  const ov=document.getElementById('cancelOverlay');
+  if(ov) ov.addEventListener('click', e=>{ if(e.target.id==='cancelOverlay') closeCancelModal(true); });
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Escape'){ const o=document.getElementById('cancelOverlay'); if(o && o.classList.contains('open')) closeCancelModal(true); }
   });
 })();
 /* ============ init ============ */
