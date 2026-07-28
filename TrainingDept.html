@@ -2223,7 +2223,7 @@
       els.taskPriority.value = 'Medium';
       els.taskStatus.value = 'To Do';
       els.taskDueDate.value = '';
-      if(els.taskTrainer) els.taskTrainer.value = 'Unassigned';
+      if(els.taskTrainer){ els.taskTrainer.value = 'Unassigned'; els.taskTrainer.disabled = false; }
       if(els.taskProgress){ els.taskProgress.value = 0; if(els.taskProgressVal) els.taskProgressVal.textContent = '0%'; }
     }
 
@@ -2235,6 +2235,8 @@
     window.editTask = function(id){
       const task = tasks.find(t => t.id === id);
       if(!task) return;
+      /* Trainers may only open tasks assigned to them. */
+      if(isTrainer() && (task.assignedTrainer||'Unassigned') !== currentUser) return;
       editingId = id;
       els.taskTitle.value = task.title || '';
       els.taskDescription.value = task.description || '';
@@ -2243,7 +2245,10 @@
       els.taskPriority.value = task.priority || 'Medium';
       els.taskStatus.value = task.status || 'To Do';
       els.taskDueDate.value = task.dueDate || '';
-      if(els.taskTrainer) els.taskTrainer.value = task.assignedTrainer || 'Unassigned';
+      if(els.taskTrainer){
+        els.taskTrainer.value = task.assignedTrainer || 'Unassigned';
+        els.taskTrainer.disabled = isTrainer(); // trainers can't reassign the task away from themselves
+      }
       if(els.taskProgress){ const p = typeof task.progress === 'number' ? task.progress : 0; els.taskProgress.value = p; if(els.taskProgressVal) els.taskProgressVal.textContent = p + '%'; }
       openModal(true);
     };
@@ -2288,7 +2293,7 @@ Hint: ${error.hint}` : ''}`);
         priority: els.taskPriority.value,
         status: els.taskStatus.value,
         dueDate: els.taskDueDate.value,
-        assignedTrainer: els.taskTrainer ? els.taskTrainer.value : 'Unassigned',
+        assignedTrainer: isTrainer() ? currentUser : (els.taskTrainer ? els.taskTrainer.value : 'Unassigned'),
         progress: els.taskProgress ? Number(els.taskProgress.value) || 0 : 0
       };
 
@@ -2321,7 +2326,8 @@ Hint: ${error.hint}` : ''}`);
         saveTaskMeta();
 
         try {
-          if(payload.assignedTrainer && payload.assignedTrainer !== 'Unassigned'){
+          /* Skip the email when trainers save their own task \u2014 no need to notify themselves. */
+          if(payload.assignedTrainer && payload.assignedTrainer !== 'Unassigned' && !(isTrainer() && payload.assignedTrainer===currentUser)){
             notifyTrainerByEmail(payload.assignedTrainer, { ...payload, id: savedId });
           }
         } catch(e){ console.error('notify failed', e); }
@@ -2329,6 +2335,7 @@ Hint: ${error.hint}` : ''}`);
         try { logActivity(`${currentUser} ${editingId ? 'updated' : 'created'} task \u201C${title}\u201D`, editingId ? '\u270F\uFE0F' : '\u2795'); } catch(e){}
 
         render();
+        try { renderMyDash(); } catch(e){}
         closeModal();
         clearForm();
       } catch(error) {
@@ -4256,7 +4263,7 @@ Hint: ${error.hint}` : ''}`);
       const board = cols.map(c=>{
         const items = mine.filter(x=>x.status===c.key);
         const inner = items.length ? items.map(x=>`
-          <div class="mini-task">
+          <div class="mini-task" onclick="editTask('${x.id}')" style="cursor:pointer" title="Click to view full details and edit">
             <div class="mt-top"><span class="mt-title">${esc(x.title)}</span><span class="badge ${priorityClass(x.priority)}">${esc(x.priority)}</span></div>
             <div class="mt-meta"><span>Due ${x.dueDate?esc(fmtDate(x.dueDate)):'\u2014'}</span><span>${Math.round(x.progress||0)}%</span></div>
             <div class="pbar" style="margin-top:8px"><i style="width:${Math.max(0,Math.min(100,x.progress||0))}%"></i></div>
