@@ -388,6 +388,7 @@
   .sc-head .sc-sub{font-family:var(--mono);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--magma);margin-bottom:6px}
   .sc-head h2{font-family:var(--display);font-size:20px;margin:0;color:var(--snow)}
   .sc-body{padding:22px 26px 28px;max-height:76vh;overflow-y:auto}
+  .sc-foot{padding:16px 26px;border-top:1px solid var(--fissure-soft);display:flex;gap:10px;justify-content:flex-end}
   .sc-section-title{color:var(--magma);font-family:var(--display);font-size:15px;margin:30px 0 16px;border-top:1px solid var(--fissure-soft);padding-top:22px}
   .sc-section-title.sc-first{border-top:none;padding-top:0;margin-top:4px}
   .sc-row{display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap}
@@ -802,6 +803,7 @@
   <div class="drawer-body" id="drawerBody"></div>
   <div class="drawer-foot">
     <button class="btn ghost" id="drawerCancel">Cancel</button>
+    <button class="btn ghost" id="drawerLaunchOB" style="display:none">Launch OB sheet</button>
     <button class="btn primary" id="drawerSave">Save record</button>
   </div>
 </aside>
@@ -828,6 +830,10 @@
       <button class="icon-btn" id="carClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="sc-body" id="carBody"></div>
+    <div class="sc-foot" id="carFoot" style="display:none">
+      <button class="btn ghost" id="carCancelBtn">Cancel</button>
+      <button class="btn primary" id="carSaveBtn">Save</button>
+    </div>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2644,6 +2650,8 @@ function openDrawer(index){
       agencySel.addEventListener('change', ()=>{ rebuildVaDropdown(vaSel, agencySel.value, ''); });
     }
   }
+  const obBtn=document.getElementById('drawerLaunchOB');
+  if(obBtn) obBtn.style.display = (tab==='agency' && editIndex==null) ? '' : 'none';
   openDrawerEl();
 }
 function openVaDrawer(agencyId, vaId){
@@ -2709,6 +2717,22 @@ async function saveDrawer(){
     }
   }
   closeDrawer(); refreshUI();
+}
+/* "Launch OB sheet" (Agency Account drawer, new-record only): commits the
+   agency now (same as Save) so it has a real id, then opens the Top
+   Carriers & Training modal for it in explicit save/cancel mode. */
+async function launchOBSheet(){
+  if(!(tab==='agency' && editIndex==null)) return;
+  const vals=readDrawerValues();
+  SCHEMA[tab].fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
+  const rec={...vals, id:genId()};
+  store[tab].push(rec);
+  if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+  else save();
+  toast('Agency account added');
+  logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`New agency account “${rec.agency||'—'}” added`});
+  closeDrawer(); refreshUI();
+  openCarrierModal(rec.id, true);
 }
 function fmtDispPlain(s){ const d=parseAnyDate(s); if(!d) return s||''; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
 async function saveVa(){
@@ -2835,6 +2859,7 @@ document.getElementById('addBtn').onclick=()=>openDrawer(null);
 document.getElementById('drawerClose').onclick=closeDrawer;
 document.getElementById('drawerCancel').onclick=closeDrawer;
 document.getElementById('drawerSave').onclick=saveDrawer;
+document.getElementById('drawerLaunchOB').onclick=launchOBSheet;
 document.getElementById('scrim').onclick=closeDrawer;
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('importFile').onchange=e=>{ if(e.target.files[0]) importJson(e.target.files[0]); e.target.value=''; };
@@ -3714,6 +3739,8 @@ const CARRIER_TABLE = 'agency_carriers';
 let carrierData = loadCarriers();
 let _carrierAgencyId = null;
 let _carrierSaveTimer = null;
+let _carrierLaunchMode = false;
+let _carrierSnapshot = null;
 function loadCarriers(){ try{ const o=JSON.parse(localStorage.getItem(CARRIER_KEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
 function saveCarriersLocal(){ try{ localStorage.setItem(CARRIER_KEY, JSON.stringify(carrierData)); }catch(e){} }
 function carAsArr(v){ return Array.isArray(v)?v:[]; }
@@ -3783,14 +3810,20 @@ function renderCarrierBody(){
   const otherEl=document.getElementById('carOther');
   if(otherEl) otherEl.addEventListener('input', carrierCollect);
 }
-function openCarrierModal(agencyId){
+/* `launchMode` (true only when opened via "Launch OB sheet") shows an
+   explicit Save/Cancel footer. Data still auto-saves on every change either
+   way; Cancel reverts to the snapshot taken when the modal opened. */
+function openCarrierModal(agencyId, launchMode){
   const ag=carrierAgencyById(agencyId); if(!ag) return;
   _carrierAgencyId=agencyId;
+  _carrierLaunchMode=!!launchMode;
+  _carrierSnapshot=_carrierLaunchMode ? JSON.parse(JSON.stringify(carrierFor(agencyId))) : null;
   const title=document.getElementById('carTitle');
   const sub=document.getElementById('carSub');
   if(sub) sub.textContent='Top Carriers & Training';
   if(title) title.textContent=(ag.agency||'(unnamed agency)');
   renderCarrierBody();
+  const foot=document.getElementById('carFoot'); if(foot) foot.style.display=_carrierLaunchMode?'flex':'none';
   const ov=document.getElementById('carrierOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
   const body=document.getElementById('carBody'); if(body) body.scrollTop=0;
   carrierCloudLoadOne(agencyId); /* refresh from cloud, then re-render if newer */
@@ -3798,12 +3831,32 @@ function openCarrierModal(agencyId){
 function closeCarrierModal(){
   const ov=document.getElementById('carrierOverlay'); if(!ov) return;
   ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
-  _carrierAgencyId=null;
+  _carrierAgencyId=null; _carrierLaunchMode=false; _carrierSnapshot=null;
+  const foot=document.getElementById('carFoot'); if(foot) foot.style.display='none';
+}
+/* Cancel button (launch mode only): restore the pre-open snapshot, locally
+   and in the cloud, then close. */
+function cancelCarrierModal(){
+  if(_carrierLaunchMode && _carrierAgencyId && _carrierSnapshot){
+    const id=_carrierAgencyId, snap=_carrierSnapshot;
+    carrierData[id]={...snap};
+    saveCarriersLocal();
+    if(CLOUD && supa){
+      supa.from(CARRIER_TABLE)
+        .upsert({agency_id:id, carriers:snap.carriers, other_carriers:snap.other, training:snap.training, updated_at:new Date().toISOString()}, {onConflict:'agency_id'})
+        .then(({error})=>{ if(error) console.warn('Carrier cloud revert unavailable — reverted locally.', error); });
+    }
+  }
+  closeCarrierModal();
 }
 /* carrier modal wiring (self-contained: close button, click-outside, Escape) */
 (function(){
   const closeBtn=document.getElementById('carClose');
   if(closeBtn) closeBtn.onclick=closeCarrierModal;
+  const saveBtn=document.getElementById('carSaveBtn');
+  if(saveBtn) saveBtn.onclick=()=>{ toast('Top Carriers & Training saved'); closeCarrierModal(); };
+  const cancelBtn=document.getElementById('carCancelBtn');
+  if(cancelBtn) cancelBtn.onclick=cancelCarrierModal;
   const ov=document.getElementById('carrierOverlay');
   if(ov) ov.addEventListener('click', e=>{ if(e.target.id==='carrierOverlay') closeCarrierModal(); });
   document.addEventListener('keydown', e=>{
