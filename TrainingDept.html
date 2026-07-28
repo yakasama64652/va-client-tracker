@@ -1453,6 +1453,7 @@
       <div class="form-grid">
         <div class="full"><label class="label">Name</label><input class="input" id="trName" placeholder="Trainer name" /></div>
         <div class="full"><label class="label">Position</label><input class="input" id="trPosition" placeholder="e.g. Trainer, Senior Trainer" /></div>
+        <div class="full"><label class="label">Work Email</label><input class="input" type="email" id="trEmailField" placeholder="name@lavaautomation.com" /></div>
       </div>
       <div class="modal-actions">
         <button class="btn btn-soft" id="trCancel">Cancel</button>
@@ -1719,6 +1720,8 @@
       }catch(e){ console.log('toast:', msg); }
     }
     function trainerEmailFor(name){
+      const rec = (typeof trainers!=='undefined' ? trainers : []).find(t=>t.name===name);
+      if(rec && rec.email) return rec.email;
       if(TRAINER_EMAILS[name]) return TRAINER_EMAILS[name];
       const first = String(name||'').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9.]/g,'');
       return first ? first + '@lavaautomation.com' : '';
@@ -2540,10 +2543,11 @@ Hint: ${error.hint}` : ''}`);
     function initials(name){ return (name||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase(); }
 
     const DEFAULT_TRAINERS = [
-      { id:'mgr',     name:'Manager', position:'Training Manager', role:'manager' },
-      { id:'leo',     name:'Leo',     position:'Trainer',          role:'trainer' },
-      { id:'au',      name:'Au',      position:'Trainer',          role:'trainer' },
-      { id:'shandyl', name:'Shandyl', position:'Trainer',          role:'trainer' }
+      { id:'mgr',     name:'Manager', position:'Training Manager', role:'manager', email:'' },
+      { id:'leo',     name:'Leo',     position:'Trainer',          role:'trainer', email:'leo@lavaautomation.com' },
+      { id:'au',      name:'Au',      position:'Trainer',          role:'trainer', email:'au@lavaautomation.com' },
+      { id:'shandyl', name:'Shandyl', position:'Trainer',          role:'trainer', email:'shandyl.s@lavaautomation.com' },
+      { id:'nash',    name:'Nash',    position:'Trainer',          role:'trainer', email:'jonas@lavaautomation.com' }
     ];
     const DEFAULT_PROJECTS = [
       { id:'p1', name:'Q3 Onboarding Revamp', description:'Rebuild the new-hire onboarding curriculum and align with current VA workflows.', assignedTrainers:['Leo','Au'], deadline:addDaysISO(14), progress:40, status:'In Progress', createdAt:new Date().toISOString() },
@@ -2606,6 +2610,50 @@ Hint: ${error.hint}` : ''}`);
     let projects  = tomsLoad('toms_projects_v1', DEFAULT_PROJECTS);
     let notesStore= tomsLoad('toms_notes_v1', {});
     let events    = tomsLoad('toms_events_v1', DEFAULT_EVENTS);
+
+    /* Trainers (Training Manager + Training Team roster) — synced to the
+       same Supabase project as Tasks, so the list is consistent across
+       every device instead of each browser keeping its own local copy. */
+    const TRAINERS_TABLE = 'training_trainers';
+    let trainersHealthy = SUPABASE_ENABLED;
+    function dbToTrainer(row){ return { id:String(row.id), name:row.name||'', position:row.position||'Trainer', role:row.role||'trainer', email:row.email||'' }; }
+    function trainerToDb(t){ return { id:String(t.id), name:t.name||'', position:t.position||'Trainer', role:t.role||'trainer', email:t.email||'' }; }
+    async function loadTrainers(){
+      if(!SUPABASE_ENABLED) return;
+      try{
+        const { data, error } = await supabase.from(TRAINERS_TABLE).select('*');
+        if(error) throw error;
+        if((data||[]).length === 0){
+          /* One-time migration: push this browser's current local roster up
+             to the cloud so it becomes the shared source of truth. */
+          const { data: inserted, error: insErr } = await supabase.from(TRAINERS_TABLE).insert(trainers.map(trainerToDb)).select();
+          if(insErr) throw insErr;
+          trainers = (inserted||[]).map(dbToTrainer);
+        } else {
+          trainers = data.map(dbToTrainer);
+        }
+        tomsSave('toms_trainers_v1', trainers); // keep the local copy as an offline fallback
+      }catch(e){
+        console.warn('Could not load trainers from Supabase; using local roster for now.', e);
+        trainersHealthy = false;
+      }
+    }
+    async function persistNewTrainer(rec){
+      trainers.push(rec);
+      if(trainersHealthy){
+        try{ await supabase.from(TRAINERS_TABLE).insert(trainerToDb(rec)); }
+        catch(e){ console.warn('Trainer cloud sync unavailable — saved locally.', e); trainersHealthy = false; }
+      }
+      tomsSave('toms_trainers_v1', trainers);
+    }
+    async function persistDeleteTrainer(id){
+      trainers = trainers.filter(t=>t.id!==id);
+      if(trainersHealthy){
+        try{ await supabase.from(TRAINERS_TABLE).delete().eq('id', String(id)); }
+        catch(e){ console.warn('Trainer cloud sync unavailable — removed locally.', e); trainersHealthy = false; }
+      }
+      tomsSave('toms_trainers_v1', trainers);
+    }
 
     let currentUser = 'Manager';
     let activeView = 'dashboard';
@@ -3133,8 +3181,8 @@ Hint: ${error.hint}` : ''}`);
     }
     function removeTrainer(name){
       if(!confirm(`Remove ${name}? Their tasks and projects stay, but show as unassigned.`)) return;
-      trainers = trainers.filter(t=>t.name!==name);
-      tomsSave('toms_trainers_v1', trainers);
+      const rec = trainers.find(t=>t.name===name);
+      persistDeleteTrainer(rec ? rec.id : name);
       if(currentUser===name) currentUser='Manager';
       if(typeof teamSelected!=='undefined' && teamSelected===name) teamSelected='';
       refreshAllTrainerSelects();
@@ -3662,7 +3710,7 @@ Hint: ${error.hint}` : ''}`);
 
     function initVAModule(){
       // ensure Nash exists as a trainer (from the uploaded base file)
-      if(!trainers.some(t=>t.name==='Nash')){ trainers.push({ id:'nash', name:'Nash', position:'Trainer', role:'trainer' }); tomsSave('toms_trainers_v1', trainers); }
+      if(!trainers.some(t=>t.name==='Nash')){ persistNewTrainer({ id:'nash', name:'Nash', position:'Trainer', role:'trainer', email:'jonas@lavaautomation.com' }); }
       refreshVAFilters(); refreshVAFormSelects();
       const add=document.getElementById('addVABtn'); if(add) add.addEventListener('click', openAddVA);
       document.getElementById('vaSave').addEventListener('click', saveVA);
@@ -4477,15 +4525,15 @@ Hint: ${error.hint}` : ''}`);
       render();
     }
 
-    function openTrainerModal(){ document.getElementById('trName').value=''; document.getElementById('trPosition').value='Trainer'; document.getElementById('trainerBackdrop').classList.add('show'); }
+    function openTrainerModal(){ document.getElementById('trName').value=''; document.getElementById('trPosition').value='Trainer'; const ef=document.getElementById('trEmailField'); if(ef) ef.value=''; document.getElementById('trainerBackdrop').classList.add('show'); }
     function closeTrainerModal(){ document.getElementById('trainerBackdrop').classList.remove('show'); }
-    function saveTrainer(){
+    async function saveTrainer(){
       const name = document.getElementById('trName').value.trim();
       const position = document.getElementById('trPosition').value.trim() || 'Trainer';
+      const email = (document.getElementById('trEmailField')?.value || '').trim();
       if(!name){ alert('Please enter a trainer name.'); return; }
       if(trainers.some(t=>t.name.toLowerCase()===name.toLowerCase())){ alert('A user with that name already exists.'); return; }
-      trainers.push({ id:'t'+Date.now(), name, position, role:'trainer' });
-      tomsSave('toms_trainers_v1', trainers);
+      await persistNewTrainer({ id:'t'+Date.now(), name, position, role:'trainer', email });
       refreshAllTrainerSelects();
       logActivity(`${currentUser} added trainer ${name}`, '\uD83D\uDC64');
       closeTrainerModal();
@@ -4494,6 +4542,7 @@ Hint: ${error.hint}` : ''}`);
 
     await loadTasks();
     tasks = tasks.map(ensureTaskMeta);
+    await loadTrainers();
     setup();
     render();
     initTOMS();
