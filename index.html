@@ -840,14 +840,14 @@
   <div class="sc-panel" style="width:min(420px,100%)">
     <div class="sc-head">
       <div>
-        <div class="sc-sub">Confirm Cancellation</div>
+        <div class="sc-sub" id="cancelModalSub">Confirm Cancellation</div>
         <h2 id="cancelTitle">Agency</h2>
       </div>
       <button class="icon-btn" id="cancelModalClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="sc-body">
       <div class="field">
-        <label>Cancellation Date</label>
+        <label id="cancelDateLabel">Cancellation Date</label>
         <input type="date" id="cancelDateInput" class="mono">
       </div>
     </div>
@@ -942,6 +942,7 @@ const VA_SCHEMA = {
     {k:'startDate',label:'Start Date',type:'date'},
     {k:'nextCheckin',label:'Next Check-in Date',type:'date'},
     {k:'retention',label:'Retention',type:'select',opts:['','Client Concern','VA Concern','Red Flag','Resigned','Terminated','AWOL','Floating','Active']},
+    {k:'retentionDate',label:'Resignation / Termination Date',type:'date'},
     {k:'status',label:'Status',type:'select',opts:['','Email','Cancelled','Zoom','Phone call']},
     {k:'notes',label:'Notes',type:'textarea'},
   ]
@@ -2694,6 +2695,16 @@ function openVaDrawer(agencyId, vaId){
   document.getElementById('drawerTitle').textContent = (ag?ag.agency+' · ':'')+'Virtual Assistant';
   document.getElementById('drawerBody').innerHTML = VA_SCHEMA.fields.map(f=>`
     <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, va[f.k])}</div>`).join('');
+  const retSel=document.querySelector('#drawerBody select[data-k="retention"]');
+  if(retSel){
+    _lastVaRetention = retSel.value;
+    retSel.addEventListener('change', ()=>{
+      if(retSel.value==='Terminated' || retSel.value==='Resigned') openCancelModal('va');
+      else _lastVaRetention = retSel.value;
+    });
+  }
+  const obBtn=document.getElementById('drawerLaunchOB');
+  if(obBtn) obBtn.style.display='none'; // Launch OB sheet only applies to Agency Account records
   openDrawerEl();
 }
 function openDrawerEl(){
@@ -2793,20 +2804,44 @@ async function launchOBSheet(){
    shows up right away in Reports > Trends > Accounts. Backing out reverts
    the Status dropdown to what it was before. */
 let _lastAgencyStatus = '';
-function openCancelModal(){
-  const rec = editIndex==null ? {} : store.agency[editIndex];
+let _lastVaRetention = '';
+let _cancelModalCtx = 'agency'; // 'agency' | 'va' — which flow opened the shared modal
+function openCancelModal(ctx){
+  _cancelModalCtx = ctx || 'agency';
+  const sub=document.getElementById('cancelModalSub');
+  const dateLabel=document.getElementById('cancelDateLabel');
+  const closeBtn=document.getElementById('cancelModalCloseBtn');
   const title=document.getElementById('cancelTitle');
-  const nameEl=document.querySelector('#drawerBody [data-k="agency"]');
-  if(title) title.textContent = (nameEl && nameEl.value) || rec.agency || '(unnamed agency)';
   const dateInput=document.getElementById('cancelDateInput');
-  if(dateInput) dateInput.value = toISO(rec.cancelDate) || toISO(new Date().toISOString());
+  if(_cancelModalCtx==='va'){
+    if(sub) sub.textContent='Confirm Retention Change';
+    if(dateLabel) dateLabel.textContent='Resignation / Termination Date';
+    if(closeBtn) closeBtn.textContent="Don't change";
+    const rec = vaEditId ? (store.vas||[]).find(v=>v.id===vaEditId) : {};
+    const nameEl=document.querySelector('#drawerBody [data-k="name"]');
+    if(title) title.textContent = (nameEl && nameEl.value) || (rec && rec.name) || '(unnamed VA)';
+    if(dateInput) dateInput.value = toISO(rec && rec.retentionDate) || toISO(new Date().toISOString());
+  } else {
+    if(sub) sub.textContent='Confirm Cancellation';
+    if(dateLabel) dateLabel.textContent='Cancellation Date';
+    if(closeBtn) closeBtn.textContent="Don't cancel";
+    const rec = editIndex==null ? {} : store.agency[editIndex];
+    const nameEl=document.querySelector('#drawerBody [data-k="agency"]');
+    if(title) title.textContent = (nameEl && nameEl.value) || rec.agency || '(unnamed agency)';
+    if(dateInput) dateInput.value = toISO(rec.cancelDate) || toISO(new Date().toISOString());
+  }
   const ov=document.getElementById('cancelOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
 }
 function closeCancelModal(revert){
   const ov=document.getElementById('cancelOverlay'); if(ov){ ov.classList.remove('open'); ov.setAttribute('aria-hidden','true'); }
   if(revert){
-    const statusSel=document.querySelector('#drawerBody select[data-k="status"]');
-    if(statusSel) statusSel.value=_lastAgencyStatus;
+    if(_cancelModalCtx==='va'){
+      const retSel=document.querySelector('#drawerBody select[data-k="retention"]');
+      if(retSel) retSel.value=_lastVaRetention;
+    } else {
+      const statusSel=document.querySelector('#drawerBody select[data-k="status"]');
+      if(statusSel) statusSel.value=_lastAgencyStatus;
+    }
   }
 }
 async function commitAgencyCancellation(){
@@ -2840,6 +2875,49 @@ async function commitAgencyCancellation(){
       logActivity({type, entity:rec.agency||'(unnamed agency)', prev, next, detail:`Account “${rec.agency||'—'}” updated — ${changeSummary(changes)}`});
     }
   }
+  closeCancelModal(false);
+  closeDrawer(); refreshUI();
+}
+/* Mirrors saveVa()'s create/update logic, injecting the confirmed
+   resignation/termination date before persisting. Fires when Retention is
+   changed to "Resigned" or "Terminated" in the VA drawer. */
+async function commitVaRetention(){
+  const dateInput=document.getElementById('cancelDateInput');
+  if(!dateInput || !dateInput.value){ alert('Please choose a date.'); return; }
+  const vals=readDrawerValues();
+  VA_SCHEMA.fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
+  vals.retentionDate=fmtDispPlain(dateInput.value);
+  _lastVaRetention=vals.retention;
+  store.vas = store.vas || [];
+  if(!vaEditId){
+    const rec={...vals, id:genId(), agency_id:vaAgencyId, pos:(store.vas.filter(v=>v.agency_id===vaAgencyId).length)};
+    store.vas.push(rec);
+    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).insert({...vals, id:rec.id, agency_id:vaAgencyId, pos:rec.pos}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    else save();
+    toast('VA added');
+    const _ag=agencyById(vaAgencyId);
+    logActivity({type:'va-added', entity:rec.name||'(unnamed VA)', detail:`New VA “${rec.name||'—'}”${_ag?` added to ${_ag.agency}`:''}`});
+  } else {
+    const rec=store.vas.find(v=>v.id===vaEditId);
+    const _before=rec?{...rec}:{};
+    if(rec) Object.assign(rec, vals);
+    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update(vals).eq('id',vaEditId); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    else save();
+    toast('VA updated');
+    if(rec){
+      const changes=diffFields(VA_SCHEMA.fields, _before, rec);
+      if(changes.length){
+        const _ag=agencyById(rec.agency_id);
+        const nm=rec.name||'(unnamed VA)';
+        const retChange=changes.find(c=>c.k==='retention');
+        const type=retChange?'va-retention':'va-updated';
+        const prev=retChange?(retChange.prev||'(none)'):(changes.length===1?(changes[0].prev||'(empty)'):'');
+        const next=retChange?(retChange.next||'(none)'):(changes.length===1?(changes[0].next||'(empty)'):'');
+        logActivity({type, entity:nm, prev, next, detail:`VA “${nm}”${_ag?` (${_ag.agency})`:''} updated — ${changeSummary(changes)}`});
+      }
+    }
+  }
+  if(vaAgencyId) expandedAgencies.add(vaAgencyId);
   closeCancelModal(false);
   closeDrawer(); refreshUI();
 }
@@ -3251,7 +3329,14 @@ function repAcctChartPanel(agencies){
   </div>`;
 }
 function repVAChartPanel(vas){
-  const dated=(vas||[]).map(v=>({v, d:parseAnyDate(v.startDate)})).filter(x=>x.d);
+  /* Active VAs are grouped by Start Date. Resigned/Terminated VAs are
+     grouped by their Resignation/Termination Date when one was recorded;
+     older records without one fall back to Start Date. */
+  const dated=(vas||[]).map(v=>{
+    const left=(v.retention||'').trim()==='Resigned' || (v.retention||'').trim()==='Terminated';
+    const d = left ? (parseAnyDate(v.retentionDate) || parseAnyDate(v.startDate)) : parseAnyDate(v.startDate);
+    return {v, d};
+  }).filter(x=>x.d);
   const years=repYearsFromDates(dated.map(x=>x.d));
   if(repVAYear==null && years.length) repVAYear=years[0];
   if(repVAYear!=null && years.indexOf(+repVAYear)===-1) repVAYear = years.length?years[0]:null;
@@ -3274,7 +3359,7 @@ function repVAChartPanel(vas){
     </div>
     ${repLineChartSVG(REP_MONTHS, series)}
     ${repNarrativeBox(repNarrative(scopeLabel, series))}
-    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">VAs are grouped by their Start Date month. “Active” counts every VA not marked Resigned or Terminated.</div>
+    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Active VAs are grouped by Start Date; Resigned/Terminated VAs by their Resignation/Termination Date (falling back to Start Date for older records without one).</div>
   </div>`;
 }
 /* Client Show Rate: month-by-month Show vs No show trend among Client
@@ -3987,7 +4072,7 @@ function cancelCarrierModal(){
   const closeBtn=document.getElementById('cancelModalCloseBtn');
   if(closeBtn) closeBtn.onclick=()=>closeCancelModal(true);
   const saveBtn=document.getElementById('cancelModalSaveBtn');
-  if(saveBtn) saveBtn.onclick=commitAgencyCancellation;
+  if(saveBtn) saveBtn.onclick=()=>{ if(_cancelModalCtx==='va') commitVaRetention(); else commitAgencyCancellation(); };
   const ov=document.getElementById('cancelOverlay');
   if(ov) ov.addEventListener('click', e=>{ if(e.target.id==='cancelOverlay') closeCancelModal(true); });
   document.addEventListener('keydown', e=>{
