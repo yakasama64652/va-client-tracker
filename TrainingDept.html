@@ -1608,10 +1608,12 @@
 
     const STORAGE_KEY = 'lava_training_manager_task_tracker_html_v3';
 
-    // Replace these values to enable Supabase saving
-    const SUPABASE_URL = 'https://jaonzawmfwrikiebhlxa.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imphb256YXdtZndyaWtpZWJobHhhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0NzU0NjQsImV4cCI6MjA5MzA1MTQ2NH0.D5XZkNNGaJ_gLHQt5VmzZ8waFKdI29lL-yu3UGRgHz4';
-    const TABLE_NAME = 'training_manager_tasks';
+    // Same Supabase project index.html and the Add Training VA roster picker
+    // already use (jaonzawmfwrikiebhlxa never existed — DNS doesn't resolve —
+    // so tasks were never actually reaching a cloud database before this).
+    const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
+    const TABLE_NAME = 'training_tasks';
 
     const SUPABASE_ENABLED =
       SUPABASE_URL &&
@@ -1885,6 +1887,8 @@
         status: row.status || 'To Do',
         priority: row.priority || 'Medium',
         dueDate: row.due_date || '',
+        assignedTrainer: row.assigned_trainer || 'Unassigned',
+        progress: row.progress,
         createdAt: row.created_at || new Date().toISOString()
       });
     }
@@ -1899,6 +1903,8 @@
         status: task.status,
         priority: task.priority,
         due_date: task.dueDate || null,
+        assigned_trainer: task.assignedTrainer || 'Unassigned',
+        progress: typeof task.progress === 'number' ? task.progress : 0,
         created_at: task.createdAt || new Date().toISOString()
       };
     }
@@ -1918,7 +1924,30 @@
 
         if(error) throw error;
 
-        tasks = (data || []).map(dbToUi);
+        if((data||[]).length === 0){
+          /* One-time migration: if this browser already has real local tasks
+             from before the cloud table existed, upload them now instead of
+             silently discarding them. A genuinely fresh browser (no local
+             tasks at all) just seeds the local starter tasks as before —
+             those stay local-only and are not pushed to the shared table. */
+          let localRaw = [];
+          try { localRaw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch(e){ localRaw = []; }
+          if(Array.isArray(localRaw) && localRaw.length){
+            try {
+              const rows = localRaw.map(ensureTaskMeta).map(uiToDb);
+              const { data: inserted, error: insErr } = await supabase.from(TABLE_NAME).insert(rows).select();
+              if(insErr) throw insErr;
+              tasks = (inserted || []).map(dbToUi);
+            } catch(migrateErr){
+              console.warn('Could not migrate local tasks to Supabase; keeping them local for now.', migrateErr);
+              localLoadTasks();
+            }
+          } else {
+            localLoadTasks();
+          }
+        } else {
+          tasks = data.map(dbToUi);
+        }
         showStatusNote('Saving mode: Supabase database');
       } catch(error) {
         console.error('Supabase load failed:', error);
