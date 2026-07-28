@@ -2651,7 +2651,7 @@ function openDrawer(index){
     }
   }
   const obBtn=document.getElementById('drawerLaunchOB');
-  if(obBtn) obBtn.style.display = (tab==='agency' && editIndex==null) ? '' : 'none';
+  if(obBtn) obBtn.style.display = (tab==='agency') ? '' : 'none';
   openDrawerEl();
 }
 function openVaDrawer(agencyId, vaId){
@@ -2718,21 +2718,42 @@ async function saveDrawer(){
   }
   closeDrawer(); refreshUI();
 }
-/* "Launch OB sheet" (Agency Account drawer, new-record only): commits the
-   agency now (same as Save) so it has a real id, then opens the Top
-   Carriers & Training modal for it in explicit save/cancel mode. */
+/* "Launch OB sheet" (Agency Account drawer, new or existing agency): saves
+   whatever is currently in the form (same as Save record) so the agency has
+   a real id, then opens the Top Carriers & Training modal for it in
+   explicit save/cancel mode. */
 async function launchOBSheet(){
-  if(!(tab==='agency' && editIndex==null)) return;
+  if(tab!=='agency') return;
   const vals=readDrawerValues();
   SCHEMA[tab].fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
-  const rec={...vals, id:genId()};
-  store[tab].push(rec);
-  if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
-  else save();
-  toast('Agency account added');
-  logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`New agency account “${rec.agency||'—'}” added`});
+  let agencyId;
+  if(editIndex==null){
+    const rec={...vals, id:genId()};
+    store[tab].push(rec);
+    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    else save();
+    toast('Agency account added');
+    logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`New agency account “${rec.agency||'—'}” added`});
+    agencyId=rec.id;
+  } else {
+    const rec=store[tab][editIndex];
+    const _before={...rec};
+    Object.assign(rec, vals);
+    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    else save();
+    toast('Agency account updated');
+    const changes=diffFields(SCHEMA[tab].fields, _before, rec);
+    if(changes.length){
+      const statusChange=changes.find(c=>c.k==='status');
+      const type=statusChange?'account-status':'account-updated';
+      const prev=statusChange?(statusChange.prev||'(none)'):(changes.length===1?(changes[0].prev||'(empty)'):'');
+      const next=statusChange?(statusChange.next||'(none)'):(changes.length===1?(changes[0].next||'(empty)'):'');
+      logActivity({type, entity:rec.agency||'(unnamed agency)', prev, next, detail:`Account “${rec.agency||'—'}” updated — ${changeSummary(changes)}`});
+    }
+    agencyId=rec.id;
+  }
   closeDrawer(); refreshUI();
-  openCarrierModal(rec.id, true);
+  openCarrierModal(agencyId, true);
 }
 function fmtDispPlain(s){ const d=parseAnyDate(s); if(!d) return s||''; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
 async function saveVa(){
