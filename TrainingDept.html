@@ -2252,7 +2252,11 @@
       els.taskPriority.value = 'Medium';
       els.taskStatus.value = 'To Do';
       els.taskDueDate.value = '';
-      if(els.taskTrainer){ els.taskTrainer.value = 'Unassigned'; els.taskTrainer.disabled = false; }
+      if(els.taskTrainer){
+        /* Trainers can only ever create tasks assigned to themselves. */
+        els.taskTrainer.value = isTrainer() ? currentUser : 'Unassigned';
+        els.taskTrainer.disabled = isTrainer();
+      }
       if(els.taskProgress){ els.taskProgress.value = 0; if(els.taskProgressVal) els.taskProgressVal.textContent = '0%'; }
     }
 
@@ -4307,10 +4311,12 @@ Hint: ${error.hint}` : ''}`);
         <div class="mini-proj"><div class="mp-name">${esc(p.name)} <span class="badge ${projStatusClass(p.status)}" style="float:right">${esc(p.status)}</span></div><div class="pbar"><i style="width:${Math.max(0,Math.min(100,p.progress||0))}%"></i></div></div>`).join('') : '<div class="empty-block">No projects assigned.</div>';
       box.innerHTML =
         `<div class="dash-cards">${cards.map(c=>`<div class="dash-card"><div class="dc-value">${c[1]}</div><div class="dc-label">${esc(c[0])}</div></div>`).join('')}</div>`
-        + `<div class="section-head" style="margin-bottom:8px"><h2>My Tasks</h2></div>`
+        + `<div class="section-head" style="margin-bottom:8px"><h2>My Tasks</h2><button class="btn btn-primary" id="myTaskAddBtn" style="padding:8px 16px;font-size:13px">＋ Add Task</button></div>`
         + `<section class="board team-board">${board}</section>`
         + `<div class="section-head"><h2>My Projects</h2></div>`
         + `<div class="ws-col glass">${proj}</div>`;
+      const myTaskAddBtn = document.getElementById('myTaskAddBtn');
+      if(myTaskAddBtn) myTaskAddBtn.onclick = openAdd;
     }
 
     function tomsRefresh(){
