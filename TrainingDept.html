@@ -2139,9 +2139,13 @@
       const div = document.createElement('div');
       div.className = 'task';
 
-      const otherStatuses = statuses.filter(s => s !== task.status)
+      /* Trainers can view any teammate's task, but only edit/delete/move
+         their own; managers can edit anything. */
+      const canEdit = isManager() || (task.assignedTrainer||'Unassigned') === currentUser;
+
+      const otherStatuses = canEdit ? statuses.filter(s => s !== task.status)
         .map(s => `<button class="move-btn" onclick="moveTask('${task.id}','${s}')">Move to ${statusLabel(s)}</button>`)
-        .join('');
+        .join('') : `<span style="color:var(--soft);font-size:12px">View only — assigned to ${esc(task.assignedTrainer || 'Unassigned')}</span>`;
 
       div.innerHTML = `
         <div class="task-top">
@@ -2150,8 +2154,8 @@
             <div class="task-cat">${esc(task.category)}</div>
           </div>
           <div class="task-actions">
-            <button class="icon-btn" onclick="editTask('${task.id}')" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-            <button class="icon-btn" onclick="deleteTask('${task.id}')" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+            ${canEdit ? `<button class="icon-btn" onclick="editTask('${task.id}')" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+            <button class="icon-btn" onclick="deleteTask('${task.id}')" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>` : ''}
             <span class="task-chevron" title="Show details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
           </div>
         </div>
@@ -2290,6 +2294,8 @@
     };
 
     window.deleteTask = async function(id){
+      const task = tasks.find(t => t.id === id);
+      if(task && isTrainer() && (task.assignedTrainer||'Unassigned') !== currentUser) return;
       try {
         await persistDeleteTask(id);
         expandedTasks.delete(id);
@@ -2303,6 +2309,8 @@ Hint: ${error.hint}` : ''}`);
     };
 
     window.moveTask = async function(id, status){
+      const task = tasks.find(t => t.id === id);
+      if(task && isTrainer() && (task.assignedTrainer||'Unassigned') !== currentUser) return;
       try {
         await persistMoveTask(id, status);
         render();
@@ -2660,6 +2668,7 @@ Hint: ${error.hint}` : ''}`);
     let calRef = new Date(); calRef.setDate(1);
     let editingProjectId = null;
     let wsCurrentTrainer = null;
+    let teamTaskViewName = ''; // My Dashboard > Team Tasks: whose tasks are currently shown
 
     function trainerList(){ return trainers.filter(t => t.role === 'trainer'); }
     function userByName(n){ return trainers.find(t => t.name === n); }
@@ -4357,14 +4366,43 @@ Hint: ${error.hint}` : ''}`);
       const plist = projectsFor(name);
       const proj = plist.length ? plist.map(p=>`
         <div class="mini-proj"><div class="mp-name">${esc(p.name)} <span class="badge ${projStatusClass(p.status)}" style="float:right">${esc(p.status)}</span></div><div class="pbar"><i style="width:${Math.max(0,Math.min(100,p.progress||0))}%"></i></div></div>`).join('') : '<div class="empty-block">No projects assigned.</div>';
+      const teamNames = trainers.filter(t=>t.role==='trainer').map(t=>t.name);
       box.innerHTML =
         `<div class="dash-cards">${cards.map(c=>`<div class="dash-card"><div class="dc-value">${c[1]}</div><div class="dc-label">${esc(c[0])}</div></div>`).join('')}</div>`
         + `<div class="section-head" style="margin-bottom:8px"><h2>My Tasks</h2><button class="btn btn-primary" id="myTaskAddBtn" style="padding:8px 16px;font-size:13px">＋ Add Task</button></div>`
         + `<section class="board team-board">${board}</section>`
+        + `<div class="section-head" style="margin-bottom:8px"><h2>Team Tasks</h2></div>`
+        + `<div class="ws-col glass" style="margin-bottom:20px">`
+        + `<div class="field" style="max-width:280px;margin-bottom:14px"><label class="label">View tasks for</label>`
+        + `<select class="select" id="teamTaskViewSelect"><option value="">— Select a team member —</option>`
+        + teamNames.map(n=>`<option value="${esc(n)}"${teamTaskViewName===n?' selected':''}>${esc(n)}</option>`).join('')
+        + `</select></div>`
+        + `<div id="teamTaskViewList"></div>`
+        + `</div>`
         + `<div class="section-head"><h2>My Projects</h2></div>`
         + `<div class="ws-col glass">${proj}</div>`;
       const myTaskAddBtn = document.getElementById('myTaskAddBtn');
       if(myTaskAddBtn) myTaskAddBtn.onclick = openAdd;
+      const teamSel = document.getElementById('teamTaskViewSelect');
+      if(teamSel) teamSel.onchange = () => { teamTaskViewName = teamSel.value; renderTeamTaskView(); };
+      renderTeamTaskView();
+    }
+    /* My Dashboard > Team Tasks: read-only view of a chosen teammate's
+       tasks. Reuses createTaskCard(), which already hides edit/delete/move
+       controls for anything not assigned to the current viewer. */
+    function renderTeamTaskView(){
+      const listEl = document.getElementById('teamTaskViewList'); if(!listEl) return;
+      if(!teamTaskViewName){
+        listEl.innerHTML = '<div class="empty-block">Select a team member above to view their tasks.</div>';
+        return;
+      }
+      const theirTasks = tasksFor(teamTaskViewName);
+      if(!theirTasks.length){
+        listEl.innerHTML = `<div class="empty-block">No tasks assigned to ${esc(teamTaskViewName)} yet.</div>`;
+        return;
+      }
+      listEl.innerHTML = '';
+      theirTasks.forEach(t => listEl.appendChild(createTaskCard(t)));
     }
 
     function tomsRefresh(){
