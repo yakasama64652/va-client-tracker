@@ -967,6 +967,9 @@ let notesPage=1; const NOTES_PAGE_SIZE=50;
 let editIndex=null;
 let expandedAgencies=new Set();
 let searchExpand=new Set();
+/* Agency Accountability: "VA names only" view + its sort mode. */
+let agencyVaViewMode='grouped'; // 'grouped' | 'flat'
+let agencyVaNameSort='default'; // 'default' | 'alpha'
 function load(){
   try{
     const raw = localStorage.getItem(KEY);
@@ -1282,6 +1285,7 @@ const $ = s=>document.querySelector(s);
 const tbody=$('#tbody'), thead=$('#thead');
 function setTab(t){
   tab=t; sortKey=null; search=''; filters={}; notesPage=1;
+  agencyVaViewMode='grouped'; agencyVaNameSort='default';
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
   moveSeam();
   const isAd = (t === 'agency-details');
@@ -1553,6 +1557,28 @@ function buildFilters(){
     sel.onchange=()=>{ filters[key]=sel.value; if(tab==='notes'){ notesPage=1; renderStats(); } render(); };
     box.appendChild(sel);
   });
+  if(tab==='agency'){
+    const seg=document.createElement('div'); seg.className='amhub-seg';
+    seg.innerHTML = `<button type="button" data-v="grouped" class="${agencyVaViewMode==='grouped'?'on':''}">All Details</button>`
+      + `<button type="button" data-v="flat" class="${agencyVaViewMode==='flat'?'on':''}">VA Names Only</button>`;
+    seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+      agencyVaViewMode=b.dataset.v;
+      buildFilters();
+      render();
+    });
+    box.appendChild(seg);
+    if(agencyVaViewMode==='flat'){
+      const sortSeg=document.createElement('div'); sortSeg.className='amhub-seg';
+      sortSeg.innerHTML = `<button type="button" data-s="default" class="${agencyVaNameSort==='default'?'on':''}">Default</button>`
+        + `<button type="button" data-s="alpha" class="${agencyVaNameSort==='alpha'?'on':''}">A–Z</button>`;
+      sortSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+        agencyVaNameSort=b.dataset.s;
+        buildFilters();
+        render();
+      });
+      box.appendChild(sortSeg);
+    }
+  }
 }
 const VA_SEARCH_KEYS=['name','email','checkinStatus','typeOfVa','startDate','nextCheckin','retention','status','notes'];
 function normName(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
@@ -1598,6 +1624,7 @@ function rows(){
 }
 function parseDate(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s); if(!m)return null; let y=+m[3]; if(y<100)y+=2000; return new Date(y,+m[1]-1,+m[2]).getTime(); }
 function render(){
+  if(tab==='agency' && agencyVaViewMode==='flat'){ renderAgencyFlatVaList(); return; }
   const cols=SCHEMA[tab].cols;
   thead.innerHTML = cols.map(k=>{
     const arr = sortKey===k ? `<span class="arr">${sortDir>0?'▲':'▼'}</span>` : '';
@@ -1682,6 +1709,38 @@ function render(){
   tbody.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
   tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
   if(tab==='notes'){ const sb=$('#stats'); if(sb) renderStats(); }
+  syncTopScroll();
+}
+/* "VA Names Only" view for Agency Accountability: flattens every VA under
+   the currently filtered/searched agencies into a simple name + agency
+   list, sorted either alphabetically or in default (insertion) order. */
+function renderAgencyFlatVaList(){
+  const data=rows(); // agencies already filtered by search + the dropdown filters
+  const q=search.toLowerCase().trim();
+  let list=[];
+  data.forEach(ag=>{
+    (store.vas||[]).filter(v=>v.agency_id===ag.id).forEach(v=>{
+      const nm=(v.name||'').trim();
+      if(!nm) return;
+      if(q && !nm.toLowerCase().includes(q)) return;
+      list.push({ name:nm, agency:ag.agency||'(unnamed agency)' });
+    });
+  });
+  if(agencyVaNameSort==='alpha') list=[...list].sort((a,b)=>a.name.localeCompare(b.name));
+  $('#shownCount').textContent=list.length;
+  $('#totalCount').textContent=(store.vas||[]).length;
+  const active=Object.values(filters).filter(Boolean).length+(search?1:0);
+  $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
+  const pager=document.getElementById('mainPager'); if(pager) pager.innerHTML='';
+  thead.innerHTML = `<th>VA Name</th><th>Agency</th>`;
+  if(!list.length){
+    tbody.innerHTML=`<tr><td colspan="2"><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>No VAs match your filters.</div></div></td></tr>`;
+    syncTopScroll();
+    return;
+  }
+  tbody.innerHTML=list.map(x=>`<tr><td class="primary">${esc(x.name)}</td><td>${esc(x.agency)}</td></tr>`).join('');
   syncTopScroll();
 }
 function renderVaSubtable(agency){
