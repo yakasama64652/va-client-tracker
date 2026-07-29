@@ -1122,6 +1122,8 @@
               <div class="activity-list" id="activityList"></div>
             </div>
           </div>
+          <div class="section-head"><h2>Training Team Tasks</h2></div>
+          <div class="task-list" id="dashTeamTasksList"></div>
           <div class="section-head"><h2>Virtual Assistants</h2></div>
           <div class="va-widgets" id="dashVAWidgets"></div>
           <div class="section-head"><h2>Team Overview</h2></div>
@@ -2803,13 +2805,21 @@ Hint: ${error.hint}` : ''}`);
       };
       return icons[name] || '';
     }
+    /* Dashboard is scoped to the Training Team's tasks (Leo/Au/Shandyl/etc.).
+       Nash's own tasks are the Training Manager's personal work and stay
+       confined to the Tasks section only — excluded here on purpose. */
+    function isTeamAssigned(t){
+      const a=(t.assignedTrainer||'Unassigned').trim();
+      return a!=='Unassigned' && a!=='Nash';
+    }
     function renderDashboard(){
-      const pending = tasks.filter(t=>t.status==='To Do').length;
-      const active = tasks.filter(t=>t.status==='In Progress').length;
-      const done = tasks.filter(t=>t.status==='Done').length;
+      const teamTasks = tasks.filter(isTeamAssigned);
+      const pending = teamTasks.filter(t=>t.status==='To Do').length;
+      const active = teamTasks.filter(t=>t.status==='In Progress').length;
+      const done = teamTasks.filter(t=>t.status==='Done').length;
       const activeProjects = projects.filter(p=>p.status!=='Completed').length;
-      const dueToday = tasks.filter(t=>t.status!=='Done' && t.dueDate===todayISO()).length;
-      const overdue = tasks.filter(isOverdue).length;
+      const dueToday = teamTasks.filter(t=>t.status!=='Done' && t.dueDate===todayISO()).length;
+      const overdue = teamTasks.filter(isOverdue).length;
       const cards = [
         { k:'active',   label:'Active Tasks',    value:active },
         { k:'done',     label:'Completed Tasks', value:done },
@@ -2827,17 +2837,29 @@ Hint: ${error.hint}` : ''}`);
         </div>`).join('');
       renderFocus();
       renderActivity();
+      renderDashTeamTasks();
+    }
+    /* Full-detail task cards for the Dashboard's "Training Team Tasks"
+       section — same createTaskCard() used everywhere else, so the
+       Manager keeps full edit/delete/move controls. */
+    function renderDashTeamTasks(){
+      const box=document.getElementById('dashTeamTasksList'); if(!box) return;
+      const list=tasks.filter(isTeamAssigned);
+      if(!list.length){ box.innerHTML='<div class="empty-block">No tasks assigned to the training team yet.</div>'; return; }
+      box.innerHTML='';
+      list.forEach(t=>box.appendChild(createTaskCard(t)));
     }
     function renderFocus(){
       const box = document.getElementById('focusGrid'); if(!box) return;
       const today = todayISO();
-      const dueToday = tasks.filter(t=>t.status!=='Done' && t.dueDate===today);
+      const teamTasks = tasks.filter(isTeamAssigned);
+      const dueToday = teamTasks.filter(t=>t.status!=='Done' && t.dueDate===today);
       const upcoming = [
         ...projects.filter(p=>p.status!=='Completed' && withinDays(p.deadline,7) && p.deadline!==today).map(p=>({label:p.name, meta:fmtDate(p.deadline), sort:p.deadline})),
-        ...tasks.filter(t=>t.status!=='Done' && withinDays(t.dueDate,7) && t.dueDate!==today).map(t=>({label:t.title, meta:fmtDate(t.dueDate), sort:t.dueDate}))
+        ...teamTasks.filter(t=>t.status!=='Done' && withinDays(t.dueDate,7) && t.dueDate!==today).map(t=>({label:t.title, meta:fmtDate(t.dueDate), sort:t.dueDate}))
       ].sort((a,b)=>(a.sort||'').localeCompare(b.sort||''));
       const meetingsToday = events.filter(e=>e.type==='Meeting' && e.date===today);
-      const highPri = tasks.filter(t=>t.status!=='Done' && (t.priority==='High'||t.priority==='Critical'));
+      const highPri = teamTasks.filter(t=>t.status!=='Done' && (t.priority==='High'||t.priority==='Critical'));
       const row = (label, meta) => `<div class="focus-item"><span class="fi-dot"></span><span>${esc(label)}</span>${meta?`<span class="fi-meta">${esc(meta)}</span>`:''}</div>`;
       const panel = (title, ic, items, mk) => `
         <div class="focus-card">
