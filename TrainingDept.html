@@ -803,17 +803,18 @@
     .ws-grid.two{grid-template-columns:1fr 1fr}
 
     /* Notes page */
-    .notes-add{display:flex;gap:12px;align-items:flex-start;padding:16px;margin-bottom:16px}
-    .notes-add .textarea{min-height:60px;flex:1}
     .notes-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-    .note-card{padding:14px;border-radius:var(--radius);position:relative;
+    .note-card{padding:14px;border-radius:var(--radius);position:relative;cursor:pointer;
       background:linear-gradient(180deg,rgba(255,193,7,.05),rgba(255,255,255,.01)),var(--panel);
-      backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border-soft);box-shadow:var(--shadow)}
+      backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border-soft);box-shadow:var(--shadow);
+      transition:transform .15s var(--ease)}
+    .note-card:hover{transform:translateY(-2px)}
     .note-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px;
-      background:linear-gradient(180deg,var(--gold),var(--molten))}
-    .note-card textarea{width:100%;background:transparent;border:none;outline:none;color:var(--text);font-family:inherit;
-      font-size:13.5px;line-height:1.55;resize:vertical;min-height:70px}
-    .note-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--soft)}
+      background:var(--note-accent, linear-gradient(180deg,var(--gold),var(--molten)))}
+    .note-assignee-pill{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;letter-spacing:.3px;
+      text-transform:uppercase;padding:3px 9px;border-radius:999px;margin-bottom:9px}
+    .note-text{font-size:13.5px;line-height:1.55;color:var(--text);white-space:pre-wrap;word-break:break-word;min-height:40px}
+    .note-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:11px;color:var(--soft)}
     .note-del{background:none;border:none;color:var(--soft);cursor:pointer;padding:4px;border-radius:7px;display:inline-flex}
     .note-del:hover{color:#ff8a6a;background:rgba(183,28,28,.16)}
     .note-del svg{width:14px;height:14px}
@@ -867,8 +868,6 @@
     @media (max-width:680px){
       .focus-grid{grid-template-columns:1fr}
       .global-search{display:none}
-      .notes-add{flex-direction:column}
-      .notes-add .btn{width:100%}
     }
     /* ===================== ROLE / LOGIN ===================== */
     .login-overlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:20px;
@@ -1072,7 +1071,7 @@
         <button class="nav-item" data-view="tasks" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Tasks</span></button>
         <button class="nav-item" data-view="projects" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></button>
         <button class="nav-item" data-view="calendar" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Calendar</span></button>
-        <button class="nav-item" data-view="notes" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg><span>Notes</span></button>
+        <button class="nav-item" data-view="notes" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg><span>Notes</span></button>
         <button class="nav-item" data-view="reports" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>Reports</span></button>
         <button class="nav-item" data-view="settings" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button>
       </nav>
@@ -1302,10 +1301,9 @@
         </section>
 
         <section class="view" id="viewNotes">
-          <div class="page-head"><h1 class="page-title">Team Notes</h1><p class="page-sub">Quick shared notes — saved automatically</p></div>
-          <div class="notes-add glass">
-            <textarea id="noteInput" class="textarea" placeholder="Write a quick note..."></textarea>
-            <button class="btn btn-primary" id="addNoteBtn">Add Note</button>
+          <div class="page-head between">
+            <div><h1 class="page-title">Team Notes</h1><p class="page-sub">Shared sticky notes — saved automatically</p></div>
+            <button class="btn btn-primary" id="addNoteBtn">＋ Add Note</button>
           </div>
           <div class="notes-list" id="notesList"></div>
         </section>
@@ -1460,6 +1458,24 @@
       <div class="modal-actions">
         <button class="btn btn-soft" id="trCancel">Cancel</button>
         <button class="btn btn-primary" id="trSave">Add Trainer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTE MODAL -->
+  <div class="modal-backdrop" id="noteBackdrop">
+    <div class="modal glass" style="width:min(480px,100%)">
+      <div class="modal-head">
+        <div><h3 id="noteModalTitle">Add Note</h3><p>Leave a sticky note for the team.</p></div>
+        <button class="close" id="noteClose">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="full"><label class="label">Note</label><textarea class="textarea" id="noteText" placeholder="Write a note..." rows="4"></textarea></div>
+        <div class="full"><label class="label">Assign To</label><select class="select" id="noteAssignee"></select></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-soft" id="noteCancel">Cancel</button>
+        <button class="btn btn-primary" id="noteSave">Save Note</button>
       </div>
     </div>
   </div>
@@ -2781,7 +2797,7 @@ Hint: ${error.hint}` : ''}`);
     /* ---------------- NAVIGATION ---------------- */
     function switchView(view){
       const _role = document.body.classList.contains('role-trainer') ? 'trainer' : 'manager';
-      const _allowed = _role==='trainer' ? ['mydash','vas','training','calendar'] : ['mydash','dashboard','team','vas','training','tasks','projects','calendar','notes','reports','settings'];
+      const _allowed = _role==='trainer' ? ['mydash','vas','training','calendar','notes'] : ['mydash','dashboard','team','vas','training','tasks','projects','calendar','notes','reports','settings'];
       if(!_allowed.includes(view)) view = _role==='trainer' ? 'mydash' : 'dashboard';
       activeView = view;
       document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
@@ -3192,28 +3208,76 @@ Hint: ${error.hint}` : ''}`);
     function renderTeam(){ refreshTeamTrainerSelect(); renderTeamDetail(); }
 
     /* ---------------- TEAM NOTES ---------------- */
+    /* Sticky-note color is keyed by assignee name so the same person's notes
+       are always the same color, everywhere, on every device. Known roster
+       names get a fixed color; anyone added later falls back to a hash pick
+       from the palette so new trainers still get a distinct, stable color. */
+    const NOTE_COLOR_MAP = { 'Manager':'#5b8def', 'Nash':'#e5484d', 'Leo':'#f4b400', 'Au':'#2ecc71', 'Shandyl':'#c77dff' };
+    const NOTE_COLOR_PALETTE = ['#e5484d','#2ecc71','#5b8def','#f4b400','#c77dff','#00c2d1','#ff8f5e','#f15bb5'];
+    function noteColorFor(name){
+      const key=(name||'Unassigned').trim();
+      if(NOTE_COLOR_MAP[key]) return NOTE_COLOR_MAP[key];
+      let h=0; for(let i=0;i<key.length;i++) h=(h*31+key.charCodeAt(i))|0;
+      return NOTE_COLOR_PALETTE[Math.abs(h)%NOTE_COLOR_PALETTE.length];
+    }
+    function noteAssigneeOptions(){
+      return [...new Set(['Manager', ...trainerList().map(t=>t.name)])];
+    }
+    function refreshNoteAssigneeSelect(){
+      const sel = document.getElementById('noteAssignee'); if(!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = noteAssigneeOptions().map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      if(prev && noteAssigneeOptions().includes(prev)) sel.value = prev;
+    }
     function renderNotes(){
       const box = document.getElementById('notesList'); if(!box) return;
-      if(document.activeElement && document.activeElement.tagName==='TEXTAREA' && box.contains(document.activeElement)) return; // don't clobber typing
-      box.innerHTML = teamNotes.length ? teamNotes.map(n=>`
-        <div class="note-card" data-id="${n.id}">
-          <textarea>${esc(n.text)}</textarea>
+      box.innerHTML = teamNotes.length ? teamNotes.map(n=>{
+        const color = noteColorFor(n.assignedTo);
+        return `<div class="note-card" data-id="${n.id}" style="--note-accent:${color}">
+          <span class="note-assignee-pill" style="background:${color}22;color:${color};border:1px solid ${color}55">${esc(n.assignedTo||'Unassigned')}</span>
+          <div class="note-text">${esc(n.text)}</div>
           <div class="note-foot"><span>${esc(n.author||'Team')} \u00B7 ${relTime(n.at)}</span>
             <button class="note-del" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
           </div>
-        </div>`).join('') : '<div class="empty-block">No notes yet. Add one above.</div>';
+        </div>`;
+      }).join('') : '<div class="empty-block">No notes yet. Add one above.</div>';
       box.querySelectorAll('.note-card').forEach(card=>{
         const id = card.dataset.id;
-        const ta = card.querySelector('textarea');
-        ta.addEventListener('input', ()=>{ const n = teamNotes.find(x=>x.id===id); if(n){ n.text = ta.value; tomsSave('toms_teamnotes_v1', teamNotes); } });
-        card.querySelector('.note-del').addEventListener('click', ()=>{ teamNotes = teamNotes.filter(x=>x.id!==id); tomsSave('toms_teamnotes_v1', teamNotes); renderNotes(); });
+        card.addEventListener('click', (e)=>{ if(e.target.closest('.note-del')) return; openNoteModal(id); });
+        card.querySelector('.note-del').addEventListener('click', (e)=>{ e.stopPropagation(); teamNotes = teamNotes.filter(x=>x.id!==id); tomsSave('toms_teamnotes_v1', teamNotes); renderNotes(); });
       });
     }
-    function addNote(text){
-      const t = (text||'').trim(); if(!t) return;
-      teamNotes.unshift({ id:'n'+Date.now(), text:t, author:currentUser, at:new Date().toISOString() });
+    let noteEditId = null;
+    function openNoteModal(id){
+      noteEditId = id || null;
+      refreshNoteAssigneeSelect();
+      const titleEl = document.getElementById('noteModalTitle');
+      const textEl = document.getElementById('noteText');
+      const assigneeEl = document.getElementById('noteAssignee');
+      const n = noteEditId ? teamNotes.find(x=>x.id===noteEditId) : null;
+      if(titleEl) titleEl.textContent = n ? 'Edit Note' : 'Add Note';
+      if(textEl) textEl.value = n ? n.text : '';
+      if(assigneeEl) assigneeEl.value = n ? (n.assignedTo || currentUser) : currentUser;
+      document.getElementById('noteBackdrop').classList.add('show');
+      setTimeout(()=>{ if(textEl) textEl.focus(); }, 50);
+    }
+    function closeNoteModal(){
+      document.getElementById('noteBackdrop').classList.remove('show');
+      noteEditId = null;
+    }
+    function saveNoteModal(){
+      const text = (document.getElementById('noteText').value||'').trim();
+      if(!text) return;
+      const assignedTo = document.getElementById('noteAssignee').value || 'Unassigned';
+      if(noteEditId){
+        const n = teamNotes.find(x=>x.id===noteEditId);
+        if(n){ n.text = text; n.assignedTo = assignedTo; }
+      } else {
+        teamNotes.unshift({ id:'n'+Date.now(), text, author:currentUser, assignedTo, at:new Date().toISOString() });
+        logActivity(`${currentUser} added a note for ${assignedTo}`, '\uD83D\uDCDD');
+      }
       tomsSave('toms_teamnotes_v1', teamNotes);
-      logActivity(`${currentUser} added a note`, '\uD83D\uDCDD');
+      closeNoteModal();
       renderNotes();
     }
 
@@ -3304,7 +3368,7 @@ Hint: ${error.hint}` : ''}`);
       const qa = document.getElementById('quickAdd'); if(qa) qa.classList.remove('open');
       if(kind==='task'){ if(typeof openAdd==='function') openAdd(); }
       else if(kind==='project'){ clearProjectForm(); openProjectModal(); }
-      else if(kind==='note'){ switchView('notes'); const inp=document.getElementById('noteInput'); if(inp) inp.focus(); }
+      else if(kind==='note'){ switchView('notes'); openNoteModal(); }
       else if(kind==='va'){ switchView('vas'); openAddVA(); }
     }
 
@@ -4276,7 +4340,7 @@ Hint: ${error.hint}` : ''}`);
 
     const ROLE_VIEWS = {
       manager: ['dashboard','team','vas','training','tasks','projects','calendar','notes','reports','settings','mydash'],
-      trainer: ['mydash','vas','training','calendar']
+      trainer: ['mydash','vas','training','calendar','notes']
     };
 
     function applyRole(sess){
@@ -4550,8 +4614,14 @@ Hint: ${error.hint}` : ''}`);
 
       // team notes
       const addNoteBtn = document.getElementById('addNoteBtn');
-      const noteInput = document.getElementById('noteInput');
-      if(addNoteBtn && noteInput) addNoteBtn.addEventListener('click', ()=>{ addNote(noteInput.value); noteInput.value=''; });
+      if(addNoteBtn) addNoteBtn.addEventListener('click', ()=> openNoteModal());
+      const noteCancel = document.getElementById('noteCancel');
+      if(noteCancel) noteCancel.addEventListener('click', closeNoteModal);
+      const noteClose = document.getElementById('noteClose');
+      if(noteClose) noteClose.addEventListener('click', closeNoteModal);
+      document.getElementById('noteBackdrop').addEventListener('click', e=>{ if(e.target.id==='noteBackdrop') closeNoteModal(); });
+      const noteSave = document.getElementById('noteSave');
+      if(noteSave) noteSave.addEventListener('click', saveNoteModal);
 
       // settings
       const rfx = document.getElementById('reduceFx'); if(rfx) rfx.addEventListener('change', e=>applyReduceFx(e.target.checked));
