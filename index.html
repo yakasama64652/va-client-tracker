@@ -1467,9 +1467,67 @@ function amhReportsHTML(){
   </div>
   <div style="margin-top:4px;font-size:11.5px;color:var(--ash-dim)">Based on ${all.length} account${all.length===1?'':'s'} and ${allVas.length} VA${allVas.length===1?'':'s'} currently in Agency Accountability.</div>`;
 }
+let amhCancelledViewMode='accounts'; // 'accounts' | 'vas'
+let amhCancelledVaSort='recent'; // 'recent' | 'alpha'
+/* VAs whose retention shows them as having left — independent of whether
+   their agency itself was marked Cancelled, since a VA can resign/get
+   terminated from an agency that's still an active account. */
+function amhCancelledVas(){
+  const out=[];
+  (store.agency||[]).forEach(ag=>{
+    amhVasFor(ag.id).forEach(v=>{
+      const r=(v.retention||'').trim();
+      if(r==='Resigned' || r==='Terminated') out.push({ v, agencyName: ag.agency||'(unnamed agency)' });
+    });
+  });
+  return out;
+}
+function amhCancelledVasHTML(viewToggle){
+  const q=amHubSearch.toLowerCase().trim();
+  let list=amhCancelledVas();
+  if(q) list=list.filter(x=>(x.v.name||'').toLowerCase().includes(q) || x.agencyName.toLowerCase().includes(q));
+  if(amhCancelledVaSort==='alpha'){
+    list=[...list].sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||''));
+  } else {
+    list=[...list].sort((a,b)=>{
+      const da=parseAnyDate(a.v.retentionDate), db=parseAnyDate(b.v.retentionDate);
+      if(da && db) return db-da;
+      if(da) return -1;
+      if(db) return 1;
+      return (a.v.name||'').localeCompare(b.v.name||'');
+    });
+  }
+  const toolbar=`<div class="amhub-toolbar">
+    ${viewToggle}
+    <input type="text" id="amHubSearchInput" placeholder="Search resigned/terminated VA or agency…" value="${esc(amHubSearch)}" style="min-width:220px">
+    <span class="amhub-seg" id="amHubCancelledSortSeg">
+      <button type="button" data-s="recent" class="${amhCancelledVaSort==='recent'?'on':''}">Most Recent</button>
+      <button type="button" data-s="alpha" class="${amhCancelledVaSort==='alpha'?'on':''}">A–Z</button>
+    </span>
+    <span style="margin-left:auto;color:var(--ash-dim);font-size:12px">${list.length} VA${list.length===1?'':'s'}</span>
+  </div>`;
+  if(!list.length) return toolbar + `<div class="amhub-empty">No resigned or terminated VAs on record. Set a VA's Retention to "Resigned" or "Terminated" in Agency Accountability and it will appear here.</div>`;
+  const rows=list.map(x=>{
+    const v=x.v;
+    return `<tr data-agency="${esc(v.agency_id)}" style="cursor:pointer">
+      <td class="primary">${esc(v.name||'—')}</td>
+      <td>${esc(x.agencyName)}</td>
+      <td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td>
+      <td class="mono">${fmtDisp(v.retentionDate)}</td>
+      <td class="note" title="${esc(v.notes||'')}"><div class="clip">${esc(v.notes||'')||'—'}</div></td>
+    </tr>`;
+  }).join('');
+  return toolbar + `<div class="tbl-scroll"><table><thead><tr><th>VA Name</th><th>Agency</th><th>Status</th><th>Resignation / Termination Date</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 function amhCancelledHTML(){
+  const viewToggle=`<span class="amhub-seg" id="amHubCancelledViewSeg">
+    <button type="button" data-v="accounts" class="${amhCancelledViewMode==='accounts'?'on':''}">Accounts</button>
+    <button type="button" data-v="vas" class="${amhCancelledViewMode==='vas'?'on':''}">VA Names Only</button>
+  </span>`;
+  if(amhCancelledViewMode==='vas') return amhCancelledVasHTML(viewToggle);
   const list=amhFilterSearch(amhCancelledAgencies()).sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
   const toolbar=`<div class="amhub-toolbar">
+    ${viewToggle}
     <input type="text" id="amHubSearchInput" placeholder="Search cancelled agencies…" value="${esc(amHubSearch)}" style="min-width:220px">
     <span style="margin-left:auto;color:var(--ash-dim);font-size:12px">${list.length} cancelled</span>
   </div>`;
@@ -1484,12 +1542,31 @@ function amhCancelledHTML(){
     </div>`;
   }).join('')}</div>`;
 }
+function amhWireCancelled(){
+  const viewSeg=document.getElementById('amHubCancelledViewSeg');
+  if(viewSeg) viewSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledViewMode=b.dataset.v; amHubSearch=''; renderAmHubBody(); });
+  if(amhCancelledViewMode==='vas'){
+    const si=document.getElementById('amHubSearchInput');
+    if(si) si.oninput=e=>{ amHubSearch=e.target.value; renderAmHubBody(); };
+    const sortSeg=document.getElementById('amHubCancelledSortSeg');
+    if(sortSeg) sortSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledVaSort=b.dataset.s; renderAmHubBody(); });
+    document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
+      el.onclick=()=>{
+        const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
+        setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
+        expandedAgencies.add(ag.id); render();
+      };
+    });
+  } else {
+    amhWireAccounts();
+  }
+}
 function renderAmHubBody(){
   const body=document.getElementById('amHubBody'); if(!body) return;
   if(amHubMode==='accounts'){ body.innerHTML=amhAccountsHTML(); amhWireAccounts(); }
   else if(amHubMode==='dashboard'){ body.innerHTML=amhDashboardHTML(); amhWireDashboard(); }
   else if(amHubMode==='reports'){ body.innerHTML=amhReportsHTML(); }
-  else { body.innerHTML=amhCancelledHTML(); amhWireAccounts(); }
+  else { body.innerHTML=amhCancelledHTML(); amhWireCancelled(); }
 }
 function renderAmHub(){
   document.querySelectorAll('#amHubNav .amhub-tab').forEach(b=>b.classList.toggle('active', b.dataset.am===amHubMode));
