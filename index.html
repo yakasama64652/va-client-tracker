@@ -850,6 +850,10 @@
         <label id="cancelDateLabel">Cancellation Date</label>
         <input type="date" id="cancelDateInput" class="mono">
       </div>
+      <div class="field" id="cancelReasonField" style="display:none">
+        <label id="cancelReasonLabel">Reason</label>
+        <textarea id="cancelReasonInput" placeholder="What happened?"></textarea>
+      </div>
     </div>
     <div class="sc-foot">
       <button class="btn ghost" id="cancelModalCloseBtn">Don't cancel</button>
@@ -2954,6 +2958,9 @@ function openCancelModal(ctx){
   const closeBtn=document.getElementById('cancelModalCloseBtn');
   const title=document.getElementById('cancelTitle');
   const dateInput=document.getElementById('cancelDateInput');
+  const reasonField=document.getElementById('cancelReasonField');
+  const reasonLabel=document.getElementById('cancelReasonLabel');
+  const reasonInput=document.getElementById('cancelReasonInput');
   if(_cancelModalCtx==='va'){
     if(sub) sub.textContent='Confirm Retention Change';
     if(dateLabel) dateLabel.textContent='Resignation / Termination Date';
@@ -2962,6 +2969,11 @@ function openCancelModal(ctx){
     const nameEl=document.querySelector('#drawerBody [data-k="name"]');
     if(title) title.textContent = (nameEl && nameEl.value) || (rec && rec.name) || '(unnamed VA)';
     if(dateInput) dateInput.value = toISO(rec && rec.retentionDate) || toISO(new Date().toISOString());
+    const retSel=document.querySelector('#drawerBody select[data-k="retention"]');
+    const retVal=(retSel && retSel.value) || '';
+    if(reasonField) reasonField.style.display='';
+    if(reasonLabel) reasonLabel.textContent = retVal==='Terminated' ? 'Reason for Termination' : 'Reason for Resignation';
+    if(reasonInput){ const notesEl=document.querySelector('#drawerBody [data-k="notes"]'); reasonInput.value = (notesEl && notesEl.value) || (rec && rec.notes) || ''; }
   } else {
     if(sub) sub.textContent='Confirm Cancellation';
     if(dateLabel) dateLabel.textContent='Cancellation Date';
@@ -2970,6 +2982,7 @@ function openCancelModal(ctx){
     const nameEl=document.querySelector('#drawerBody [data-k="agency"]');
     if(title) title.textContent = (nameEl && nameEl.value) || rec.agency || '(unnamed agency)';
     if(dateInput) dateInput.value = toISO(rec.cancelDate) || toISO(new Date().toISOString());
+    if(reasonField) reasonField.style.display='none';
   }
   const ov=document.getElementById('cancelOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
 }
@@ -3028,6 +3041,8 @@ async function commitVaRetention(){
   const vals=readDrawerValues();
   VA_SCHEMA.fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
   vals.retentionDate=fmtDispPlain(dateInput.value);
+  const reasonInput=document.getElementById('cancelReasonInput');
+  if(reasonInput) vals.notes=reasonInput.value;
   _lastVaRetention=vals.retention;
   store.vas = store.vas || [];
   if(!vaEditId){
