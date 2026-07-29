@@ -2132,7 +2132,10 @@
         const matchCategory = category === 'All' || task.category === category;
         const scope = taskTrainerScope || 'All';
         const matchTrainer = scope === 'All' || (task.assignedTrainer || 'Unassigned') === scope;
-        return matchQ && matchStatus && matchCategory && matchTrainer;
+        /* Training team tasks (anyone but Nash/Unassigned) live on the
+           Dashboard's "Training Team Tasks" section instead — keep this
+           board to Nash's own work + anything not yet assigned. */
+        return matchQ && matchStatus && matchCategory && matchTrainer && !isTeamAssigned(task);
       });
     }
 
@@ -2236,11 +2239,14 @@
       els.countProgress.textContent = `${progress.length} task${progress.length !== 1 ? 's' : ''}`;
       els.countDone.textContent = `${done.length} task${done.length !== 1 ? 's' : ''}`;
 
-      els.statTotal.textContent = tasks.length;
-      els.statProgress.textContent = tasks.filter(t => t.status === 'In Progress').length;
-      els.statDone.textContent = tasks.filter(t => t.status === 'Done').length;
-      els.statOverdue.textContent = tasks.filter(t => isOverdue(t)).length;
-      els.statThreshold.textContent = tasks.filter(t => isThresholdReached(t)).length;
+      /* This page's totals mirror the same scope as the board itself:
+         Nash's own tasks + anything not yet assigned. */
+      const ownTasks = tasks.filter(t => !isTeamAssigned(t));
+      els.statTotal.textContent = ownTasks.length;
+      els.statProgress.textContent = ownTasks.filter(t => t.status === 'In Progress').length;
+      els.statDone.textContent = ownTasks.filter(t => t.status === 'Done').length;
+      els.statOverdue.textContent = ownTasks.filter(t => isOverdue(t)).length;
+      els.statThreshold.textContent = ownTasks.filter(t => isThresholdReached(t)).length;
     }
 
     function openModal(edit = false){
@@ -2726,7 +2732,10 @@ Hint: ${error.hint}` : ''}`);
       const prev = sel.value;
       sel.innerHTML = '';
       const all=document.createElement('option'); all.value='All'; all.textContent='All Trainers'; sel.appendChild(all);
-      ['Unassigned', ...trainerList().map(t=>t.name)].forEach(n=>{
+      /* This board only ever contains Nash's own tasks + Unassigned ones
+         (training team tasks live on the Dashboard instead), so the filter
+         only needs to offer those two. */
+      ['Unassigned', ...trainerList().map(t=>t.name).filter(n=>!isTeamAssigned({assignedTrainer:n}))].forEach(n=>{
         const o=document.createElement('option'); o.value=n; o.textContent=n; sel.appendChild(o);
       });
       sel.value = prev && [...sel.options].some(o=>o.value===prev) ? prev : 'All';
