@@ -3681,8 +3681,7 @@ Hint: ${error.hint}` : ''}`);
         const ml = tl==='All' || v.teamLeader===tl;
         const ms = stt==='All' || v.status===stt;
         const ma = ag==='All' || v.agency===ag;
-        const mo = !isTrainer() || v.owner===currentUser;
-        return mq && mt && ml && ms && ma && mo;
+        return mq && mt && ml && ms && ma;
       });
     }
 
@@ -3719,7 +3718,7 @@ Hint: ${error.hint}` : ''}`);
     function renderVADirectory(){
       const grid = document.getElementById('vaGrid'); if(!grid) return;
       refreshVAFilters();
-      if(!vaScopeInit){ vaScopeInit = true; }  // trainer visibility is handled by owner scoping in filteredVAs()
+      if(!vaScopeInit){ vaScopeInit = true; }
       const list = filteredVAs();
       const shown = list.slice(0, vaRenderLimit);
       grid.innerHTML = shown.map(vaCardHtml).join('') || '<div class="empty-block">No VAs match your filters.</div>';
@@ -4169,8 +4168,7 @@ Hint: ${error.hint}` : ''}`);
         const ma=ag==='All' || t.agency===ag;
         const ml=tl==='All' || t.teamLeader===tl;
         const ms=stt==='All' || trStatus(t)===stt;
-        const mo=!isTrainer() || t.owner===currentUser;
-        return mq && mt && mb && ma && ml && ms && mo;
+        return mq && mt && mb && ma && ml && ms;
       });
     }
 
@@ -4218,7 +4216,7 @@ Hint: ${error.hint}` : ''}`);
         if(cnt) cnt.textContent=''; if(more) more.innerHTML='';
         return;
       }
-      if(!trScopeInit){ trScopeInit=true; }  // trainer visibility handled by owner scoping in filteredTrainees()
+      if(!trScopeInit){ trScopeInit=true; }
       const list=filteredTrainees();
       const shown=list.slice(0,trRenderLimit);
       grid.innerHTML = shown.map(traineeCardHtml).join('') || '<div class="empty-block">No trainees match your filters.</div>';
@@ -4494,8 +4492,13 @@ Hint: ${error.hint}` : ''}`);
 
     function isTrainer(){ return document.body.classList.contains('role-trainer'); }
     function isManager(){ return !isTrainer(); }
-    function scopedVAs(){ return isTrainer() ? vas.filter(v=>v.owner===currentUser) : vas; }
-    function scopedTrainees(){ return isTrainer() ? trainees.filter(t=>t.owner===currentUser) : trainees; }
+    /* VAs/Trainees are shared team rosters now that they're synced to
+       Supabase — every trainer should see what every other trainer added,
+       not just their own. Editing/removing stays owner-scoped below via
+       canManageVA/canManageTrainee, so viewing is open but changing
+       someone else's record still isn't. */
+    function scopedVAs(){ return vas; }
+    function scopedTrainees(){ return trainees; }
     function canManageVA(v){ return isManager() || v.owner===currentUser; }
     function canManageTrainee(t){ return isManager() || t.owner===currentUser; }
     function canManageEvent(e){ return isManager() || e.createdBy===currentUser; }
