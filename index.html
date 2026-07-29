@@ -1714,6 +1714,33 @@ function render(){
 /* "VA Names Only" view for Agency Accountability: flattens every VA under
    the currently filtered/searched agencies into a simple name + agency
    list, sorted either alphabetically or in default (insertion) order. */
+function vaRowHtml(v, agencyId, agencyName){
+  const q=search.toLowerCase().trim();
+  const hit=q && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q));
+  const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+  const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+  const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+  const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
+  const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+  const scorecard=`<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Monthly</button></span>`;
+  const agencyCell = agencyName!=null ? `<td>${esc(agencyName)}</td>` : '';
+  return `<tr class="${hit?'va-hit':''}">
+    <td class="primary">${esc(v.name||'—')}</td>
+    ${agencyCell}
+    <td>${em}</td>
+    <td>${cs}</td>
+    <td>${tv}</td>
+    <td class="mono">${fmtDisp(v.startDate || v.onboardDate)}</td>
+    <td class="mono">${fmtDisp(v.nextCheckin)}</td>
+    <td>${ret}</td>
+    <td>${st}</td>
+    <td>${scorecard}</td>
+    <td class="note" title="${esc(v.notes||'')}"><div class="clip">${esc(v.notes||'')||'—'}</div></td>
+    <td class="actions">
+      <button class="icon-btn" data-va-edit="${esc(v.id)}" title="Edit VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
+      <button class="icon-btn del" data-va-del="${esc(v.id)}" title="Remove VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+    </td></tr>`;
+}
 function renderAgencyFlatVaList(){
   const data=rows(); // agencies already filtered by search + the dropdown filters
   const q=search.toLowerCase().trim();
@@ -1722,54 +1749,32 @@ function renderAgencyFlatVaList(){
     (store.vas||[]).filter(v=>v.agency_id===ag.id).forEach(v=>{
       const nm=(v.name||'').trim();
       if(!nm) return;
-      if(q && !nm.toLowerCase().includes(q)) return;
-      list.push({ name:nm, agency:ag.agency||'(unnamed agency)' });
+      if(q && !VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q))) return;
+      list.push({ v, agencyName: ag.agency||'(unnamed agency)' });
     });
   });
-  if(agencyVaNameSort==='alpha') list=[...list].sort((a,b)=>a.name.localeCompare(b.name));
+  if(agencyVaNameSort==='alpha') list=[...list].sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||''));
   $('#shownCount').textContent=list.length;
   $('#totalCount').textContent=(store.vas||[]).length;
   const active=Object.values(filters).filter(Boolean).length+(search?1:0);
   $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
   const pager=document.getElementById('mainPager'); if(pager) pager.innerHTML='';
-  thead.innerHTML = `<th>VA Name</th><th>Agency</th>`;
+  thead.innerHTML = `<th>VA Name</th><th>Agency</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>`;
   if(!list.length){
-    tbody.innerHTML=`<tr><td colspan="2"><div class="empty">
+    tbody.innerHTML=`<tr><td colspan="12"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>No VAs match your filters.</div></div></td></tr>`;
     syncTopScroll();
     return;
   }
-  tbody.innerHTML=list.map(x=>`<tr><td class="primary">${esc(x.name)}</td><td>${esc(x.agency)}</td></tr>`).join('');
+  tbody.innerHTML=list.map(x=>vaRowHtml(x.v, x.v.agency_id, x.agencyName)).join('');
+  tbody.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
+  tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
   syncTopScroll();
 }
 function renderVaSubtable(agency){
-  const q=search.toLowerCase().trim();
   const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id).sort((a,b)=>(a.pos||0)-(b.pos||0));
-  const body = vas.length ? vas.map(v=>{
-    const hit=q && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q));
-    const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
-    const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-    const scorecard=`<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agency.id)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agency.id)}">Monthly</button></span>`;
-    return `<tr class="${hit?'va-hit':''}">
-      <td class="primary">${esc(v.name||'—')}</td>
-      <td>${em}</td>
-      <td>${cs}</td>
-      <td>${tv}</td>
-      <td class="mono">${fmtDisp(v.startDate || v.onboardDate)}</td>
-      <td class="mono">${fmtDisp(v.nextCheckin)}</td>
-      <td>${ret}</td>
-      <td>${st}</td>
-      <td>${scorecard}</td>
-      <td class="note" title="${esc(v.notes||'')}"><div class="clip">${esc(v.notes||'')||'—'}</div></td>
-      <td class="actions">
-        <button class="icon-btn" data-va-edit="${esc(v.id)}" title="Edit VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
-        <button class="icon-btn del" data-va-del="${esc(v.id)}" title="Remove VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
-      </td></tr>`;
-  }).join('') : `<tr><td colspan="11" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
+  const body = vas.length ? vas.map(v=>vaRowHtml(v, agency.id)).join('') : `<tr><td colspan="11" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
   return `<div class="va-wrap">
     <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
     <div class="va-scroll"><table class="va-table"><thead><tr>
