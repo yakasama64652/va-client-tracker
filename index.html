@@ -3525,14 +3525,24 @@ function repVAChartPanel(vas){
    monthly check-ins), for the whole year. Records logged as Skip,
    Rescheduled, blank, or a different meeting type entirely are excluded. */
 let repShowWeeklyYear = null, repShowMonthlyYear = null;
-function repShowRateDated(notesList, typeRegex){
+let repShowWeeklyAM = null, repShowMonthlyAM = null; // null = All account managers
+const REP_SHOW_RATE_AMS = ['Karla','Alicia','Niccole'];
+function repShowRateDated(notesList, typeRegex, am){
   return (notesList||[])
     .filter(n=>typeRegex.test((n.checkinType||'').trim()))
     .filter(n=>{ const st=(n.status||'').trim(); return st==='Show' || st==='No show'; })
+    .filter(n=> !am || (n.accountManager||'')===am)
     .map(n=>({n, d:parseAnyDate(n.date)}))
     .filter(x=>x.d);
 }
-function repShowRateChartPanel(idKey, title, hint, dated, year, setYear){
+/* Account Manager <select> markup for the Client Show Rate panels. */
+function repAmSelect(id, sel){
+  const opts=['<option value=""'+(sel?'':' selected')+'>All account managers</option>']
+    .concat(REP_SHOW_RATE_AMS.map(a=>`<option value="${esc(a)}"${sel===a?' selected':''}>${esc(a)}</option>`));
+  return `<select class="filter" data-rep-am="${id}" style="padding:6px 26px 6px 10px;font-size:12px">${opts.join('')}</select>`;
+}
+function repShowRateChartPanel(idKey, title, hint, notesList, typeRegex, year, setYear, am){
+  const dated=repShowRateDated(notesList, typeRegex, am);
   const years=repYearsFromDates(dated.map(x=>x.d));
   let y=year;
   if(y==null && years.length) y=years[0];
@@ -3543,11 +3553,11 @@ function repShowRateChartPanel(idKey, title, hint, dated, year, setYear){
     {name:'Show', color:'var(--green)', values:buckets['Show']||new Array(12).fill(0)},
     {name:'No show', color:'var(--red)', values:buckets['No show']||new Array(12).fill(0)}
   ];
-  const scopeLabel = y!=null ? String(y) : 'all years';
+  const scopeLabel = (am ? am+', ' : '') + (y!=null ? String(y) : 'all years');
   return `<div class="amh-panel">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <h4 style="margin:0">${esc(title)}</h4>
-      ${repYearSelect(idKey, years, y)}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${repAmSelect(idKey, am)}${repYearSelect(idKey, years, y)}</div>
     </div>
     ${repLineChartSVG(REP_MONTHS, series)}
     ${repNarrativeBox(repNarrative(scopeLabel, series))}
@@ -3750,7 +3760,7 @@ function renderReports(){
     sec('Trends','Accounts and VA retention, month over month',
       `<div class="rep-grid2">${repAcctChartPanel(agencies)}${repVAChartPanel(vas)}</div>
        <h4 class="rep-h2">Client Show Rate</h4>
-       <div class="rep-grid2">${repShowRateChartPanel('showWeekly','Weekly Check-in (Week 1–6)','From Client Notes/Records logged as a Week 1–6 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', repShowRateDated(notes,/^week\s/i), repShowWeeklyYear, y=>repShowWeeklyYear=y)}${repShowRateChartPanel('showMonthly','Monthly Check-in (Month 3–12)','From Client Notes/Records logged as a Month 3–12 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', repShowRateDated(notes,/^month\s/i), repShowMonthlyYear, y=>repShowMonthlyYear=y)}</div>`);
+       <div class="rep-grid2">${repShowRateChartPanel('showWeekly','Weekly Check-in (Week 1–6)','From Client Notes/Records logged as a Week 1–6 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^week\s/i, repShowWeeklyYear, y=>repShowWeeklyYear=y, repShowWeeklyAM)}${repShowRateChartPanel('showMonthly','Monthly Check-in (Month 3–12)','From Client Notes/Records logged as a Month 3–12 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^month\s/i, repShowMonthlyYear, y=>repShowMonthlyYear=y, repShowMonthlyAM)}</div>`);
 
   host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
   host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
@@ -3763,6 +3773,12 @@ function renderReports(){
     else if(which==='va') repVAYear=val;
     else if(which==='showWeekly') repShowWeeklyYear=val;
     else if(which==='showMonthly') repShowMonthlyYear=val;
+    renderReports();
+  });
+  host.querySelectorAll('[data-rep-am]').forEach(sel=>sel.onchange=()=>{
+    const which=sel.dataset.repAm; const val=sel.value||null;
+    if(which==='showWeekly') repShowWeeklyAM=val;
+    else if(which==='showMonthly') repShowMonthlyAM=val;
     renderReports();
   });
   host.querySelectorAll('[data-rep-tl]').forEach(el=>el.onclick=()=>openRepTeamLeader(el.dataset.repTl));
