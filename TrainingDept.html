@@ -1655,6 +1655,22 @@
       }
     }
 
+    /* Generic JSONB-blob mapping shared by every "whole record as one JSON
+       column" table below (VAs, Trainees, Events, Notes) — each of those
+       records has a different, sometimes deeply nested shape (stages,
+       attendance, timelines...), so storing the full object as-is in a
+       `data jsonb` column avoids hand-maintaining dozens of typed columns
+       per table. `id` stays its own column so Supabase can key/upsert on it. */
+    function blobToUi(row){ return { ...row.data, id: String(row.id) }; }
+    function blobFromUi(item){ return { id: String(item.id), data: item }; }
+    async function persistDeleteRow(table, id){
+      if(!supabaseHealthy) return;
+      try {
+        const { error } = await supabase.from(table).delete().eq('id', String(id));
+        if(error) throw error;
+      } catch(err){ handleBackendFailure('Delete row from ' + table, err); }
+    }
+
     /* Read-only client for index.html's shared agency/VA roster (same
        project + tables the director console reads and writes). Used only to
        populate the Agency / VA-on-record pickers in Add Training VA —
@@ -2601,7 +2617,43 @@ Hint: ${error.hint}` : ''}`);
       { text:'Au uploaded a PowerPoint', icon:'\uD83D\uDCCA', at:new Date(Date.now()-7200e3).toISOString() },
       { text:'Leo completed Module 2', icon:'\u2705', at:new Date(Date.now()-10800e3).toISOString() }
     ]; tomsSave('toms_activity_v1', activityLog); }
-    let teamNotes = tomsLoad('toms_teamnotes_v1', []);
+    /* Team Notes — shared sticky-note board, so it's synced to Supabase the
+       same way as Tasks/Trainers/Events instead of staying per-browser. */
+    const NOTES_TABLE = 'training_notes';
+    let teamNotes = [];
+    function localLoadNotes(){ teamNotes = tomsLoad('toms_teamnotes_v1', []); }
+    async function loadNotes(){
+      if(!SUPABASE_ENABLED){ localLoadNotes(); return; }
+      try {
+        const { data, error } = await supabase.from(NOTES_TABLE).select('*');
+        if(error) throw error;
+        if((data||[]).length === 0){
+          localLoadNotes();
+          if(Array.isArray(teamNotes) && teamNotes.length){
+            try {
+              const rows = teamNotes.map(blobFromUi);
+              const { data: inserted, error: insErr } = await supabase.from(NOTES_TABLE).insert(rows).select();
+              if(insErr) throw insErr;
+              teamNotes = (inserted||[]).map(blobToUi);
+            } catch(migrateErr){ console.warn('Could not migrate local notes to Supabase; keeping them local for now.', migrateErr); }
+          }
+        } else {
+          teamNotes = data.map(blobToUi);
+          tomsSave('toms_teamnotes_v1', teamNotes);
+        }
+      } catch(error){
+        console.error('Supabase notes load failed:', error);
+        localLoadNotes();
+      }
+    }
+    async function notesSave(){
+      tomsSave('toms_teamnotes_v1', teamNotes);
+      if(!supabaseHealthy) return;
+      try {
+        const { error } = await supabase.from(NOTES_TABLE).upsert(teamNotes.map(blobFromUi), { onConflict:'id' });
+        if(error) throw error;
+      } catch(err){ handleBackendFailure('Save notes', err); }
+    }
     let currentTheme = tomsLoad('toms_theme_v1', 'lava');
     let reduceFx = tomsLoad('toms_reducefx_v1', false);
 
@@ -2641,7 +2693,45 @@ Hint: ${error.hint}` : ''}`);
     let trainers  = tomsLoad('toms_trainers_v1', DEFAULT_TRAINERS);
     let projects  = tomsLoad('toms_projects_v1', DEFAULT_PROJECTS);
     let notesStore= tomsLoad('toms_notes_v1', {});
-    let events    = tomsLoad('toms_events_v1', DEFAULT_EVENTS);
+
+    /* Calendar events — both Manager and Training Team can schedule these
+       (see canManageEvent), so like Tasks/Trainers they're synced to
+       Supabase instead of living in one browser's local storage only. */
+    const EVENTS_TABLE = 'training_events';
+    let events = [];
+    function localLoadEvents(){ events = tomsLoad('toms_events_v1', DEFAULT_EVENTS); }
+    async function loadEvents(){
+      if(!SUPABASE_ENABLED){ localLoadEvents(); return; }
+      try {
+        const { data, error } = await supabase.from(EVENTS_TABLE).select('*');
+        if(error) throw error;
+        if((data||[]).length === 0){
+          localLoadEvents();
+          if(Array.isArray(events) && events.length){
+            try {
+              const rows = events.map(blobFromUi);
+              const { data: inserted, error: insErr } = await supabase.from(EVENTS_TABLE).insert(rows).select();
+              if(insErr) throw insErr;
+              events = (inserted||[]).map(blobToUi);
+            } catch(migrateErr){ console.warn('Could not migrate local events to Supabase; keeping them local for now.', migrateErr); }
+          }
+        } else {
+          events = data.map(blobToUi);
+          tomsSave('toms_events_v1', events);
+        }
+      } catch(error){
+        console.error('Supabase event load failed:', error);
+        localLoadEvents();
+      }
+    }
+    async function eventsSave(){
+      tomsSave('toms_events_v1', events);
+      if(!supabaseHealthy) return;
+      try {
+        const { error } = await supabase.from(EVENTS_TABLE).upsert(events.map(blobFromUi), { onConflict:'id' });
+        if(error) throw error;
+      } catch(err){ handleBackendFailure('Save events', err); }
+    }
 
     /* Trainers (Training Manager + Training Team roster) — synced to the
        same Supabase project as Tasks, so the list is consistent across
@@ -3106,7 +3196,7 @@ Hint: ${error.hint}` : ''}`);
       if(!title || !date){ alert('Please enter a title and date.'); return; }
       const _et = document.getElementById('evType').value;
       events.unshift({ id:'e'+Date.now(), title, date, type:_et, trainer:document.getElementById('evTrainer').value, createdBy:currentUser });
-      tomsSave('toms_events_v1', events);
+      eventsSave();
       logActivity(`${currentUser} scheduled ${_et.toLowerCase()} \u201C${title}\u201D`, '\uD83D\uDCC5');
       document.getElementById('eventBackdrop').classList.remove('show');
       tomsRefresh();
@@ -3116,7 +3206,7 @@ Hint: ${error.hint}` : ''}`);
       const v = vas.find(x=>x.id===id); if(!v) return;
       if(!canManageVA(v)){ alert('You can only remove VAs you created.'); return; }
       if(!confirm(`Remove VA ${v.name}? This cannot be undone.`)) return;
-      vas = vas.filter(x=>x.id!==id); vaSave();
+      vas = vas.filter(x=>x.id!==id); vaSave(); persistDeleteRow(VAS_TABLE, id);
       logActivity(`${currentUser} removed VA ${v.name}`, '\uD83D\uDDD1\uFE0F');
       document.getElementById('vaProfileBackdrop').classList.remove('show');
       refreshVAAll();
@@ -3125,7 +3215,7 @@ Hint: ${error.hint}` : ''}`);
       const t = trainees.find(x=>x.id===id); if(!t) return;
       if(!canManageTrainee(t)){ alert('You can only remove trainees you created.'); return; }
       if(!confirm(`Remove trainee ${t.name}? This cannot be undone.`)) return;
-      trainees = trainees.filter(x=>x.id!==id); trSave();
+      trainees = trainees.filter(x=>x.id!==id); trSave(); persistDeleteRow(TRAINEES_TABLE, id);
       logActivity(`${currentUser} removed trainee ${t.name}`, '\uD83D\uDDD1\uFE0F');
       document.getElementById('trProfileBackdrop').classList.remove('show');
       refreshTrainingAll();
@@ -3134,7 +3224,7 @@ Hint: ${error.hint}` : ''}`);
       const e = events.find(x=>x.id===id); if(!e) return;
       if(!canManageEvent(e)){ alert('You can only remove schedules you created.'); return; }
       if(!confirm('Remove this schedule entry?')) return;
-      events = events.filter(x=>x.id!==id); tomsSave('toms_events_v1', events);
+      events = events.filter(x=>x.id!==id); eventsSave(); persistDeleteRow(EVENTS_TABLE, id);
       logActivity(`${currentUser} removed a schedule entry`, '\uD83D\uDDD1\uFE0F');
       tomsRefresh();
     };
@@ -3244,7 +3334,7 @@ Hint: ${error.hint}` : ''}`);
       box.querySelectorAll('.note-card').forEach(card=>{
         const id = card.dataset.id;
         card.addEventListener('click', (e)=>{ if(e.target.closest('.note-del')) return; openNoteModal(id); });
-        card.querySelector('.note-del').addEventListener('click', (e)=>{ e.stopPropagation(); teamNotes = teamNotes.filter(x=>x.id!==id); tomsSave('toms_teamnotes_v1', teamNotes); renderNotes(); });
+        card.querySelector('.note-del').addEventListener('click', (e)=>{ e.stopPropagation(); teamNotes = teamNotes.filter(x=>x.id!==id); notesSave(); persistDeleteRow(NOTES_TABLE, id); renderNotes(); });
       });
     }
     let noteEditId = null;
@@ -3276,7 +3366,7 @@ Hint: ${error.hint}` : ''}`);
         teamNotes.unshift({ id:'n'+Date.now(), text, author:currentUser, assignedTo, at:new Date().toISOString() });
         logActivity(`${currentUser} added a note for ${assignedTo}`, '\uD83D\uDCDD');
       }
-      tomsSave('toms_teamnotes_v1', teamNotes);
+      notesSave();
       closeNoteModal();
       renderNotes();
     }
@@ -3469,16 +3559,19 @@ Hint: ${error.hint}` : ''}`);
 
     /* ---------------- MASTER REFRESH ---------------- */
     /* ============================================================
-       VA MANAGEMENT MODULE — local-only (key toms_vas_v1); does not
-       touch tasks / Supabase. Seeded once from the embedded #va-seed.
+       VA MANAGEMENT MODULE — synced to Supabase (training_vas) the same
+       way as Tasks/Trainers/Events/Notes, so a VA added by any training
+       team member on any device shows up for everyone. Seeded once from
+       the embedded #va-seed the first time a browser has no local copy.
        ============================================================ */
     let teamLeaders = tomsLoad('toms_tls_v1', ['Rj','Ed','Martin','Rez']);
-    let vas = tomsLoad('toms_vas_v1', null);
-    if(!vas){
+    const VAS_TABLE = 'training_vas';
+    let vas = [];
+    function buildSeedVAs(){
       let seed = [];
       try { seed = JSON.parse(document.getElementById('va-seed').textContent); } catch(e){ seed = []; }
       const baseTs = Date.now();
-      vas = seed.map((v,i)=>{
+      return seed.map((v,i)=>{
         const st = v.status || 'Training';
         const tStatus = st==='Deployed' ? 'Deployed' : st==='Inactive' ? 'Inactive' : st==='Active' ? 'Working' : 'In Training';
         return {
@@ -3498,14 +3591,48 @@ Hint: ${error.hint}` : ''}`);
           timeline:[{at:(v.startDate?new Date(v.startDate+'T00:00:00').toISOString():new Date().toISOString()), text:'Onboarded to the department'}]
         };
       });
-      tomsSave('toms_vas_v1', vas);
+    }
+    function localLoadVAs(){
+      vas = tomsLoad('toms_vas_v1', null);
+      if(!vas){ vas = buildSeedVAs(); tomsSave('toms_vas_v1', vas); }
+    }
+    async function loadVAs(){
+      if(!SUPABASE_ENABLED){ localLoadVAs(); return; }
+      try {
+        const { data, error } = await supabase.from(VAS_TABLE).select('*');
+        if(error) throw error;
+        if((data||[]).length === 0){
+          localLoadVAs();
+          if(Array.isArray(vas) && vas.length){
+            try {
+              const rows = vas.map(blobFromUi);
+              const { data: inserted, error: insErr } = await supabase.from(VAS_TABLE).insert(rows).select();
+              if(insErr) throw insErr;
+              vas = (inserted||[]).map(blobToUi);
+            } catch(migrateErr){ console.warn('Could not migrate local VAs to Supabase; keeping them local for now.', migrateErr); }
+          }
+        } else {
+          vas = data.map(blobToUi);
+          tomsSave('toms_vas_v1', vas);
+        }
+      } catch(error){
+        console.error('Supabase VA load failed:', error);
+        localLoadVAs();
+      }
     }
     let vaPhotoData = '';
     let editingVAId = null;
     let vaRenderLimit = 60;
     let vaScopeInit = false;
 
-    function vaSave(){ tomsSave('toms_vas_v1', vas); }
+    async function vaSave(){
+      tomsSave('toms_vas_v1', vas);
+      if(!supabaseHealthy) return;
+      try {
+        const { error } = await supabase.from(VAS_TABLE).upsert(vas.map(blobFromUi), { onConflict:'id' });
+        if(error) throw error;
+      } catch(err){ handleBackendFailure('Save VAs', err); }
+    }
     function vaStatusClass(st){ return 'vst-' + String(st||'Training').toLowerCase(); }
     function wahDate(startISO){
       if(!startISO) return null;
@@ -3892,17 +4019,52 @@ Hint: ${error.hint}` : ''}`);
 
     // One-time cleanup: clear any trainees that were auto-seeded by earlier versions.
     // Runs once per browser; trainees added by trainers afterward are never touched.
-    if(!localStorage.getItem('toms_trainees_reset_v1')){
-      try { localStorage.setItem('toms_trainees_v1', '[]'); } catch(e){}
-      try { localStorage.setItem('toms_trainees_reset_v1', '1'); } catch(e){}
+    const TRAINEES_TABLE = 'training_trainees';
+    let trainees = [];   // synced to Supabase — EMPTY by default, no seeded data
+    function localLoadTrainees(){
+      if(!localStorage.getItem('toms_trainees_reset_v1')){
+        try { localStorage.setItem('toms_trainees_v1', '[]'); } catch(e){}
+        try { localStorage.setItem('toms_trainees_reset_v1', '1'); } catch(e){}
+      }
+      trainees = tomsLoad('toms_trainees_v1', []);
     }
-    let trainees = tomsLoad('toms_trainees_v1', []);   // EMPTY by default — no seeded data
+    async function loadTrainees(){
+      if(!SUPABASE_ENABLED){ localLoadTrainees(); return; }
+      try {
+        const { data, error } = await supabase.from(TRAINEES_TABLE).select('*');
+        if(error) throw error;
+        if((data||[]).length === 0){
+          localLoadTrainees();
+          if(Array.isArray(trainees) && trainees.length){
+            try {
+              const rows = trainees.map(blobFromUi);
+              const { data: inserted, error: insErr } = await supabase.from(TRAINEES_TABLE).insert(rows).select();
+              if(insErr) throw insErr;
+              trainees = (inserted||[]).map(blobToUi);
+            } catch(migrateErr){ console.warn('Could not migrate local trainees to Supabase; keeping them local for now.', migrateErr); }
+          }
+        } else {
+          trainees = data.map(blobToUi);
+          tomsSave('toms_trainees_v1', trainees);
+        }
+      } catch(error){
+        console.error('Supabase trainee load failed:', error);
+        localLoadTrainees();
+      }
+    }
     let trPhotoData = '';
     let editingTraineeId = null;
     let trRenderLimit = 60;
     let trScopeInit = false;
 
-    function trSave(){ tomsSave('toms_trainees_v1', trainees); }
+    async function trSave(){
+      tomsSave('toms_trainees_v1', trainees);
+      if(!supabaseHealthy) return;
+      try {
+        const { error } = await supabase.from(TRAINEES_TABLE).upsert(trainees.map(blobFromUi), { onConflict:'id' });
+        if(error) throw error;
+      } catch(err){ handleBackendFailure('Save trainees', err); }
+    }
     function isGrad(t){ return t.status==='Graduated'; }
     function trStageCount(t, state){ return (t.stages||[]).filter(s=>s.state===state).length; }
     function trOverall(t){
@@ -4702,6 +4864,10 @@ Hint: ${error.hint}` : ''}`);
     await loadTasks();
     tasks = tasks.map(ensureTaskMeta);
     await loadTrainers();
+    await loadVAs();
+    await loadTrainees();
+    await loadEvents();
+    await loadNotes();
     setup();
     render();
     initTOMS();
