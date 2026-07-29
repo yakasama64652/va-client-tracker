@@ -1536,15 +1536,13 @@ function amhCancelledHTML(){
     <span style="margin-left:auto;color:var(--ash-dim);font-size:12px">${list.length} cancelled</span>
   </div>`;
   if(!list.length) return toolbar + `<div class="amhub-empty">No cancelled accounts. Mark an agency's Status as "Cancelled" in Agency Accountability and it will appear here.</div>`;
-  return toolbar + `<div class="amhub-grid">${list.map(a=>{
-    const vas=amhVasFor(a.id);
-    return `<div class="amhub-card" data-agency="${esc(a.id)}" style="opacity:.7">
-      <div class="amh-name">${esc(a.agency)}</div>
-      <div class="amh-chips"><span class="badge b-red">Cancelled</span>${a.poc?`<span class="badge ${badgeClass.poc[a.poc]||'b-ash'}">${esc(a.poc)}</span>`:''}</div>
-      <div class="amh-vas">${vas.length} VA${vas.length===1?'':'s'} on record</div>
-      <div class="amh-meta"><span>TL: ${esc(a.teamLeader)||'—'}</span><span>${esc(a.state)||''}</span></div>
-    </div>`;
-  }).join('')}</div>`;
+  const rows=list.map(a=>`<tr data-agency="${esc(a.id)}" style="cursor:pointer">
+    <td class="primary">${esc(a.agency)||'—'}</td>
+    <td>${a.contact?esc(a.contact):'<span style="color:var(--ash-dim)">—</span>'}</td>
+    <td class="mono">${fmtDisp(a.cancelDate)}</td>
+    <td class="note" title="${esc(a.notes||'')}"><div class="clip">${esc(a.notes||'')||'—'}</div></td>
+  </tr>`).join('');
+  return toolbar + `<div class="tbl-scroll"><table><thead><tr><th>Agency</th><th>Agency Contact</th><th>Cancellation Date</th><th>Reason for Cancellation</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function amhWireCancelled(){
   const viewSeg=document.getElementById('amHubCancelledViewSeg');
@@ -2982,7 +2980,9 @@ function openCancelModal(ctx){
     const nameEl=document.querySelector('#drawerBody [data-k="agency"]');
     if(title) title.textContent = (nameEl && nameEl.value) || rec.agency || '(unnamed agency)';
     if(dateInput) dateInput.value = toISO(rec.cancelDate) || toISO(new Date().toISOString());
-    if(reasonField) reasonField.style.display='none';
+    if(reasonField) reasonField.style.display='';
+    if(reasonLabel) reasonLabel.textContent = 'Reason for Cancellation';
+    if(reasonInput){ const notesEl=document.querySelector('#drawerBody [data-k="notes"]'); reasonInput.value = (notesEl && notesEl.value) || (rec && rec.notes) || ''; }
   }
   const ov=document.getElementById('cancelOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
 }
@@ -3005,6 +3005,8 @@ async function commitAgencyCancellation(){
   SCHEMA.agency.fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
   vals.status='Cancelled';
   vals.cancelDate=fmtDispPlain(dateInput.value);
+  const reasonInput=document.getElementById('cancelReasonInput');
+  if(reasonInput) vals.notes=reasonInput.value;
   _lastAgencyStatus='Cancelled';
   if(editIndex==null){
     const rec={...vals, id:genId()};
