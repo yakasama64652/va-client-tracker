@@ -1123,7 +1123,7 @@
             </div>
           </div>
           <div class="section-head"><h2>Training Team Tasks</h2></div>
-          <div class="task-list" id="dashTeamTasksList"></div>
+          <section class="board team-board" id="dashTeamTasksBoard"></section>
           <div class="section-head"><h2>Virtual Assistants</h2></div>
           <div class="va-widgets" id="dashVAWidgets"></div>
           <div class="section-head"><h2>Team Overview</h2></div>
@@ -2848,15 +2848,35 @@ Hint: ${error.hint}` : ''}`);
       renderActivity();
       renderDashTeamTasks();
     }
-    /* Full-detail task cards for the Dashboard's "Training Team Tasks"
-       section — same createTaskCard() used everywhere else, so the
-       Manager keeps full edit/delete/move controls. */
+    /* Dashboard's "Training Team Tasks" — same Pending / In Progress /
+       Completed 3-column board as the Tasks tab, same createTaskCard()
+       cards (full edit/delete/move controls), just scoped to
+       isTeamAssigned() instead of Nash's own work. */
     function renderDashTeamTasks(){
-      const box=document.getElementById('dashTeamTasksList'); if(!box) return;
+      const box=document.getElementById('dashTeamTasksBoard'); if(!box) return;
       const list=tasks.filter(isTeamAssigned);
-      if(!list.length){ box.innerHTML='<div class="empty-block">No tasks assigned to the training team yet.</div>'; return; }
-      box.innerHTML='';
-      list.forEach(t=>box.appendChild(createTaskCard(t)));
+      const cols=[
+        { key:'To Do', badge:'status-todo' },
+        { key:'In Progress', badge:'status-progress' },
+        { key:'Done', badge:'status-done' }
+      ];
+      box.innerHTML = cols.map(c=>{
+        const items=list.filter(t=>t.status===c.key);
+        return `<div class="column glass">
+          <div class="column-head">
+            <div><h2>${esc(statusLabel(c.key))}</h2><div class="count">${items.length} task${items.length!==1?'s':''}</div></div>
+            <span class="badge ${c.badge}">${esc(statusLabel(c.key))}</span>
+          </div>
+          <div class="task-list" data-col="${esc(c.key)}"></div>
+        </div>`;
+      }).join('');
+      cols.forEach(c=>{
+        const items=list.filter(t=>t.status===c.key);
+        const listEl=box.querySelector(`.task-list[data-col="${c.key}"]`);
+        if(!listEl) return;
+        if(!items.length){ listEl.innerHTML='<div class="empty">No tasks here yet</div>'; return; }
+        items.forEach(t=>listEl.appendChild(createTaskCard(t)));
+      });
     }
     function renderFocus(){
       const box = document.getElementById('focusGrid'); if(!box) return;
