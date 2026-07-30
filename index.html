@@ -4027,6 +4027,11 @@ const sopStatusBadge = {
   'SOP Received':'b-general'
 };
 const sopPriorityBadge = { Low:'b-green', Medium:'b-amber', High:'b-red' };
+/* Only these four retention states are meaningful to flag on the SOP view;
+   note this intentionally differs from badgeClass.retention elsewhere
+   (which colors Resigned ash and Floating blue) per this feature's own
+   color scheme. */
+const sopRetentionBadge = { Terminated:'b-red', Resigned:'b-red', Floating:'b-amber', Active:'b-green' };
 let sopData = loadSops();
 let sopSearch='', sopStatusFilter='', sopTrainingFilter='', sopPriorityFilter='';
 let _sopCloudLoaded=false;
@@ -4124,8 +4129,9 @@ function renderSop(){
     const link=(s.link||'').trim();
     const openBtn = link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open SOP link" style="display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
     const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
+    const retentionBadge = sopRetentionBadge[v.retention] ? `<div style="margin-top:6px;"><span class="badge ${sopRetentionBadge[v.retention]}">${esc(v.retention)}</span></div>` : '';
     return `<tr>
-      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td class="primary">${esc(v.name||'(unnamed VA)')}${retentionBadge}</td>
       <td>${esc(ag?ag.agency||'—':'—')||'—'}</td>
       <td>${v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>'}</td>
       <td class="sop-link-cell">
