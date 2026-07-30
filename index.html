@@ -991,6 +991,21 @@
     </div>
   </div>
 </div>
+<div class="sc-overlay" id="picklistOverlay" aria-hidden="true">
+  <div class="sc-panel" style="width:min(380px,100%)">
+    <div class="sc-head">
+      <div><h2 id="picklistTitle">Add Name</h2></div>
+      <button class="icon-btn" id="picklistClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body">
+      <div class="field"><label>Name</label><input type="text" id="picklistNameInput" placeholder="Enter a name…"></div>
+    </div>
+    <div class="sc-foot">
+      <button class="btn ghost" id="picklistCancelBtn">Cancel</button>
+      <button class="btn primary" id="picklistSaveBtn">Add</button>
+    </div>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script id="seed" type="application/json">{"client": [], "agency": []}</script>
 <script>
@@ -1023,8 +1038,9 @@ const SCHEMA = {
       {k:'number',label:'Agency Number',mono:true},
       {k:'state',label:'Agency State'},
       {k:'poc',label:'POC',type:'select',opts:['Alicia','Karla','Niccole','Cancelled'],badge:'poc'},
+      {k:'projectManager',label:'Project Manager',type:'select',picklist:'projectManager'},
       {k:'obDate',label:'OB Date (1st VA)',mono:true},
-      {k:'teamLeader',label:'Team Leader',type:'select',opts:['','RJ','Ed','Martin','Rez','Vince']},
+      {k:'teamLeader',label:'Team Leader',type:'select',picklist:'teamLeader'},
       {k:'mustContact',label:'Agency Contact e-mail',mono:true},
       {k:'salesRep',label:'Sales Rep',type:'select',opts:['','Celina','Johnny','Mike','Austin'],badge:'salesRep'},
       {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Cancelled'],badge:'status'},
@@ -1032,8 +1048,8 @@ const SCHEMA = {
       {k:'notes',label:'Notes',type:'textarea',note:true},
       {k:'update',label:'Update',type:'textarea',note:true},
     ],
-    cols:['agency','contact','number','state','poc','teamLeader','mustContact','salesRep','status','notes'],
-    filters:['poc','state','__vaRetention','status','teamLeader'],
+    cols:['agency','contact','number','state','poc','projectManager','teamLeader','mustContact','salesRep','status','notes'],
+    filters:['poc','projectManager','state','__vaRetention','status','teamLeader'],
   },
   notes: {
     label:'Client Note / Record',
@@ -1041,7 +1057,7 @@ const SCHEMA = {
       {k:'date',label:'Date',type:'date',mono:true},
       {k:'agency',label:'Agency',type:'select',dynamic:'agencies'},
       {k:'va',label:'VA',type:'select',dynamic:'vasByAgency'},
-      {k:'accountManager',label:'Account Manager',type:'select',opts:['','Alicia','Niccole','Karla'],badge:'accountManager'},
+      {k:'accountManager',label:'Account Manager',type:'select',picklist:'accountManager',badge:'accountManager'},
       {k:'notes',label:'Important Notes',type:'textarea',note:true},
       {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Week 1 check-in','Week 2 check-in','Week 3 check-in','Week 4 check-in','Week 5 check-in','Week 6 check-in','Month 3 check-in','Month 4 check-in','Month 5 check-in','Month 6 check-in','Month 7 check-in','Month 8 check-in','Month 9 check-in','Month 10 check-in','Month 11 check-in','Month 12 check-in','Quarterly','Onboarding','Other Meetings']},
       /* CHANNEL DROPDOWN (added): sits between Check-in / Meeting and Score */
@@ -1095,6 +1111,26 @@ function saveScorecards(){ try{ localStorage.setItem(SCKEY, JSON.stringify(store
 const ACTIVITY_KEY = 'lava_tracker_activity_v1';
 function loadActivity(){ try{ const a=JSON.parse(localStorage.getItem(ACTIVITY_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function saveActivityLocal(){ try{ localStorage.setItem(ACTIVITY_KEY, JSON.stringify(store.activity||[])); }catch(e){} }
+/* Picklists (Project Manager, Team Leader, Account Manager): editable
+   name lists shared by every dropdown that offers one of these roles
+   (Agency drawer, VA Scorecard's Team Leader field, the Client Show Rate
+   Account Manager filter). Defaults merge with anything already saved so
+   a newly-added name is never lost, and any future default addition here
+   still shows up for existing users. */
+const PICKLIST_KEY = 'lava_picklists_v1';
+const PICKLIST_DEFAULTS = { projectManager:['Darek','Victoria'], teamLeader:['RJ','Ed','Martin','Rez','Vince'], accountManager:['Alicia','Karla','Niccole'] };
+const PICKLIST_LABELS = { projectManager:'Project Manager', teamLeader:'Team Leader', accountManager:'Account Manager' };
+function loadPicklists(){
+  let saved=null; try{ saved=JSON.parse(localStorage.getItem(PICKLIST_KEY)||'null'); }catch(e){}
+  const merged={};
+  Object.keys(PICKLIST_DEFAULTS).forEach(k=>{
+    const existing=(saved && Array.isArray(saved[k])) ? saved[k] : [];
+    merged[k]=[...new Set([...PICKLIST_DEFAULTS[k], ...existing])].sort((a,b)=>a.localeCompare(b));
+  });
+  return merged;
+}
+function savePicklists(){ try{ localStorage.setItem(PICKLIST_KEY, JSON.stringify(picklists)); }catch(e){} }
+let picklists = loadPicklists();
 let store = load();
 let tab='agency', sortKey=null, sortDir=1, search='', filters={};
 let notesPage=1; const NOTES_PAGE_SIZE=50;
@@ -1768,6 +1804,8 @@ function buildFilters(){
       opts=opts.concat(others);
     } else if (SCHEMA[tab].fields.find(f => f.k === key).opts) {
       opts = SCHEMA[tab].fields.find(f => f.k === key).opts.filter(Boolean);
+    } else if (SCHEMA[tab].fields.find(f => f.k === key).picklist) {
+      opts = picklists[SCHEMA[tab].fields.find(f => f.k === key).picklist];
     } else {
       opts=distinct(key);
     }
@@ -2351,7 +2389,6 @@ function openScorecardEdit(id){
 }
 /* ============ in-app VA scorecard modal ============ */
 const SC_TASK_OPTIONS = ['Quoting Remarkets / New Business','Payments',"COI's",'Automation Only','Email Communication','Accounting / Commissions','Phones',"CL Quotes"];
-const SC_TL_OPTIONS = ['RJ','Ed','Martin','Rez','Vince'];
 const SC_POC_OPTIONS = ['Alicia','Karla','Niccole'];
 const SC_VATYPE_OPTIONS = ['General VA','Combo'];
 let scType=null, scVaId=null, scAgencyId=null, scEditId=null;
@@ -2418,7 +2455,7 @@ function scWeeklyFormHTML(va, agency){
   ${scBasicInfoHTML(va, agency)}
   <div class="sc-field">
     <label>Team Leader assigned<span class="sc-req">*</span></label>
-    <select id="scTeamLeader" required>${scOptions(SC_TL_OPTIONS, agency?agency.teamLeader||'':'', '-- Select --')}</select>
+    <select id="scTeamLeader" required>${scOptions(picklists.teamLeader, agency?agency.teamLeader||'':'', '-- Select --')}</select>
   </div>
   <h3 class="sc-section-title sc-first">Agency Questions</h3>
   ${scYesNo('agency_feedback','Is the agency providing feedback or coaching regularly?',{group:'agency',points:1})}
@@ -2474,7 +2511,7 @@ function scMonthlyFormHTML(va, agency){
   ${scBasicInfoHTML(va, agency)}
   <div class="sc-field">
     <label>Team Leader assigned</label>
-    <select id="scTeamLeader">${scOptions(SC_TL_OPTIONS, agency?agency.teamLeader||'':'', '-- Select --')}</select>
+    <select id="scTeamLeader">${scOptions(picklists.teamLeader, agency?agency.teamLeader||'':'', '-- Select --')}</select>
   </div>
   <h3 class="sc-section-title sc-first">Pre-work (TL check-in with VA)</h3>
   ${scYesNo('prework_gaps',"Is there time in the day for additional tasks for the VA? Are there gaps in the VA's productivity in Hubstaff (idle time)?",{})}
@@ -2993,8 +3030,10 @@ function fieldInputHTML(f, val, rec){
   if(f.type==='select'){
     let opts;
     if(f.dynamic==='agencies') opts=['',...agencyNames()];
+    else if(f.picklist) opts=['',...picklists[f.picklist]];
     else opts=f.opts||[''];
-    return `<select data-k="${f.k}">`+opts.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o||'—')}</option>`).join('')+`</select>`;
+    const addNewOpt = f.picklist ? `<option value="__add_new__">+ Add New…</option>` : '';
+    return `<select data-k="${f.k}"${f.picklist?` data-picklist="${f.picklist}"`:''}>`+opts.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o||'—')}</option>`).join('')+addNewOpt+`</select>`;
   }
   if(f.type==='textarea') return `<textarea data-k="${f.k}">${esc(val)}</textarea>`;
   if(f.type==='date') return `<input type="date" data-k="${f.k}" class="mono" value="${esc(toISO(val))}">`;
@@ -3040,10 +3079,55 @@ function openDrawer(index){
       });
     }
   }
+  document.querySelectorAll('#drawerBody select[data-picklist]').forEach(sel=>{
+    sel.addEventListener('change', ()=>{ if(sel.value==='__add_new__') openAddPicklistName(sel.dataset.picklist, sel); });
+  });
   const obBtn=document.getElementById('drawerLaunchOB');
   if(obBtn) obBtn.style.display = (tab==='agency') ? '' : 'none';
   openDrawerEl();
 }
+/* "+ Add New…" on a picklist-backed select (Project Manager, Team Leader,
+   Account Manager) opens this small modal instead of prompting inline, so
+   the new name can be validated/deduped before it's added everywhere that
+   picklist is used (Agency drawer, VA Scorecard's Team Leader field, the
+   Client Show Rate Account Manager filter — see PICKLIST_DEFAULTS). */
+let _picklistTarget=null;
+function openAddPicklistName(key, selectEl){
+  _picklistTarget={key, selectEl};
+  document.getElementById('picklistTitle').textContent='Add '+(PICKLIST_LABELS[key]||key);
+  const input=document.getElementById('picklistNameInput'); input.value='';
+  const ov=document.getElementById('picklistOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  setTimeout(()=>input.focus(),50);
+}
+function closeAddPicklistName(revertSelect){
+  const ov=document.getElementById('picklistOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  if(revertSelect && _picklistTarget && _picklistTarget.selectEl) _picklistTarget.selectEl.value='';
+  _picklistTarget=null;
+}
+function saveAddPicklistName(){
+  if(!_picklistTarget) return;
+  const name=(document.getElementById('picklistNameInput').value||'').trim();
+  if(!name){ alert('Please enter a name.'); return; }
+  const {key, selectEl}=_picklistTarget;
+  if(!picklists[key].some(n=>n.toLowerCase()===name.toLowerCase())){
+    picklists[key]=[...picklists[key], name].sort((a,b)=>a.localeCompare(b));
+    savePicklists();
+  }
+  if(selectEl){
+    if(!selectEl.querySelector(`option[value="${name.replace(/"/g,'')}"]`)){
+      const opt=document.createElement('option'); opt.value=name; opt.textContent=name;
+      selectEl.insertBefore(opt, selectEl.lastElementChild);
+    }
+    selectEl.value=name;
+  }
+  toast('“'+name+'” added to '+(PICKLIST_LABELS[key]||key));
+  closeAddPicklistName(false);
+}
+document.getElementById('picklistClose').onclick=()=>closeAddPicklistName(true);
+document.getElementById('picklistCancelBtn').onclick=()=>closeAddPicklistName(true);
+document.getElementById('picklistSaveBtn').onclick=saveAddPicklistName;
+document.getElementById('picklistOverlay').addEventListener('click', e=>{ if(e.target.id==='picklistOverlay') closeAddPicklistName(true); });
+document.getElementById('picklistNameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') saveAddPicklistName(); });
 function openVaDrawer(agencyId, vaId){
   drawerMode='va'; vaAgencyId=agencyId; vaEditId=vaId||null;
   const va = vaId ? (store.vas||[]).find(v=>v.id===vaId) : {};
@@ -3792,7 +3876,6 @@ function repVAChartPanel(vas){
    Rescheduled, blank, or a different meeting type entirely are excluded. */
 let repShowWeeklyYear = null, repShowMonthlyYear = null;
 let repShowWeeklyAM = null, repShowMonthlyAM = null; // null = All account managers
-const REP_SHOW_RATE_AMS = ['Karla','Alicia','Niccole'];
 function repShowRateDated(notesList, typeRegex, am){
   return (notesList||[])
     .filter(n=>typeRegex.test((n.checkinType||'').trim()))
@@ -3804,7 +3887,7 @@ function repShowRateDated(notesList, typeRegex, am){
 /* Account Manager <select> markup for the Client Show Rate panels. */
 function repAmSelect(id, sel){
   const opts=['<option value=""'+(sel?'':' selected')+'>All account managers</option>']
-    .concat(REP_SHOW_RATE_AMS.map(a=>`<option value="${esc(a)}"${sel===a?' selected':''}>${esc(a)}</option>`));
+    .concat(picklists.accountManager.map(a=>`<option value="${esc(a)}"${sel===a?' selected':''}>${esc(a)}</option>`));
   return `<select class="filter" data-rep-am="${id}" style="padding:6px 26px 6px 10px;font-size:12px">${opts.join('')}</select>`;
 }
 function repShowRateChartPanel(idKey, title, hint, notesList, typeRegex, year, setYear, am){
