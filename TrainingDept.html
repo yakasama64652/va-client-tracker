@@ -2927,6 +2927,27 @@ Hint: ${error.hint}` : ''}`);
       const a=(t.assignedTrainer||'Unassigned').trim();
       return a!=='Unassigned' && a!=='Nash';
     }
+    /* Live task-assignment notifications — broadcast to every open session
+       (manager + all trainers), not just the person the task is assigned
+       to. Needs Realtime enabled on the training_tasks table in Supabase
+       (alter publication supabase_realtime add table training_tasks;). */
+    function subscribeTaskRealtime(){
+      if(!SUPABASE_ENABLED || !supabase) return;
+      supabase.channel('training_tasks_live')
+        .on('postgres_changes', { event:'INSERT', schema:'public', table:TABLE_NAME }, payload=>handleTaskRealtimeChange(payload.new, null))
+        .on('postgres_changes', { event:'UPDATE', schema:'public', table:TABLE_NAME }, payload=>handleTaskRealtimeChange(payload.new, payload.old))
+        .subscribe();
+    }
+    function handleTaskRealtimeChange(newRow, oldRow){
+      if(!newRow) return;
+      const task = dbToUi(newRow);
+      const prevTrainer = oldRow ? (oldRow.assigned_trainer || 'Unassigned') : null;
+      const isFreshAssignment = oldRow==null ? isTeamAssigned(task) : (isTeamAssigned(task) && prevTrainer!==task.assignedTrainer);
+      const idx = tasks.findIndex(t=>t.id===task.id);
+      if(idx===-1) tasks.unshift(task); else tasks[idx]=task;
+      tomsRefresh();
+      if(isFreshAssignment) toast(`Task assigned to ${task.assignedTrainer}: “${task.title||'Untitled task'}”`);
+    }
     function renderDashboard(){
       const teamTasks = tasks.filter(isTeamAssigned);
       const pending = teamTasks.filter(t=>t.status==='To Do').length;
@@ -4876,6 +4897,7 @@ Hint: ${error.hint}` : ''}`);
 
     await loadTasks();
     tasks = tasks.map(ensureTaskMeta);
+    subscribeTaskRealtime();
     await loadTrainers();
     await loadVAs();
     await loadTrainees();
