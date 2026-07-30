@@ -79,6 +79,54 @@
     --fissure: #6272a4; --fissure-soft: #52608a; --magma: #ff79c6; --ember: #bd93f9; --gold: #f1fa8c;
   }
   [data-theme="dracula"] body::before { background: radial-gradient(60% 40% at 18% -8%, rgba(255,121,198,.15), transparent 60%), radial-gradient(50% 35% at 95% -5%, rgba(189,147,249,.08), transparent 60%); }
+  /* Nebula: deep-space violet/magenta palette. Only the ambient background
+     glow drifts — panel colors, text, and borders stay fixed so content
+     never loses contrast or gets distracting to read. */
+  [data-theme="nebula"] {
+    --obsidian: #0A0A1F; --basalt: #13112B; --basalt-2: #1A1638; --basalt-3: #241F4D;
+    --fissure: #3D3170; --fissure-soft: #2E2757; --snow: #F5F3FF; --ash: #B7AEE0; --ash-dim: #7B71A8;
+    --magma: #D946EF; --ember: #A855F7; --gold: #60A5FA;
+  }
+  [data-theme="nebula"] body::before {
+    background:
+      radial-gradient(50% 40% at 20% 10%, rgba(217,70,239,.22), transparent 60%),
+      radial-gradient(45% 35% at 85% 15%, rgba(96,165,250,.16), transparent 60%),
+      radial-gradient(55% 45% at 50% 95%, rgba(168,85,247,.18), transparent 60%),
+      radial-gradient(40% 30% at 90% 80%, rgba(56,189,248,.10), transparent 60%);
+    background-size: 200% 200%;
+    animation: nebulaDrift 42s ease-in-out infinite alternate;
+  }
+  @keyframes nebulaDrift {
+    0%   { background-position: 0% 0%, 100% 0%, 50% 100%, 100% 100%; filter: hue-rotate(0deg); }
+    50%  { background-position: 35% 25%, 65% 35%, 35% 75%, 65% 55%; filter: hue-rotate(20deg); }
+    100% { background-position: 0% 0%, 100% 0%, 50% 100%, 100% 100%; filter: hue-rotate(0deg); }
+  }
+  /* Aurora: the "moving colors" theme — a continuously cycling spectrum
+     glow (aurora-borealis feel). Same rule applies: motion is confined to
+     the background pseudo-element, never the actual UI panels or text. */
+  [data-theme="aurora"] {
+    --obsidian: #060A12; --basalt: #0C1420; --basalt-2: #10192A; --basalt-3: #162236;
+    --fissure: #234055; --fissure-soft: #1C3247; --snow: #F2FBFA; --ash: #A9C6C9; --ash-dim: #6B8C90;
+    --magma: #22D3EE; --ember: #34D399; --gold: #A78BFA;
+  }
+  [data-theme="aurora"] body::before {
+    background:
+      radial-gradient(55% 40% at 15% 0%, rgba(34,211,238,.20), transparent 60%),
+      radial-gradient(50% 35% at 85% 10%, rgba(52,211,153,.16), transparent 60%),
+      radial-gradient(50% 40% at 50% 100%, rgba(167,139,250,.16), transparent 60%);
+    background-size: 220% 220%;
+    animation: auroraShift 30s linear infinite;
+  }
+  @keyframes auroraShift {
+    0%   { background-position: 0% 50%, 100% 30%, 50% 100%; filter: hue-rotate(0deg); }
+    25%  { background-position: 30% 20%, 70% 60%, 30% 80%; filter: hue-rotate(30deg); }
+    50%  { background-position: 60% 60%, 40% 20%, 70% 60%; filter: hue-rotate(60deg); }
+    75%  { background-position: 20% 80%, 80% 40%, 40% 30%; filter: hue-rotate(30deg); }
+    100% { background-position: 0% 50%, 100% 30%, 50% 100%; filter: hue-rotate(0deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-theme="nebula"] body::before, [data-theme="aurora"] body::before { animation: none; }
+  }
   :is([data-theme="light"], [data-theme^="pastel"]) .stat::before { opacity: 1; }
   :is([data-theme="light"], [data-theme^="pastel"]) .alert { background: var(--basalt); box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
   :is([data-theme="light"], [data-theme^="pastel"]) .alert:hover { background: var(--basalt-2); }
@@ -692,6 +740,8 @@
         <option value="forest" style="color:#000;">Forest</option>
         <option value="sunset" style="color:#000;">Sunset</option>
         <option value="dracula" style="color:#000;">Dracula</option>
+        <option value="nebula" style="color:#000;">Nebula</option>
+        <option value="aurora" style="color:#000;">Aurora (moving colors)</option>
         <option value="pastel-pink" style="color:#000;">Pastel Pink</option>
         <option value="pastel-blue" style="color:#000;">Pastel Blue</option>
         <option value="pastel-mint" style="color:#000;">Pastel Mint</option>
