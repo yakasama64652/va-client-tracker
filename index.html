@@ -101,6 +101,67 @@
     50%  { background-position: 35% 25%, 65% 35%, 35% 75%, 65% 55%; filter: hue-rotate(20deg); }
     100% { background-position: 0% 0%, 100% 0%, 50% 100%, 100% 100%; filter: hue-rotate(0deg); }
   }
+  /* Ocean Waves: deep-sea blue/teal palette with a slow, tide-like drift —
+     the "moving water" request. Same rule: motion stays on the background
+     pseudo-element only. */
+  [data-theme="ocean-waves"] {
+    --obsidian: #051020; --basalt: #071A2E; --basalt-2: #0D2440; --basalt-3: #123252;
+    --fissure: #1F4A72; --fissure-soft: #17395C; --snow: #EAF6FF; --ash: #9FC7E0; --ash-dim: #5E8FB0;
+    --magma: #22B8CF; --ember: #0EA5C9; --gold: #38BDF8;
+  }
+  [data-theme="ocean-waves"] body::before {
+    background:
+      radial-gradient(60% 45% at 10% 10%, rgba(34,184,207,.20), transparent 60%),
+      radial-gradient(55% 40% at 90% 20%, rgba(56,189,248,.14), transparent 60%),
+      radial-gradient(70% 50% at 50% 100%, rgba(14,165,201,.18), transparent 60%);
+    background-size: 220% 220%;
+    animation: oceanWaveDrift 34s ease-in-out infinite alternate;
+  }
+  @keyframes oceanWaveDrift {
+    0%   { background-position: 0% 40%, 100% 20%, 50% 100%; }
+    50%  { background-position: 25% 60%, 75% 45%, 60% 80%; }
+    100% { background-position: 0% 40%, 100% 20%, 50% 100%; }
+  }
+  /* Galaxy: near-black space palette with a slow-swirling color glow plus a
+     drifting, gently-twinkling starfield (body::after) for the "moving
+     galaxy" request. Both layers are purely decorative background
+     pseudo-elements — no UI panel or text color depends on them. */
+  [data-theme="galaxy"] {
+    --obsidian: #04040C; --basalt: #0A0A18; --basalt-2: #101024; --basalt-3: #171735;
+    --fissure: #2E2A5C; --fissure-soft: #211E45; --snow: #F1F0FF; --ash: #ABA6D8; --ash-dim: #6A659E;
+    --magma: #8B5CF6; --ember: #6366F1; --gold: #38BDF8;
+  }
+  [data-theme="galaxy"] body::before {
+    background:
+      radial-gradient(60% 45% at 25% 15%, rgba(139,92,246,.20), transparent 60%),
+      radial-gradient(50% 40% at 80% 10%, rgba(56,189,248,.14), transparent 60%),
+      radial-gradient(65% 50% at 55% 100%, rgba(99,102,241,.18), transparent 60%);
+    background-size: 220% 220%;
+    animation: galaxySwirl 50s ease-in-out infinite alternate;
+  }
+  [data-theme="galaxy"] body::after {
+    content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, #fff, transparent),
+      radial-gradient(1px 1px at 75% 15%, #fff, transparent),
+      radial-gradient(1px 1px at 40% 65%, #fff, transparent),
+      radial-gradient(1.4px 1.4px at 85% 75%, #fff, transparent),
+      radial-gradient(1px 1px at 20% 85%, #fff, transparent),
+      radial-gradient(1.2px 1.2px at 60% 35%, #fff, transparent),
+      radial-gradient(1px 1px at 92% 45%, #fff, transparent),
+      radial-gradient(1px 1px at 5% 55%, #fff, transparent);
+    background-repeat: repeat;
+    background-size: 260px 260px;
+    opacity:.5;
+    animation: galaxyTwinkle 6s ease-in-out infinite alternate, galaxyDrift 90s linear infinite;
+  }
+  @keyframes galaxySwirl {
+    0%   { background-position: 0% 0%, 100% 0%, 50% 100%; filter: hue-rotate(0deg); }
+    50%  { background-position: 30% 20%, 65% 30%, 35% 70%; filter: hue-rotate(15deg); }
+    100% { background-position: 0% 0%, 100% 0%, 50% 100%; filter: hue-rotate(0deg); }
+  }
+  @keyframes galaxyTwinkle { 0%,100%{opacity:.35} 50%{opacity:.7} }
+  @keyframes galaxyDrift { from{background-position:0 0} to{background-position:260px 260px} }
   /* Aurora: the "moving colors" theme — a continuously cycling spectrum
      glow (aurora-borealis feel). Same rule applies: motion is confined to
      the background pseudo-element, never the actual UI panels or text. */
@@ -737,10 +798,12 @@
         <option value="dark">Dark (Default)</option>
         <option value="light">Light</option>
         <option value="ocean">Deep Ocean</option>
+        <option value="ocean-waves">Deep Ocean (moving water)</option>
         <option value="forest">Forest</option>
         <option value="sunset">Sunset</option>
         <option value="dracula">Dracula</option>
         <option value="nebula">Nebula</option>
+        <option value="galaxy">Galaxy (moving galaxy)</option>
         <option value="aurora">Aurora (moving colors)</option>
         <option value="pastel-pink">Pastel Pink</option>
         <option value="pastel-blue">Pastel Blue</option>
