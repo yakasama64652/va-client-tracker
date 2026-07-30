@@ -101,9 +101,10 @@
     50%  { background-position: 35% 25%, 65% 35%, 35% 75%, 65% 55%; filter: hue-rotate(20deg); }
     100% { background-position: 0% 0%, 100% 0%, 50% 100%, 100% 100%; filter: hue-rotate(0deg); }
   }
-  /* Ocean Waves: deep-sea blue/teal palette with a slow, tide-like drift —
-     the "moving water" request. Same rule: motion stays on the background
-     pseudo-element only. */
+  /* Ocean Waves: deep-sea blue/teal palette with a tide-like drift — the
+     "moving water" request. Same rule: motion stays on the background
+     pseudo-element only. (Boosted for visibility: brighter glow, bigger
+     drift range, faster cycle.) */
   [data-theme="ocean-waves"] {
     --obsidian: #051020; --basalt: #071A2E; --basalt-2: #0D2440; --basalt-3: #123252;
     --fissure: #1F4A72; --fissure-soft: #17395C; --snow: #EAF6FF; --ash: #9FC7E0; --ash-dim: #5E8FB0;
@@ -111,21 +112,20 @@
   }
   [data-theme="ocean-waves"] body::before {
     background:
-      radial-gradient(60% 45% at 10% 10%, rgba(34,184,207,.20), transparent 60%),
-      radial-gradient(55% 40% at 90% 20%, rgba(56,189,248,.14), transparent 60%),
-      radial-gradient(70% 50% at 50% 100%, rgba(14,165,201,.18), transparent 60%);
-    background-size: 220% 220%;
-    animation: oceanWaveDrift 34s ease-in-out infinite alternate;
+      radial-gradient(65% 50% at 10% 10%, rgba(34,184,207,.34), transparent 60%),
+      radial-gradient(60% 45% at 90% 20%, rgba(56,189,248,.26), transparent 60%),
+      radial-gradient(75% 55% at 50% 100%, rgba(14,165,201,.30), transparent 60%);
+    background-size: 260% 260%;
+    animation: oceanWaveDrift 16s ease-in-out infinite alternate;
   }
   @keyframes oceanWaveDrift {
-    0%   { background-position: 0% 40%, 100% 20%, 50% 100%; }
-    50%  { background-position: 25% 60%, 75% 45%, 60% 80%; }
-    100% { background-position: 0% 40%, 100% 20%, 50% 100%; }
+    0%   { background-position: 0% 30%, 100% 10%, 40% 100%; }
+    50%  { background-position: 45% 70%, 55% 55%, 70% 70%; }
+    100% { background-position: 0% 30%, 100% 10%, 40% 100%; }
   }
-  /* Galaxy: near-black space palette with a slow-swirling color glow plus a
-     drifting, gently-twinkling starfield (body::after) for the "moving
-     galaxy" request. Both layers are purely decorative background
-     pseudo-elements — no UI panel or text color depends on them. */
+  /* Galaxy: near-black space palette with a swirling color glow plus a
+     drifting, twinkling starfield (body::after). Boosted: stronger glow,
+     faster swirl/drift, wider twinkle range. */
   [data-theme="galaxy"] {
     --obsidian: #04040C; --basalt: #0A0A18; --basalt-2: #101024; --basalt-3: #171735;
     --fissure: #2E2A5C; --fissure-soft: #211E45; --snow: #F1F0FF; --ash: #ABA6D8; --ash-dim: #6A659E;
@@ -133,11 +133,11 @@
   }
   [data-theme="galaxy"] body::before {
     background:
-      radial-gradient(60% 45% at 25% 15%, rgba(139,92,246,.20), transparent 60%),
-      radial-gradient(50% 40% at 80% 10%, rgba(56,189,248,.14), transparent 60%),
-      radial-gradient(65% 50% at 55% 100%, rgba(99,102,241,.18), transparent 60%);
-    background-size: 220% 220%;
-    animation: galaxySwirl 50s ease-in-out infinite alternate;
+      radial-gradient(65% 50% at 25% 15%, rgba(139,92,246,.34), transparent 60%),
+      radial-gradient(55% 45% at 80% 10%, rgba(56,189,248,.26), transparent 60%),
+      radial-gradient(70% 55% at 55% 100%, rgba(99,102,241,.30), transparent 60%);
+    background-size: 260% 260%;
+    animation: galaxySwirl 22s ease-in-out infinite alternate;
   }
   [data-theme="galaxy"] body::after {
     content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
@@ -152,19 +152,19 @@
       radial-gradient(1px 1px at 5% 55%, #fff, transparent);
     background-repeat: repeat;
     background-size: 260px 260px;
-    opacity:.5;
-    animation: galaxyTwinkle 6s ease-in-out infinite alternate, galaxyDrift 90s linear infinite;
+    opacity:.6;
+    animation: galaxyTwinkle 4s ease-in-out infinite alternate, galaxyDrift 45s linear infinite;
   }
   @keyframes galaxySwirl {
     0%   { background-position: 0% 0%, 100% 0%, 50% 100%; filter: hue-rotate(0deg); }
-    50%  { background-position: 30% 20%, 65% 30%, 35% 70%; filter: hue-rotate(15deg); }
+    50%  { background-position: 45% 30%, 50% 45%, 25% 60%; filter: hue-rotate(35deg); }
     100% { background-position: 0% 0%, 100% 0%, 50% 100%; filter: hue-rotate(0deg); }
   }
-  @keyframes galaxyTwinkle { 0%,100%{opacity:.35} 50%{opacity:.7} }
+  @keyframes galaxyTwinkle { 0%,100%{opacity:.4} 50%{opacity:.9} }
   @keyframes galaxyDrift { from{background-position:0 0} to{background-position:260px 260px} }
-  /* Aurora: the "moving colors" theme — a continuously cycling spectrum
-     glow (aurora-borealis feel). Same rule applies: motion is confined to
-     the background pseudo-element, never the actual UI panels or text. */
+  /* Aurora: a continuously cycling spectrum glow (aurora-borealis feel).
+     Boosted: brighter, bigger swings, faster, wider hue range + saturation
+     boost so the color shift genuinely reads as "moving". */
   [data-theme="aurora"] {
     --obsidian: #060A12; --basalt: #0C1420; --basalt-2: #10192A; --basalt-3: #162236;
     --fissure: #234055; --fissure-soft: #1C3247; --snow: #F2FBFA; --ash: #A9C6C9; --ash-dim: #6B8C90;
@@ -172,21 +172,146 @@
   }
   [data-theme="aurora"] body::before {
     background:
-      radial-gradient(55% 40% at 15% 0%, rgba(34,211,238,.20), transparent 60%),
-      radial-gradient(50% 35% at 85% 10%, rgba(52,211,153,.16), transparent 60%),
-      radial-gradient(50% 40% at 50% 100%, rgba(167,139,250,.16), transparent 60%);
-    background-size: 220% 220%;
-    animation: auroraShift 30s linear infinite;
+      radial-gradient(60% 45% at 15% 0%, rgba(34,211,238,.34), transparent 60%),
+      radial-gradient(55% 40% at 85% 10%, rgba(52,211,153,.28), transparent 60%),
+      radial-gradient(55% 45% at 50% 100%, rgba(167,139,250,.28), transparent 60%);
+    background-size: 260% 260%;
+    animation: auroraShift 14s linear infinite;
   }
   @keyframes auroraShift {
-    0%   { background-position: 0% 50%, 100% 30%, 50% 100%; filter: hue-rotate(0deg); }
-    25%  { background-position: 30% 20%, 70% 60%, 30% 80%; filter: hue-rotate(30deg); }
-    50%  { background-position: 60% 60%, 40% 20%, 70% 60%; filter: hue-rotate(60deg); }
-    75%  { background-position: 20% 80%, 80% 40%, 40% 30%; filter: hue-rotate(30deg); }
-    100% { background-position: 0% 50%, 100% 30%, 50% 100%; filter: hue-rotate(0deg); }
+    0%   { background-position: 0% 50%, 100% 30%, 50% 100%; filter: hue-rotate(0deg) saturate(1.2); }
+    25%  { background-position: 40% 15%, 60% 70%, 20% 75%; filter: hue-rotate(45deg) saturate(1.3); }
+    50%  { background-position: 70% 65%, 30% 15%, 80% 55%; filter: hue-rotate(90deg) saturate(1.2); }
+    75%  { background-position: 15% 85%, 85% 45%, 35% 20%; filter: hue-rotate(45deg) saturate(1.3); }
+    100% { background-position: 0% 50%, 100% 30%, 50% 100%; filter: hue-rotate(0deg) saturate(1.2); }
+  }
+  /* Lava Flow: the LAVA Automation brand palette, alive — same molten
+     orange/ember/gold as the default theme's accents, drifting like flow. */
+  [data-theme="lava-flow"] {
+    --obsidian: #150605; --basalt: #200907; --basalt-2: #2B0E0A; --basalt-3: #3A140E;
+    --fissure: #6B2318; --fissure-soft: #4F1911; --snow: #FFF3EC; --ash: #E8B49A; --ash-dim: #A6725D;
+    --magma: #FF5A1F; --ember: #FF8A3D; --gold: #FFC15E;
+  }
+  [data-theme="lava-flow"] body::before {
+    background:
+      radial-gradient(65% 50% at 20% 100%, rgba(255,90,31,.38), transparent 60%),
+      radial-gradient(55% 45% at 80% 90%, rgba(255,193,94,.28), transparent 60%),
+      radial-gradient(60% 50% at 50% 10%, rgba(255,59,0,.24), transparent 60%);
+    background-size: 260% 260%;
+    animation: lavaFlow 15s ease-in-out infinite alternate;
+  }
+  @keyframes lavaFlow {
+    0%   { background-position: 20% 100%, 80% 90%, 50% 10%; filter: hue-rotate(0deg); }
+    50%  { background-position: 55% 60%, 45% 55%, 60% 40%; filter: hue-rotate(12deg); }
+    100% { background-position: 20% 100%, 80% 90%, 50% 10%; filter: hue-rotate(0deg); }
+  }
+  /* Neon Cyberpunk: hot pink/cyan/violet neon glow, pulsing. */
+  [data-theme="cyberpunk"] {
+    --obsidian: #050014; --basalt: #0B0620; --basalt-2: #120B32; --basalt-3: #1B1046;
+    --fissure: #4A2E82; --fissure-soft: #351F66; --snow: #F5E9FF; --ash: #C9A6F2; --ash-dim: #8465B8;
+    --magma: #FF2E9F; --ember: #00E5FF; --gold: #7C3AFF;
+  }
+  [data-theme="cyberpunk"] body::before {
+    background:
+      radial-gradient(55% 45% at 10% 5%, rgba(255,46,159,.34), transparent 60%),
+      radial-gradient(55% 45% at 90% 15%, rgba(0,229,255,.28), transparent 60%),
+      radial-gradient(60% 50% at 50% 100%, rgba(124,58,255,.30), transparent 60%);
+    background-size: 260% 260%;
+    animation: cyberpunkPulse 12s ease-in-out infinite alternate;
+  }
+  @keyframes cyberpunkPulse {
+    0%   { background-position: 10% 5%, 90% 15%, 50% 100%; filter: hue-rotate(0deg) saturate(1.3); }
+    50%  { background-position: 55% 45%, 45% 55%, 55% 50%; filter: hue-rotate(-20deg) saturate(1.4); }
+    100% { background-position: 10% 5%, 90% 15%, 50% 100%; filter: hue-rotate(0deg) saturate(1.3); }
+  }
+  /* Emerald Drift: deep green/teal forest-meets-aurora mist. */
+  [data-theme="emerald-drift"] {
+    --obsidian: #04120C; --basalt: #071D14; --basalt-2: #0B2A1D; --basalt-3: #103B28;
+    --fissure: #1F6B48; --fissure-soft: #17513A; --snow: #EAFFF4; --ash: #A0D9BE; --ash-dim: #5F9C81;
+    --magma: #22C55E; --ember: #10B981; --gold: #6EE7B7;
+  }
+  [data-theme="emerald-drift"] body::before {
+    background:
+      radial-gradient(60% 45% at 15% 10%, rgba(34,197,94,.32), transparent 60%),
+      radial-gradient(55% 40% at 85% 20%, rgba(16,185,129,.26), transparent 60%),
+      radial-gradient(65% 50% at 50% 100%, rgba(110,231,183,.24), transparent 60%);
+    background-size: 260% 260%;
+    animation: emeraldDrift 18s ease-in-out infinite alternate;
+  }
+  @keyframes emeraldDrift {
+    0%   { background-position: 15% 10%, 85% 20%, 50% 100%; }
+    50%  { background-position: 55% 55%, 45% 60%, 60% 50%; }
+    100% { background-position: 15% 10%, 85% 20%, 50% 100%; }
+  }
+  /* Sunset Horizon: a warm sunset sweep — rose/orange/gold. */
+  [data-theme="sunset-horizon"] {
+    --obsidian: #170A10; --basalt: #241019; --basalt-2: #331624; --basalt-3: #451D30;
+    --fissure: #7A2E4C; --fissure-soft: #5C243B; --snow: #FFF1EC; --ash: #E8AFA6; --ash-dim: #A66E68;
+    --magma: #FB7185; --ember: #FB923C; --gold: #FDE047;
+  }
+  [data-theme="sunset-horizon"] body::before {
+    background:
+      radial-gradient(60% 50% at 20% 100%, rgba(251,113,133,.34), transparent 60%),
+      radial-gradient(55% 45% at 80% 90%, rgba(251,146,60,.30), transparent 60%),
+      radial-gradient(50% 40% at 50% 0%, rgba(253,224,71,.22), transparent 60%);
+    background-size: 260% 260%;
+    animation: sunsetSweep 17s ease-in-out infinite alternate;
+  }
+  @keyframes sunsetSweep {
+    0%   { background-position: 20% 100%, 80% 90%, 50% 0%; filter: hue-rotate(0deg); }
+    50%  { background-position: 60% 60%, 40% 55%, 55% 30%; filter: hue-rotate(15deg); }
+    100% { background-position: 20% 100%, 80% 90%, 50% 0%; filter: hue-rotate(0deg); }
+  }
+  /* Cotton Candy: playful bright pink/blue/purple drift. */
+  [data-theme="cotton-candy"] {
+    --obsidian: #160A22; --basalt: #200D33; --basalt-2: #2D1246; --basalt-3: #3C185C;
+    --fissure: #7C3FA8; --fissure-soft: #5D2F82; --snow: #FDF2FF; --ash: #E3B8F5; --ash-dim: #A67BC4;
+    --magma: #F472B6; --ember: #C084FC; --gold: #7DD3FC;
+  }
+  [data-theme="cotton-candy"] body::before {
+    background:
+      radial-gradient(55% 45% at 15% 10%, rgba(244,114,182,.32), transparent 60%),
+      radial-gradient(55% 45% at 85% 15%, rgba(125,211,252,.26), transparent 60%),
+      radial-gradient(60% 50% at 50% 100%, rgba(192,132,252,.30), transparent 60%);
+    background-size: 260% 260%;
+    animation: cottonCandyDrift 15s ease-in-out infinite alternate;
+  }
+  @keyframes cottonCandyDrift {
+    0%   { background-position: 15% 10%, 85% 15%, 50% 100%; filter: hue-rotate(0deg); }
+    50%  { background-position: 55% 50%, 45% 55%, 55% 45%; filter: hue-rotate(-15deg); }
+    100% { background-position: 15% 10%, 85% 15%, 50% 100%; filter: hue-rotate(0deg); }
+  }
+  /* Rainbow Prism: the most dramatic one — a fixed multi-color glow spun
+     continuously through the full hue spectrum. */
+  [data-theme="rainbow-prism"] {
+    --obsidian: #07070C; --basalt: #0D0D16; --basalt-2: #131320; --basalt-3: #1B1B2E;
+    --fissure: #35355A; --fissure-soft: #262640; --snow: #F7F7FF; --ash: #C3C3E0; --ash-dim: #7F7FA8;
+    --magma: #F43F5E; --ember: #FACC15; --gold: #38BDF8;
+  }
+  [data-theme="rainbow-prism"] body::before {
+    background:
+      radial-gradient(55% 45% at 10% 10%, rgba(244,63,94,.30), transparent 60%),
+      radial-gradient(50% 40% at 90% 15%, rgba(250,204,21,.24), transparent 60%),
+      radial-gradient(55% 45% at 50% 100%, rgba(56,189,248,.26), transparent 60%),
+      radial-gradient(45% 35% at 85% 85%, rgba(168,85,247,.20), transparent 60%);
+    background-size: 280% 280%;
+    animation: rainbowSpin 10s linear infinite;
+  }
+  @keyframes rainbowSpin {
+    0%   { filter: hue-rotate(0deg) saturate(1.3); }
+    100% { filter: hue-rotate(360deg) saturate(1.3); }
   }
   @media (prefers-reduced-motion: reduce) {
-    [data-theme="nebula"] body::before, [data-theme="aurora"] body::before { animation: none; }
+    [data-theme="nebula"] body::before,
+    [data-theme="aurora"] body::before,
+    [data-theme="ocean-waves"] body::before,
+    [data-theme="galaxy"] body::before, [data-theme="galaxy"] body::after,
+    [data-theme="lava-flow"] body::before,
+    [data-theme="cyberpunk"] body::before,
+    [data-theme="emerald-drift"] body::before,
+    [data-theme="sunset-horizon"] body::before,
+    [data-theme="cotton-candy"] body::before,
+    [data-theme="rainbow-prism"] body::before { animation: none; }
   }
   :is([data-theme="light"], [data-theme^="pastel"]) .stat::before { opacity: 1; }
   :is([data-theme="light"], [data-theme^="pastel"]) .alert { background: var(--basalt); box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
@@ -814,6 +939,12 @@
         <option value="nebula">Nebula</option>
         <option value="galaxy">Galaxy (moving galaxy)</option>
         <option value="aurora">Aurora (moving colors)</option>
+        <option value="lava-flow">Lava Flow (moving colors)</option>
+        <option value="cyberpunk">Neon Cyberpunk (moving colors)</option>
+        <option value="emerald-drift">Emerald Drift (moving colors)</option>
+        <option value="sunset-horizon">Sunset Horizon (moving colors)</option>
+        <option value="cotton-candy">Cotton Candy (moving colors)</option>
+        <option value="rainbow-prism">Rainbow Prism (moving colors)</option>
         <option value="pastel-pink">Pastel Pink</option>
         <option value="pastel-blue">Pastel Blue</option>
         <option value="pastel-mint">Pastel Mint</option>
