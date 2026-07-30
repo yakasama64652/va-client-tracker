@@ -767,6 +767,23 @@
     .sr-group{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);padding:8px 10px 4px;font-weight:700}
     .sr-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--muted)}
     .sr-item:hover{background:rgba(255,106,0,.12);color:#fff}
+
+    /* Notification bell */
+    .notif-wrap{position:relative}
+    .notif-bell{position:relative}
+    .notif-badge{position:absolute;top:-4px;right:-4px;background:var(--molten);color:#fff;font-size:10px;font-weight:700;
+      min-width:16px;height:16px;border-radius:999px;display:none;align-items:center;justify-content:center;padding:0 4px;line-height:1}
+    .notif-dropdown{position:absolute;top:calc(100% + 10px);right:0;width:340px;max-height:420px;overflow-y:auto;
+      background:var(--panel-solid);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+      border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);z-index:60;display:none;padding:6px}
+    .notif-dropdown.open{display:block}
+    .notif-head{font-weight:700;font-size:13px;padding:8px 10px;color:#fff}
+    .notif-item{padding:10px;border-radius:10px;cursor:pointer}
+    .notif-item:hover{background:rgba(255,106,0,.12)}
+    .notif-item .ni-title{font-size:12.5px;color:var(--muted);line-height:1.4}
+    .notif-item .ni-title b{color:#fff}
+    .notif-item .ni-meta{font-size:11px;color:var(--soft);margin-top:3px}
+    .notif-empty{padding:22px 10px;text-align:center;color:var(--soft);font-size:12.5px}
     .sr-item .sr-type{margin-left:auto;font-size:10px;color:var(--soft)}
     .sr-empty{padding:14px;color:var(--soft);font-size:13px;text-align:center}
 
@@ -1091,6 +1108,16 @@
           <div class="search-results" id="searchResults"></div>
         </div>
         <div class="topbar-right">
+          <div class="notif-wrap" id="notifWrap">
+            <button class="icon-btn notif-bell" id="notifBellBtn" title="Notifications" aria-label="Notifications">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="notif-badge" id="notifBadge">0</span>
+            </button>
+            <div class="notif-dropdown" id="notifDropdown">
+              <div class="notif-head">Notifications</div>
+              <div class="notif-list" id="notifList"></div>
+            </div>
+          </div>
           <div class="identity" id="identityChip">
             <span class="id-avatar" id="idAvatar"></span>
             <div class="id-meta"><div class="id-name" id="idName">Manager</div><div class="id-role" id="idRole">Manager</div></div>
@@ -2948,6 +2975,44 @@ Hint: ${error.hint}` : ''}`);
       tomsRefresh();
       if(isFreshAssignment) toast(`Task assigned to ${task.assignedTrainer}: “${task.title||'Untitled task'}”`);
     }
+    /* Notification bell — the dropdown list is just team-assigned tasks
+       (isTeamAssigned), newest first, so it's automatically the same list
+       for everyone (manager + every trainer) with no separate notification
+       store to keep in sync. "Unread" is tracked per person (per browser)
+       so each person's badge clears only when THEY open the dropdown. */
+    function notifSeenKey(){ return 'toms_notif_seen_'+currentUser; }
+    function notifSeenTs(){ try{ return parseInt(localStorage.getItem(notifSeenKey())||'0',10)||0; }catch(e){ return 0; } }
+    function notifMarkSeenNow(){ try{ localStorage.setItem(notifSeenKey(), String(Date.now())); }catch(e){} }
+    function teamNotifications(){
+      return tasks.filter(isTeamAssigned)
+        .slice()
+        .sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0))
+        .slice(0,20);
+    }
+    function renderNotifBell(){
+      const badge=document.getElementById('notifBadge'); if(!badge) return;
+      const items=teamNotifications();
+      const seen=notifSeenTs();
+      const unread=items.filter(t=>new Date(t.createdAt||0).getTime()>seen).length;
+      badge.style.display = unread>0 ? 'flex' : 'none';
+      badge.textContent = unread>9 ? '9+' : String(unread);
+      const list=document.getElementById('notifList'); if(!list) return;
+      list.innerHTML = items.length ? items.map(t=>`
+        <div class="notif-item" data-notif-task="${esc(t.id)}">
+          <div class="ni-title">Task assigned to <b>${esc(t.assignedTrainer)}</b>: ${esc(t.title||'Untitled task')}</div>
+          <div class="ni-meta">${relTime(t.createdAt)}</div>
+        </div>`).join('') : '<div class="notif-empty">No task assignments yet.</div>';
+      list.querySelectorAll('[data-notif-task]').forEach(el=>{
+        el.onclick=()=>{ closeNotifDropdown(); switchView(isManager()?'dashboard':'mydash'); };
+      });
+    }
+    function toggleNotifDropdown(){
+      const dd=document.getElementById('notifDropdown'); if(!dd) return;
+      const opening=!dd.classList.contains('open');
+      dd.classList.toggle('open');
+      if(opening){ notifMarkSeenNow(); renderNotifBell(); }
+    }
+    function closeNotifDropdown(){ document.getElementById('notifDropdown')?.classList.remove('open'); }
     function renderDashboard(){
       const teamTasks = tasks.filter(isTeamAssigned);
       const pending = teamTasks.filter(t=>t.status==='To Do').length;
@@ -4609,6 +4674,8 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('teamPass')?.addEventListener('keydown', e=>{ if(e.key==='Enter') loginTeam(); });
       document.getElementById('teamEnterBtn')?.addEventListener('click', teamEnter);
       document.getElementById('logoutBtn')?.addEventListener('click', logout);
+      document.getElementById('notifBellBtn')?.addEventListener('click', e=>{ e.stopPropagation(); toggleNotifDropdown(); });
+      document.addEventListener('click', e=>{ if(!e.target.closest('#notifWrap')) closeNotifDropdown(); });
       // Settings: manager can change passwords
       document.getElementById('savePassBtn')?.addEventListener('click', ()=>{
         const m=document.getElementById('setMgrPass').value.trim(), t=document.getElementById('setTeamPass').value.trim();
@@ -4731,6 +4798,7 @@ Hint: ${error.hint}` : ''}`);
       try { renderTraineeDirectory(); } catch(e){ console.error(e); }
       try { renderTraineeWidgets(); } catch(e){ console.error(e); }
       try { renderMyDash(); } catch(e){ console.error(e); }
+      try { renderNotifBell(); } catch(e){ console.error(e); }
       const side = document.getElementById('sideModeNote');
       if(side && els.saveModeNote) side.textContent = els.saveModeNote.textContent.replace('Saving mode: ','').replace(' database',' DB');
     }
