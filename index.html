@@ -1049,7 +1049,7 @@ const SCHEMA = {
       {k:'update',label:'Update',type:'textarea',note:true},
     ],
     cols:['agency','contact','number','state','poc','projectManager','teamLeader','mustContact','salesRep','status','notes'],
-    filters:['poc','projectManager','state','__vaRetention','status','teamLeader'],
+    filters:['poc','projectManager','state','__vaRetention','__vaType','status','teamLeader'],
   },
   notes: {
     label:'Client Note / Record',
@@ -1793,6 +1793,10 @@ function buildFilters(){
       /* Retention filter is driven by the Virtual Assistant "retention" field. */
       labelText='Retention';
       opts=(VA_SCHEMA.fields.find(f=>f.k==='retention').opts||[]).filter(Boolean);
+    } else if(tab==='agency' && key==='__vaType'){
+      /* Type of VA filter is driven by the Virtual Assistant "typeOfVa" field. */
+      labelText='Type of VA';
+      opts=(VA_SCHEMA.fields.find(f=>f.k==='typeOfVa').opts||[]).filter(Boolean);
     } else if(tab==='notes' && key==='checkinType'){
       const vals=distinct(key);
       const hasMonthly=vals.some(v=>/^month\s/i.test(v));
@@ -1864,6 +1868,7 @@ function rows(){
     if(!v) return;
     if(tab==='notes' && k==='__week'){ data=data.filter(r=>{ const w=weekInfo(r.date); return w && w.key===v; }); return; }
     if(tab==='agency' && k==='__vaRetention'){ data=data.filter(r=>(store.vas||[]).some(va=>va.agency_id===r.id && (va.retention||'').trim()===v)); return; }
+    if(tab==='agency' && k==='__vaType'){ data=data.filter(r=>(store.vas||[]).some(va=>va.agency_id===r.id && (va.typeOfVa||'').trim()===v)); return; }
     if(k.startsWith('__')) return;
     if(tab==='notes' && k==='checkinType'){
       if(v==='Monthly'){ data=data.filter(r=>/^month\s/i.test((r.checkinType||'').trim())); return; }
@@ -1937,7 +1942,8 @@ function render(){
       const v=r[k]||'';
       if(tab==='agency' && k==='agency'){
         const open=expandedAgencies.has(r.id)||searchExpand.has(r.id);
-        const n=(store.vas||[]).filter(x=>x.agency_id===r.id).length;
+        const vaType=filters.__vaType;
+        const n=(store.vas||[]).filter(x=>x.agency_id===r.id && (!vaType || (x.typeOfVa||'').trim()===vaType)).length;
         return `<td class="primary agency-cell" data-expand="${esc(r.id)}"><span class="chev ${open?'open':''}">▶</span>${esc(v)||'—'}<span class="va-pill">${n} VA${n===1?'':'s'}</span></td>`;
       }
       if(f.badge && v){ const cls=badgeClass[f.badge][v]||'b-ash'; return `<td><span class="badge ${cls}">${esc(v)}</span></td>`; }
@@ -2001,11 +2007,13 @@ function vaRowHtml(v, agencyId, agencyName){
 function renderAgencyFlatVaList(){
   const data=rows(); // agencies already filtered by search + the dropdown filters
   const q=search.toLowerCase().trim();
+  const vaType=filters.__vaType;
   let list=[];
   data.forEach(ag=>{
     (store.vas||[]).filter(v=>v.agency_id===ag.id).forEach(v=>{
       const nm=(v.name||'').trim();
       if(!nm) return;
+      if(vaType && (v.typeOfVa||'').trim()!==vaType) return;
       if(q && !VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q))) return;
       list.push({ v, agencyName: ag.agency||'(unnamed agency)' });
     });
@@ -2030,7 +2038,8 @@ function renderAgencyFlatVaList(){
   syncTopScroll();
 }
 function renderVaSubtable(agency){
-  const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id).sort((a,b)=>(a.pos||0)-(b.pos||0));
+  const vaType=filters.__vaType;
+  const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id && (!vaType || (v.typeOfVa||'').trim()===vaType)).sort((a,b)=>(a.pos||0)-(b.pos||0));
   const body = vas.length ? vas.map(v=>vaRowHtml(v, agency.id)).join('') : `<tr><td colspan="11" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
   return `<div class="va-wrap">
     <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
