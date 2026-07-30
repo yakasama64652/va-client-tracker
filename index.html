@@ -383,6 +383,11 @@
   .amh-listrow:first-child{border-top:none}
   .sc-overlay{position:fixed;inset:0;z-index:70;background:rgba(5,6,9,.65);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;}
   .sc-overlay.open{display:flex}
+  /* Paired with the "+ Add Client Note/Record" quick-add drawer: dock the
+     scorecard to the left instead of centering it, so the drawer sliding
+     in from the right (480px) never overlaps it. */
+  .sc-overlay.paired{justify-content:flex-start}
+  .sc-overlay.paired .sc-panel{margin-left:max(24px,4vw)}
   .sc-panel{width:min(760px,100%);background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);animation:lgCardIn .25s cubic-bezier(.2,.7,.2,1) both;}
   .sc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 26px 16px;border-bottom:1px solid var(--fissure-soft)}
   .sc-head .sc-sub{font-family:var(--mono);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--magma);margin-bottom:6px}
@@ -815,7 +820,10 @@
         <div class="sc-sub" id="scSub">Weekly Check-in</div>
         <h2 id="scTitle">VA Score Card (First 6-Week)</h2>
       </div>
-      <button class="icon-btn" id="scClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="btn ghost" id="scAddNoteBtn" style="white-space:nowrap" title="Open Client Note/Record beside this scorecard">+ Add Client Note/Record</button>
+        <button class="icon-btn" id="scClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
     </div>
     <div class="sc-body" id="scBody"></div>
   </div>
@@ -2469,7 +2477,29 @@ function openScorecard(type, vaId, agencyId){
 }
 function closeScorecard(){
   const ov=document.getElementById('scOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  ov.classList.remove('paired');
   scType=null; scVaId=null; scAgencyId=null; scEditId=null;
+}
+/* "+ Add Client Note/Record" from inside the scorecard: opens the normal
+   record drawer for the Notes tab beside the scorecard instead of the user
+   having to leave the scorecard, switch tabs, add the note there, then come
+   back. Saving goes through the exact same saveDrawer()/Supabase path as
+   the regular Client Notes/Records "Add record" button — only the `tab`
+   global is borrowed for the duration so that path resolves to Notes, then
+   restored the moment the drawer closes so the Agency Accountability view
+   underneath is never actually navigated away from. */
+let _quickNoteReturnTab = null;
+function openQuickNoteFromScorecard(){
+  _quickNoteReturnTab = tab;
+  tab = 'notes';
+  openDrawer(null);
+  // Pair visually with the scorecard's own backdrop instead of the drawer's
+  // dedicated full-screen scrim, which would otherwise dim the scorecard
+  // panel sitting behind it; and raise the drawer above the scorecard's
+  // z-index so it's actually clickable rather than swallowed by it.
+  document.getElementById('scrim').classList.remove('open');
+  document.getElementById('drawer').style.zIndex = 75;
+  document.getElementById('scOverlay').classList.add('paired');
 }
 /* Persist the submission locally AND to Supabase so teammates can see it. */
 function scSubmit(){
@@ -2643,6 +2673,7 @@ function renderActivity(){
 }
 /* scorecard modal wiring */
 document.getElementById('scClose').onclick=closeScorecard;
+document.getElementById('scAddNoteBtn').onclick=openQuickNoteFromScorecard;
 document.getElementById('scOverlay').addEventListener('click', e=>{ if(e.target.id==='scOverlay') closeScorecard(); });
 document.addEventListener('click', e=>{
   const t=e.target.closest('.sc-trigger'); if(!t) return;
@@ -2859,6 +2890,9 @@ function closeDrawer(){
   document.getElementById('scrim').classList.remove('open');
   document.getElementById('drawer').classList.remove('open');
   document.getElementById('drawer').setAttribute('aria-hidden','true');
+  document.getElementById('drawer').style.zIndex = '';
+  document.getElementById('scOverlay').classList.remove('paired');
+  if(_quickNoteReturnTab!=null){ tab = _quickNoteReturnTab; _quickNoteReturnTab = null; }
 }
 function readDrawerValues(){
   const o={};
