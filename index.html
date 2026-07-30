@@ -2842,6 +2842,19 @@ function fieldInputHTML(f, val, rec){
   if(f.type==='email') return `<input type="email" data-k="${f.k}" value="${esc(val)}">`;
   return `<input type="text" data-k="${f.k}"${f.mono?' class="mono"':''} value="${esc(val)}">`;
 }
+/* UI-only — deliberately not a SCHEMA.notes field. These two inputs don't
+   save onto the note itself; they push straight through to the linked VA's
+   own checkinStatus/nextCheckin (see applyNoteNextCheckinToVa), so a note
+   left blank here never touches the VA. No data-k attribute on purpose —
+   readDrawerValues() only scans [data-k], so these can't leak into the
+   note record that actually gets saved. */
+function nextCheckinSectionHTML(){
+  const csOpts = VA_SCHEMA.fields.find(f=>f.k==='checkinStatus').opts;
+  return `
+    <div style="margin:24px 0 14px;padding-top:16px;border-top:1px solid var(--fissure-soft);font-family:var(--display);font-size:14px;color:var(--snow)">Next Check-in</div>
+    <div class="field"><label>Check-in Status</label><select id="ncCheckinStatus">${csOpts.map(o=>`<option value="${esc(o)}">${esc(o||'—')}</option>`).join('')}</select></div>
+    <div class="field"><label>Next Check-in Date</label><input type="date" id="ncNextCheckin"></div>`;
+}
 function openDrawer(index){
   drawerMode='record';
   editIndex = (index==null?null:index);
@@ -2849,7 +2862,8 @@ function openDrawer(index){
   document.getElementById('drawerSub').textContent = editIndex==null?'New':'Edit';
   document.getElementById('drawerTitle').textContent = SCHEMA[tab].label;
   document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>`
-    <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k], rec)}</div>`).join('');
+    <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k], rec)}</div>`).join('')
+    + (tab==='notes' ? nextCheckinSectionHTML() : '');
   if(tab==='notes'){
     const agencySel = document.querySelector('#drawerBody select[data-k="agency"]');
     const vaSel = document.querySelector('#drawerBody select[data-va-dependent="1"]');
@@ -2946,7 +2960,36 @@ async function saveDrawer(){
       logActivity({type, entity:name, prev, next, detail:`${kindLabel} “${name}” updated — ${changeSummary(changes)}`});
     }
   }
+  if(tab==='notes') await applyNoteNextCheckinToVa();
   closeDrawer(); refreshUI();
+}
+/* Pushes the note drawer's "Next Check-in" section (Check-in Status +
+   Next Check-in Date — see nextCheckinSectionHTML) onto the VA the note is
+   linked to, so logging a client check-in note also updates that VA's own
+   Check-in Status / Next Check-in in Agency Accountability without a
+   separate trip there. Left blank on purpose = the VA is left untouched. */
+async function applyNoteNextCheckinToVa(){
+  const csEl=document.getElementById('ncCheckinStatus');
+  const dateEl=document.getElementById('ncNextCheckin');
+  const csVal=csEl?csEl.value:'';
+  const dateVal=dateEl?fmtDispPlain(dateEl.value):'';
+  if(!csVal && !dateVal) return;
+  const agencySel=document.querySelector('#drawerBody select[data-k="agency"]');
+  const vaSel=document.querySelector('#drawerBody select[data-va-dependent="1"]');
+  const agencyName=(agencySel?agencySel.value:'').trim();
+  const vaName=(vaSel?vaSel.value:'').trim();
+  if(!agencyName || !vaName) return;
+  const ag=(store.agency||[]).find(a=>(a.agency||'').trim()===agencyName);
+  if(!ag) return;
+  const v=(store.vas||[]).find(x=>x.agency_id===ag.id && (x.name||'').trim()===vaName);
+  if(!v) return;
+  const _before={...v};
+  if(csVal) v.checkinStatus=csVal;
+  if(dateVal) v.nextCheckin=dateVal;
+  if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update({checkinStatus:v.checkinStatus, nextCheckin:v.nextCheckin}).eq('id',v.id); }catch(e){ console.error(e); toast('Note saved — VA check-in update failed to sync to cloud'); } }
+  else save();
+  const changes=diffFields(VA_SCHEMA.fields, _before, v);
+  if(changes.length) logActivity({type:'va-updated', entity:v.name||'(unnamed VA)', detail:`VA “${v.name||'—'}” (${ag.agency}) updated — ${changeSummary(changes)}`});
 }
 /* "Launch OB sheet" (Agency Account drawer, new or existing agency): saves
    whatever is currently in the form (same as Save record) so the agency has
