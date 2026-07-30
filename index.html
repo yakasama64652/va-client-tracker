@@ -1405,7 +1405,12 @@ function amhAccountsHTML(){
 }
 function amhWireAccounts(){
   const si=document.getElementById('amHubSearchInput');
-  if(si) si.oninput=e=>{ amHubSearch=e.target.value; renderAmHubBody(); };
+  if(si) si.oninput=e=>{
+    amHubSearch=e.target.value;
+    renderAmHubBody();
+    const el=document.getElementById('amHubSearchInput');
+    if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
+  };
   const ss=document.getElementById('amHubSortSelect');
   if(ss) ss.onchange=e=>{ amHubSort=e.target.value; renderAmHubBody(); };
   const seg=document.getElementById('amHubViewSeg');
@@ -1557,7 +1562,12 @@ function amhWireCancelled(){
   if(viewSeg) viewSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledViewMode=b.dataset.v; amHubSearch=''; renderAmHubBody(); });
   if(amhCancelledViewMode==='vas'){
     const si=document.getElementById('amHubSearchInput');
-    if(si) si.oninput=e=>{ amHubSearch=e.target.value; renderAmHubBody(); };
+    if(si) si.oninput=e=>{
+      amHubSearch=e.target.value;
+      renderAmHubBody();
+      const el=document.getElementById('amHubSearchInput');
+      if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
+    };
     const sortSeg=document.getElementById('amHubCancelledSortSeg');
     if(sortSeg) sortSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledVaSort=b.dataset.s; renderAmHubBody(); });
     document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
