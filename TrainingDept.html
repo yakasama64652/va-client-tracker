@@ -2638,12 +2638,64 @@ Hint: ${error.hint}` : ''}`);
       ember: { name:'Ember Red',   molten:'#FF4D2E', lava:'#E01E00', gold:'#FF8A00' },
       solar: { name:'Solar Gold',  molten:'#FF9500', lava:'#FF6A00', gold:'#FFD34E' }
     };
-    let activityLog = tomsLoad('toms_activity_v1', null);
-    if(!activityLog){ activityLog = [
-      { text:'Shandyl created a new Quiz', icon:'\uD83D\uDCDD', at:new Date(Date.now()-3600e3).toISOString() },
-      { text:'Au uploaded a PowerPoint', icon:'\uD83D\uDCCA', at:new Date(Date.now()-7200e3).toISOString() },
-      { text:'Leo completed Module 2', icon:'\u2705', at:new Date(Date.now()-10800e3).toISOString() }
-    ]; tomsSave('toms_activity_v1', activityLog); }
+    /* Activity log \u2014 every logActivity() call (task/VA/trainee/event/note/
+       trainer/project changes) is synced to Supabase and pushed out over
+       Realtime, so "all activities... any processes" show up live for the
+       whole team, not just the browser that performed the action. */
+    const ACTIVITY_TABLE = 'training_activity';
+    let activityLog = [];
+    function buildSeedActivity(){
+      return [
+        { id:'act-seed-1', text:'Shandyl created a new Quiz', icon:'\uD83D\uDCDD', at:new Date(Date.now()-3600e3).toISOString() },
+        { id:'act-seed-2', text:'Au uploaded a PowerPoint', icon:'\uD83D\uDCCA', at:new Date(Date.now()-7200e3).toISOString() },
+        { id:'act-seed-3', text:'Leo completed Module 2', icon:'\u2705', at:new Date(Date.now()-10800e3).toISOString() }
+      ];
+    }
+    function localLoadActivity(){
+      activityLog = tomsLoad('toms_activity_v1', null);
+      if(!activityLog){ activityLog = buildSeedActivity(); tomsSave('toms_activity_v1', activityLog); }
+    }
+    function sortActivity(list){ return [...list].sort((a,b)=>new Date(b.at||0)-new Date(a.at||0)).slice(0,50); }
+    async function loadActivity(){
+      if(!SUPABASE_ENABLED){ localLoadActivity(); return; }
+      try {
+        const { data, error } = await supabase.from(ACTIVITY_TABLE).select('*');
+        if(error) throw error;
+        if((data||[]).length === 0){
+          localLoadActivity();
+          if(Array.isArray(activityLog) && activityLog.length){
+            try {
+              const rows = activityLog.map(blobFromUi);
+              const { data: inserted, error: insErr } = await supabase.from(ACTIVITY_TABLE).insert(rows).select();
+              if(insErr) throw insErr;
+              activityLog = sortActivity((inserted||[]).map(blobToUi));
+            } catch(migrateErr){ console.warn('Could not migrate local activity to Supabase; keeping it local for now.', migrateErr); }
+          }
+        } else {
+          activityLog = sortActivity(data.map(blobToUi));
+          tomsSave('toms_activity_v1', activityLog);
+        }
+      } catch(error){
+        console.error('Supabase activity load failed:', error);
+        localLoadActivity();
+      }
+    }
+    function subscribeActivityRealtime(){
+      if(!SUPABASE_ENABLED || !supabase) return;
+      supabase.channel('training_activity_live')
+        .on('postgres_changes', { event:'INSERT', schema:'public', table:ACTIVITY_TABLE }, payload=>handleActivityRealtimeInsert(payload.new))
+        .subscribe();
+    }
+    function handleActivityRealtimeInsert(newRow){
+      if(!newRow) return;
+      const entry = blobToUi(newRow);
+      if(activityLog.some(a=>a.id===entry.id)) return; // already have it from our own optimistic insert
+      activityLog = sortActivity([entry, ...activityLog]);
+      tomsSave('toms_activity_v1', activityLog);
+      renderActivity();
+      renderNotifBell();
+      toast(`${entry.icon||'\u2022'} ${entry.text}`);
+    }
     /* Team Notes — shared sticky-note board, so it's synced to Supabase the
        same way as Tasks/Trainers/Events instead of staying per-browser. */
     const NOTES_TABLE = 'training_notes';
@@ -2692,11 +2744,16 @@ Hint: ${error.hint}` : ''}`);
       const h = Math.floor(m/60); if(h < 24) return h+'h ago';
       return Math.floor(h/24)+'d ago';
     }
-    function logActivity(text, icon){
-      activityLog.unshift({ text, icon:icon||'\u2022', at:new Date().toISOString() });
+    async function logActivity(text, icon){
+      const entry = { id:'act'+Date.now()+Math.random().toString(36).slice(2,7), text, icon:icon||'\u2022', at:new Date().toISOString() };
+      activityLog.unshift(entry);
       activityLog = activityLog.slice(0,50);
       tomsSave('toms_activity_v1', activityLog);
       renderActivity();
+      renderNotifBell();
+      if(SUPABASE_ENABLED && supabase){
+        try{ await supabase.from(ACTIVITY_TABLE).insert(blobFromUi(entry)); }catch(e){ console.warn('Activity cloud sync failed \u2014 kept locally.', e); }
+      }
     }
     function renderActivity(){
       const box = document.getElementById('activityList'); if(!box) return;
@@ -2975,36 +3032,29 @@ Hint: ${error.hint}` : ''}`);
       tomsRefresh();
       if(isFreshAssignment) toast(`Task assigned to ${task.assignedTrainer}: “${task.title||'Untitled task'}”`);
     }
-    /* Notification bell — the dropdown list is just team-assigned tasks
-       (isTeamAssigned), newest first, so it's automatically the same list
-       for everyone (manager + every trainer) with no separate notification
-       store to keep in sync. "Unread" is tracked per person (per browser)
-       so each person's badge clears only when THEY open the dropdown. */
+    /* Notification bell — the dropdown list is the activity log itself
+       (now synced to Supabase + Realtime, see loadActivity/
+       subscribeActivityRealtime), so every logged action — task assigned,
+       VA onboarded, trainee enrolled, event scheduled, note left, trainer
+       added — shows up here for everyone, newest first, with no separate
+       notification store to keep in sync. "Unread" is tracked per person
+       (per browser) so each person's badge clears only when THEY open it. */
     function notifSeenKey(){ return 'toms_notif_seen_'+currentUser; }
     function notifSeenTs(){ try{ return parseInt(localStorage.getItem(notifSeenKey())||'0',10)||0; }catch(e){ return 0; } }
     function notifMarkSeenNow(){ try{ localStorage.setItem(notifSeenKey(), String(Date.now())); }catch(e){} }
-    function teamNotifications(){
-      return tasks.filter(isTeamAssigned)
-        .slice()
-        .sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0))
-        .slice(0,20);
-    }
     function renderNotifBell(){
       const badge=document.getElementById('notifBadge'); if(!badge) return;
-      const items=teamNotifications();
+      const items=activityLog.slice(0,20);
       const seen=notifSeenTs();
-      const unread=items.filter(t=>new Date(t.createdAt||0).getTime()>seen).length;
+      const unread=items.filter(a=>new Date(a.at||0).getTime()>seen).length;
       badge.style.display = unread>0 ? 'flex' : 'none';
       badge.textContent = unread>9 ? '9+' : String(unread);
       const list=document.getElementById('notifList'); if(!list) return;
-      list.innerHTML = items.length ? items.map(t=>`
-        <div class="notif-item" data-notif-task="${esc(t.id)}">
-          <div class="ni-title">Task assigned to <b>${esc(t.assignedTrainer)}</b>: ${esc(t.title||'Untitled task')}</div>
-          <div class="ni-meta">${relTime(t.createdAt)}</div>
-        </div>`).join('') : '<div class="notif-empty">No task assignments yet.</div>';
-      list.querySelectorAll('[data-notif-task]').forEach(el=>{
-        el.onclick=()=>{ closeNotifDropdown(); switchView(isManager()?'dashboard':'mydash'); };
-      });
+      list.innerHTML = items.length ? items.map(a=>`
+        <div class="notif-item">
+          <div class="ni-title">${esc(a.icon||'•')} ${esc(a.text)}</div>
+          <div class="ni-meta">${relTime(a.at)}</div>
+        </div>`).join('') : '<div class="notif-empty">No activity yet.</div>';
     }
     function toggleNotifDropdown(){
       const dd=document.getElementById('notifDropdown'); if(!dd) return;
@@ -4971,6 +5021,8 @@ Hint: ${error.hint}` : ''}`);
     await loadTrainees();
     await loadEvents();
     await loadNotes();
+    await loadActivity();
+    subscribeActivityRealtime();
     setup();
     render();
     initTOMS();
