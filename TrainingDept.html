@@ -4489,6 +4489,7 @@ Hint: ${error.hint}` : ''}`);
        ============================================================ */
     let auth = tomsLoad('toms_auth_v1', { mgr:'admin', team:'team' });
     let session = tomsLoad('toms_session_v1', null);
+    let deepLinkRole = null; // set when this load came from index.html's ?role= redirect
 
     function isTrainer(){ return document.body.classList.contains('role-trainer'); }
     function isManager(){ return !isTrainer(); }
@@ -4572,7 +4573,15 @@ Hint: ${error.hint}` : ''}`);
         document.getElementById('loginManager').style.display = which==='manager' ? 'block':'none';
         document.getElementById('loginTeam').style.display = which==='team' ? 'block':'none';
       }));
-      document.querySelectorAll('#loginOverlay [data-back]').forEach(b=>b.addEventListener('click', showLogin));
+      document.querySelectorAll('#loginOverlay [data-back]').forEach(b=>b.addEventListener('click', ()=>{
+        /* Arriving here via a ?role= deep link means the real "sign in" the
+           user went through was on index.html — TrainingDept.html's own
+           Manager/Team chooser is a dead end for them (redundant password,
+           wrong context). Send them back to where they actually came from
+           instead of this page's internal chooser. */
+        if(deepLinkRole){ window.location.href = 'index.html'; return; }
+        showLogin();
+      }));
       document.getElementById('mgrLoginBtn')?.addEventListener('click', loginManager);
       document.getElementById('mgrPass')?.addEventListener('keydown', e=>{ if(e.key==='Enter') loginManager(); });
       document.getElementById('teamLoginBtn')?.addEventListener('click', loginTeam);
@@ -4590,6 +4599,7 @@ Hint: ${error.hint}` : ''}`);
 
       const incomingRole = new URLSearchParams(location.search).get('role');
       if(!session && (incomingRole==='manager' || incomingRole==='team')){
+        deepLinkRole = incomingRole;
         history.replaceState(null,'',location.pathname);
         if(incomingRole==='manager'){ applyRole({ role:'manager' }); return; }
         const lo=document.getElementById('loginOverlay'); if(lo) lo.classList.add('show');
