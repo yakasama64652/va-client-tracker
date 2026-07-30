@@ -4017,6 +4017,7 @@ const SOPKEY = 'lava_sop_v1';
 const SOP_TABLE = 'sops';
 const SOP_STATUS_OPTS = ['Initial Review','Done','SOP Sent back to VA','Final Review','Awaiting VA SOP','SOP Received'];
 const SOP_TRAINING_OPTS = ['SOP Course Completed','Enrolled to SOP LAVA U'];
+const SOP_PRIORITY_OPTS = ['Low','Medium','High'];
 const sopStatusBadge = {
   'Initial Review':'b-general',
   'Done':'b-green',
@@ -4025,13 +4026,14 @@ const sopStatusBadge = {
   'Awaiting VA SOP':'b-ash',
   'SOP Received':'b-general'
 };
+const sopPriorityBadge = { Low:'b-green', Medium:'b-amber', High:'b-red' };
 let sopData = loadSops();
-let sopSearch='', sopStatusFilter='', sopTrainingFilter='';
+let sopSearch='', sopStatusFilter='', sopTrainingFilter='', sopPriorityFilter='';
 let _sopCloudLoaded=false;
 const _sopSaveTimers = {};
 function loadSops(){ try{ const o=JSON.parse(localStorage.getItem(SOPKEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
 function saveSopsLocal(){ try{ localStorage.setItem(SOPKEY, JSON.stringify(sopData)); }catch(e){} }
-function sopFor(vaId){ return sopData[vaId] || {link:'',status:'',training:'',notes:''}; }
+function sopFor(vaId){ return sopData[vaId] || {link:'',status:'',training:'',priority:'',notes:''}; }
 /* One-time cloud pull of SOP rows (optional table — falls back to local). */
 async function sopCloudLoad(){
   if(_sopCloudLoaded || !(CLOUD && supa)) return;
@@ -4040,7 +4042,7 @@ async function sopCloudLoad(){
     const {data,error}=await supa.from(SOP_TABLE).select('*');
     if(error) throw error;
     (data||[]).forEach(r=>{
-      if(r && r.va_id){ sopData[r.va_id]={link:r.link||'',status:r.status||'',training:r.training||'',notes:r.notes||''}; }
+      if(r && r.va_id){ sopData[r.va_id]={link:r.link||'',status:r.status||'',training:r.training||'',priority:r.priority||'',notes:r.notes||''}; }
     });
     saveSopsLocal();
     if(typeof appView!=='undefined' && appView==='sop') renderSop();
@@ -4056,7 +4058,7 @@ function sopSet(vaId, patch){
     _sopSaveTimers[vaId]=setTimeout(()=>{
       const rec=sopFor(vaId);
       supa.from(SOP_TABLE)
-        .upsert({va_id:vaId, link:rec.link||'', status:rec.status||'', training:rec.training||'', notes:rec.notes||''}, {onConflict:'va_id'})
+        .upsert({va_id:vaId, link:rec.link||'', status:rec.status||'', training:rec.training||'', priority:rec.priority||'', notes:rec.notes||''}, {onConflict:'va_id'})
         .then(({error})=>{ if(error) console.warn('SOP cloud sync unavailable — saved locally.', error); });
     }, 500);
   }
@@ -4078,6 +4080,7 @@ function sopRows(){
   }
   if(sopStatusFilter) list=list.filter(x=>(x.sop.status||'')===sopStatusFilter);
   if(sopTrainingFilter) list=list.filter(x=>(x.sop.training||'')===sopTrainingFilter);
+  if(sopPriorityFilter) list=list.filter(x=>(x.sop.priority||'')===sopPriorityFilter);
   list.sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||''));
   return list;
 }
@@ -4111,6 +4114,10 @@ function renderSop(){
         <option value="">Training Session: All</option>
         ${SOP_TRAINING_OPTS.map(o=>`<option value="${esc(o)}"${sopTrainingFilter===o?' selected':''}>${esc(o)}</option>`).join('')}
       </select>
+      <select class="filter" id="sopPriorityFilter">
+        <option value="">Priority Level: All</option>
+        ${SOP_PRIORITY_OPTS.map(o=>`<option value="${esc(o)}"${sopPriorityFilter===o?' selected':''}>${esc(o)}</option>`).join('')}
+      </select>
     </div>`;
   const bodyRows = list.length ? list.map(x=>{
     const v=x.v, ag=x.ag, s=x.sop;
@@ -4140,9 +4147,16 @@ function renderSop(){
           ${SOP_TRAINING_OPTS.map(o=>`<option value="${esc(o)}"${s.training===o?' selected':''}>${esc(o)}</option>`).join('')}
         </select>
       </td>
+      <td>
+        <select class="filter sop-input" data-sop-priority="${esc(v.id)}" style="width:100%;min-width:120px;">
+          <option value="">— Select —</option>
+          ${SOP_PRIORITY_OPTS.map(o=>`<option value="${esc(o)}"${s.priority===o?' selected':''}>${esc(o)}</option>`).join('')}
+        </select>
+        ${s.priority?`<div style="margin-top:6px;"><span class="badge ${sopPriorityBadge[s.priority]||'b-ash'}">${esc(s.priority)}</span></div>`:''}
+      </td>
       <td><textarea class="sop-notes" data-sop-notes="${esc(v.id)}" placeholder="Write details…">${esc(s.notes||'')}</textarea></td>
     </tr>`;
-  }).join('') : `<tr><td colspan="7"><div class="empty">
+  }).join('') : `<tr><td colspan="8"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>${total ? 'No VAs match your filters.' : 'No VAs on record yet. Add VAs under Agency Accountability and they will appear here automatically.'}</div></div></td></tr>`;
   host.innerHTML = statsRow + toolbar + `
@@ -4154,7 +4168,7 @@ function renderSop(){
       <div class="tbl-scroll">
         <table style="min-width:1180px">
           <thead><tr>
-            <th>VA Name</th><th>Agency</th><th>VA Email</th><th>SOP Link</th><th>Status</th><th>Training Session</th><th>Notes</th>
+            <th>VA Name</th><th>Agency</th><th>VA Email</th><th>SOP Link</th><th>Status</th><th>Training Session</th><th>Priority Level</th><th>Notes</th>
           </tr></thead>
           <tbody>${bodyRows}</tbody>
         </table>
@@ -4174,6 +4188,8 @@ function renderSop(){
   if(sf) sf.onchange=e=>{ sopStatusFilter=e.target.value; renderSop(); };
   const tf=document.getElementById('sopTrainingFilter');
   if(tf) tf.onchange=e=>{ sopTrainingFilter=e.target.value; renderSop(); };
+  const pf=document.getElementById('sopPriorityFilter');
+  if(pf) pf.onchange=e=>{ sopPriorityFilter=e.target.value; renderSop(); };
   /* row wiring — inputs save as you type (no re-render, so focus is kept) */
   host.querySelectorAll('[data-sop-link]').forEach(inp=>{
     inp.oninput=()=>sopSet(inp.dataset.sopLink, {link:inp.value});
@@ -4184,6 +4200,9 @@ function renderSop(){
   });
   host.querySelectorAll('[data-sop-training]').forEach(sel=>{
     sel.onchange=()=>{ sopSet(sel.dataset.sopTraining, {training:sel.value}); };
+  });
+  host.querySelectorAll('[data-sop-priority]').forEach(sel=>{
+    sel.onchange=()=>{ sopSet(sel.dataset.sopPriority, {priority:sel.value}); renderSop(); };
   });
   host.querySelectorAll('[data-sop-notes]').forEach(ta=>{
     ta.oninput=()=>sopSet(ta.dataset.sopNotes, {notes:ta.value});
