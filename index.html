@@ -482,6 +482,15 @@
   .amh-stat .n{font-family:var(--display);font-size:24px;font-weight:700;color:var(--snow)}
   .amh-stat .l{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin-top:5px}
   .amh-panel{background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);padding:16px 18px;margin-bottom:16px}
+  .rep-pt{cursor:pointer}
+  .rep-chart-tip{position:fixed;z-index:200;display:none;max-width:260px;max-height:220px;overflow-y:auto;
+    background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);box-shadow:var(--shadow);
+    padding:10px 12px;font-family:var(--body);pointer-events:none;}
+  .rep-chart-tip.show{display:block}
+  .rct-title{font-family:var(--display);font-size:12.5px;color:var(--snow);margin-bottom:6px;font-weight:600}
+  .rct-item{font-size:12px;color:var(--ash);padding:3px 0;border-top:1px solid var(--fissure-soft)}
+  .rct-item:first-child{border-top:none}
+  .rct-empty{color:var(--ash-dim);font-style:italic}
   .amh-panel h4{font-family:var(--display);font-size:13.5px;margin:0 0 12px;color:var(--snow)}
   .amh-bar-row{display:flex;align-items:center;gap:10px;font-size:12px;margin-bottom:8px}
   .amh-bar-label{width:140px;flex:0 0 auto;color:var(--ash);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2804,6 +2813,43 @@ document.addEventListener('click', e=>{
 });
 document.getElementById('scNewWeeklyBtn').onclick=()=>{ if(vaScFilters.cascVaId){ const va=(store.vas||[]).find(v=>v.id===vaScFilters.cascVaId); openScorecard('weekly', vaScFilters.cascVaId, va?va.agency_id:null); } };
 document.getElementById('scNewMonthlyBtn').onclick=()=>{ if(vaScFilters.cascVaId){ const va=(store.vas||[]).find(v=>v.id===vaScFilters.cascVaId); openScorecard('monthly', vaScFilters.cascVaId, va?va.agency_id:null); } };
+/* Reports > Trends "point and show" tooltip: hovering a chart point lists
+   the actual records behind that month's count (see repLineChartSVG's
+   .rep-pt circles). One shared floating tooltip, wired via delegation so
+   it survives every chart re-render without needing to be rewired. */
+function ensureChartTip(){
+  let tip=document.getElementById('repChartTip');
+  if(!tip){ tip=document.createElement('div'); tip.id='repChartTip'; tip.className='rep-chart-tip'; document.body.appendChild(tip); }
+  return tip;
+}
+function positionChartTip(evt){
+  const tip=document.getElementById('repChartTip'); if(!tip) return;
+  const pad=16;
+  let x=evt.clientX+pad, y=evt.clientY+pad;
+  const rect=tip.getBoundingClientRect();
+  if(x+rect.width>window.innerWidth-10) x=evt.clientX-rect.width-pad;
+  if(y+rect.height>window.innerHeight-10) y=evt.clientY-rect.height-pad;
+  if(x<10) x=10; if(y<10) y=10;
+  tip.style.left=x+'px'; tip.style.top=y+'px';
+}
+function showChartTip(evt, title, items){
+  const tip=ensureChartTip();
+  const list=items.length ? items.map(n=>`<div class="rct-item">${esc(n)}</div>`).join('') : '<div class="rct-item rct-empty">No records</div>';
+  tip.innerHTML=`<div class="rct-title">${esc(title)}</div><div class="rct-list">${list}</div>`;
+  tip.classList.add('show');
+  positionChartTip(evt);
+}
+function hideChartTip(){ const tip=document.getElementById('repChartTip'); if(tip) tip.classList.remove('show'); }
+document.addEventListener('mouseover', e=>{
+  const pt=e.target.closest('.rep-pt'); if(!pt) return;
+  let items=[]; try{ items=JSON.parse(pt.dataset.tipItems||'[]'); }catch(err){}
+  showChartTip(e, pt.dataset.tipTitle||'', items);
+});
+document.addEventListener('mousemove', e=>{
+  const tip=document.getElementById('repChartTip');
+  if(tip && tip.classList.contains('show') && e.target.closest('.rep-pt')) positionChartTip(e);
+});
+document.addEventListener('mouseout', e=>{ if(e.target.closest('.rep-pt')) hideChartTip(); });
 /* ============ helpers ============ */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 let _toastTimer=null;
@@ -3580,7 +3626,11 @@ function repYearSelect(id, years, sel){
     .concat(years.map(y=>`<option value="${y}"${String(sel)===String(y)?' selected':''}>${y}</option>`));
   return `<select class="filter" data-rep-year="${id}" style="padding:6px 26px 6px 10px;font-size:12px">${opts.join('')}</select>`;
 }
-/* Core chart. labels = 12 month names; series = [{name,color,values[12]}]. */
+/* Core chart. labels = 12 month names; series = [{name,color,values[12],items?:string[][]}].
+   When a series carries `items` (the actual record names behind each
+   month's count), every point becomes hoverable — see showChartTip/
+   the document-level 'mouseover' delegate wired near the bottom of the
+   Reports section — showing "which records", not just "how many". */
 function repLineChartSVG(labels, series){
   const W=520,H=300,padL=40,padR=16,padT=14,padB=46;
   const plotW=W-padL-padR, plotH=H-padT-padB;
@@ -3604,7 +3654,14 @@ function repLineChartSVG(labels, series){
   series.forEach(s=>{
     const pts=s.values.map((v,i)=>`${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(' ');
     lines+=`<polyline points="${pts}" fill="none" style="stroke:${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-    s.values.forEach((v,i)=>{ lines+=`<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3" style="fill:${s.color}"/>`; });
+    s.values.forEach((v,i)=>{
+      const hoverable = Array.isArray(s.items);
+      const tipAttrs = hoverable
+        ? ` class="rep-pt" data-tip-title="${esc(s.name+' — '+labels[i]+' ('+v+')')}" data-tip-items="${esc(JSON.stringify(s.items[i]||[]))}"`
+        : '';
+      const rHit = hoverable ? `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="9" style="fill:transparent" ${tipAttrs}/>` : '';
+      lines+=`${rHit}<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3" style="fill:${s.color};${hoverable?'pointer-events:none':''}"${hoverable?'':' '+tipAttrs}/>`;
+    });
   });
   const axis=`<line x1="${padL}" y1="${padT+plotH}" x2="${padL+plotW}" y2="${padT+plotH}" style="stroke:var(--fissure)" stroke-width="1.5"/>`;
   const legend=`<div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:10px">
@@ -3614,14 +3671,16 @@ function repLineChartSVG(labels, series){
     ${grid}${axis}${xlabels}${lines}
   </svg></div>${legend}`;
 }
-/* Bucket dated records into 12 months for the chosen year (or all years). */
-function repMonthlyBuckets(dated, year, classify){
-  const buckets={}; /* seriesKey -> number[12] */
-  const ensure=k=>{ if(!buckets[k]) buckets[k]=new Array(12).fill(0); return buckets[k]; };
+/* Bucket dated records into 12 months for the chosen year (or all years).
+   Keeps the actual matching items per month (not just a count) so charts
+   can show "which records" on hover, not just "how many". */
+function repMonthlyItemBuckets(dated, year, classify, labelFn){
+  const buckets={}; /* seriesKey -> Array<string[]>, one string[] per month */
+  const ensure=k=>{ if(!buckets[k]) buckets[k]=Array.from({length:12},()=>[]); return buckets[k]; };
   dated.forEach(x=>{
     if(year!=null && x.d.getFullYear()!==+year) return;
     const k=classify(x); if(!k) return;
-    ensure(k)[x.d.getMonth()]++;
+    ensure(k)[x.d.getMonth()].push(labelFn(x));
   });
   return buckets;
 }
@@ -3670,10 +3729,12 @@ function repAcctChartPanel(agencies){
   const years=repYearsFromDates(dated.map(x=>x.d));
   if(repAcctYear==null && years.length) repAcctYear=years[0];        /* default to newest year */
   if(repAcctYear!=null && years.indexOf(+repAcctYear)===-1) repAcctYear = years.length?years[0]:null;
-  const buckets=repMonthlyBuckets(dated, repAcctYear, x=> (x.a.status||'').trim()==='Cancelled' ? 'Cancelled accounts' : 'Active accounts');
+  const itemBuckets=repMonthlyItemBuckets(dated, repAcctYear, x=> (x.a.status||'').trim()==='Cancelled' ? 'Cancelled accounts' : 'Active accounts', x=>x.a.agency||'(unnamed agency)');
+  const emptyMonths=()=>Array.from({length:12},()=>[]);
+  const activeItems=itemBuckets['Active accounts']||emptyMonths(), cancelledItems=itemBuckets['Cancelled accounts']||emptyMonths();
   const series=[
-    {name:'Active accounts', color:'var(--green)', values:buckets['Active accounts']||new Array(12).fill(0)},
-    {name:'Cancelled accounts', color:'var(--red)', values:buckets['Cancelled accounts']||new Array(12).fill(0)}
+    {name:'Active accounts', color:'var(--green)', values:activeItems.map(m=>m.length), items:activeItems},
+    {name:'Cancelled accounts', color:'var(--red)', values:cancelledItems.map(m=>m.length), items:cancelledItems}
   ];
   const scopeLabel = repAcctYear!=null ? String(repAcctYear) : 'all years';
   return `<div class="amh-panel">
@@ -3698,16 +3759,21 @@ function repVAChartPanel(vas){
   const years=repYearsFromDates(dated.map(x=>x.d));
   if(repVAYear==null && years.length) repVAYear=years[0];
   if(repVAYear!=null && years.indexOf(+repVAYear)===-1) repVAYear = years.length?years[0]:null;
-  const buckets=repMonthlyBuckets(dated, repVAYear, x=>{
+  const itemBuckets=repMonthlyItemBuckets(dated, repVAYear, x=>{
     const r=(x.v.retention||'').trim();
     if(r==='Resigned') return 'Resigned';
     if(r==='Terminated') return 'Terminated';
     return 'Active';
+  }, x=>{
+    const ag=agencyById(x.v.agency_id);
+    return (x.v.name||'(unnamed VA)') + (ag?' — '+ag.agency:'');
   });
+  const emptyMonths=()=>Array.from({length:12},()=>[]);
+  const activeItems=itemBuckets['Active']||emptyMonths(), resignedItems=itemBuckets['Resigned']||emptyMonths(), terminatedItems=itemBuckets['Terminated']||emptyMonths();
   const series=[
-    {name:'Active', color:'var(--green)', values:buckets['Active']||new Array(12).fill(0)},
-    {name:'Resigned', color:'var(--amber)', values:buckets['Resigned']||new Array(12).fill(0)},
-    {name:'Terminated', color:'var(--red)', values:buckets['Terminated']||new Array(12).fill(0)}
+    {name:'Active', color:'var(--green)', values:activeItems.map(m=>m.length), items:activeItems},
+    {name:'Resigned', color:'var(--amber)', values:resignedItems.map(m=>m.length), items:resignedItems},
+    {name:'Terminated', color:'var(--red)', values:terminatedItems.map(m=>m.length), items:terminatedItems}
   ];
   const scopeLabel = repVAYear!=null ? String(repVAYear) : 'all years';
   return `<div class="amh-panel">
@@ -3748,10 +3814,15 @@ function repShowRateChartPanel(idKey, title, hint, notesList, typeRegex, year, s
   if(y==null && years.length) y=years[0];
   if(y!=null && years.indexOf(+y)===-1) y = years.length?years[0]:null;
   setYear(y);
-  const buckets=repMonthlyBuckets(dated, y, x=>(x.n.status||'').trim()==='Show' ? 'Show' : 'No show');
+  const itemBuckets=repMonthlyItemBuckets(dated, y, x=>(x.n.status||'').trim()==='Show' ? 'Show' : 'No show', x=>{
+    const ag=(x.n.agency||'').trim(), va=(x.n.va||'').trim();
+    return [ag,va].filter(Boolean).join(' · ') || '(unlabeled note)';
+  });
+  const emptyMonths=()=>Array.from({length:12},()=>[]);
+  const showItems=itemBuckets['Show']||emptyMonths(), noShowItems=itemBuckets['No show']||emptyMonths();
   const series=[
-    {name:'Show', color:'var(--green)', values:buckets['Show']||new Array(12).fill(0)},
-    {name:'No show', color:'var(--red)', values:buckets['No show']||new Array(12).fill(0)}
+    {name:'Show', color:'var(--green)', values:showItems.map(m=>m.length), items:showItems},
+    {name:'No show', color:'var(--red)', values:noShowItems.map(m=>m.length), items:noShowItems}
   ];
   const scopeLabel = (am ? am+', ' : '') + (y!=null ? String(y) : 'all years');
   return `<div class="amh-panel">
