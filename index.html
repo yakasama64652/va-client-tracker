@@ -1603,14 +1603,53 @@ async function migrateScorecardsToCloud(){
     toast('Uploaded '+missing.length+' existing scorecard'+(missing.length===1?'':'s')+' to the cloud');
   }catch(e){ console.error('scorecard migration failed', e); }
 }
+/* One-time recovery: if this browser's localStorage still has agency field
+   values (e.g. Project Manager) that never made it to Supabase — because a
+   schema mismatch made every save for that record silently fail — push those
+   local values back up once the cloud copy is loaded. Safe to run every boot:
+   it only touches fields where the local value is non-empty and differs from
+   the cloud copy, so once everything matches it's a no-op. */
+async function migrateAgencyToCloud(localAgencySnapshot){
+  if(!(CLOUD && supa)) return;
+  if(!localAgencySnapshot || !localAgencySnapshot.length) return;
+  const cloudById = new Map((store.agency||[]).map(r=>[r.id,r]));
+  const toInsert=[], toUpdate=[];
+  localAgencySnapshot.forEach(local=>{
+    if(!local || !local.id) return;
+    const cloud = cloudById.get(local.id);
+    if(!cloud){ toInsert.push(local); return; }
+    let changed=false;
+    SCHEMA.agency.fields.forEach(f=>{
+      const lv=local[f.k], cv=cloud[f.k];
+      if(lv && lv!==cv){ cloud[f.k]=lv; changed=true; } // merge straight into the live store record
+    });
+    if(changed) toUpdate.push(cloud);
+  });
+  if(!toInsert.length && !toUpdate.length) return;
+  if(toInsert.length) store.agency = (store.agency||[]).concat(toInsert);
+  save(); // keep the best-known (locally-recovered) data visible/persisted even if the push below fails
+  try{
+    if(toInsert.length){
+      const base=(store.agency||[]).length-toInsert.length;
+      await insertChunked('agency', toInsert.map((r,i)=>({...fieldsOnly('agency',r), id:r.id, pos:base+i})));
+    }
+    for(const rec of toUpdate){
+      await supa.from(TABLES.agency).update(fieldsOnly('agency',rec)).eq('id',rec.id);
+    }
+    const n=toInsert.length+toUpdate.length;
+    toast('Recovered '+n+' local agency change'+(n===1?'':'s')+' that had not synced to the cloud');
+  }catch(e){ console.error('agency migration failed — will retry next load', e); }
+}
 async function boot(){
   if(!cloudConfigured()){ toast('Running locally — add Supabase keys to enable sync'); return; }
   if(!window.supabase){ toast('Supabase library did not load'); return; }
+  const localAgencySnapshot = (store.agency||[]).map(r=>({...r}));
   try{
     ensureSupa();
     await reloadAll(!localStorage.getItem(SEED_FLAG));
     CLOUD = true;
     await migrateScorecardsToCloud();
+    await migrateAgencyToCloud(localAgencySnapshot);
     subscribeRealtime();
     refreshUI();
     toast('Synced with Supabase — changes are shared live');
@@ -3357,7 +3396,7 @@ async function saveDrawer(){
   if(editIndex==null){
     const rec={...vals, id:genId()};
     store[tab].push(rec);
-    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast(SCHEMA[tab].label+' added');
     if(tab==='notes') logActivity({type:'note-added', entity:(rec.agency||rec.va||'Client note'), detail:`New client note added${rec.agency?` for ${rec.agency}`:''}${rec.va?` · VA ${rec.va}`:''}${rec.checkinType?` · ${rec.checkinType}`:''}`});
@@ -3366,7 +3405,7 @@ async function saveDrawer(){
     const rec=store[tab][editIndex];
     const _before={...rec};
     Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast(SCHEMA[tab].label+' updated');
     /* Log EVERY changed field. Status changes keep their dedicated type so the
@@ -3413,7 +3452,7 @@ async function applyNoteNextCheckinToVa(){
   const _before={...v};
   if(csVal) v.checkinStatus=csVal;
   if(dateVal) v.nextCheckin=dateVal;
-  if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update({checkinStatus:v.checkinStatus, nextCheckin:v.nextCheckin}).eq('id',v.id); }catch(e){ console.error(e); toast('Note saved — VA check-in update failed to sync to cloud'); } }
+  if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update({checkinStatus:v.checkinStatus, nextCheckin:v.nextCheckin}).eq('id',v.id); }catch(e){ console.error(e); toast('Note saved — VA check-in update failed to sync to cloud'); save(); } }
   else save();
   const changes=diffFields(VA_SCHEMA.fields, _before, v);
   if(changes.length) logActivity({type:'va-updated', entity:v.name||'(unnamed VA)', detail:`VA “${v.name||'—'}” (${ag.agency}) updated — ${changeSummary(changes)}`});
@@ -3430,7 +3469,7 @@ async function launchOBSheet(){
   if(editIndex==null){
     const rec={...vals, id:genId()};
     store[tab].push(rec);
-    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast('Agency account added');
     logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`New agency account “${rec.agency||'—'}” added`});
@@ -3439,7 +3478,7 @@ async function launchOBSheet(){
     const rec=store[tab][editIndex];
     const _before={...rec};
     Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast('Agency account updated');
     const changes=diffFields(SCHEMA[tab].fields, _before, rec);
@@ -3525,7 +3564,7 @@ async function commitAgencyCancellation(){
   if(editIndex==null){
     const rec={...vals, id:genId()};
     store.agency.push(rec);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.agency).insert({...fieldsOnly('agency',rec), id:rec.id, pos:store.agency.length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES.agency).insert({...fieldsOnly('agency',rec), id:rec.id, pos:store.agency.length-1}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast('Agency account added');
     logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`New agency account “${rec.agency||'—'}” added`});
@@ -3533,7 +3572,7 @@ async function commitAgencyCancellation(){
     const rec=store.agency[editIndex];
     const _before={...rec};
     Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.agency).update(fieldsOnly('agency',rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES.agency).update(fieldsOnly('agency',rec)).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast('Agency account updated');
     const changes=diffFields(SCHEMA.agency.fields, _before, rec);
@@ -3564,7 +3603,7 @@ async function commitVaRetention(){
   if(!vaEditId){
     const rec={...vals, id:genId(), agency_id:vaAgencyId, pos:(store.vas.filter(v=>v.agency_id===vaAgencyId).length)};
     store.vas.push(rec);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).insert({...vals, id:rec.id, agency_id:vaAgencyId, pos:rec.pos}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).insert({...vals, id:rec.id, agency_id:vaAgencyId, pos:rec.pos}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast('VA added');
     const _ag=agencyById(vaAgencyId);
@@ -3573,7 +3612,7 @@ async function commitVaRetention(){
     const rec=store.vas.find(v=>v.id===vaEditId);
     const _before=rec?{...rec}:{};
     if(rec) Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update(vals).eq('id',vaEditId); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update(vals).eq('id',vaEditId); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast('VA updated');
     if(rec){
@@ -3601,7 +3640,7 @@ async function saveVa(){
   if(!vaEditId){
     const rec={...vals, id:genId(), agency_id:vaAgencyId, pos:(store.vas.filter(v=>v.agency_id===vaAgencyId).length)};
     store.vas.push(rec);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).insert({...vals, id:rec.id, agency_id:vaAgencyId, pos:rec.pos}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).insert({...vals, id:rec.id, agency_id:vaAgencyId, pos:rec.pos}); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast('VA added');
     const _ag=agencyById(vaAgencyId);
@@ -3610,7 +3649,7 @@ async function saveVa(){
     const rec=store.vas.find(v=>v.id===vaEditId);
     const _before=rec?{...rec}:{};
     if(rec) Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update(vals).eq('id',vaEditId); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).update(vals).eq('id',vaEditId); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
     else save();
     toast('VA updated');
     /* Log EVERY changed VA field (Next Check-in, Start Date, email, notes, …).
@@ -3650,7 +3689,7 @@ async function confirmDelete(index, e){
   showConfirm(e, 'Delete this '+SCHEMA[tab].label+'?', async ()=>{
     const id=rec.id;
     store[tab].splice(index,1);
-    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).delete().eq('id',id); }catch(err){ console.error(err); toast('Deleted locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES[tab]).delete().eq('id',id); }catch(err){ console.error(err); toast('Deleted locally — cloud sync failed'); save(); } }
     else save();
     toast(SCHEMA[tab].label+' deleted');
     if(tab==='agency') logActivity({type:'account-deleted', entity:rec.agency||'(unnamed agency)', detail:`Agency account “${rec.agency||'—'}” deleted`});
@@ -3662,7 +3701,7 @@ async function confirmDeleteVa(id, e){
   const rec=(store.vas||[]).find(v=>v.id===id); if(!rec) return;
   showConfirm(e, 'Remove this VA?', async ()=>{
     store.vas = store.vas.filter(v=>v.id!==id);
-    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).delete().eq('id',id); }catch(err){ console.error(err); toast('Removed locally — cloud sync failed'); } }
+    if(CLOUD && supa){ try{ await supa.from(TABLES.vas).delete().eq('id',id); }catch(err){ console.error(err); toast('Removed locally — cloud sync failed'); save(); } }
     else save();
     toast('VA removed');
     const _ag=agencyById(rec.agency_id);
