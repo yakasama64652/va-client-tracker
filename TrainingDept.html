@@ -360,6 +360,8 @@
     .icon-btn svg{width:15px;height:15px}
     .icon-btn:hover{background:rgba(255,106,0,.16);border-color:rgba(255,106,0,.5);color:#fff;
       transform:translateY(-1px);box-shadow:0 0 14px rgba(255,106,0,.3)}
+    #soundToggleBtn{font-size:13px;line-height:1}
+    #soundToggleBtn.muted{opacity:.45}
 
     .task-desc{margin:10px 0 0;color:var(--muted);font-size:12.5px;line-height:1.5}
     .notes-box{margin-top:10px;padding:10px 11px;border-radius:12px;
@@ -1108,6 +1110,7 @@
           <div class="search-results" id="searchResults"></div>
         </div>
         <div class="topbar-right">
+          <button class="icon-btn" id="soundToggleBtn" title="Notification sound on — click to mute" aria-label="Toggle notification sound">🔊</button>
           <div class="notif-wrap" id="notifWrap">
             <button class="icon-btn notif-bell" id="notifBellBtn" title="Notifications" aria-label="Notifications">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -3011,6 +3014,53 @@ Hint: ${error.hint}` : ''}`);
       const a=(t.assignedTrainer||'Unassigned').trim();
       return a!=='Unassigned' && a!=='Nash';
     }
+    /* Notification sound — a short two-tone ping via Web Audio (no audio
+       file needed) that plays whenever a task is freshly assigned, see
+       handleTaskRealtimeChange below. Since that handler runs off the
+       Supabase Realtime event rather than the local save call, it fires on
+       every open session — manager and all trainers, on any device — not
+       just whoever made the assignment. Browsers block audio until the
+       page has had a user gesture, so the AudioContext is created lazily
+       and resumed on the first click/keypress. Muting is a personal,
+       per-browser preference (not synced) so it doesn't affect anyone else. */
+    const SOUND_MUTE_KEY = 'toms_sound_muted_v1';
+    let soundMuted = tomsLoad(SOUND_MUTE_KEY, false);
+    let _audioCtx = null;
+    function getAudioCtx(){
+      if(_audioCtx) return _audioCtx;
+      try { _audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ _audioCtx = null; }
+      return _audioCtx;
+    }
+    function unlockAudioOnce(){ const ctx=getAudioCtx(); if(ctx && ctx.state==='suspended') ctx.resume().catch(()=>{}); }
+    document.addEventListener('pointerdown', unlockAudioOnce, { once:true });
+    document.addEventListener('keydown', unlockAudioOnce, { once:true });
+    function playNotifSound(){
+      if(soundMuted) return;
+      const ctx = getAudioCtx(); if(!ctx) return;
+      if(ctx.state==='suspended'){ ctx.resume().catch(()=>{}); }
+      const now = ctx.currentTime;
+      [[880, now, 0.11], [1320, now+0.12, 0.13]].forEach(([freq, start, dur])=>{
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.22, start+0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start+dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(start); osc.stop(start+dur+0.02);
+      });
+    }
+    function renderSoundToggle(){
+      const btn = document.getElementById('soundToggleBtn'); if(!btn) return;
+      btn.textContent = soundMuted ? '🔇' : '🔊';
+      btn.title = soundMuted ? 'Notification sound muted — click to unmute' : 'Notification sound on — click to mute';
+      btn.classList.toggle('muted', soundMuted);
+    }
+    function toggleSoundMute(){
+      soundMuted = !soundMuted;
+      tomsSave(SOUND_MUTE_KEY, soundMuted);
+      renderSoundToggle();
+      if(!soundMuted) playNotifSound();
+    }
     /* Live task-assignment notifications — broadcast to every open session
        (manager + all trainers), not just the person the task is assigned
        to. Needs Realtime enabled on the training_tasks table in Supabase
@@ -3030,7 +3080,7 @@ Hint: ${error.hint}` : ''}`);
       const idx = tasks.findIndex(t=>t.id===task.id);
       if(idx===-1) tasks.unshift(task); else tasks[idx]=task;
       tomsRefresh();
-      if(isFreshAssignment) toast(`Task assigned to ${task.assignedTrainer}: “${task.title||'Untitled task'}”`);
+      if(isFreshAssignment){ toast(`Task assigned to ${task.assignedTrainer}: “${task.title||'Untitled task'}”`); playNotifSound(); }
     }
     /* Notification bell — the dropdown list is the activity log itself
        (now synced to Supabase + Realtime, see loadActivity/
@@ -4726,6 +4776,8 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('logoutBtn')?.addEventListener('click', logout);
       document.getElementById('notifBellBtn')?.addEventListener('click', e=>{ e.stopPropagation(); toggleNotifDropdown(); });
       document.addEventListener('click', e=>{ if(!e.target.closest('#notifWrap')) closeNotifDropdown(); });
+      document.getElementById('soundToggleBtn')?.addEventListener('click', e=>{ e.stopPropagation(); toggleSoundMute(); });
+      renderSoundToggle();
       // Settings: manager can change passwords
       document.getElementById('savePassBtn')?.addEventListener('click', ()=>{
         const m=document.getElementById('setMgrPass').value.trim(), t=document.getElementById('setTeamPass').value.trim();
