@@ -4303,7 +4303,10 @@ function renderReports(){
   const agAvgPanel = `<div id="agAvgPanelHost"></div>`;
   const scored=vas.map(v=>({v,h:vaHealth.get(v.id)})).filter(x=>x.h);
   const top=[...scored].sort((a,b)=>b.h.pct-a.h.pct).slice(0,5);
-  const risk=[...scored].sort((a,b)=>a.h.pct-b.h.pct).slice(0,5);
+  /* "Needs attention" is only useful for VAs still on the team — hide
+     Terminated/Resigned/Floating (and any other non-Active retention state)
+     so the list doesn't flag people who have already left. */
+  const risk=[...scored].filter(x=>(x.v.retention||'')==='Active').sort((a,b)=>a.h.pct-b.h.pct).slice(0,5);
   const vaLeaderRow=(x,i)=>{ const ag=agencyById(x.v.agency_id); const col=repScoreBand(x.h.pct).c; const rank=('0'+(i+1)).slice(-2); return `<div class="lead-row" data-rep-va="${esc(x.v.id)}" title="${esc(x.h.band)} · ${x.h.pct}% — open scorecard" style="border-left:3px solid ${col}"><span class="lead-rank">${rank}</span><span class="lead-main"><div class="lead-name">${esc(x.v.name||'(unnamed VA)')}</div><div class="lead-agency">${esc(ag?ag.agency:'—')}</div></span><span class="lead-meter"><i style="width:${x.h.pct}%;background:${col};box-shadow:0 0 6px ${col}"></i></span><span class="lead-pct" style="color:${col}">${x.h.pct}%</span></div>`; };
   const leaderPanel=(title, list, empty)=>`<div class="amh-panel"><div class="lead-head"><span class="led"></span><h4>${esc(title)}</h4></div>${list.length?list.map(vaLeaderRow).join(''):`<span style="color:var(--ash-dim);font-size:12.5px">${esc(empty)}</span>`}</div>`;
   const topPanel=leaderPanel('Top performers', top, 'No scored VAs yet.');
