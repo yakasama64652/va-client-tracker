@@ -6,7 +6,7 @@
 <title>LAVA Automation · Tracker Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Cinzel:wght@400;600;700&family=Playfair+Display:wght@400;600;700;900&display=swap" rel="stylesheet">
 <style>
   :root{
     --obsidian:#0B0C10;
@@ -58,27 +58,89 @@
   [data-theme="light"] .bell-fab { background: #E11324; box-shadow: 0 12px 28px -10px rgba(225,19,36,.6); }
   [data-theme="light"] .bell-fab svg { color: #FFFFFF; }
   [data-theme="light"] .bell-fab .dot { border-color: #F4F6F8; }
+  /* Newspaper / Sepia: aged-paper light theme — warm cream background, ink
+     text, a classic serif headline face (Playfair Display) and Georgia
+     for body copy, with a faint paper-grain/foxing texture. */
+  [data-theme="newspaper"] {
+    --obsidian: #E8DCC0; --basalt: #F1E7CE; --basalt-2: #EAE0C4; --basalt-3: #DDCFA8;
+    --fissure: #B8A876; --fissure-soft: #C9BA8C; --snow: #2B2013; --ash: #4A3F2C; --ash-dim: #7A6B4C;
+    --magma: #7A3B1E; --ember: #5C2E17; --gold: #8B5A2B;
+    --display: 'Playfair Display', Georgia, serif;
+    --body: Georgia, 'Times New Roman', serif;
+    --mono: Georgia, 'Times New Roman', serif;
+  }
+  [data-theme="newspaper"] body::before {
+    background:
+      radial-gradient(70% 55% at 15% 0%, rgba(139,90,43,.08), transparent 65%),
+      radial-gradient(60% 45% at 90% 100%, rgba(139,90,43,.06), transparent 65%),
+      radial-gradient(1px 1px at 22% 38%, rgba(90,70,40,.35), transparent),
+      radial-gradient(1px 1px at 68% 62%, rgba(90,70,40,.30), transparent),
+      radial-gradient(1px 1px at 84% 20%, rgba(90,70,40,.30), transparent),
+      radial-gradient(1px 1px at 35% 80%, rgba(90,70,40,.30), transparent);
+    background-repeat: no-repeat, no-repeat, repeat, repeat, repeat, repeat;
+    background-size: auto, auto, 180px 180px, 180px 180px, 180px 180px, 180px 180px;
+  }
+  [data-theme="newspaper"] .logo { background: #F1E7CE; box-shadow: 0 0 0 1px rgba(122,59,30,.15), 0 8px 24px -10px rgba(122,59,30,.3); }
+  [data-theme="newspaper"] .btn.primary { background: #7A3B1E; color: #F5E6C8; box-shadow: 0 8px 22px -10px rgba(122,59,30,.6); }
+  [data-theme="newspaper"] .btn.primary:hover { background: #5C2E17; }
+  [data-theme="newspaper"] .bell-fab { background: #7A3B1E; box-shadow: 0 12px 28px -10px rgba(122,59,30,.6); }
+  [data-theme="newspaper"] .bell-fab svg { color: #F5E6C8; }
+  [data-theme="newspaper"] .bell-fab .dot { border-color: #F1E7CE; }
+  [data-theme="newspaper"] .brand-txt h1 { font-style: italic; }
   /* ---------- EXTRA THEMES OVERRIDES ---------- */
   [data-theme="ocean"] {
     --obsidian: #070d19; --basalt: #0d1627; --basalt-2: #131f35; --basalt-3: #1b2a47;
     --fissure: #25395f; --fissure-soft: #1d2c4b; --magma: #0ea5e9; --ember: #0284c7; --gold: #38bdf8;
   }
   [data-theme="ocean"] body::before { background: radial-gradient(60% 40% at 18% -8%, rgba(14,165,233,.15), transparent 60%), radial-gradient(50% 35% at 95% -5%, rgba(56,189,248,.08), transparent 60%); }
-  [data-theme="forest"] {
-    --obsidian: #0a120c; --basalt: #101c13; --basalt-2: #17281c; --basalt-3: #203626;
-    --fissure: #2d4a35; --fissure-soft: #233a2a; --magma: #22c55e; --ember: #16a34a; --gold: #4ade80;
+  /* Retro Terminal: green-phosphor CRT monitor — monospace type throughout
+     (reuses the already-loaded JetBrains Mono, no extra font needed),
+     faint scanlines, and a slow brightness flicker. */
+  [data-theme="retro-terminal"] {
+    --obsidian: #000A02; --basalt: #001505; --basalt-2: #001F08; --basalt-3: #002B0B;
+    --fissure: #1F5C2E; --fissure-soft: #164221; --snow: #4AFF7A; --ash: #33CC5C; --ash-dim: #1F8F3F;
+    --magma: #39FF6A; --ember: #22C55E; --gold: #7CFFA0;
+    --display: 'JetBrains Mono', ui-monospace, monospace;
+    --body: 'JetBrains Mono', ui-monospace, monospace;
   }
-  [data-theme="forest"] body::before { background: radial-gradient(60% 40% at 18% -8%, rgba(34,197,94,.15), transparent 60%), radial-gradient(50% 35% at 95% -5%, rgba(74,222,128,.08), transparent 60%); }
+  [data-theme="retro-terminal"] body::before {
+    background:
+      radial-gradient(70% 55% at 50% 0%, rgba(57,255,106,.10), transparent 65%),
+      repeating-linear-gradient(0deg, rgba(57,255,106,.07) 0px, rgba(57,255,106,.07) 1px, transparent 1px, transparent 3px);
+    animation: terminalFlicker 6s ease-in-out infinite;
+  }
+  @keyframes terminalFlicker {
+    0%,91%,100% { opacity:1; }
+    93% { opacity:.88; }
+    95% { opacity:1; }
+    97% { opacity:.92; }
+  }
   [data-theme="sunset"] {
     --obsidian: #1a0f14; --basalt: #26161e; --basalt-2: #331d28; --basalt-3: #422634;
     --fissure: #5e364a; --fissure-soft: #4c2b3c; --magma: #f43f5e; --ember: #e11d48; --gold: #fb923c;
   }
   [data-theme="sunset"] body::before { background: radial-gradient(60% 40% at 18% -8%, rgba(244,63,94,.15), transparent 60%), radial-gradient(50% 35% at 95% -5%, rgba(251,146,60,.08), transparent 60%); }
-  [data-theme="dracula"] {
-    --obsidian: #282a36; --basalt: #44475a; --basalt-2: #3a3c4e; --basalt-3: #6272a4;
-    --fissure: #6272a4; --fissure-soft: #52608a; --magma: #ff79c6; --ember: #bd93f9; --gold: #f1fa8c;
+  /* Vaporwave / Synthwave: hot-pink-and-cyan neon over a deep purple
+     night, with a receding grid horizon drifting toward the viewer. */
+  [data-theme="vaporwave"] {
+    --obsidian: #170826; --basalt: #200B34; --basalt-2: #2B1046; --basalt-3: #3A165E;
+    --fissure: #6B2E9E; --fissure-soft: #4F2277; --snow: #FDEBFF; --ash: #D9A8F0; --ash-dim: #9868B8;
+    --magma: #FF2EC4; --ember: #00E5FF; --gold: #FFD447;
   }
-  [data-theme="dracula"] body::before { background: radial-gradient(60% 40% at 18% -8%, rgba(255,121,198,.15), transparent 60%), radial-gradient(50% 35% at 95% -5%, rgba(189,147,249,.08), transparent 60%); }
+  [data-theme="vaporwave"] body::before {
+    background:
+      radial-gradient(60% 40% at 25% -5%, rgba(255,46,196,.30), transparent 60%),
+      radial-gradient(55% 40% at 80% 0%, rgba(0,229,255,.22), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(0,229,255,.10) 0px, transparent 1px, transparent 34px),
+      repeating-linear-gradient(90deg, rgba(255,46,196,.08) 0px, transparent 1px, transparent 46px);
+    background-size: auto, auto, 100% 240px, 240px 100%;
+    animation: vaporGridDrift 8s linear infinite;
+  }
+  @keyframes vaporGridDrift {
+    0%   { background-position: 25% -5%, 80% 0%, 0 0, 0 0; }
+    100% { background-position: 25% -5%, 80% 0%, 0 240px, 0 0; }
+  }
+  [data-theme="vaporwave"] .brand-txt h1 { letter-spacing: 1.5px; text-shadow: 0 0 12px rgba(255,46,196,.6); }
   /* Nebula: deep-space violet/magenta palette. Only the ambient background
      glow drifts — panel colors, text, and borders stay fixed so content
      never loses contrast or gets distracting to read. */
@@ -262,25 +324,23 @@
     50%  { background-position: 55% 40%, 45% 55%, 55% 60%; filter: hue-rotate(20deg) saturate(1.25); }
     100% { background-position: 20% 0%, 80% 15%, 50% 100%; filter: hue-rotate(0deg) saturate(1.15); }
   }
-  /* Sunset Horizon: a warm sunset sweep — rose/orange/gold. */
-  [data-theme="sunset-horizon"] {
-    --obsidian: #170A10; --basalt: #241019; --basalt-2: #331624; --basalt-3: #451D30;
-    --fissure: #7A2E4C; --fissure-soft: #5C243B; --snow: #FFF1EC; --ash: #E8AFA6; --ash-dim: #A66E68;
-    --magma: #FB7185; --ember: #FB923C; --gold: #FDE047;
+  /* Art Deco: gold-on-black with a geometric chevron motif and a Deco-
+     style display serif (Cinzel) for headings — deliberately still/poised
+     rather than in motion, to match the aesthetic. */
+  [data-theme="art-deco"] {
+    --obsidian: #0A0806; --basalt: #14100C; --basalt-2: #1C1712; --basalt-3: #272019;
+    --fissure: #6B5620; --fissure-soft: #4A3B16; --snow: #F5E6C8; --ash: #C9AF7A; --ash-dim: #8C7A50;
+    --magma: #D4AF37; --ember: #9C7A24; --gold: #E8C468;
+    --display: 'Cinzel', 'Space Grotesk', serif;
   }
-  [data-theme="sunset-horizon"] body::before {
+  [data-theme="art-deco"] body::before {
     background:
-      radial-gradient(60% 50% at 20% 100%, rgba(251,113,133,.34), transparent 60%),
-      radial-gradient(55% 45% at 80% 90%, rgba(251,146,60,.30), transparent 60%),
-      radial-gradient(50% 40% at 50% 0%, rgba(253,224,71,.22), transparent 60%);
-    background-size: 260% 260%;
-    animation: sunsetSweep 17s ease-in-out infinite alternate;
+      radial-gradient(55% 45% at 50% 0%, rgba(212,175,55,.14), transparent 65%),
+      repeating-linear-gradient(45deg, rgba(212,175,55,.05) 0px, rgba(212,175,55,.05) 2px, transparent 2px, transparent 26px),
+      repeating-linear-gradient(-45deg, rgba(212,175,55,.05) 0px, rgba(212,175,55,.05) 2px, transparent 2px, transparent 26px);
   }
-  @keyframes sunsetSweep {
-    0%   { background-position: 20% 100%, 80% 90%, 50% 0%; filter: hue-rotate(0deg); }
-    50%  { background-position: 60% 60%, 40% 55%, 55% 30%; filter: hue-rotate(15deg); }
-    100% { background-position: 20% 100%, 80% 90%, 50% 0%; filter: hue-rotate(0deg); }
-  }
+  [data-theme="art-deco"] .brand-txt h1 { letter-spacing: 2px; text-transform: uppercase; }
+  [data-theme="art-deco"] thead th { letter-spacing: 1.2px; }
   /* Nebula Bloom: a pink/teal/violet nebula cloud drifting through deep
      space, with the same twinkling starfield treatment as Galaxy. */
   [data-theme="nebula-bloom"] {
@@ -344,19 +404,20 @@
     [data-theme="galaxy"] body::before, [data-theme="galaxy"] body::after,
     [data-theme="cyberpunk"] body::before,
     [data-theme="polar-aurora"] body::before, [data-theme="polar-aurora"] body::after,
-    [data-theme="sunset-horizon"] body::before,
     [data-theme="nebula-bloom"] body::before, [data-theme="nebula-bloom"] body::after,
     [data-theme="rainbow-prism"] body::before,
-    [data-theme="solstice-aurora"] body::before { animation: none; }
+    [data-theme="solstice-aurora"] body::before,
+    [data-theme="retro-terminal"] body::before,
+    [data-theme="vaporwave"] body::before { animation: none; }
   }
-  :is([data-theme="light"], [data-theme^="pastel"]) .stat::before { opacity: 1; }
-  :is([data-theme="light"], [data-theme^="pastel"]) .alert { background: var(--basalt); box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
-  :is([data-theme="light"], [data-theme^="pastel"]) .alert:hover { background: var(--basalt-2); }
-  :is([data-theme="light"], [data-theme^="pastel"]) tr.va-detail > td { background: rgba(0,0,0,0.02); }
-  :is([data-theme="light"], [data-theme^="pastel"]) tbody tr:hover { background: rgba(0,0,0,0.04); }
-  :is([data-theme="light"], [data-theme^="pastel"]) .tbl-scroll > table > tbody > tr:hover > td.actions { background: var(--basalt-2); }
-  :is([data-theme="light"], [data-theme^="pastel"]) .tbl-scroll > table > tbody > tr > td.actions,
-  :is([data-theme="light"], [data-theme^="pastel"]) .tbl-scroll > table > thead > tr > th:last-child { box-shadow: -10px 0 12px -8px rgba(0,0,0,.08); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .stat::before { opacity: 1; }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .alert { background: var(--basalt); box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .alert:hover { background: var(--basalt-2); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) tr.va-detail > td { background: rgba(0,0,0,0.02); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) tbody tr:hover { background: rgba(0,0,0,0.04); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .tbl-scroll > table > tbody > tr:hover > td.actions { background: var(--basalt-2); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .tbl-scroll > table > tbody > tr > td.actions,
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .tbl-scroll > table > thead > tr > th:last-child { box-shadow: -10px 0 12px -8px rgba(0,0,0,.08); }
   [data-theme="pastel-pink"] {
     --obsidian: #fff0f5; --basalt: #ffffff; --basalt-2: #ffe4e1; --basalt-3: #ffc0cb;
     --fissure: #ffb6c1; --fissure-soft: #ffc0cb; --snow: #4a4a4a; --ash: #696969; --ash-dim: #999;
@@ -970,18 +1031,19 @@
         <option value="light">Light</option>
         <option value="ocean">Deep Ocean</option>
         <option value="ocean-waves">Deep Ocean (moving water)</option>
-        <option value="forest">Forest</option>
         <option value="sunset">Sunset</option>
-        <option value="dracula">Dracula</option>
         <option value="nebula">Nebula</option>
         <option value="galaxy">Galaxy (moving galaxy)</option>
         <option value="aurora">Aurora (moving colors)</option>
         <option value="cyberpunk">Neon Cyberpunk (moving colors)</option>
         <option value="polar-aurora">Polar Aurora (moving colors)</option>
-        <option value="sunset-horizon">Sunset Horizon (moving colors)</option>
         <option value="nebula-bloom">Nebula Bloom (moving galaxy)</option>
         <option value="rainbow-prism">Rainbow Prism (moving colors)</option>
         <option value="solstice-aurora">Solstice Aurora (moving colors)</option>
+        <option value="retro-terminal">Retro Terminal (moving colors)</option>
+        <option value="vaporwave">Vaporwave / Synthwave (moving colors)</option>
+        <option value="art-deco">Art Deco</option>
+        <option value="newspaper">Newspaper / Sepia</option>
         <option value="pastel-pink">Pastel Pink</option>
         <option value="pastel-blue">Pastel Blue</option>
         <option value="pastel-mint">Pastel Mint</option>
