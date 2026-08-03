@@ -608,6 +608,7 @@
   .amh-stat .l{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin-top:5px}
   .amh-panel{background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);padding:16px 18px;margin-bottom:16px}
   .rep-pt{cursor:pointer}
+  .va-name-hover{cursor:help;text-decoration:underline dotted var(--ash-dim);text-decoration-thickness:1px}
   .rep-chart-tip{position:fixed;z-index:200;display:none;max-width:260px;max-height:220px;overflow-y:auto;
     background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);box-shadow:var(--shadow);
     padding:10px 12px;font-family:var(--body);pointer-events:none;}
@@ -3100,16 +3101,19 @@ function showChartTip(evt, title, items){
   positionChartTip(evt);
 }
 function hideChartTip(){ const tip=document.getElementById('repChartTip'); if(tip) tip.classList.remove('show'); }
+/* Generalized to any [data-tip-title] element (not just .rep-pt chart
+   points) so the same floating tooltip also drives the SOP > VA Name
+   "point and show" hover card — see sopRows()/renderSop(). */
 document.addEventListener('mouseover', e=>{
-  const pt=e.target.closest('.rep-pt'); if(!pt) return;
+  const pt=e.target.closest('[data-tip-title]'); if(!pt) return;
   let items=[]; try{ items=JSON.parse(pt.dataset.tipItems||'[]'); }catch(err){}
   showChartTip(e, pt.dataset.tipTitle||'', items);
 });
 document.addEventListener('mousemove', e=>{
   const tip=document.getElementById('repChartTip');
-  if(tip && tip.classList.contains('show') && e.target.closest('.rep-pt')) positionChartTip(e);
+  if(tip && tip.classList.contains('show') && e.target.closest('[data-tip-title]')) positionChartTip(e);
 });
-document.addEventListener('mouseout', e=>{ if(e.target.closest('.rep-pt')) hideChartTip(); });
+document.addEventListener('mouseout', e=>{ if(e.target.closest('[data-tip-title]')) hideChartTip(); });
 /* ============ helpers ============ */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 let _toastTimer=null;
@@ -4635,8 +4639,14 @@ function renderSop(){
     const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
     const retentionBadge = sopRetentionBadge[v.retention] ? `<div style="margin-top:6px;"><span class="badge ${sopRetentionBadge[v.retention]}">${esc(v.retention)}</span></div>` : '';
     const sopReady = sopReadyInfo(v.checkinStatus);
+    const vaTipItems = JSON.stringify([
+      'Type of VA: '+(v.typeOfVa||'—'),
+      'Team Leader: '+(ag&&ag.teamLeader?ag.teamLeader:'—'),
+      'POC: '+(ag&&ag.poc?ag.poc:'—'),
+      'Check-in Status: '+(v.checkinStatus||'no status')
+    ]);
     return `<tr>
-      <td class="primary">${esc(v.name||'(unnamed VA)')}${retentionBadge}</td>
+      <td class="primary va-name-hover" data-tip-title="${esc(v.name||'(unnamed VA)')}" data-tip-items="${esc(vaTipItems)}">${esc(v.name||'(unnamed VA)')}${retentionBadge}</td>
       <td>${esc(ag?ag.agency||'—':'—')||'—'}</td>
       <td>${v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>'}</td>
       <td class="sop-link-cell">
