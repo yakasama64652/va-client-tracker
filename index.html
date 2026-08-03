@@ -4619,17 +4619,46 @@ const _sopSaveTimers = {};
 function loadSops(){ try{ const o=JSON.parse(localStorage.getItem(SOPKEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
 function saveSopsLocal(){ try{ localStorage.setItem(SOPKEY, JSON.stringify(sopData)); }catch(e){} }
 function sopFor(vaId){ return sopData[vaId] || {link:'',status:'',training:'',priority:'',notes:''}; }
-/* One-time cloud pull of SOP rows (optional table — falls back to local). */
+/* Cloud pull of SOP rows (optional table — falls back to local), plus a
+   backfill push for anything this device has saved locally that never
+   reached the cloud — e.g. Priority Level, saved before the "sops" table
+   had a matching column. Only uploads fields where the local value is
+   non-empty and differs from the cloud copy, so it's safe to re-run on
+   every load and never overwrites a local edit with a stale cloud one. */
 async function sopCloudLoad(){
   if(_sopCloudLoaded || !(CLOUD && supa)) return;
   _sopCloudLoaded=true;
   try{
+    const localSnapshot=JSON.parse(JSON.stringify(sopData));
     const {data,error}=await supa.from(SOP_TABLE).select('*');
     if(error) throw error;
+    const cloudById=new Map();
     (data||[]).forEach(r=>{
-      if(r && r.va_id){ sopData[r.va_id]={link:r.link||'',status:r.status||'',training:r.training||'',priority:r.priority||'',notes:r.notes||''}; }
+      if(r && r.va_id){
+        const rec={link:r.link||'',status:r.status||'',training:r.training||'',priority:r.priority||'',notes:r.notes||''};
+        sopData[r.va_id]=rec;
+        cloudById.set(r.va_id, rec);
+      }
+    });
+    const FIELDS=['link','status','training','priority','notes'];
+    const toUpsert=[];
+    Object.keys(localSnapshot).forEach(vaId=>{
+      const local=localSnapshot[vaId];
+      if(!FIELDS.some(k=>local[k])) return;
+      const cloud=cloudById.get(vaId);
+      if(!cloud || FIELDS.some(k=>local[k] && local[k]!==cloud[k])){
+        const merged=cloud?{...cloud}:{link:'',status:'',training:'',priority:'',notes:''};
+        FIELDS.forEach(k=>{ if(local[k]) merged[k]=local[k]; });
+        sopData[vaId]=merged;
+        toUpsert.push({va_id:vaId, link:merged.link||'', status:merged.status||'', training:merged.training||'', priority:merged.priority||'', notes:merged.notes||''});
+      }
     });
     saveSopsLocal();
+    if(toUpsert.length){
+      const {error:upErr}=await supa.from(SOP_TABLE).upsert(toUpsert, {onConflict:'va_id'});
+      if(upErr) console.warn('SOP backfill upload failed — will retry next load.', upErr);
+      else toast('Synced '+toUpsert.length+' SOP record'+(toUpsert.length===1?'':'s')+' to the cloud');
+    }
     if(typeof appView!=='undefined' && appView==='sop') renderSop();
   }catch(e){ console.warn('Optional table '+SOP_TABLE+' unavailable; SOP data is stored locally for now.', e); }
 }
