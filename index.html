@@ -4517,6 +4517,17 @@ const sopStatusBadge = {
   'SOP Received':'b-general'
 };
 const sopPriorityBadge = { Low:'b-green', Medium:'b-amber', High:'b-red' };
+/* SOP Ready — derived read-only from the VA's own Check-in Status (Agency
+   Accountability > Agency > Virtual Assistants), not editable here. */
+const SOP_READY_YES = ['Week 6','Month 3','Month 4','Month 5','Month 6','Month 7','Month 8','Month 9','Month 10','Month 11','Month 12','Quarterly','Check in as Needed'];
+const SOP_READY_NO = ['Week 1','Week 2','Week 3','Week 4','Week 5'];
+function sopReadyInfo(checkinStatus){
+  const cs=(checkinStatus||'').trim();
+  if(!cs) return {text:'No check-in date', cls:'b-ash'};
+  if(SOP_READY_YES.includes(cs)) return {text:'YES', cls:'b-green'};
+  if(SOP_READY_NO.includes(cs)) return {text:'NO', cls:'b-red'};
+  return {text:'No check-in date', cls:'b-ash'};
+}
 /* Only these four retention states are meaningful to flag on the SOP view;
    note this intentionally differs from badgeClass.retention elsewhere
    (which colors Resigned ash and Floating blue) per this feature's own
@@ -4620,6 +4631,7 @@ function renderSop(){
     const openBtn = link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open SOP link" style="display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
     const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
     const retentionBadge = sopRetentionBadge[v.retention] ? `<div style="margin-top:6px;"><span class="badge ${sopRetentionBadge[v.retention]}">${esc(v.retention)}</span></div>` : '';
+    const sopReady = sopReadyInfo(v.checkinStatus);
     return `<tr>
       <td class="primary">${esc(v.name||'(unnamed VA)')}${retentionBadge}</td>
       <td>${esc(ag?ag.agency||'—':'—')||'—'}</td>
@@ -4650,9 +4662,10 @@ function renderSop(){
         </select>
         ${s.priority?`<div style="margin-top:6px;"><span class="badge ${sopPriorityBadge[s.priority]||'b-ash'}">${esc(s.priority)}</span></div>`:''}
       </td>
+      <td><span class="badge ${sopReady.cls}">${esc(sopReady.text)}</span></td>
       <td><textarea class="sop-notes" data-sop-notes="${esc(v.id)}" placeholder="Write details…">${esc(s.notes||'')}</textarea></td>
     </tr>`;
-  }).join('') : `<tr><td colspan="8"><div class="empty">
+  }).join('') : `<tr><td colspan="9"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>${total ? 'No VAs match your filters.' : 'No VAs on record yet. Add VAs under Agency Accountability and they will appear here automatically.'}</div></div></td></tr>`;
   host.innerHTML = statsRow + toolbar + `
@@ -4664,7 +4677,7 @@ function renderSop(){
       <div class="tbl-scroll">
         <table style="min-width:1180px">
           <thead><tr>
-            <th>VA Name</th><th>Agency</th><th>VA Email</th><th>SOP Link</th><th>Status</th><th>Training Session</th><th>Priority Level</th><th>Notes</th>
+            <th>VA Name</th><th>Agency</th><th>VA Email</th><th>SOP Link</th><th>Status</th><th>Training Session</th><th>Priority Level</th><th>SOP Ready</th><th>Notes</th>
           </tr></thead>
           <tbody>${bodyRows}</tbody>
         </table>
