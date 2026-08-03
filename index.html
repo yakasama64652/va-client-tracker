@@ -6,7 +6,7 @@
 <title>LAVA Automation · Tracker Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Cinzel:wght@400;600;700&family=Playfair+Display:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Cinzel:wght@400;600;700&family=Playfair+Display:wght@400;600;700;900&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --obsidian:#0B0C10;
@@ -87,12 +87,51 @@
   [data-theme="newspaper"] .bell-fab svg { color: #F5E6C8; }
   [data-theme="newspaper"] .bell-fab .dot { border-color: #F1E7CE; }
   [data-theme="newspaper"] .brand-txt h1 { font-style: italic; }
-  /* ---------- EXTRA THEMES OVERRIDES ---------- */
-  [data-theme="ocean"] {
-    --obsidian: #070d19; --basalt: #0d1627; --basalt-2: #131f35; --basalt-3: #1b2a47;
-    --fissure: #25395f; --fissure-soft: #1d2c4b; --magma: #0ea5e9; --ember: #0284c7; --gold: #38bdf8;
+  /* Holographic / Iridescent: a pearl-white base with a soft rainbow
+     sheen that slowly shifts across the background, like a holographic
+     card catching the light. */
+  [data-theme="holographic"] {
+    --obsidian: #F7F5FA; --basalt: #FFFFFF; --basalt-2: #F3F0FA; --basalt-3: #EAE4F5;
+    --fissure: #D8CDEE; --fissure-soft: #E5DCF5; --snow: #2A2438; --ash: #5C5270; --ash-dim: #9791AC;
+    --magma: #FF6EC7; --ember: #6EC6FF; --gold: #B48CFF;
   }
-  [data-theme="ocean"] body::before { background: radial-gradient(60% 40% at 18% -8%, rgba(14,165,233,.15), transparent 60%), radial-gradient(50% 35% at 95% -5%, rgba(56,189,248,.08), transparent 60%); }
+  [data-theme="holographic"] body::before {
+    background:
+      radial-gradient(55% 45% at 10% 0%, rgba(255,110,199,.18), transparent 60%),
+      radial-gradient(50% 40% at 55% -5%, rgba(110,198,255,.16), transparent 60%),
+      radial-gradient(50% 40% at 95% 10%, rgba(180,140,255,.16), transparent 60%),
+      radial-gradient(55% 45% at 40% 100%, rgba(255,224,130,.14), transparent 60%);
+    background-size: 220% 220%;
+    animation: holoShift 14s ease-in-out infinite alternate;
+  }
+  @keyframes holoShift {
+    0%   { background-position: 10% 0%, 55% -5%, 95% 10%, 40% 100%; filter: hue-rotate(0deg) saturate(1.2); }
+    50%  { background-position: 45% 35%, 40% 30%, 55% 40%, 60% 55%; filter: hue-rotate(60deg) saturate(1.4); }
+    100% { background-position: 10% 0%, 55% -5%, 95% 10%, 40% 100%; filter: hue-rotate(0deg) saturate(1.2); }
+  }
+  [data-theme="holographic"] .logo { background: #FFFFFF; box-shadow: 0 0 0 1px rgba(255,110,199,.18), 0 8px 24px -10px rgba(180,140,255,.35); }
+  [data-theme="holographic"] .btn.primary { background: linear-gradient(135deg,#FF6EC7,#6EC6FF); color:#1A1626; box-shadow: 0 8px 22px -10px rgba(180,140,255,.55); }
+  [data-theme="holographic"] .btn.primary:hover { background: linear-gradient(135deg,#FF4FBE,#4FB8FF); }
+  [data-theme="holographic"] .bell-fab { background: linear-gradient(135deg,#FF6EC7,#B48CFF); box-shadow: 0 12px 28px -10px rgba(180,140,255,.5); }
+  [data-theme="holographic"] .bell-fab svg { color: #1A1626; }
+  [data-theme="holographic"] .bell-fab .dot { border-color: #F7F5FA; }
+  /* ---------- EXTRA THEMES OVERRIDES ---------- */
+  /* Blueprint: a technical-drawing look — white-cyan linework on deep
+     blueprint-navy, a grid-paper background, and monospace headings for
+     that "engineering schematic" feel. Deliberately still, not animated. */
+  [data-theme="blueprint"] {
+    --obsidian: #0A2E52; --basalt: #0F3A66; --basalt-2: #154A7D; --basalt-3: #1B5A94;
+    --fissure: #2E6FA8; --fissure-soft: #235C8C; --snow: #EAF6FF; --ash: #A9CBE8; --ash-dim: #6C93B8;
+    --magma: #4FC3F7; --ember: #29B6F6; --gold: #81D4FA;
+    --display: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  [data-theme="blueprint"] body::before {
+    background:
+      radial-gradient(70% 55% at 50% 0%, rgba(79,195,247,.10), transparent 65%),
+      repeating-linear-gradient(0deg, rgba(234,246,255,.07) 0px, rgba(234,246,255,.07) 1px, transparent 1px, transparent 32px),
+      repeating-linear-gradient(90deg, rgba(234,246,255,.07) 0px, rgba(234,246,255,.07) 1px, transparent 1px, transparent 32px);
+  }
+  [data-theme="blueprint"] .brand-txt h1 { letter-spacing: .5px; }
   /* Retro Terminal: green-phosphor CRT monitor — monospace type throughout
      (reuses the already-loaded JetBrains Mono, no extra font needed),
      faint scanlines, and a slow brightness flicker. */
@@ -115,11 +154,26 @@
     95% { opacity:1; }
     97% { opacity:.92; }
   }
-  [data-theme="sunset"] {
-    --obsidian: #1a0f14; --basalt: #26161e; --basalt-2: #331d28; --basalt-3: #422634;
-    --fissure: #5e364a; --fissure-soft: #4c2b3c; --magma: #f43f5e; --ember: #e11d48; --gold: #fb923c;
+  /* Chalkboard: a dark slate-green board with a hand-written display face
+     (Kalam) and pastel chalk accents, plus a faint chalk-dust speckle. */
+  [data-theme="chalkboard"] {
+    --obsidian: #14231B; --basalt: #1B2F24; --basalt-2: #223A2C; --basalt-3: #2C4A38;
+    --fissure: #4A5C50; --fissure-soft: #3A4A40; --snow: #F5F3E7; --ash: #C7CBB8; --ash-dim: #8B9080;
+    --magma: #FFE066; --ember: #7EC8E3; --gold: #F2A6B0;
+    --display: 'Kalam', 'Space Grotesk', cursive;
   }
-  [data-theme="sunset"] body::before { background: radial-gradient(60% 40% at 18% -8%, rgba(244,63,94,.15), transparent 60%), radial-gradient(50% 35% at 95% -5%, rgba(251,146,60,.08), transparent 60%); }
+  [data-theme="chalkboard"] body::before {
+    background:
+      radial-gradient(60% 45% at 50% 0%, rgba(245,243,231,.05), transparent 65%),
+      radial-gradient(1px 1px at 15% 25%, rgba(245,243,231,.5), transparent),
+      radial-gradient(1px 1px at 65% 15%, rgba(245,243,231,.4), transparent),
+      radial-gradient(1px 1px at 40% 70%, rgba(245,243,231,.45), transparent),
+      radial-gradient(1px 1px at 85% 55%, rgba(245,243,231,.35), transparent),
+      radial-gradient(1px 1px at 25% 85%, rgba(245,243,231,.4), transparent);
+    background-repeat: no-repeat, repeat, repeat, repeat, repeat, repeat;
+    background-size: auto, 160px 160px, 160px 160px, 160px 160px, 160px 160px, 160px 160px;
+  }
+  [data-theme="chalkboard"] .brand-txt h1 { letter-spacing: .5px; }
   /* Vaporwave / Synthwave: hot-pink-and-cyan neon over a deep purple
      night, with a receding grid horizon drifting toward the viewer. */
   [data-theme="vaporwave"] {
@@ -163,28 +217,30 @@
     50%  { background-position: 35% 25%, 65% 35%, 35% 75%, 65% 55%; filter: hue-rotate(20deg); }
     100% { background-position: 0% 0%, 100% 0%, 50% 100%, 100% 100%; filter: hue-rotate(0deg); }
   }
-  /* Ocean Waves: deep-sea blue/teal palette with a tide-like drift — the
-     "moving water" request. Same rule: motion stays on the background
-     pseudo-element only. (Boosted for visibility: brighter glow, bigger
-     drift range, faster cycle.) */
-  [data-theme="ocean-waves"] {
-    --obsidian: #051020; --basalt: #071A2E; --basalt-2: #0D2440; --basalt-3: #123252;
-    --fissure: #1F4A72; --fissure-soft: #17395C; --snow: #EAF6FF; --ash: #9FC7E0; --ash-dim: #5E8FB0;
-    --magma: #22B8CF; --ember: #0EA5C9; --gold: #38BDF8;
+  /* Stained Glass: jewel-toned panels (ruby, sapphire, emerald, amethyst,
+     amber) separated by near-black "leading", with a slow light-shimmer
+     drift through the glass. */
+  [data-theme="stained-glass"] {
+    --obsidian: #050505; --basalt: #0D0D0F; --basalt-2: #141416; --basalt-3: #1C1C20;
+    --fissure: #050505; --fissure-soft: #0A0A0C; --snow: #F5F0E8; --ash: #C7BFAE; --ash-dim: #8A8272;
+    --magma: #C41E3A; --ember: #1E5FA8; --gold: #1F8B4C;
   }
-  [data-theme="ocean-waves"] body::before {
+  [data-theme="stained-glass"] body::before {
     background:
-      radial-gradient(65% 50% at 10% 10%, rgba(34,184,207,.34), transparent 60%),
-      radial-gradient(60% 45% at 90% 20%, rgba(56,189,248,.26), transparent 60%),
-      radial-gradient(75% 55% at 50% 100%, rgba(14,165,201,.30), transparent 60%);
-    background-size: 260% 260%;
-    animation: oceanWaveDrift 16s ease-in-out infinite alternate;
+      radial-gradient(45% 40% at 12% 10%, rgba(196,30,58,.34), transparent 60%),
+      radial-gradient(40% 35% at 55% 0%, rgba(30,95,168,.30), transparent 60%),
+      radial-gradient(45% 40% at 90% 15%, rgba(31,139,76,.28), transparent 60%),
+      radial-gradient(40% 35% at 30% 90%, rgba(154,60,196,.24), transparent 60%),
+      radial-gradient(40% 35% at 85% 85%, rgba(224,177,32,.22), transparent 60%);
+    background-size: 240% 240%;
+    animation: glassShimmer 20s ease-in-out infinite alternate;
   }
-  @keyframes oceanWaveDrift {
-    0%   { background-position: 0% 30%, 100% 10%, 40% 100%; }
-    50%  { background-position: 45% 70%, 55% 55%, 70% 70%; }
-    100% { background-position: 0% 30%, 100% 10%, 40% 100%; }
+  @keyframes glassShimmer {
+    0%   { background-position: 12% 10%, 55% 0%, 90% 15%, 30% 90%, 85% 85%; filter: saturate(1.2); }
+    50%  { background-position: 40% 40%, 45% 40%, 60% 45%, 55% 55%, 55% 55%; filter: saturate(1.4); }
+    100% { background-position: 12% 10%, 55% 0%, 90% 15%, 30% 90%, 85% 85%; filter: saturate(1.2); }
   }
+  [data-theme="stained-glass"] .panel, [data-theme="stained-glass"] .amh-panel, [data-theme="stained-glass"] .stat { border-width: 2px; }
   /* Galaxy: near-black space palette with a swirling color glow plus a
      drifting, twinkling starfield (body::after). Boosted: stronger glow,
      faster swirl/drift, wider twinkle range. */
@@ -224,49 +280,6 @@
   }
   @keyframes galaxyTwinkle { 0%,100%{opacity:.4} 50%{opacity:.9} }
   @keyframes galaxyDrift { from{background-position:0 0} to{background-position:260px 260px} }
-  /* Aurora: a continuously cycling spectrum glow (aurora-borealis feel).
-     Boosted: brighter, bigger swings, faster, wider hue range + saturation
-     boost so the color shift genuinely reads as "moving". */
-  [data-theme="aurora"] {
-    --obsidian: #060A12; --basalt: #0C1420; --basalt-2: #10192A; --basalt-3: #162236;
-    --fissure: #234055; --fissure-soft: #1C3247; --snow: #F2FBFA; --ash: #A9C6C9; --ash-dim: #6B8C90;
-    --magma: #22D3EE; --ember: #34D399; --gold: #A78BFA;
-  }
-  [data-theme="aurora"] body::before {
-    background:
-      radial-gradient(60% 45% at 15% 0%, rgba(34,211,238,.34), transparent 60%),
-      radial-gradient(55% 40% at 85% 10%, rgba(52,211,153,.28), transparent 60%),
-      radial-gradient(55% 45% at 50% 100%, rgba(167,139,250,.28), transparent 60%);
-    background-size: 260% 260%;
-    animation: auroraShift 14s linear infinite;
-  }
-  @keyframes auroraShift {
-    0%   { background-position: 0% 50%, 100% 30%, 50% 100%; filter: hue-rotate(0deg) saturate(1.2); }
-    25%  { background-position: 40% 15%, 60% 70%, 20% 75%; filter: hue-rotate(45deg) saturate(1.3); }
-    50%  { background-position: 70% 65%, 30% 15%, 80% 55%; filter: hue-rotate(90deg) saturate(1.2); }
-    75%  { background-position: 15% 85%, 85% 45%, 35% 20%; filter: hue-rotate(45deg) saturate(1.3); }
-    100% { background-position: 0% 50%, 100% 30%, 50% 100%; filter: hue-rotate(0deg) saturate(1.2); }
-  }
-  /* Solstice Aurora: a green-dominant aurora curtain with violet and cyan
-     fringe, like the classic electric-green northern lights look. */
-  [data-theme="solstice-aurora"] {
-    --obsidian: #030B08; --basalt: #06160F; --basalt-2: #0A2318; --basalt-3: #103524;
-    --fissure: #1F6B4A; --fissure-soft: #164F37; --snow: #EDFFF3; --ash: #A8E8C2; --ash-dim: #5FA97E;
-    --magma: #39FF88; --ember: #22D3EE; --gold: #8B5CF6;
-  }
-  [data-theme="solstice-aurora"] body::before {
-    background:
-      radial-gradient(60% 50% at 25% 0%, rgba(57,255,136,.34), transparent 60%),
-      radial-gradient(55% 45% at 80% 15%, rgba(34,211,238,.26), transparent 60%),
-      radial-gradient(55% 45% at 45% 100%, rgba(139,92,246,.26), transparent 60%);
-    background-size: 260% 260%;
-    animation: solsticeSweep 16s ease-in-out infinite alternate;
-  }
-  @keyframes solsticeSweep {
-    0%   { background-position: 25% 0%, 80% 15%, 45% 100%; filter: hue-rotate(0deg) saturate(1.2); }
-    50%  { background-position: 60% 55%, 40% 50%, 65% 45%; filter: hue-rotate(-20deg) saturate(1.3); }
-    100% { background-position: 25% 0%, 80% 15%, 45% 100%; filter: hue-rotate(0deg) saturate(1.2); }
-  }
   /* Neon Cyberpunk: hot pink/cyan/violet neon glow, pulsing. */
   [data-theme="cyberpunk"] {
     --obsidian: #050014; --basalt: #0B0620; --basalt-2: #120B32; --basalt-3: #1B1046;
@@ -399,25 +412,24 @@
   }
   @media (prefers-reduced-motion: reduce) {
     [data-theme="nebula"] body::before,
-    [data-theme="aurora"] body::before,
-    [data-theme="ocean-waves"] body::before,
     [data-theme="galaxy"] body::before, [data-theme="galaxy"] body::after,
     [data-theme="cyberpunk"] body::before,
     [data-theme="polar-aurora"] body::before, [data-theme="polar-aurora"] body::after,
     [data-theme="nebula-bloom"] body::before, [data-theme="nebula-bloom"] body::after,
     [data-theme="rainbow-prism"] body::before,
-    [data-theme="solstice-aurora"] body::before,
     [data-theme="retro-terminal"] body::before,
-    [data-theme="vaporwave"] body::before { animation: none; }
+    [data-theme="vaporwave"] body::before,
+    [data-theme="stained-glass"] body::before,
+    [data-theme="holographic"] body::before { animation: none; }
   }
-  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .stat::before { opacity: 1; }
-  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .alert { background: var(--basalt); box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
-  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .alert:hover { background: var(--basalt-2); }
-  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) tr.va-detail > td { background: rgba(0,0,0,0.02); }
-  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) tbody tr:hover { background: rgba(0,0,0,0.04); }
-  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .tbl-scroll > table > tbody > tr:hover > td.actions { background: var(--basalt-2); }
-  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .tbl-scroll > table > tbody > tr > td.actions,
-  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"]) .tbl-scroll > table > thead > tr > th:last-child { box-shadow: -10px 0 12px -8px rgba(0,0,0,.08); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"], [data-theme="holographic"]) .stat::before { opacity: 1; }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"], [data-theme="holographic"]) .alert { background: var(--basalt); box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"], [data-theme="holographic"]) .alert:hover { background: var(--basalt-2); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"], [data-theme="holographic"]) tr.va-detail > td { background: rgba(0,0,0,0.02); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"], [data-theme="holographic"]) tbody tr:hover { background: rgba(0,0,0,0.04); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"], [data-theme="holographic"]) .tbl-scroll > table > tbody > tr:hover > td.actions { background: var(--basalt-2); }
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"], [data-theme="holographic"]) .tbl-scroll > table > tbody > tr > td.actions,
+  :is([data-theme="light"], [data-theme^="pastel"], [data-theme="newspaper"], [data-theme="holographic"]) .tbl-scroll > table > thead > tr > th:last-child { box-shadow: -10px 0 12px -8px rgba(0,0,0,.08); }
   [data-theme="pastel-pink"] {
     --obsidian: #fff0f5; --basalt: #ffffff; --basalt-2: #ffe4e1; --basalt-3: #ffc0cb;
     --fissure: #ffb6c1; --fissure-soft: #ffc0cb; --snow: #4a4a4a; --ash: #696969; --ash-dim: #999;
@@ -1029,21 +1041,20 @@
       <select class="theme-select" id="themeSelect" title="Select Theme">
         <option value="dark">Dark (Default)</option>
         <option value="light">Light</option>
-        <option value="ocean">Deep Ocean</option>
-        <option value="ocean-waves">Deep Ocean (moving water)</option>
-        <option value="sunset">Sunset</option>
         <option value="nebula">Nebula</option>
         <option value="galaxy">Galaxy (moving galaxy)</option>
-        <option value="aurora">Aurora (moving colors)</option>
         <option value="cyberpunk">Neon Cyberpunk (moving colors)</option>
         <option value="polar-aurora">Polar Aurora (moving colors)</option>
         <option value="nebula-bloom">Nebula Bloom (moving galaxy)</option>
         <option value="rainbow-prism">Rainbow Prism (moving colors)</option>
-        <option value="solstice-aurora">Solstice Aurora (moving colors)</option>
         <option value="retro-terminal">Retro Terminal (moving colors)</option>
         <option value="vaporwave">Vaporwave / Synthwave (moving colors)</option>
         <option value="art-deco">Art Deco</option>
         <option value="newspaper">Newspaper / Sepia</option>
+        <option value="blueprint">Blueprint</option>
+        <option value="chalkboard">Chalkboard</option>
+        <option value="stained-glass">Stained Glass (moving colors)</option>
+        <option value="holographic">Holographic / Iridescent (moving colors)</option>
         <option value="pastel-pink">Pastel Pink</option>
         <option value="pastel-blue">Pastel Blue</option>
         <option value="pastel-mint">Pastel Mint</option>
