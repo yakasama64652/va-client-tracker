@@ -1300,6 +1300,9 @@ const VA_SCHEMA = {
     {k:'email',label:'VA Email',type:'email'},
     {k:'checkinStatus',label:'Check-in Status',type:'select',opts:['','Week 1','Week 2','Week 3','Week 4','Week 5','Week 6','Month 3','Month 4','Month 5','Month 6','Month 7','Month 8','Month 9','Month 10','Month 11','Month 12','Quarterly','Check in as Needed']},
     {k:'typeOfVa',label:'Type of VA',type:'select',opts:['','General VA','Combo']},
+    /* Combined with any Onboarding note's own Tasks box (Client Notes/Records)
+       in the "point and show" hover on this VA's name — see vaTasksLookup(). */
+    {k:'tasks',label:'Tasks',type:'textarea'},
     {k:'startDate',label:'Start Date',type:'date'},
     {k:'nextCheckin',label:'Next Check-in Date',type:'date'},
     {k:'retention',label:'Retention',type:'select',opts:['','Client Concern','VA Concern','Red Flag','Resigned','Terminated','AWOL','Floating','Active']},
@@ -1767,11 +1770,48 @@ async function migrateNotesToCloud(localNotesSnapshot){
     toast('Recovered '+n+' local note'+(n===1?'':'s')+' that had not synced to the cloud');
   }catch(e){ console.error('notes migration failed — will retry next load', e); }
 }
+/* Same recovery as migrateAgencyToCloud/migrateNotesToCloud, for VAs — protects
+   fields added to VA_SCHEMA (e.g. the VA-level "Tasks" box) against the same
+   missing-column failure mode. VA saves don't go through fieldsOnly(), so this
+   builds its own cloud payload from VA_SCHEMA.fields directly. */
+function vaFieldsOnly(r){ const o={}; VA_SCHEMA.fields.forEach(f=>o[f.k]=r[f.k]||''); return o; }
+async function migrateVasToCloud(localVasSnapshot){
+  if(!(CLOUD && supa)) return;
+  if(!localVasSnapshot || !localVasSnapshot.length) return;
+  const cloudById = new Map((store.vas||[]).map(r=>[r.id,r]));
+  const toInsert=[], toUpdate=[];
+  localVasSnapshot.forEach(local=>{
+    if(!local || !local.id) return;
+    const cloud = cloudById.get(local.id);
+    if(!cloud){ toInsert.push(local); return; }
+    let changed=false;
+    VA_SCHEMA.fields.forEach(f=>{
+      const lv=local[f.k], cv=cloud[f.k];
+      if(lv && lv!==cv){ cloud[f.k]=lv; changed=true; }
+    });
+    if(changed) toUpdate.push(cloud);
+  });
+  if(!toInsert.length && !toUpdate.length) return;
+  if(toInsert.length) store.vas = (store.vas||[]).concat(toInsert);
+  save();
+  try{
+    if(toInsert.length){
+      const base=(store.vas||[]).length-toInsert.length;
+      await insertChunked('vas', toInsert.map((r,i)=>({...vaFieldsOnly(r), id:r.id, agency_id:r.agency_id, pos:r.pos!=null?r.pos:base+i})));
+    }
+    for(const rec of toUpdate){
+      await supa.from(TABLES.vas).update(vaFieldsOnly(rec)).eq('id',rec.id);
+    }
+    const n=toInsert.length+toUpdate.length;
+    toast('Recovered '+n+' local VA change'+(n===1?'':'s')+' that had not synced to the cloud');
+  }catch(e){ console.error('VA migration failed — will retry next load', e); }
+}
 async function boot(){
   if(!cloudConfigured()){ toast('Running locally — add Supabase keys to enable sync'); return; }
   if(!window.supabase){ toast('Supabase library did not load'); return; }
   const localAgencySnapshot = (store.agency||[]).map(r=>({...r}));
   const localNotesSnapshot = (store.notes||[]).map(r=>({...r}));
+  const localVasSnapshot = (store.vas||[]).map(r=>({...r}));
   try{
     ensureSupa();
     await reloadAll(!localStorage.getItem(SEED_FLAG));
@@ -1779,6 +1819,7 @@ async function boot(){
     await migrateScorecardsToCloud();
     await migrateAgencyToCloud(localAgencySnapshot);
     await migrateNotesToCloud(localNotesSnapshot);
+    await migrateVasToCloud(localVasSnapshot);
     subscribeRealtime();
     refreshUI();
     toast('Synced with Supabase — changes are shared live');
@@ -2322,7 +2363,7 @@ function render(){
 /* Onboarding notes carry a free-text "Tasks" box (see SCHEMA.notes). Looks
    up the most recent Onboarding note for this VA (matched by VA name +
    agency name, since notes link to VAs by name, not id) and returns its
-   Tasks text — used by vaRowHtml()'s hover card on the VA's name. */
+   Tasks text. */
 function vaTasksLookup(v, agencyId){
   const ag=agencyById(agencyId);
   const agencyName=ag?(ag.agency||''):'';
@@ -2334,6 +2375,19 @@ function vaTasksLookup(v, agencyId){
   });
   return matches[0].tasks||'';
 }
+/* The VA's own Tasks box (Agency Accountability > Virtual Assistants > Edit)
+   and the linked Onboarding note's Tasks box are two different places to
+   jot down the same kind of thing, so the "point and show" hover on the
+   VA's name (vaRowHtml) combines both — VA-level lines first, then any
+   note-level lines not already listed, so the same task typed in both
+   places doesn't show twice. */
+function combinedVaTasks(v, agencyId){
+  const vaLevel=(v.tasks||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const noteLevel=vaTasksLookup(v, agencyId).split('\n').map(s=>s.trim()).filter(Boolean);
+  const combined=vaLevel.slice();
+  noteLevel.forEach(line=>{ if(!combined.includes(line)) combined.push(line); });
+  return combined;
+}
 /* "VA Names Only" view for Agency Accountability: flattens every VA under
    the currently filtered/searched agencies into a simple name + agency
    list, sorted either alphabetically or in default (insertion) order. */
@@ -2344,8 +2398,7 @@ function vaRowHtml(v, agencyId, agencyName){
   const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
   const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
   const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
-  const taskText=vaTasksLookup(v, agencyId);
-  let taskItems=taskText?taskText.split('\n').map(s=>s.trim()).filter(Boolean):[];
+  let taskItems=combinedVaTasks(v, agencyId);
   if(!taskItems.length) taskItems=['No tasks details'];
   const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
   const scorecard=`<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Monthly</button></span>`;
