@@ -875,9 +875,12 @@
   .sop-input::placeholder{color:var(--ash-dim);font-family:var(--body)}
   .sop-notes{width:100%;min-width:220px;min-height:54px;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:12.5px;padding:8px 10px;resize:vertical;line-height:1.5;}
   .sop-notes::placeholder{color:var(--ash-dim)}
-  .sop-link-cell{min-width:240px}
+  .sop-link-cell{min-width:260px}
   .sop-link-cell .icon-btn{flex:none;color:var(--magma)}
   .sop-link-cell .icon-btn:hover{color:var(--ember)}
+  .sop-link-cell .icon-btn.del{color:var(--ash-dim)}
+  .sop-link-row{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+  .sop-add-link{font-size:11.5px;padding:5px 10px;white-space:nowrap}
   /* ---------- Agency carriers & training modal (NEW) ---------- */
   .amh-name-link{cursor:pointer;border-bottom:1px dotted transparent;transition:color .15s,border-color .15s}
   .amh-name-link:hover{color:var(--magma);border-bottom-color:var(--magma)}
@@ -4683,7 +4686,23 @@ let _sopCloudLoaded=false;
 const _sopSaveTimers = {};
 function loadSops(){ try{ const o=JSON.parse(localStorage.getItem(SOPKEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
 function saveSopsLocal(){ try{ localStorage.setItem(SOPKEY, JSON.stringify(sopData)); }catch(e){} }
-function sopFor(vaId){ return sopData[vaId] || {link:'',status:'',training:'',priority:'',notes:''}; }
+/* SOP Link now supports multiple URLs per VA. They're kept as a real array
+   locally, but the cloud "sops" table still only has a single scalar `link`
+   text column, so that array is JSON-encoded into it — parseSopLinks reads
+   both that new JSON-array format AND the old plain-URL rows that predate
+   this feature (26 existing rows use the old format), wrapping a legacy
+   single URL into a one-item array. Any save naturally re-writes the row in
+   the new format, so there's no separate migration step needed. */
+function parseSopLinks(raw){
+  if(!raw) return [];
+  try{ const parsed=JSON.parse(raw); if(Array.isArray(parsed)) return parsed.filter(v=>typeof v==='string'&&v.trim()); }catch(e){}
+  return [String(raw)];
+}
+function sopFor(vaId){
+  const r=sopData[vaId]||{};
+  const links = Array.isArray(r.links) ? r.links.slice() : parseSopLinks(r.link);
+  return {links, status:r.status||'', training:r.training||'', priority:r.priority||'', notes:r.notes||''};
+}
 /* Cloud pull of SOP rows (optional table — falls back to local), plus a
    backfill push for anything this device has saved locally that never
    reached the cloud — e.g. Priority Level, saved before the "sops" table
@@ -4700,22 +4719,28 @@ async function sopCloudLoad(){
     const cloudById=new Map();
     (data||[]).forEach(r=>{
       if(r && r.va_id){
-        const rec={link:r.link||'',status:r.status||'',training:r.training||'',priority:r.priority||'',notes:r.notes||''};
+        const rec={links:parseSopLinks(r.link), status:r.status||'', training:r.training||'', priority:r.priority||'', notes:r.notes||''};
         sopData[r.va_id]=rec;
         cloudById.set(r.va_id, rec);
       }
     });
-    const FIELDS=['link','status','training','priority','notes'];
+    const SCALAR_FIELDS=['status','training','priority','notes'];
     const toUpsert=[];
     Object.keys(localSnapshot).forEach(vaId=>{
-      const local=localSnapshot[vaId];
-      if(!FIELDS.some(k=>local[k])) return;
+      const localRaw=localSnapshot[vaId];
+      const localLinks=(Array.isArray(localRaw.links)?localRaw.links:parseSopLinks(localRaw.link)).filter(u=>u&&u.trim());
+      const hasLocalScalar=SCALAR_FIELDS.some(k=>localRaw[k]);
+      if(!localLinks.length && !hasLocalScalar) return;
       const cloud=cloudById.get(vaId);
-      if(!cloud || FIELDS.some(k=>local[k] && local[k]!==cloud[k])){
-        const merged=cloud?{...cloud}:{link:'',status:'',training:'',priority:'',notes:''};
-        FIELDS.forEach(k=>{ if(local[k]) merged[k]=local[k]; });
+      const cloudLinksJson=cloud?JSON.stringify((cloud.links||[]).filter(u=>u&&u.trim())):null;
+      const linksChanged = localLinks.length>0 && JSON.stringify(localLinks)!==cloudLinksJson;
+      const scalarChanged = SCALAR_FIELDS.some(k=>localRaw[k] && localRaw[k]!==(cloud?cloud[k]:undefined));
+      if(!cloud || linksChanged || scalarChanged){
+        const merged=cloud?{...cloud}:{links:[],status:'',training:'',priority:'',notes:''};
+        if(localLinks.length) merged.links=localLinks;
+        SCALAR_FIELDS.forEach(k=>{ if(localRaw[k]) merged[k]=localRaw[k]; });
         sopData[vaId]=merged;
-        toUpsert.push({va_id:vaId, link:merged.link||'', status:merged.status||'', training:merged.training||'', priority:merged.priority||'', notes:merged.notes||''});
+        toUpsert.push({va_id:vaId, link:JSON.stringify((merged.links||[]).filter(u=>u&&u.trim())), status:merged.status||'', training:merged.training||'', priority:merged.priority||'', notes:merged.notes||''});
       }
     });
     saveSopsLocal();
@@ -4736,8 +4761,9 @@ function sopSet(vaId, patch){
     clearTimeout(_sopSaveTimers[vaId]);
     _sopSaveTimers[vaId]=setTimeout(()=>{
       const rec=sopFor(vaId);
+      const linksClean=(rec.links||[]).filter(u=>u&&u.trim());
       supa.from(SOP_TABLE)
-        .upsert({va_id:vaId, link:rec.link||'', status:rec.status||'', training:rec.training||'', priority:rec.priority||'', notes:rec.notes||''}, {onConflict:'va_id'})
+        .upsert({va_id:vaId, link:JSON.stringify(linksClean), status:rec.status||'', training:rec.training||'', priority:rec.priority||'', notes:rec.notes||''}, {onConflict:'va_id'})
         .then(({error})=>{ if(error) console.warn('SOP cloud sync unavailable — saved locally.', error); });
     }, 500);
   }
@@ -4753,7 +4779,7 @@ function sopRows(){
       (x.v.name||'').toLowerCase().includes(q) ||
       (x.v.email||'').toLowerCase().includes(q) ||
       (x.ag?x.ag.agency||'':'').toLowerCase().includes(q) ||
-      (x.sop.link||'').toLowerCase().includes(q) ||
+      (x.sop.links||[]).some(u=>(u||'').toLowerCase().includes(q)) ||
       (x.sop.notes||'').toLowerCase().includes(q)
     );
   }
@@ -4768,7 +4794,7 @@ function renderSop(){
   sopCloudLoad();
   const allVas=(store.vas||[]);
   const total=allVas.length;
-  const withLink=allVas.filter(v=>(sopFor(v.id).link||'').trim()).length;
+  const withLink=allVas.filter(v=>(sopFor(v.id).links||[]).some(u=>u&&u.trim())).length;
   const doneCount=allVas.filter(v=>sopFor(v.id).status==='Done').length;
   const awaitingCount=allVas.filter(v=>sopFor(v.id).status==='Awaiting VA SOP').length;
   const list=sopRows();
@@ -4800,8 +4826,13 @@ function renderSop(){
     </div>`;
   const bodyRows = list.length ? list.map(x=>{
     const v=x.v, ag=x.ag, s=x.sop;
-    const link=(s.link||'').trim();
-    const openBtn = link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open SOP link" style="display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
+    const displayLinks = (s.links&&s.links.length) ? s.links : [''];
+    const linkRows = displayLinks.map((url,i)=>{
+      const trimmed=(url||'').trim();
+      const openBtn = trimmed ? `<a href="${esc(trimmed)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open SOP link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
+      const removeBtn = s.links.length>1 ? `<button type="button" class="icon-btn del" data-sop-link-remove="${esc(v.id)}" data-link-idx="${i}" title="Remove link" onmousedown="event.preventDefault()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>` : '';
+      return `<div class="sop-link-row"><input type="url" class="sop-input" data-sop-link="${esc(v.id)}" data-link-idx="${i}" placeholder="Paste SOP link…" value="${esc(url)}">${openBtn}${removeBtn}</div>`;
+    }).join('');
     const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
     const retentionBadge = sopRetentionBadge[v.retention] ? `<div style="margin-top:6px;"><span class="badge ${sopRetentionBadge[v.retention]}">${esc(v.retention)}</span></div>` : '';
     const sopReady = sopReadyInfo(v.checkinStatus);
@@ -4816,10 +4847,8 @@ function renderSop(){
       <td>${esc(ag?ag.agency||'—':'—')||'—'}</td>
       <td>${v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>'}</td>
       <td class="sop-link-cell">
-        <div style="display:flex;align-items:center;gap:4px;">
-          <input type="url" class="sop-input" data-sop-link="${esc(v.id)}" placeholder="Paste SOP link…" value="${esc(s.link||'')}">
-          ${openBtn}
-        </div>
+        ${linkRows}
+        <button type="button" class="btn ghost sop-add-link" data-sop-link-add="${esc(v.id)}" onmousedown="event.preventDefault()">+ Add link</button>
       </td>
       <td>
         <select class="filter sop-input" data-sop-status="${esc(v.id)}" style="width:100%;min-width:170px;">
@@ -4880,8 +4909,32 @@ function renderSop(){
   if(pf) pf.onchange=e=>{ sopPriorityFilter=e.target.value; renderSop(); };
   /* row wiring — inputs save as you type (no re-render, so focus is kept) */
   host.querySelectorAll('[data-sop-link]').forEach(inp=>{
-    inp.oninput=()=>sopSet(inp.dataset.sopLink, {link:inp.value});
+    inp.oninput=()=>{
+      const cur=sopFor(inp.dataset.sopLink).links.slice();
+      cur[+inp.dataset.linkIdx]=inp.value;
+      sopSet(inp.dataset.sopLink, {links:cur});
+    };
     inp.onchange=()=>renderSop(); /* re-render on blur so the open button appears */
+  });
+  host.querySelectorAll('[data-sop-link-add]').forEach(btn=>{
+    btn.onclick=()=>{
+      const vaId=btn.dataset.sopLinkAdd;
+      const cur=sopFor(vaId).links.slice();
+      cur.push('');
+      sopSet(vaId, {links:cur});
+      renderSop();
+      const inputs=[...document.querySelectorAll('[data-sop-link="'+vaId+'"]')];
+      const last=inputs[inputs.length-1]; if(last) last.focus();
+    };
+  });
+  host.querySelectorAll('[data-sop-link-remove]').forEach(btn=>{
+    btn.onclick=()=>{
+      const vaId=btn.dataset.sopLinkRemove;
+      const cur=sopFor(vaId).links.slice();
+      cur.splice(+btn.dataset.linkIdx,1);
+      sopSet(vaId, {links:cur});
+      renderSop();
+    };
   });
   host.querySelectorAll('[data-sop-status]').forEach(sel=>{
     sel.onchange=()=>{ sopSet(sel.dataset.sopStatus, {status:sel.value}); renderSop(); };
