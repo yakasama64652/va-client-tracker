@@ -1717,16 +1717,52 @@ async function migrateAgencyToCloud(localAgencySnapshot){
     toast('Recovered '+n+' local agency change'+(n===1?'':'s')+' that had not synced to the cloud');
   }catch(e){ console.error('agency migration failed — will retry next load', e); }
 }
+/* Same recovery as migrateAgencyToCloud, for client notes — protects any
+   field added to SCHEMA.notes (e.g. the Onboarding "Tasks" box) against
+   the same missing-column failure mode. */
+async function migrateNotesToCloud(localNotesSnapshot){
+  if(!(CLOUD && supa)) return;
+  if(!localNotesSnapshot || !localNotesSnapshot.length) return;
+  const cloudById = new Map((store.notes||[]).map(r=>[r.id,r]));
+  const toInsert=[], toUpdate=[];
+  localNotesSnapshot.forEach(local=>{
+    if(!local || !local.id) return;
+    const cloud = cloudById.get(local.id);
+    if(!cloud){ toInsert.push(local); return; }
+    let changed=false;
+    SCHEMA.notes.fields.forEach(f=>{
+      const lv=local[f.k], cv=cloud[f.k];
+      if(lv && lv!==cv){ cloud[f.k]=lv; changed=true; }
+    });
+    if(changed) toUpdate.push(cloud);
+  });
+  if(!toInsert.length && !toUpdate.length) return;
+  if(toInsert.length) store.notes = (store.notes||[]).concat(toInsert);
+  save();
+  try{
+    if(toInsert.length){
+      const base=(store.notes||[]).length-toInsert.length;
+      await insertChunked('notes', toInsert.map((r,i)=>({...fieldsOnly('notes',r), id:r.id, pos:base+i})));
+    }
+    for(const rec of toUpdate){
+      await supa.from(TABLES.notes).update(fieldsOnly('notes',rec)).eq('id',rec.id);
+    }
+    const n=toInsert.length+toUpdate.length;
+    toast('Recovered '+n+' local note'+(n===1?'':'s')+' that had not synced to the cloud');
+  }catch(e){ console.error('notes migration failed — will retry next load', e); }
+}
 async function boot(){
   if(!cloudConfigured()){ toast('Running locally — add Supabase keys to enable sync'); return; }
   if(!window.supabase){ toast('Supabase library did not load'); return; }
   const localAgencySnapshot = (store.agency||[]).map(r=>({...r}));
+  const localNotesSnapshot = (store.notes||[]).map(r=>({...r}));
   try{
     ensureSupa();
     await reloadAll(!localStorage.getItem(SEED_FLAG));
     CLOUD = true;
     await migrateScorecardsToCloud();
     await migrateAgencyToCloud(localAgencySnapshot);
+    await migrateNotesToCloud(localNotesSnapshot);
     subscribeRealtime();
     refreshUI();
     toast('Synced with Supabase — changes are shared live');
