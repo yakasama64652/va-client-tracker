@@ -1655,6 +1655,18 @@ async function reloadAll(seedIfEmpty){
 }
 let _reloadTimer=null;
 function onRemote(){ clearTimeout(_reloadTimer); _reloadTimer=setTimeout(async()=>{ try{ await reloadAll(false); refreshUI(); }catch(e){console.error(e);} },200); }
+/* SOP rows live in their own table (keyed by va_id, not id) and are loaded
+   lazily by sopCloudLoad() rather than reloadAll(), so a remote SOP change
+   needs its own handler instead of onRemote() — otherwise edits made on one
+   device (SOP link, status, priority, notes) would only appear on other
+   already-open devices after a full page reload, unlike every other tab. */
+function onSopRemote(payload){
+  const row = payload && payload.new;
+  if(!row || !row.va_id) return;
+  sopData[row.va_id] = {links:parseSopLinks(row.link), status:row.status||'', training:row.training||'', priority:row.priority||'', notes:row.notes||''};
+  saveSopsLocal();
+  if(typeof appView!=='undefined' && appView==='sop') renderSop();
+}
 function subscribeRealtime(){
   supa.channel('lava-sync')
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.client}, onRemote)
@@ -1663,6 +1675,7 @@ function subscribeRealtime(){
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.notes}, onRemote)
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.scorecards}, onRemote)
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.activity}, onRemote)
+    .on('postgres_changes',{event:'*',schema:'public',table:SOP_TABLE}, onSopRemote)
     .subscribe();
 }
 /* One-time migration: push any scorecards that exist only in this browser's
