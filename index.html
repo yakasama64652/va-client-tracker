@@ -1264,6 +1264,10 @@ const SCHEMA = {
       {k:'accountManager',label:'Account Manager',type:'select',picklist:'accountManager',badge:'accountManager'},
       {k:'notes',label:'Important Notes',type:'textarea',note:true},
       {k:'checkinType',label:'Check-in / Meeting',type:'select',opts:['','Week 1 check-in','Week 2 check-in','Week 3 check-in','Week 4 check-in','Week 5 check-in','Week 6 check-in','Month 3 check-in','Month 4 check-in','Month 5 check-in','Month 6 check-in','Month 7 check-in','Month 8 check-in','Month 9 check-in','Month 10 check-in','Month 11 check-in','Month 12 check-in','Quarterly','Onboarding','Other Meetings']},
+      /* Onboarding-only: shown/hidden in the drawer based on Check-in / Meeting
+         (see openDrawer). Surfaced later as a hover card on the VA's name in
+         Agency Accountability — see vaTasksLookup()/vaRowHtml(). */
+      {k:'tasks',label:'Tasks',type:'textarea'},
       /* CHANNEL DROPDOWN (added): sits between Check-in / Meeting and Score */
       {k:'channel',label:'Channel',type:'select',opts:['','E-mail','Zoom','Phone Call'],badge:'channel'},
       {k:'score',label:'Score',mono:true},
@@ -2263,6 +2267,21 @@ function render(){
   if(tab==='notes'){ const sb=$('#stats'); if(sb) renderStats(); }
   syncTopScroll();
 }
+/* Onboarding notes carry a free-text "Tasks" box (see SCHEMA.notes). Looks
+   up the most recent Onboarding note for this VA (matched by VA name +
+   agency name, since notes link to VAs by name, not id) and returns its
+   Tasks text — used by vaRowHtml()'s hover card on the VA's name. */
+function vaTasksLookup(v, agencyId){
+  const ag=agencyById(agencyId);
+  const agencyName=ag?(ag.agency||''):'';
+  const matches=(store.notes||[]).filter(n=>n.checkinType==='Onboarding' && (n.va||'')===(v.name||'') && (n.agency||'')===agencyName);
+  if(!matches.length) return '';
+  matches.sort((a,b)=>{
+    const dA=parseAnyDate(a.date), dB=parseAnyDate(b.date);
+    return (dB?dB.getTime():0)-(dA?dA.getTime():0);
+  });
+  return matches[0].tasks||'';
+}
 /* "VA Names Only" view for Agency Accountability: flattens every VA under
    the currently filtered/searched agencies into a simple name + agency
    list, sorted either alphabetically or in default (insertion) order. */
@@ -2273,11 +2292,14 @@ function vaRowHtml(v, agencyId, agencyName){
   const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
   const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
   const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
+  const taskText=vaTasksLookup(v, agencyId);
+  let taskItems=taskText?taskText.split('\n').map(s=>s.trim()).filter(Boolean):[];
+  if(!taskItems.length) taskItems=['No tasks details'];
   const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
   const scorecard=`<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Monthly</button></span>`;
   const agencyCell = agencyName!=null ? `<td>${esc(agencyName)}</td>` : '';
   return `<tr class="${hit?'va-hit':''}">
-    <td class="primary">${esc(v.name||'—')}</td>
+    <td class="primary va-name-hover" data-tip-title="${esc(v.name||'(unnamed VA)')+' — Tasks'}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'—')}</td>
     ${agencyCell}
     <td>${em}</td>
     <td>${cs}</td>
@@ -3358,14 +3380,21 @@ function openDrawer(index){
   const rec = editIndex==null ? {} : store[tab][editIndex];
   document.getElementById('drawerSub').textContent = editIndex==null?'New':'Edit';
   document.getElementById('drawerTitle').textContent = SCHEMA[tab].label;
-  document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>`
-    <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k], rec)}</div>`).join('')
+  document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>{
+    const taskHidden = (tab==='notes' && f.k==='tasks' && rec.checkinType!=='Onboarding');
+    return `<div class="field" data-field-key="${f.k}"${taskHidden?' style="display:none"':''}><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k], rec)}</div>`;
+  }).join('')
     + (tab==='notes' ? nextCheckinSectionHTML() : '');
   if(tab==='notes'){
     const agencySel = document.querySelector('#drawerBody select[data-k="agency"]');
     const vaSel = document.querySelector('#drawerBody select[data-va-dependent="1"]');
     if(agencySel && vaSel){
       agencySel.addEventListener('change', ()=>{ rebuildVaDropdown(vaSel, agencySel.value, ''); });
+    }
+    const checkinSel = document.querySelector('#drawerBody select[data-k="checkinType"]');
+    const taskField = document.querySelector('#drawerBody [data-field-key="tasks"]');
+    if(checkinSel && taskField){
+      checkinSel.addEventListener('change', ()=>{ taskField.style.display = checkinSel.value==='Onboarding' ? '' : 'none'; });
     }
   }
   if(tab==='agency'){
