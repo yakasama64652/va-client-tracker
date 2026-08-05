@@ -4233,35 +4233,84 @@ function repNarrativeBox(text){
   return `<div style="margin-top:12px;padding:11px 14px;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-left:3px solid var(--magma);border-radius:var(--r-sm);font-size:12.5px;color:var(--ash);line-height:1.65">
     <div style="font-family:var(--display);font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin-bottom:5px">Summary</div>${esc(text)}</div>`;
 }
+/* Running totals as of the end of each month in `year`: how many agencies
+   were Active vs Cancelled by that point, not just how many newly onboarded
+   or cancelled that month. An agency counts as active from its OB month
+   onward, and switches to the cancelled count from its Cancellation Date
+   onward (falling back to OB Date if cancelled with no date recorded, so it
+   never inflates the active line). Two equal months in a row stay perfectly
+   flat since it's the same running count both times — only an actual change
+   in who's active/cancelled moves the line. */
+function repAcctRunningTotals(dated, year){
+  const activeCounts=Array(12).fill(0), cancelledCounts=Array(12).fill(0);
+  const activeItems=Array.from({length:12},()=>[]), cancelledItems=Array.from({length:12},()=>[]);
+  for(let m=0; m<12; m++){
+    const cutoff=new Date(+year, m+1, 0, 23,59,59);
+    dated.forEach(x=>{
+      if(x.ob>cutoff) return;
+      if(x.cancelled && x.cancelD && x.cancelD<=cutoff){
+        cancelledCounts[m]++; cancelledItems[m].push(x.a.agency||'(unnamed agency)');
+      } else {
+        activeCounts[m]++; activeItems[m].push(x.a.agency||'(unnamed agency)');
+      }
+    });
+  }
+  return {activeCounts, cancelledCounts, activeItems, cancelledItems};
+}
+function repAcctRunningNarrative(year, activeCounts, cancelledCounts){
+  const finalActive=activeCounts[11], finalCancelled=cancelledCounts[11];
+  if(!finalActive && !finalCancelled) return `No agency records fall in or before ${year}, so there's nothing to summarize for this year yet.`;
+  const startActive=activeCounts[0], startCancelled=cancelledCounts[0];
+  let changesActive=0, changesCancelled=0;
+  for(let i=1;i<12;i++){ if(activeCounts[i]!==activeCounts[i-1]) changesActive++; if(cancelledCounts[i]!==cancelledCounts[i-1]) changesCancelled++; }
+  const trend=(start,end)=> end>start?'grew':end<start?'shrank':'held steady';
+  return `By the end of ${year}, there ${finalActive===1?'is':'are'} ${finalActive} active account${finalActive===1?'':'s'} and ${finalCancelled} cancelled account${finalCancelled===1?'':'s'}. Active accounts ${trend(startActive,finalActive)} over the year (${startActive} in January to ${finalActive} in December), changing in ${changesActive} month${changesActive===1?'':'s'} — any month with no new activations or cancellations just holds the same count as the month before. Cancelled accounts ${trend(startCancelled,finalCancelled)} (${startCancelled} to ${finalCancelled}), changing in ${changesCancelled} month${changesCancelled===1?'':'s'}.`;
+}
 function repAcctChartPanel(agencies){
-  /* Active accounts are grouped by onboarding month (OB Date). Cancelled
-     accounts are grouped by their Cancellation Date when one was recorded;
-     older cancellations without one fall back to OB Date so nothing drops
-     off the chart. */
   const dated=(agencies||[]).map(a=>{
+    const ob=parseAnyDate(a.obDate);
     const cancelled=(a.status||'').trim()==='Cancelled';
-    const d = cancelled ? (parseAnyDate(a.cancelDate) || parseAnyDate(a.obDate)) : parseAnyDate(a.obDate);
-    return {a, d};
-  }).filter(x=>x.d);
-  const years=repYearsFromDates(dated.map(x=>x.d));
+    const cancelD=cancelled ? (parseAnyDate(a.cancelDate) || ob) : null;
+    const d = cancelled ? cancelD : ob; /* legacy per-calendar-month date, used only by the "all years" branch below */
+    return {a, ob, cancelD, cancelled, d};
+  }).filter(x=>x.ob);
+  const years=repYearsFromDates(dated.flatMap(x=>x.cancelD?[x.ob,x.cancelD]:[x.ob]));
   if(repAcctYear==null && years.length) repAcctYear=years[0];        /* default to newest year */
   if(repAcctYear!=null && years.indexOf(+repAcctYear)===-1) repAcctYear = years.length?years[0]:null;
-  const itemBuckets=repMonthlyItemBuckets(dated, repAcctYear, x=> (x.a.status||'').trim()==='Cancelled' ? 'Cancelled accounts' : 'Active accounts', x=>x.a.agency||'(unnamed agency)');
-  const emptyMonths=()=>Array.from({length:12},()=>[]);
-  const activeItems=itemBuckets['Active accounts']||emptyMonths(), cancelledItems=itemBuckets['Cancelled accounts']||emptyMonths();
-  const series=[
-    {name:'Active accounts', color:'var(--green)', values:activeItems.map(m=>m.length), items:activeItems},
-    {name:'Cancelled accounts', color:'var(--red)', values:cancelledItems.map(m=>m.length), items:cancelledItems}
-  ];
-  const scopeLabel = repAcctYear!=null ? String(repAcctYear) : 'all years';
+  let series, narrativeHtml, footnote;
+  if(repAcctYear!=null){
+    /* A specific year: show the running total as of each month-end — the
+       actual snapshot the request asked for. */
+    const {activeCounts, cancelledCounts, activeItems, cancelledItems} = repAcctRunningTotals(dated, repAcctYear);
+    series=[
+      {name:'Active accounts', color:'var(--green)', values:activeCounts, items:activeItems},
+      {name:'Cancelled accounts', color:'var(--red)', values:cancelledCounts, items:cancelledItems}
+    ];
+    narrativeHtml=repNarrativeBox(repAcctRunningNarrative(repAcctYear, activeCounts, cancelledCounts));
+    footnote='Each month shows the running total as of that month’s end — active accounts onboarded by then and not yet cancelled, and accounts cancelled by then. A month with no change just holds the same count as the month before.';
+  } else {
+    /* All years combined doesn't have a single running total to show (a
+       cumulative count can't be collapsed across multiple years into 12
+       calendar-month buckets), so this view keeps the seasonal pattern of
+       new onboardings/cancellations per calendar month across every year. */
+    const itemBuckets=repMonthlyItemBuckets(dated, null, x=>x.cancelled?'Cancelled accounts':'Active accounts', x=>x.a.agency||'(unnamed agency)');
+    const emptyMonths=()=>Array.from({length:12},()=>[]);
+    const activeItems=itemBuckets['Active accounts']||emptyMonths(), cancelledItems=itemBuckets['Cancelled accounts']||emptyMonths();
+    series=[
+      {name:'Active accounts', color:'var(--green)', values:activeItems.map(m=>m.length), items:activeItems},
+      {name:'Cancelled accounts', color:'var(--red)', values:cancelledItems.map(m=>m.length), items:cancelledItems}
+    ];
+    narrativeHtml=repNarrativeBox(repNarrative('all years', series));
+    footnote='Showing new onboardings and new cancellations per calendar month across every year. Pick a specific year above to see the running total of active vs cancelled accounts instead.';
+  }
   return `<div class="amh-panel">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <h4 style="margin:0">Accounts — Active vs Cancelled</h4>
       ${repYearSelect('acct', years, repAcctYear)}
     </div>
     ${repLineChartSVG(REP_MONTHS, series)}
-    ${repNarrativeBox(repNarrative(scopeLabel, series))}
-    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Active accounts are grouped by onboarding month (OB Date); cancelled accounts by their Cancellation Date (falling back to OB Date for older records without one).</div>
+    ${narrativeHtml}
+    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">${footnote}</div>
   </div>`;
 }
 function repVAChartPanel(vas){
