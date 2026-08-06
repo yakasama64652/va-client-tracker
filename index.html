@@ -646,13 +646,33 @@
     box-shadow:var(--shadow);z-index:150;display:none;flex-direction:column;overflow:hidden;
     animation:lgCardIn .22s cubic-bezier(.2,.7,.2,1) both;}
   .compose-widget.open{display:flex}
-  .compose-head{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 10px 16px;background:var(--basalt-3);border-bottom:1px solid var(--fissure-soft)}
+  .compose-widget.minimized .compose-body,.compose-widget.minimized .compose-foot{display:none}
+  .compose-head{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 10px 16px;background:var(--basalt-3);border-bottom:1px solid var(--fissure-soft);cursor:default}
+  .compose-head-actions{display:flex;gap:2px}
   .compose-title{font-family:var(--display);font-size:13px;font-weight:600;color:var(--snow)}
   .compose-body{padding:10px 16px;display:flex;flex-direction:column;gap:0}
   .compose-row{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--fissure-soft);padding:8px 0}
-  .compose-row label{font-size:11.5px;color:var(--ash-dim);width:52px;flex:none}
-  .compose-row input{flex:1;background:transparent;border:none;color:var(--snow);font-size:13px;outline:none;font-family:var(--body)}
-  .compose-textarea{margin-top:10px;min-height:180px;background:transparent;border:none;color:var(--snow);font-size:13px;resize:vertical;outline:none;font-family:var(--body);line-height:1.5}
+  .compose-row label{font-size:11.5px;color:var(--ash-dim);width:32px;flex:none}
+  .compose-row input{flex:1;background:transparent;border:none;color:var(--snow);font-size:13px;outline:none;font-family:var(--body);min-width:0}
+  .compose-ccbcc-toggle{font-size:11.5px;color:var(--ash-dim);cursor:pointer;flex:none;user-select:none}
+  .compose-ccbcc-toggle:hover{color:var(--magma)}
+  .compose-toolbar{display:flex;align-items:center;padding:8px 0 2px}
+  .compose-tpl-wrap{position:relative}
+  .compose-tpl-btn{display:inline-flex;align-items:center;gap:6px;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:20px;color:var(--ash);font-size:11.5px;font-family:var(--body);padding:6px 12px;cursor:pointer;transition:border-color .15s,color .15s}
+  .compose-tpl-btn:hover{border-color:var(--magma);color:var(--snow)}
+  .compose-tpl-menu{position:absolute;bottom:calc(100% + 6px);left:0;width:260px;max-height:260px;overflow-y:auto;
+    background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);box-shadow:var(--shadow);
+    display:none;z-index:5;padding:6px}
+  .compose-tpl-menu.open{display:block}
+  .compose-tpl-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px;border-radius:6px;cursor:pointer;font-size:12.5px;color:var(--snow)}
+  .compose-tpl-item:hover{background:var(--basalt-3)}
+  .compose-tpl-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .compose-tpl-del{width:22px;height:22px;flex:none}
+  .compose-tpl-empty{padding:14px 8px;text-align:center;color:var(--ash-dim);font-size:12px}
+  .compose-tpl-divider{height:1px;background:var(--fissure-soft);margin:6px 2px}
+  .compose-tpl-save{display:block;width:100%;text-align:left;background:transparent;border:none;color:var(--magma);font-size:12.5px;font-family:var(--body);padding:8px;cursor:pointer;border-radius:6px}
+  .compose-tpl-save:hover{background:var(--basalt-3)}
+  .compose-textarea{margin-top:6px;min-height:160px;background:transparent;border:none;color:var(--snow);font-size:13px;resize:vertical;outline:none;font-family:var(--body);line-height:1.5}
   .compose-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--fissure-soft)}
   .compose-conn{font-size:11.5px;color:var(--ash-dim)}
   .compose-conn .btn{padding:6px 12px;font-size:11.5px}
@@ -1237,16 +1257,48 @@
 <div class="compose-widget" id="composeWidget" aria-hidden="true">
   <div class="compose-head">
     <span class="compose-title">New Message</span>
-    <button type="button" class="icon-btn" id="composeCloseBtn" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    <div class="compose-head-actions">
+      <button type="button" class="icon-btn" id="composeMinBtn" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
+      <button type="button" class="icon-btn" id="composeCloseBtn" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
   </div>
   <div class="compose-body">
-    <div class="compose-row"><label>To</label><input type="email" id="composeTo" placeholder="recipient@example.com"></div>
+    <div class="compose-row"><label>To</label><input type="email" id="composeTo" placeholder="recipient@example.com"><span class="compose-ccbcc-toggle" id="composeCcBccToggle">Cc Bcc</span></div>
+    <div class="compose-row" id="composeCcBccRow" style="display:none">
+      <label>Cc</label><input type="email" id="composeCc" placeholder="cc@example.com">
+      <label style="margin-left:8px">Bcc</label><input type="email" id="composeBcc" placeholder="bcc@example.com">
+    </div>
     <div class="compose-row"><label>Subject</label><input type="text" id="composeSubject" placeholder="Subject"></div>
+    <div class="compose-toolbar">
+      <div class="compose-tpl-wrap">
+        <button type="button" class="compose-tpl-btn" id="composeTplBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg> Templates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="6 9 12 15 18 9"/></svg></button>
+        <div class="compose-tpl-menu" id="composeTplMenu">
+          <div class="compose-tpl-list" id="composeTplList"></div>
+          <div class="compose-tpl-divider"></div>
+          <button type="button" class="compose-tpl-save" id="composeTplSaveBtn">+ Save current message as template</button>
+        </div>
+      </div>
+    </div>
     <textarea id="composeBody" class="compose-textarea" placeholder="Write your message…"></textarea>
   </div>
   <div class="compose-foot">
     <div class="compose-conn" id="composeConnStatus"></div>
     <button type="button" class="btn primary" id="composeSendBtn">Send</button>
+  </div>
+</div>
+<div class="sc-overlay" id="templateSaveOverlay" aria-hidden="true">
+  <div class="sc-panel" style="width:min(380px,100%)">
+    <div class="sc-head">
+      <div><h2>Save Template</h2></div>
+      <button class="icon-btn" id="templateSaveClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body">
+      <div class="field"><label>Template name</label><input type="text" id="templateNameInput" placeholder="e.g. Follow-up after onboarding"></div>
+    </div>
+    <div class="sc-foot">
+      <button class="btn ghost" id="templateSaveCancelBtn">Cancel</button>
+      <button class="btn primary" id="templateSaveConfirmBtn">Save</button>
+    </div>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1555,11 +1607,14 @@ function b64urlEncodeUnicode(str){
 /* Floating "New Message" panel — opened from the envelope icon in Agency
    Accountability instead of leaving the page. Sending goes through the
    Gmail API using whatever account was connected via connectGmail(). */
-function openCompose(toEmail, agencyName){
+function openCompose(toEmail){
   const w=document.getElementById('composeWidget'); if(!w) return;
   document.getElementById('composeTo').value = toEmail||'';
-  document.getElementById('composeSubject').value = agencyName ? agencyName+' — ' : '';
+  document.getElementById('composeCc').value = '';
+  document.getElementById('composeBcc').value = '';
+  document.getElementById('composeSubject').value = '';
   document.getElementById('composeBody').value = '';
+  document.getElementById('composeCcBccRow').style.display = 'none';
   w.classList.add('open'); w.setAttribute('aria-hidden','false');
   renderComposeConnection();
   setTimeout(()=>{ const s=document.getElementById('composeSubject'); if(s) s.focus(); },50);
@@ -1567,6 +1622,16 @@ function openCompose(toEmail, agencyName){
 function closeCompose(){
   const w=document.getElementById('composeWidget'); if(!w) return;
   w.classList.remove('open'); w.setAttribute('aria-hidden','true');
+  w.classList.remove('minimized');
+  closeComposeTemplateMenu();
+}
+function toggleComposeMinimize(){
+  const w=document.getElementById('composeWidget'); if(!w) return;
+  w.classList.toggle('minimized');
+}
+function toggleComposeCcBcc(){
+  const row=document.getElementById('composeCcBccRow'); if(!row) return;
+  row.style.display = row.style.display==='none' ? '' : 'none';
 }
 function renderComposeConnection(){
   const el=document.getElementById('composeConnStatus'); if(!el) return;
@@ -1575,14 +1640,74 @@ function renderComposeConnection(){
   el.innerHTML = '<button type="button" class="btn ghost" id="composeConnectBtn">Connect Gmail</button>';
   const btn=document.getElementById('composeConnectBtn'); if(btn) btn.onclick=()=>connectGmail(true);
 }
+/* Compose templates — personal, saved locally per browser (each person
+   connects their own Gmail, so a shared/cloud template list isn't the
+   right scope here). */
+const COMPOSE_TEMPLATES_KEY = 'lava_compose_templates_v1';
+function loadComposeTemplates(){ try{ const a=JSON.parse(localStorage.getItem(COMPOSE_TEMPLATES_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function saveComposeTemplatesLocal(){ try{ localStorage.setItem(COMPOSE_TEMPLATES_KEY, JSON.stringify(composeTemplates)); }catch(e){} }
+let composeTemplates = loadComposeTemplates();
+function toggleComposeTemplateMenu(){
+  const menu=document.getElementById('composeTplMenu'); if(!menu) return;
+  const opening = !menu.classList.contains('open');
+  menu.classList.toggle('open');
+  if(opening) renderComposeTemplateMenu();
+}
+function closeComposeTemplateMenu(){ const m=document.getElementById('composeTplMenu'); if(m) m.classList.remove('open'); }
+function renderComposeTemplateMenu(){
+  const list=document.getElementById('composeTplList'); if(!list) return;
+  list.innerHTML = composeTemplates.length ? composeTemplates.map((t,i)=>`
+    <div class="compose-tpl-item" data-tpl-idx="${i}">
+      <span class="compose-tpl-name">${esc(t.name)}</span>
+      <button type="button" class="icon-btn del compose-tpl-del" data-tpl-del="${i}" title="Delete template"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+    </div>`).join('') : '<div class="compose-tpl-empty">No templates saved yet.</div>';
+  list.querySelectorAll('.compose-tpl-item').forEach(el=>{
+    el.onclick=(e)=>{ if(e.target.closest('.compose-tpl-del')) return; applyComposeTemplate(+el.dataset.tplIdx); };
+  });
+  list.querySelectorAll('.compose-tpl-del').forEach(b=>b.onclick=(e)=>{ e.stopPropagation(); deleteComposeTemplate(+b.dataset.tplDel); });
+}
+function applyComposeTemplate(idx){
+  const t=composeTemplates[idx]; if(!t) return;
+  document.getElementById('composeSubject').value = t.subject||'';
+  document.getElementById('composeBody').value = t.body||'';
+  closeComposeTemplateMenu();
+}
+function deleteComposeTemplate(idx){
+  const t=composeTemplates[idx]; if(!t) return;
+  composeTemplates.splice(idx,1);
+  saveComposeTemplatesLocal();
+  renderComposeTemplateMenu();
+  toast('Template “'+t.name+'” deleted');
+}
+function openTemplateSaveModal(){
+  const input=document.getElementById('templateNameInput'); input.value='';
+  const ov=document.getElementById('templateSaveOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  setTimeout(()=>input.focus(),50);
+}
+function closeTemplateSaveModal(){
+  const ov=document.getElementById('templateSaveOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+}
+function confirmSaveTemplate(){
+  const name=(document.getElementById('templateNameInput').value||'').trim();
+  if(!name){ alert('Please enter a template name.'); return; }
+  const subject=document.getElementById('composeSubject').value||'';
+  const body=document.getElementById('composeBody').value||'';
+  composeTemplates.push({id:genId(), name, subject, body});
+  saveComposeTemplatesLocal();
+  toast('Template “'+name+'” saved');
+  closeTemplateSaveModal();
+}
+function mimeHeaderLine(name, value){ return value ? name+': '+value+'\r\n' : ''; }
 async function sendComposeEmail(){
   const to=(document.getElementById('composeTo').value||'').trim();
+  const cc=(document.getElementById('composeCc').value||'').trim();
+  const bcc=(document.getElementById('composeBcc').value||'').trim();
   const subject=(document.getElementById('composeSubject').value||'').trim();
   const body=document.getElementById('composeBody').value||'';
   if(!to){ alert('Please enter a recipient.'); return; }
   if(!gmailConfigured()){ toast('Gmail sending isn’t configured yet'); return; }
   if(!gmailTokenValid()){ connectGmail(true); return; }
-  const mime = 'To: '+to+'\r\nSubject: '+subject+'\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n'+body;
+  const mime = mimeHeaderLine('To',to)+mimeHeaderLine('Cc',cc)+mimeHeaderLine('Bcc',bcc)+mimeHeaderLine('Subject',subject)+'Content-Type: text/plain; charset=UTF-8\r\n\r\n'+body;
   const sendBtn=document.getElementById('composeSendBtn');
   if(sendBtn){ sendBtn.disabled=true; sendBtn.textContent='Sending…'; }
   try{
@@ -2485,7 +2610,7 @@ function render(){
         const emailAddr=(r.mustContact||'').trim();
         const mailIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
         const mailCell = emailAddr
-          ? `<td class="mail-cell"><button type="button" class="icon-btn mail-trigger" data-mail-to="${esc(emailAddr)}" data-mail-agency="${esc(r.agency||'')}" title="E-mail ${esc(emailAddr)}">${mailIcon}</button></td>`
+          ? `<td class="mail-cell"><button type="button" class="icon-btn mail-trigger" data-mail-to="${esc(emailAddr)}" title="E-mail ${esc(emailAddr)}">${mailIcon}</button></td>`
           : `<td class="mail-cell"><span class="icon-btn" style="opacity:.35;cursor:default" title="No agency contact e-mail on file">${mailIcon}</span></td>`;
         return agencyCell+mailCell;
       }
@@ -2511,7 +2636,7 @@ function render(){
     if(expandedAgencies.has(id)) expandedAgencies.delete(id); else expandedAgencies.add(id);
     render();
   });
-  tbody.querySelectorAll('.mail-trigger').forEach(b=>b.onclick=()=>openCompose(b.dataset.mailTo, b.dataset.mailAgency));
+  tbody.querySelectorAll('.mail-trigger').forEach(b=>b.onclick=()=>openCompose(b.dataset.mailTo));
   tbody.querySelectorAll('[data-va-add]').forEach(b=>b.onclick=()=>openVaDrawer(b.dataset.vaAdd,null));
   tbody.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
   tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
@@ -3721,6 +3846,16 @@ document.getElementById('picklistOverlay').addEventListener('click', e=>{ if(e.t
 document.getElementById('picklistNameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') saveAddPicklistName(); });
 document.getElementById('composeCloseBtn').onclick=closeCompose;
 document.getElementById('composeSendBtn').onclick=sendComposeEmail;
+document.getElementById('composeMinBtn').onclick=toggleComposeMinimize;
+document.getElementById('composeCcBccToggle').onclick=toggleComposeCcBcc;
+document.getElementById('composeTplBtn').onclick=e=>{ e.stopPropagation(); toggleComposeTemplateMenu(); };
+document.getElementById('composeTplSaveBtn').onclick=()=>{ closeComposeTemplateMenu(); openTemplateSaveModal(); };
+document.addEventListener('click', e=>{ if(!e.target.closest('.compose-tpl-wrap')) closeComposeTemplateMenu(); });
+document.getElementById('templateSaveClose').onclick=closeTemplateSaveModal;
+document.getElementById('templateSaveCancelBtn').onclick=closeTemplateSaveModal;
+document.getElementById('templateSaveConfirmBtn').onclick=confirmSaveTemplate;
+document.getElementById('templateSaveOverlay').addEventListener('click', e=>{ if(e.target.id==='templateSaveOverlay') closeTemplateSaveModal(); });
+document.getElementById('templateNameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') confirmSaveTemplate(); });
 function openVaDrawer(agencyId, vaId){
   drawerMode='va'; vaAgencyId=agencyId; vaEditId=vaId||null;
   const va = vaId ? (store.vas||[]).find(v=>v.id===vaId) : {};
