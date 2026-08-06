@@ -635,6 +635,9 @@
   .agency-cell .chev.open{transform:rotate(90deg);color:var(--magma)}
   .agency-cell:hover .chev{color:var(--magma)}
   .va-pill{margin-left:9px;font-family:var(--mono);font-size:10px;color:var(--ash-dim);background:var(--basalt-2);border:1px solid var(--fissure);padding:1px 8px;border-radius:20px;white-space:nowrap}
+  .mail-cell{width:1%;white-space:nowrap;padding-left:4px!important;padding-right:4px!important}
+  .mail-cell .icon-btn{color:var(--magma)}
+  .mail-cell .icon-btn:hover{color:var(--ember)}
   tr.va-detail>td{padding:0;background:rgba(8,9,12,.55);border-bottom:1px solid var(--fissure)}
   .va-wrap{padding:14px 16px 18px}
   .va-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -2277,7 +2280,8 @@ function render(){
   const cols=SCHEMA[tab].cols;
   thead.innerHTML = cols.map(k=>{
     const arr = sortKey===k ? `<span class="arr">${sortDir>0?'▲':'▼'}</span>` : '';
-    return `<th data-k="${k}">${colLabel(tab,k)}${arr}</th>`;
+    const th = `<th data-k="${k}">${colLabel(tab,k)}${arr}</th>`;
+    return (tab==='agency' && k==='agency') ? th+'<th></th>' : th;
   }).join('') + '<th style="text-align:right">Edit</th>';
   thead.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{
     const k=th.dataset.k;
@@ -2290,8 +2294,9 @@ function render(){
   const active=Object.values(filters).filter(Boolean).length+(search?1:0);
   $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
   const pager=document.getElementById('mainPager');
+  const extraCol = tab==='agency' ? 1 : 0; /* the envelope icon column, outside SCHEMA.agency.cols */
   if(!data.length){
-    tbody.innerHTML=`<tr><td colspan="${cols.length+1}"><div class="empty">
+    tbody.innerHTML=`<tr><td colspan="${cols.length+1+extraCol}"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>No records match your filters.</div></div></td></tr>`;
     if(pager) pager.innerHTML='';
@@ -2330,7 +2335,13 @@ function render(){
       if(tab==='agency' && k==='agency'){
         const open=expandedAgencies.has(r.id)||searchExpand.has(r.id);
         const n=(store.vas||[]).filter(x=>x.agency_id===r.id && vaPassesRowFilters(x)).length;
-        return `<td class="primary agency-cell" data-expand="${esc(r.id)}"><span class="chev ${open?'open':''}">▶</span>${esc(v)||'—'}<span class="va-pill">${n} VA${n===1?'':'s'}</span></td>`;
+        const agencyCell=`<td class="primary agency-cell" data-expand="${esc(r.id)}"><span class="chev ${open?'open':''}">▶</span>${esc(v)||'—'}<span class="va-pill">${n} VA${n===1?'':'s'}</span></td>`;
+        const emailAddr=(r.mustContact||'').trim();
+        const mailIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
+        const mailCell = emailAddr
+          ? `<td class="mail-cell"><a href="https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(emailAddr)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="E-mail ${esc(emailAddr)} (opens Gmail compose)">${mailIcon}</a></td>`
+          : `<td class="mail-cell"><span class="icon-btn" style="opacity:.35;cursor:default" title="No agency contact e-mail on file">${mailIcon}</span></td>`;
+        return agencyCell+mailCell;
       }
       if(f.badge && v){ const cls=badgeClass[f.badge][v]||'b-ash'; return `<td><span class="badge ${cls}">${esc(v)}</span></td>`; }
       if(f.type==='date') return `<td class="mono">${v?fmtDisp(v):'<span style="color:var(--ash-dim)">—</span>'}</td>`;
@@ -2343,7 +2354,7 @@ function render(){
       <button class="icon-btn del" data-del="${r._i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
     </td></tr>`;
     if(tab==='agency' && (expandedAgencies.has(r.id)||searchExpand.has(r.id))){
-      row += `<tr class="va-detail"><td colspan="${cols.length+1}">${renderVaSubtable(r)}</td></tr>`;
+      row += `<tr class="va-detail"><td colspan="${cols.length+1+extraCol}">${renderVaSubtable(r)}</td></tr>`;
     }
     return row;
   }).join('');
