@@ -1287,7 +1287,14 @@
           <button type="button" class="compose-tpl-save" id="composeTplSaveBtn">+ Save current message as template</button>
         </div>
       </div>
-      <button type="button" class="compose-tpl-btn" id="composeSigBtn" style="margin-left:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M17 3a2.85 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5z"/></svg> Signature</button>
+      <div class="compose-tpl-wrap" style="margin-left:8px">
+        <button type="button" class="compose-tpl-btn" id="composeSigBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M17 3a2.85 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5z"/></svg> Signature <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="6 9 12 15 18 9"/></svg></button>
+        <div class="compose-tpl-menu" id="composeSigMenu">
+          <button type="button" class="compose-tpl-save" id="composeSigSetDefaultBtn">★ Set current message as default signature</button>
+          <div class="compose-tpl-divider"></div>
+          <button type="button" class="compose-tpl-save" id="composeSigEditBtn">Edit signature…</button>
+        </div>
+      </div>
     </div>
     <div id="composeBody" class="compose-textarea compose-editable" contenteditable="true" data-placeholder="Write your message…"></div>
     <div class="compose-format-toolbar">
@@ -1670,6 +1677,7 @@ function closeCompose(){
   w.classList.remove('open'); w.setAttribute('aria-hidden','true');
   w.classList.remove('minimized');
   closeComposeTemplateMenu();
+  closeComposeSigMenu();
 }
 function toggleComposeMinimize(){
   const w=document.getElementById('composeWidget'); if(!w) return;
@@ -1752,6 +1760,25 @@ const COMPOSE_SIGNATURE_KEY = 'lava_compose_signature_v1';
 function loadComposeSignature(){ try{ const o=JSON.parse(localStorage.getItem(COMPOSE_SIGNATURE_KEY)||'{}'); return {html:o.html||'', autoInsert:o.autoInsert!==false}; }catch(e){ return {html:'',autoInsert:true}; } }
 function saveComposeSignatureLocal(){ try{ localStorage.setItem(COMPOSE_SIGNATURE_KEY, JSON.stringify(composeSignature)); }catch(e){} }
 let composeSignature = loadComposeSignature();
+function toggleComposeSigMenu(){
+  const menu=document.getElementById('composeSigMenu'); if(!menu) return;
+  menu.classList.toggle('open');
+}
+function closeComposeSigMenu(){ const m=document.getElementById('composeSigMenu'); if(m) m.classList.remove('open'); }
+/* Lets whatever's currently in the message box — e.g. an image + link typed
+   or pasted straight into a message, like a photo signature banner — become
+   the go-forward default with one click, instead of having to rebuild it a
+   second time in the separate signature editor. Turns auto-insert on, so it
+   starts appearing in every new message immediately; still only ever
+   changes again when the user explicitly replaces or edits it. */
+function setCurrentMessageAsSignature(){
+  const html=document.getElementById('composeBody').innerHTML||'';
+  if(!html.trim()){ alert('Write or add something in the message first.'); return; }
+  composeSignature = { html, autoInsert:true };
+  saveComposeSignatureLocal();
+  toast('Set as your default signature — it’ll auto-add to new messages from now on');
+  closeComposeSigMenu();
+}
 function openSignatureModal(){
   document.getElementById('signatureEditor').innerHTML = composeSignature.html||'';
   document.getElementById('signatureAutoInsert').checked = composeSignature.autoInsert;
@@ -3959,13 +3986,15 @@ document.getElementById('composeMinBtn').onclick=toggleComposeMinimize;
 document.getElementById('composeCcBccToggle').onclick=toggleComposeCcBcc;
 document.getElementById('composeTplBtn').onclick=e=>{ e.stopPropagation(); toggleComposeTemplateMenu(); };
 document.getElementById('composeTplSaveBtn').onclick=()=>{ closeComposeTemplateMenu(); openTemplateSaveModal(); };
-document.addEventListener('click', e=>{ if(!e.target.closest('.compose-tpl-wrap')) closeComposeTemplateMenu(); });
+document.addEventListener('click', e=>{ if(!e.target.closest('.compose-tpl-wrap')){ closeComposeTemplateMenu(); closeComposeSigMenu(); } });
 document.getElementById('templateSaveClose').onclick=closeTemplateSaveModal;
 document.getElementById('templateSaveCancelBtn').onclick=closeTemplateSaveModal;
 document.getElementById('templateSaveConfirmBtn').onclick=confirmSaveTemplate;
 document.getElementById('templateSaveOverlay').addEventListener('click', e=>{ if(e.target.id==='templateSaveOverlay') closeTemplateSaveModal(); });
 document.getElementById('templateNameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') confirmSaveTemplate(); });
-document.getElementById('composeSigBtn').onclick=openSignatureModal;
+document.getElementById('composeSigBtn').onclick=e=>{ e.stopPropagation(); toggleComposeSigMenu(); };
+document.getElementById('composeSigSetDefaultBtn').onclick=setCurrentMessageAsSignature;
+document.getElementById('composeSigEditBtn').onclick=()=>{ closeComposeSigMenu(); openSignatureModal(); };
 document.getElementById('signatureClose').onclick=closeSignatureModal;
 document.getElementById('signatureCancelBtn').onclick=closeSignatureModal;
 document.getElementById('signatureSaveBtn').onclick=saveSignature;
