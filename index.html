@@ -641,7 +641,7 @@
   .mail-trigger{background:transparent;border:1px solid transparent;cursor:pointer}
   /* Floating "New Message" panel, docked bottom-right like Gmail's own
      compose window — non-blocking, so the rest of the page stays usable. */
-  .compose-widget{position:fixed;bottom:0;right:24px;width:400px;max-width:calc(100vw - 32px);
+  .compose-widget{position:fixed;bottom:0;right:24px;width:480px;max-width:calc(100vw - 32px);
     background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r) var(--r) 0 0;
     box-shadow:var(--shadow);z-index:150;display:none;flex-direction:column;overflow:hidden;
     animation:lgCardIn .22s cubic-bezier(.2,.7,.2,1) both;}
@@ -672,7 +672,16 @@
   .compose-tpl-divider{height:1px;background:var(--fissure-soft);margin:6px 2px}
   .compose-tpl-save{display:block;width:100%;text-align:left;background:transparent;border:none;color:var(--magma);font-size:12.5px;font-family:var(--body);padding:8px;cursor:pointer;border-radius:6px}
   .compose-tpl-save:hover{background:var(--basalt-3)}
-  .compose-textarea{margin-top:6px;min-height:160px;background:transparent;border:none;color:var(--snow);font-size:13px;resize:vertical;outline:none;font-family:var(--body);line-height:1.5}
+  .compose-textarea{margin-top:6px;min-height:240px;background:transparent;border:none;color:var(--snow);font-size:13px;outline:none;font-family:var(--body);line-height:1.5}
+  .compose-editable{overflow-y:auto}
+  .compose-editable:empty:before{content:attr(data-placeholder);color:var(--ash-dim)}
+  .compose-editable img{max-width:100%}
+  .compose-editable a{color:var(--magma)}
+  .compose-format-toolbar{display:flex;align-items:center;gap:2px;padding:6px 0 0;border-top:1px solid var(--fissure-soft);margin-top:8px}
+  .fmt-btn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:6px;color:var(--ash);cursor:pointer;font-size:13px;font-family:var(--body)}
+  .fmt-btn:hover{background:var(--basalt-3);color:var(--snow)}
+  .fmt-sep{width:1px;height:18px;background:var(--fissure-soft);margin:0 4px}
+  .sig-toggle-row{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ash);margin-top:14px;cursor:pointer}
   .compose-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--fissure-soft)}
   .compose-conn{font-size:11.5px;color:var(--ash-dim)}
   .compose-conn .btn{padding:6px 12px;font-size:11.5px}
@@ -1278,8 +1287,17 @@
           <button type="button" class="compose-tpl-save" id="composeTplSaveBtn">+ Save current message as template</button>
         </div>
       </div>
+      <button type="button" class="compose-tpl-btn" id="composeSigBtn" style="margin-left:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M17 3a2.85 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5z"/></svg> Signature</button>
     </div>
-    <textarea id="composeBody" class="compose-textarea" placeholder="Write your message…"></textarea>
+    <div id="composeBody" class="compose-textarea compose-editable" contenteditable="true" data-placeholder="Write your message…"></div>
+    <div class="compose-format-toolbar">
+      <button type="button" class="fmt-btn" data-fmt="bold" onmousedown="event.preventDefault()" title="Bold"><b>B</b></button>
+      <button type="button" class="fmt-btn" data-fmt="italic" onmousedown="event.preventDefault()" title="Italic"><i>I</i></button>
+      <button type="button" class="fmt-btn" data-fmt="underline" onmousedown="event.preventDefault()" title="Underline"><u>U</u></button>
+      <span class="fmt-sep"></span>
+      <button type="button" class="fmt-btn" data-fmt="link" onmousedown="event.preventDefault()" title="Insert link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M10 13a5 5 0 007.07 0l2.83-2.83a5 5 0 10-7.07-7.07L11.5 4.5"/><path d="M14 11a5 5 0 00-7.07 0L4.1 13.83a5 5 0 107.07 7.07L12.5 19.5"/></svg></button>
+      <button type="button" class="fmt-btn" data-fmt="image" onmousedown="event.preventDefault()" title="Insert image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+    </div>
   </div>
   <div class="compose-foot">
     <div class="compose-conn" id="composeConnStatus"></div>
@@ -1298,6 +1316,33 @@
     <div class="sc-foot">
       <button class="btn ghost" id="templateSaveCancelBtn">Cancel</button>
       <button class="btn primary" id="templateSaveConfirmBtn">Save</button>
+    </div>
+  </div>
+</div>
+<div class="sc-overlay" id="signatureOverlay" aria-hidden="true">
+  <div class="sc-panel" style="width:min(520px,100%)">
+    <div class="sc-head">
+      <div><h2>Signature</h2></div>
+      <button class="icon-btn" id="signatureClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body">
+      <div class="field">
+        <label>Your signature</label>
+        <div class="compose-format-toolbar" style="border-top:none;margin-top:0;padding-top:0">
+          <button type="button" class="fmt-btn" data-fmt="bold" onmousedown="event.preventDefault()" title="Bold"><b>B</b></button>
+          <button type="button" class="fmt-btn" data-fmt="italic" onmousedown="event.preventDefault()" title="Italic"><i>I</i></button>
+          <button type="button" class="fmt-btn" data-fmt="underline" onmousedown="event.preventDefault()" title="Underline"><u>U</u></button>
+          <span class="fmt-sep"></span>
+          <button type="button" class="fmt-btn" data-fmt="link" onmousedown="event.preventDefault()" title="Insert link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M10 13a5 5 0 007.07 0l2.83-2.83a5 5 0 10-7.07-7.07L11.5 4.5"/><path d="M14 11a5 5 0 00-7.07 0L4.1 13.83a5 5 0 107.07 7.07L12.5 19.5"/></svg></button>
+          <button type="button" class="fmt-btn" data-fmt="image" onmousedown="event.preventDefault()" title="Insert image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+        </div>
+        <div id="signatureEditor" class="compose-textarea compose-editable" contenteditable="true" data-placeholder="Write or paste your signature — tip: you can copy your existing signature from Gmail's own settings and paste it right in here…" style="min-height:140px"></div>
+      </div>
+      <label class="sig-toggle-row"><input type="checkbox" id="signatureAutoInsert" checked> Automatically add this signature to new messages</label>
+    </div>
+    <div class="sc-foot">
+      <button class="btn ghost" id="signatureCancelBtn">Cancel</button>
+      <button class="btn primary" id="signatureSaveBtn">Save</button>
     </div>
   </div>
 </div>
@@ -1613,7 +1658,7 @@ function openCompose(toEmail){
   document.getElementById('composeCc').value = '';
   document.getElementById('composeBcc').value = '';
   document.getElementById('composeSubject').value = '';
-  document.getElementById('composeBody').value = '';
+  document.getElementById('composeBody').innerHTML = (composeSignature.autoInsert && composeSignature.html) ? '<br><br>'+composeSignature.html : '';
   document.getElementById('composeCcBccRow').style.display = 'none';
   w.classList.add('open'); w.setAttribute('aria-hidden','false');
   renderComposeConnection();
@@ -1669,7 +1714,7 @@ function renderComposeTemplateMenu(){
 function applyComposeTemplate(idx){
   const t=composeTemplates[idx]; if(!t) return;
   document.getElementById('composeSubject').value = t.subject||'';
-  document.getElementById('composeBody').value = t.body||'';
+  document.getElementById('composeBody').innerHTML = t.body||'';
   closeComposeTemplateMenu();
 }
 function deleteComposeTemplate(idx){
@@ -1691,11 +1736,48 @@ function confirmSaveTemplate(){
   const name=(document.getElementById('templateNameInput').value||'').trim();
   if(!name){ alert('Please enter a template name.'); return; }
   const subject=document.getElementById('composeSubject').value||'';
-  const body=document.getElementById('composeBody').value||'';
+  const body=document.getElementById('composeBody').innerHTML||'';
   composeTemplates.push({id:genId(), name, subject, body});
   saveComposeTemplatesLocal();
   toast('Template “'+name+'” saved');
   closeTemplateSaveModal();
+}
+/* Signature — personal, saved locally per browser for the same reason as
+   templates. The compose body is a contenteditable (not a plain textarea)
+   specifically so a rich signature like an image + styled button/link can
+   be pasted in (e.g. copied straight from Gmail's own signature settings)
+   or built with the mini formatting toolbar. */
+const COMPOSE_SIGNATURE_KEY = 'lava_compose_signature_v1';
+function loadComposeSignature(){ try{ const o=JSON.parse(localStorage.getItem(COMPOSE_SIGNATURE_KEY)||'{}'); return {html:o.html||'', autoInsert:o.autoInsert!==false}; }catch(e){ return {html:'',autoInsert:true}; } }
+function saveComposeSignatureLocal(){ try{ localStorage.setItem(COMPOSE_SIGNATURE_KEY, JSON.stringify(composeSignature)); }catch(e){} }
+let composeSignature = loadComposeSignature();
+function openSignatureModal(){
+  document.getElementById('signatureEditor').innerHTML = composeSignature.html||'';
+  document.getElementById('signatureAutoInsert').checked = composeSignature.autoInsert;
+  const ov=document.getElementById('signatureOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+}
+function closeSignatureModal(){
+  const ov=document.getElementById('signatureOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+}
+function saveSignature(){
+  composeSignature = {
+    html: document.getElementById('signatureEditor').innerHTML||'',
+    autoInsert: document.getElementById('signatureAutoInsert').checked
+  };
+  saveComposeSignatureLocal();
+  toast('Signature saved');
+  closeSignatureModal();
+}
+function composeFormatDoc(cmd){
+  if(cmd==='link'){
+    const url=prompt('Enter the URL to link to:'); if(!url) return;
+    document.execCommand('createLink', false, url); return;
+  }
+  if(cmd==='image'){
+    const url=prompt('Enter the image URL:'); if(!url) return;
+    document.execCommand('insertImage', false, url); return;
+  }
+  document.execCommand(cmd, false, null);
 }
 function mimeHeaderLine(name, value){ return value ? name+': '+value+'\r\n' : ''; }
 async function sendComposeEmail(){
@@ -1703,11 +1785,11 @@ async function sendComposeEmail(){
   const cc=(document.getElementById('composeCc').value||'').trim();
   const bcc=(document.getElementById('composeBcc').value||'').trim();
   const subject=(document.getElementById('composeSubject').value||'').trim();
-  const body=document.getElementById('composeBody').value||'';
+  const body=document.getElementById('composeBody').innerHTML||'';
   if(!to){ alert('Please enter a recipient.'); return; }
   if(!gmailConfigured()){ toast('Gmail sending isn’t configured yet'); return; }
   if(!gmailTokenValid()){ connectGmail(true); return; }
-  const mime = mimeHeaderLine('To',to)+mimeHeaderLine('Cc',cc)+mimeHeaderLine('Bcc',bcc)+mimeHeaderLine('Subject',subject)+'Content-Type: text/plain; charset=UTF-8\r\n\r\n'+body;
+  const mime = mimeHeaderLine('To',to)+mimeHeaderLine('Cc',cc)+mimeHeaderLine('Bcc',bcc)+mimeHeaderLine('Subject',subject)+'Content-Type: text/html; charset=UTF-8\r\n\r\n'+body;
   const sendBtn=document.getElementById('composeSendBtn');
   if(sendBtn){ sendBtn.disabled=true; sendBtn.textContent='Sending…'; }
   try{
@@ -3856,6 +3938,12 @@ document.getElementById('templateSaveCancelBtn').onclick=closeTemplateSaveModal;
 document.getElementById('templateSaveConfirmBtn').onclick=confirmSaveTemplate;
 document.getElementById('templateSaveOverlay').addEventListener('click', e=>{ if(e.target.id==='templateSaveOverlay') closeTemplateSaveModal(); });
 document.getElementById('templateNameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') confirmSaveTemplate(); });
+document.getElementById('composeSigBtn').onclick=openSignatureModal;
+document.getElementById('signatureClose').onclick=closeSignatureModal;
+document.getElementById('signatureCancelBtn').onclick=closeSignatureModal;
+document.getElementById('signatureSaveBtn').onclick=saveSignature;
+document.getElementById('signatureOverlay').addEventListener('click', e=>{ if(e.target.id==='signatureOverlay') closeSignatureModal(); });
+document.querySelectorAll('.fmt-btn').forEach(b=>b.onclick=()=>composeFormatDoc(b.dataset.fmt));
 function openVaDrawer(agencyId, vaId){
   drawerMode='va'; vaAgencyId=agencyId; vaEditId=vaId||null;
   const va = vaId ? (store.vas||[]).find(v=>v.id===vaId) : {};
