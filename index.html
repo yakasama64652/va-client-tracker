@@ -1319,6 +1319,7 @@
     </div>
   </div>
 </div>
+<input type="file" id="composeImageFileInput" accept="image/*" style="display:none">
 <div class="sc-overlay" id="signatureOverlay" aria-hidden="true">
   <div class="sc-panel" style="width:min(520px,100%)">
     <div class="sc-head">
@@ -1768,16 +1769,42 @@ function saveSignature(){
   toast('Signature saved');
   closeSignatureModal();
 }
+/* Image insert opens the device's file picker instead of asking for a URL.
+   Picking a file steals focus from whichever contenteditable (compose body
+   or the signature editor) was active, so the cursor position is saved
+   right before the picker opens and restored once the file is read, then
+   the image is inserted as a data: URI at that exact spot. */
+let _pendingImageInsertRange=null, _pendingImageInsertEl=null;
 function composeFormatDoc(cmd){
   if(cmd==='link'){
     const url=prompt('Enter the URL to link to:'); if(!url) return;
     document.execCommand('createLink', false, url); return;
   }
   if(cmd==='image'){
-    const url=prompt('Enter the image URL:'); if(!url) return;
-    document.execCommand('insertImage', false, url); return;
+    const sel=window.getSelection();
+    _pendingImageInsertRange = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    _pendingImageInsertEl = document.activeElement;
+    document.getElementById('composeImageFileInput').click();
+    return;
   }
   document.execCommand(cmd, false, null);
+}
+function handleComposeImageFile(e){
+  const file = e.target.files && e.target.files[0];
+  e.target.value = ''; // allow picking the same file again later
+  if(!file) return;
+  if(!file.type.startsWith('image/')){ alert('Please choose an image file.'); return; }
+  if(file.size > 3*1024*1024 && !confirm('This image is larger than 3MB and may be slow to attach or send. Insert it anyway?')) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    const el = (_pendingImageInsertEl && document.body.contains(_pendingImageInsertEl)) ? _pendingImageInsertEl : document.getElementById('composeBody');
+    el.focus();
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    if(_pendingImageInsertRange) sel.addRange(_pendingImageInsertRange);
+    document.execCommand('insertImage', false, reader.result);
+  };
+  reader.readAsDataURL(file);
 }
 function mimeHeaderLine(name, value){ return value ? name+': '+value+'\r\n' : ''; }
 async function sendComposeEmail(){
@@ -3944,6 +3971,7 @@ document.getElementById('signatureCancelBtn').onclick=closeSignatureModal;
 document.getElementById('signatureSaveBtn').onclick=saveSignature;
 document.getElementById('signatureOverlay').addEventListener('click', e=>{ if(e.target.id==='signatureOverlay') closeSignatureModal(); });
 document.querySelectorAll('.fmt-btn').forEach(b=>b.onclick=()=>composeFormatDoc(b.dataset.fmt));
+document.getElementById('composeImageFileInput').addEventListener('change', handleComposeImageFile);
 function openVaDrawer(agencyId, vaId){
   drawerMode='va'; vaAgencyId=agencyId; vaEditId=vaId||null;
   const va = vaId ? (store.vas||[]).find(v=>v.id===vaId) : {};
