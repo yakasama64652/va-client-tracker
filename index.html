@@ -677,6 +677,8 @@
   .compose-editable:empty:before{content:attr(data-placeholder);color:var(--ash-dim)}
   .compose-editable img{max-width:100%}
   .compose-editable a{color:var(--magma)}
+  .compose-signature-block{margin-top:8px;padding-top:10px;border-top:1px dashed var(--fissure-soft);min-height:20px;font-size:13px}
+  .compose-signature-block:empty:before{font-size:11.5px;font-style:italic}
   .compose-format-toolbar{display:flex;align-items:center;gap:2px;padding:6px 0 0;border-top:1px solid var(--fissure-soft);margin-top:8px}
   .fmt-btn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:6px;color:var(--ash);cursor:pointer;font-size:13px;font-family:var(--body)}
   .fmt-btn:hover{background:var(--basalt-3);color:var(--snow)}
@@ -1287,16 +1289,10 @@
           <button type="button" class="compose-tpl-save" id="composeTplSaveBtn">+ Save current message as template</button>
         </div>
       </div>
-      <div class="compose-tpl-wrap" style="margin-left:8px">
-        <button type="button" class="compose-tpl-btn" id="composeSigBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M17 3a2.85 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5z"/></svg> Signature <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="6 9 12 15 18 9"/></svg></button>
-        <div class="compose-tpl-menu" id="composeSigMenu">
-          <button type="button" class="compose-tpl-save" id="composeSigSetDefaultBtn">★ Set current message as default signature</button>
-          <div class="compose-tpl-divider"></div>
-          <button type="button" class="compose-tpl-save" id="composeSigEditBtn">Edit signature…</button>
-        </div>
-      </div>
+      <button type="button" class="compose-tpl-btn" id="composeSigBtn" style="margin-left:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M17 3a2.85 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5z"/></svg> Signature</button>
     </div>
     <div id="composeBody" class="compose-textarea compose-editable" contenteditable="true" data-placeholder="Write your message…"></div>
+    <div id="composeSignatureBlock" class="compose-editable compose-signature-block" contenteditable="true" data-placeholder="No signature set — click “Signature” above to add one"></div>
     <div class="compose-format-toolbar">
       <button type="button" class="fmt-btn" data-fmt="bold" onmousedown="event.preventDefault()" title="Bold"><b>B</b></button>
       <button type="button" class="fmt-btn" data-fmt="italic" onmousedown="event.preventDefault()" title="Italic"><i>I</i></button>
@@ -1346,7 +1342,7 @@
         </div>
         <div id="signatureEditor" class="compose-textarea compose-editable" contenteditable="true" data-placeholder="Write or paste your signature — tip: you can copy your existing signature from Gmail's own settings and paste it right in here…" style="min-height:140px"></div>
       </div>
-      <label class="sig-toggle-row"><input type="checkbox" id="signatureAutoInsert" checked> Automatically add this signature to new messages</label>
+      <div class="sig-toggle-row" style="color:var(--ash-dim)">This signature is added below the message body automatically every time you open a new message.</div>
     </div>
     <div class="sc-foot">
       <button class="btn ghost" id="signatureCancelBtn">Cancel</button>
@@ -1666,7 +1662,8 @@ function openCompose(toEmail){
   document.getElementById('composeCc').value = '';
   document.getElementById('composeBcc').value = '';
   document.getElementById('composeSubject').value = '';
-  document.getElementById('composeBody').innerHTML = (composeSignature.autoInsert && composeSignature.html) ? '<br><br>'+composeSignature.html : '';
+  document.getElementById('composeBody').innerHTML = '';
+  document.getElementById('composeSignatureBlock').innerHTML = composeSignature.html||'';
   document.getElementById('composeCcBccRow').style.display = 'none';
   w.classList.add('open'); w.setAttribute('aria-hidden','false');
   renderComposeConnection();
@@ -1677,7 +1674,6 @@ function closeCompose(){
   w.classList.remove('open'); w.setAttribute('aria-hidden','true');
   w.classList.remove('minimized');
   closeComposeTemplateMenu();
-  closeComposeSigMenu();
 }
 function toggleComposeMinimize(){
   const w=document.getElementById('composeWidget'); if(!w) return;
@@ -1757,42 +1753,21 @@ function confirmSaveTemplate(){
    be pasted in (e.g. copied straight from Gmail's own signature settings)
    or built with the mini formatting toolbar. */
 const COMPOSE_SIGNATURE_KEY = 'lava_compose_signature_v1';
-function loadComposeSignature(){ try{ const o=JSON.parse(localStorage.getItem(COMPOSE_SIGNATURE_KEY)||'{}'); return {html:o.html||'', autoInsert:o.autoInsert!==false}; }catch(e){ return {html:'',autoInsert:true}; } }
+function loadComposeSignature(){ try{ const o=JSON.parse(localStorage.getItem(COMPOSE_SIGNATURE_KEY)||'{}'); return {html:o.html||''}; }catch(e){ return {html:''}; } }
 function saveComposeSignatureLocal(){ try{ localStorage.setItem(COMPOSE_SIGNATURE_KEY, JSON.stringify(composeSignature)); }catch(e){} }
 let composeSignature = loadComposeSignature();
-function toggleComposeSigMenu(){
-  const menu=document.getElementById('composeSigMenu'); if(!menu) return;
-  menu.classList.toggle('open');
-}
-function closeComposeSigMenu(){ const m=document.getElementById('composeSigMenu'); if(m) m.classList.remove('open'); }
-/* Lets whatever's currently in the message box — e.g. an image + link typed
-   or pasted straight into a message, like a photo signature banner — become
-   the go-forward default with one click, instead of having to rebuild it a
-   second time in the separate signature editor. Turns auto-insert on, so it
-   starts appearing in every new message immediately; still only ever
-   changes again when the user explicitly replaces or edits it. */
-function setCurrentMessageAsSignature(){
-  const html=document.getElementById('composeBody').innerHTML||'';
-  if(!html.trim()){ alert('Write or add something in the message first.'); return; }
-  composeSignature = { html, autoInsert:true };
-  saveComposeSignatureLocal();
-  toast('Set as your default signature — it’ll auto-add to new messages from now on');
-  closeComposeSigMenu();
-}
 function openSignatureModal(){
   document.getElementById('signatureEditor').innerHTML = composeSignature.html||'';
-  document.getElementById('signatureAutoInsert').checked = composeSignature.autoInsert;
   const ov=document.getElementById('signatureOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
 }
 function closeSignatureModal(){
   const ov=document.getElementById('signatureOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
 }
 function saveSignature(){
-  composeSignature = {
-    html: document.getElementById('signatureEditor').innerHTML||'',
-    autoInsert: document.getElementById('signatureAutoInsert').checked
-  };
+  composeSignature = { html: document.getElementById('signatureEditor').innerHTML||'' };
   saveComposeSignatureLocal();
+  const block=document.getElementById('composeSignatureBlock');
+  if(block) block.innerHTML = composeSignature.html;
   toast('Signature saved');
   closeSignatureModal();
 }
@@ -1839,7 +1814,9 @@ async function sendComposeEmail(){
   const cc=(document.getElementById('composeCc').value||'').trim();
   const bcc=(document.getElementById('composeBcc').value||'').trim();
   const subject=(document.getElementById('composeSubject').value||'').trim();
-  const body=document.getElementById('composeBody').innerHTML||'';
+  const bodyHtml=document.getElementById('composeBody').innerHTML||'';
+  const sigHtml=document.getElementById('composeSignatureBlock').innerHTML||'';
+  const body=bodyHtml + (sigHtml.trim() ? '<br><br>'+sigHtml : '');
   if(!to){ alert('Please enter a recipient.'); return; }
   if(!gmailConfigured()){ toast('Gmail sending isn’t configured yet'); return; }
   if(!gmailTokenValid()){ connectGmail(true); return; }
@@ -3986,15 +3963,13 @@ document.getElementById('composeMinBtn').onclick=toggleComposeMinimize;
 document.getElementById('composeCcBccToggle').onclick=toggleComposeCcBcc;
 document.getElementById('composeTplBtn').onclick=e=>{ e.stopPropagation(); toggleComposeTemplateMenu(); };
 document.getElementById('composeTplSaveBtn').onclick=()=>{ closeComposeTemplateMenu(); openTemplateSaveModal(); };
-document.addEventListener('click', e=>{ if(!e.target.closest('.compose-tpl-wrap')){ closeComposeTemplateMenu(); closeComposeSigMenu(); } });
+document.addEventListener('click', e=>{ if(!e.target.closest('.compose-tpl-wrap')) closeComposeTemplateMenu(); });
 document.getElementById('templateSaveClose').onclick=closeTemplateSaveModal;
 document.getElementById('templateSaveCancelBtn').onclick=closeTemplateSaveModal;
 document.getElementById('templateSaveConfirmBtn').onclick=confirmSaveTemplate;
 document.getElementById('templateSaveOverlay').addEventListener('click', e=>{ if(e.target.id==='templateSaveOverlay') closeTemplateSaveModal(); });
 document.getElementById('templateNameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') confirmSaveTemplate(); });
-document.getElementById('composeSigBtn').onclick=e=>{ e.stopPropagation(); toggleComposeSigMenu(); };
-document.getElementById('composeSigSetDefaultBtn').onclick=setCurrentMessageAsSignature;
-document.getElementById('composeSigEditBtn').onclick=()=>{ closeComposeSigMenu(); openSignatureModal(); };
+document.getElementById('composeSigBtn').onclick=openSignatureModal;
 document.getElementById('signatureClose').onclick=closeSignatureModal;
 document.getElementById('signatureCancelBtn').onclick=closeSignatureModal;
 document.getElementById('signatureSaveBtn').onclick=saveSignature;
