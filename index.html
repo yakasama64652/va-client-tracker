@@ -658,6 +658,12 @@
   .ai-msg{max-width:85%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.5;white-space:pre-wrap}
   .ai-msg-bot{align-self:flex-start;background:var(--basalt-2);color:var(--snow);border:1px solid var(--fissure-soft)}
   .ai-msg-user{align-self:flex-end;background:linear-gradient(135deg,var(--magma),var(--ember));color:#1a0d05}
+  .ai-msg-bot .ai-h{font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--snow);margin:8px 0 4px}
+  .ai-msg-bot .ai-h:first-child{margin-top:0}
+  .ai-msg-bot .ai-hr{border:none;border-top:1px solid var(--fissure-soft);margin:8px 0}
+  .ai-msg-bot .ai-ul{margin:4px 0;padding-left:18px}
+  .ai-msg-bot .ai-ul li{margin-bottom:3px}
+  .ai-msg-bot strong{color:var(--snow)}
   .ai-input-row{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--fissure-soft)}
   .ai-input-row textarea{flex:1;resize:none;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13px;padding:9px 11px;max-height:100px;outline:none}
   .ai-input-row .btn{padding:9px 16px}
@@ -1778,9 +1784,30 @@ function toggleAiMinimize(){
   const w=document.getElementById('aiWidget'); if(!w) return;
   w.classList.toggle('minimized');
 }
+/* Gemini naturally answers structured questions (stats, comparisons) with
+   markdown — **bold**, ### headers, --- dividers, "* " bullet lists. The
+   chat bubble only ever showed the raw characters, so a "give me a
+   breakdown" answer read as a wall of asterisks and hashes. This renders
+   the small subset of markdown Gemini actually uses into real HTML.
+   Escaping happens FIRST (via esc()) so nothing in the model's own text
+   can inject markup — only the literal tags added below are trusted. */
+function mdToHtml(text){
+  let t = esc(text);
+  t = t.replace(/^(?:-{3,}|\*{3,})\s*$/gm, '<hr class="ai-hr">');
+  t = t.replace(/^#{1,6}\s?(.+)$/gm, '<div class="ai-h">$1</div>');
+  t = t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/(^|\n)[*-]\s+(.+)/g, (m,pre,item)=>`${pre}<li>${item}</li>`);
+  t = t.replace(/(<li>[\s\S]*?<\/li>\n?)+/g, m=>`<ul class="ai-ul">${m}</ul>`);
+  t = t.replace(/\n/g, '<br>');
+  t = t.replace(/<br>(?=<li>|<ul|<\/ul>|<div class="ai-h"|<hr)/g, '').replace(/(<\/li>|<\/ul>|<\/div>|<hr class="ai-hr">)<br>/g, '$1');
+  return t;
+}
 function renderAiMessages(){
   const box=document.getElementById('aiMessages'); if(!box) return;
-  box.innerHTML = aiMessages.map(m=>`<div class="ai-msg ai-msg-${m.role==='user'?'user':'bot'}">${esc(m.text)}</div>`).join('');
+  box.innerHTML = aiMessages.map(m=>{
+    const isUser = m.role==='user';
+    return `<div class="ai-msg ai-msg-${isUser?'user':'bot'}">${isUser?esc(m.text):mdToHtml(m.text)}</div>`;
+  }).join('');
   box.scrollTop = box.scrollHeight;
 }
 async function sendAiMessage(){
