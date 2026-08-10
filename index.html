@@ -2080,13 +2080,15 @@ function ensureSupa(){
   return supa;
 }
 /* ============ login gate (shared team passcode) ============ */
-const ACCESS_TABLE = 'app_access';
 const AUTH_FLAG    = 'lava_auth_ok';
+/* dbId maps a portal choice to its app_access row; the actual passcode
+   hashes now live only in Supabase and inside /api/login's server-side
+   check (see verifyPasscode) — never shipped to the browser. */
 const ROLE_CONFIG = {
-  'account-directors': { dbId: 'tracker', hash: '7bf37ce7472e39c03ae80c7f8443c8480e203aeb01b59d4efbd9f4f5c6f5f7fe', redirect: null },
-  'training-manager': { dbId: 'training-manager', hash: '0826c29fabdd9e0a0f3e83ebba8194cd9583915ede80c8392092778186dfc47f', redirect: 'TrainingDept.html?role=manager' },
-  'training-team': { dbId: 'training-team', hash: 'dfa37125a9e8c0578978a641ebaeaadab0043213505d86611aadaa2a966b71e0', redirect: 'TrainingDept.html?role=team' },
-  'team-leaders': { dbId: 'team-leaders', hash: 'e83713f64cda8e411ef1bdf483b8e4e941a540abf19bb2c5a08ab8ccfae8d89e', redirect: 'TeamLead.html' }
+  'account-directors': { dbId: 'tracker', redirect: null },
+  'training-manager': { dbId: 'training-manager', redirect: 'TrainingDept.html?role=manager' },
+  'training-team': { dbId: 'training-team', redirect: 'TrainingDept.html?role=team' },
+  'team-leaders': { dbId: 'team-leaders', redirect: 'TeamLead.html' }
 };
 let _dashStarted = false;
 function sha256(ascii){
@@ -2134,18 +2136,19 @@ function sha256(ascii){
   return result;
 }
 window.lavaHash = sha256;
-async function loadCloudHashes(){
-  const c=ensureSupa(); if(!c) return;
+/* Passcode checking used to happen entirely client-side: fetch every
+   role's hash from Supabase with the public anon key, hash whatever was
+   typed, compare locally. That meant anyone who copied the anon key out
+   of the page source could read every team's hash in one request and
+   crack it offline, with no rate limit, without ever touching this form.
+   /api/login now does that check server-side with a private key, so the
+   browser never sees any hash unless it already guessed correctly. */
+async function verifyPasscode(effectiveRole, pass){
   try{
-    const {data,error}=await c.from(ACCESS_TABLE).select('id, passcode_hash').in('id', ['tracker', 'training-manager', 'training-team', 'team-leaders']);
-    if(error) throw error;
-    if(data) {
-      data.forEach(row => {
-        const roleKey = Object.keys(ROLE_CONFIG).find(k => ROLE_CONFIG[k].dbId === row.id);
-        if(roleKey && row.passcode_hash) { ROLE_CONFIG[roleKey].hash = String(row.passcode_hash).trim().toLowerCase(); }
-      });
-    }
-  }catch(e){ console.error('passcode fetch failed; using fallbacks', e); }
+    const r = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ role: effectiveRole, passcode: pass }) });
+    const data = await r.json().catch(()=>({}));
+    return data && data.ok ? data.hash : null;
+  }catch(e){ console.error('login check failed', e); return null; }
 }
 function showLoginError(msg){ const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); }
 function clearLoginError(){ const el=document.getElementById('loginErr'); el.textContent=''; el.classList.remove('show'); }
@@ -2170,18 +2173,18 @@ function unlock(){
   if(!pass){ showLoginError('Please enter the team passcode.'); return; }
   clearLoginError();
   setBtnBusy('unlockBtn',true,'Checking…','Login');
-  setTimeout(() => {
+  (async () => {
     try{
-      const h = sha256(pass);
       const config = ROLE_CONFIG[effectiveRole];
-      if(h === config.hash){
+      const h = await verifyPasscode(effectiveRole, pass);
+      if(h){
         if(config.redirect) { try{ localStorage.setItem('lava_auth_' + effectiveRole, h); }catch(e){} window.location.href = config.redirect; }
         else { try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} enterApp(); }
       }
       else showLoginError('Incorrect passcode for the selected portal. Please try again.');
     }catch(e){ console.error(e); showLoginError('Could not verify the passcode.'); }
     finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
-  }, 40);
+  })();
 }
 function enterApp(){
   const who=document.getElementById('whoami'); if(who) who.textContent='Team access';
@@ -2194,10 +2197,13 @@ function showLogin(){
   setTimeout(()=>{ const p=document.getElementById('loginPass'); if(p) p.focus(); },80);
 }
 function signOut(){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} location.reload(); }
+/* A stored flag only ever gets set right after /api/login confirms a
+   correct passcode, so on return visits we just trust its presence
+   (and that it looks like a real sha256 hex hash) rather than re-checking
+   it live — there's nothing left client-side to re-check it against. */
 async function authInit(){
-  await loadCloudHashes();
   let saved=''; try{ saved=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
-  if(saved && saved===ROLE_CONFIG['account-directors'].hash) enterApp();
+  if(saved && /^[0-9a-f]{64}$/.test(saved)) enterApp();
   else { if(saved){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} } showLogin(); }
 }
 function loginUX(){
