@@ -100,14 +100,7 @@ module.exports = async function handler(req, res) {
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }
-  /* "premium" only ever comes from a browser that logged in with the
-     separate personal passcode (see PREMIUM_HASH/PREMIUM_FLAG in
-     index.html) — everyone else's requests always land on the free key
-     below. Falls back to the free key/model until GEMINI_API_KEY_PREMIUM
-     is actually set in Vercel, so this is safe to ship ahead of getting
-     a paid key. */
-  const wantsPremium = !!(req.body && req.body.premium);
-  const apiKey = (wantsPremium && process.env.GEMINI_API_KEY_PREMIUM) || process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     res.status(500).json({ error: 'GEMINI_API_KEY is not configured yet on the server.' });
     return;
@@ -118,7 +111,7 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const model = (wantsPremium && process.env.GEMINI_MODEL_PREMIUM) || process.env.GEMINI_MODEL || 'gemini-3.6-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
   const contents = history.slice(-20).map(m => ({
     role: m && m.role === 'user' ? 'user' : 'model',
     parts: [{ text: String((m && m.text) || '').slice(0, 8000) }]

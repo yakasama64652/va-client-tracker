@@ -1823,11 +1823,10 @@ async function sendAiMessage(){
   const sendBtn=document.getElementById('aiSendBtn');
   if(sendBtn) sendBtn.disabled=true;
   try{
-    let premium=false; try{ premium = localStorage.getItem(PREMIUM_FLAG)==='1'; }catch(e){}
     const r=await fetch('/api/chat', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ history: aiMessages.slice(0,-1).map(m=>({role:m.role, text:m.text})), premium })
+      body: JSON.stringify({ history: aiMessages.slice(0,-1).map(m=>({role:m.role, text:m.text})) })
     });
     const data=await r.json().catch(()=>({}));
     aiMessages[thinkingIdx] = { role:'model', text: (r.ok && data.reply) ? data.reply : ('Sorry, something went wrong: '+(data.error||r.status)) };
@@ -2083,12 +2082,6 @@ function ensureSupa(){
 /* ============ login gate (shared team passcode) ============ */
 const ACCESS_TABLE = 'app_access';
 const AUTH_FLAG    = 'lava_auth_ok';
-/* A second, personal passcode that unlocks this same account-directors
-   dashboard but also flips on the premium AI engine (see sendAiMessage) —
-   invisible to everyone else since it isn't its own portal option, just an
-   alternate passcode for the same one. */
-const PREMIUM_FLAG = 'lava_ai_premium';
-let PREMIUM_HASH = null;
 const ROLE_CONFIG = {
   'account-directors': { dbId: 'tracker', hash: '7bf37ce7472e39c03ae80c7f8443c8480e203aeb01b59d4efbd9f4f5c6f5f7fe', redirect: null },
   'training-manager': { dbId: 'training-manager', hash: '0826c29fabdd9e0a0f3e83ebba8194cd9583915ede80c8392092778186dfc47f', redirect: 'TrainingDept.html?role=manager' },
@@ -2144,11 +2137,10 @@ window.lavaHash = sha256;
 async function loadCloudHashes(){
   const c=ensureSupa(); if(!c) return;
   try{
-    const {data,error}=await c.from(ACCESS_TABLE).select('id, passcode_hash').in('id', ['tracker', 'training-manager', 'training-team', 'team-leaders', 'andy-premium']);
+    const {data,error}=await c.from(ACCESS_TABLE).select('id, passcode_hash').in('id', ['tracker', 'training-manager', 'training-team', 'team-leaders']);
     if(error) throw error;
     if(data) {
       data.forEach(row => {
-        if(row.id === 'andy-premium'){ if(row.passcode_hash) PREMIUM_HASH = String(row.passcode_hash).trim().toLowerCase(); return; }
         const roleKey = Object.keys(ROLE_CONFIG).find(k => ROLE_CONFIG[k].dbId === row.id);
         if(roleKey && row.passcode_hash) { ROLE_CONFIG[roleKey].hash = String(row.passcode_hash).trim().toLowerCase(); }
       });
@@ -2182,16 +2174,9 @@ function unlock(){
     try{
       const h = sha256(pass);
       const config = ROLE_CONFIG[effectiveRole];
-      const isPremium = effectiveRole==='account-directors' && PREMIUM_HASH && h===PREMIUM_HASH;
-      if(h === config.hash || isPremium){
+      if(h === config.hash){
         if(config.redirect) { try{ localStorage.setItem('lava_auth_' + effectiveRole, h); }catch(e){} window.location.href = config.redirect; }
-        else {
-          try{
-            localStorage.setItem(AUTH_FLAG, h);
-            if(isPremium) localStorage.setItem(PREMIUM_FLAG,'1'); else localStorage.removeItem(PREMIUM_FLAG);
-          }catch(e){}
-          enterApp();
-        }
+        else { try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} enterApp(); }
       }
       else showLoginError('Incorrect passcode for the selected portal. Please try again.');
     }catch(e){ console.error(e); showLoginError('Could not verify the passcode.'); }
@@ -2208,12 +2193,12 @@ function showLogin(){
   const i=document.getElementById('loginPass'); if(i) i.value='';
   setTimeout(()=>{ const p=document.getElementById('loginPass'); if(p) p.focus(); },80);
 }
-function signOut(){ try{ localStorage.removeItem(AUTH_FLAG); localStorage.removeItem(PREMIUM_FLAG); }catch(e){} location.reload(); }
+function signOut(){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} location.reload(); }
 async function authInit(){
   await loadCloudHashes();
   let saved=''; try{ saved=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
-  if(saved && (saved===ROLE_CONFIG['account-directors'].hash || (PREMIUM_HASH && saved===PREMIUM_HASH))) enterApp();
-  else { if(saved){ try{ localStorage.removeItem(AUTH_FLAG); localStorage.removeItem(PREMIUM_FLAG); }catch(e){} } showLogin(); }
+  if(saved && saved===ROLE_CONFIG['account-directors'].hash) enterApp();
+  else { if(saved){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} } showLogin(); }
 }
 function loginUX(){
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
