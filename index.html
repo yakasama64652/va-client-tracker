@@ -2264,6 +2264,14 @@ async function seedCloud(obj){
 }
 async function replaceCloud(obj){ await deleteAll('client'); await deleteAll('agency'); await seedCloud(obj); }
 const SEED_FLAG = 'lava_seeded_v1';
+/* The migrate*ToCloud() functions below have no way to know whether a local
+   value is newer or older than the cloud's — they just push local-over-cloud
+   wherever the two differ. That's correct exactly once, right after a schema
+   fix, to recover edits that silently failed to save. Run forever on every
+   boot, it becomes a hazard: any device/tab with an old cached copy would
+   overwrite someone else's newer cloud edit the next time it happened to
+   reload. This flag caps each recovery pass to one run per device. */
+const MIGRATION_FLAG = 'lava_migrated_v1';
 async function reloadAll(seedIfEmpty){
   const [c,a,v,n]=await Promise.all([dbSelect('client'),dbSelect('agency'),dbSelect('vas'),dbSelectSafe('notes')]);
   if(seedIfEmpty && !c.length && !a.length){ await seedCloud(SEED); try{localStorage.setItem(SEED_FLAG,'1');}catch(e){} const [c2,a2]=await Promise.all([dbSelect('client'),dbSelect('agency')]); store={client:c2,agency:a2,vas:[],notes:n}; }
@@ -2436,10 +2444,13 @@ async function boot(){
     ensureSupa();
     await reloadAll(!localStorage.getItem(SEED_FLAG));
     CLOUD = true;
-    await migrateScorecardsToCloud();
-    await migrateAgencyToCloud(localAgencySnapshot);
-    await migrateNotesToCloud(localNotesSnapshot);
-    await migrateVasToCloud(localVasSnapshot);
+    if(!localStorage.getItem(MIGRATION_FLAG)){
+      await migrateScorecardsToCloud();
+      await migrateAgencyToCloud(localAgencySnapshot);
+      await migrateNotesToCloud(localNotesSnapshot);
+      await migrateVasToCloud(localVasSnapshot);
+      localStorage.setItem(MIGRATION_FLAG,'1');
+    }
     subscribeRealtime();
     refreshUI();
     toast('Synced with Supabase — changes are shared live');
