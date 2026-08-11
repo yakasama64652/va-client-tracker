@@ -13,11 +13,13 @@ const crypto = require('crypto');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 
-// Only the account-directors ("tracker") role ever writes to these tables —
+// Only the account-directors role ever writes to these tables —
 // team-leaders/training-* immediately redirect to their own separate pages
 // and never call this endpoint, so their credential is deliberately not
-// accepted here even if someone tried to replay it.
-const WRITER_ROLE = { role: 'account-directors', dbId: 'tracker' };
+// accepted here even if someone tried to replay it. account-directors
+// currently has two valid passcodes (two app_access rows) — either one's
+// hash is accepted.
+const WRITER_ROLE = { role: 'account-directors', dbIds: ['tracker', 'tracker-2'] };
 
 // Every table this endpoint is allowed to touch — an allowlist, not a
 // passthrough, so a valid credential still can't be used to write to some
@@ -33,15 +35,16 @@ function sha256(text) {
 
 async function verifyWriterCredential(serviceKey, credentialHash) {
   if (!credentialHash) return false;
+  const idsParam = WRITER_ROLE.dbIds.map(encodeURIComponent).join(',');
   const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/app_access?select=passcode_hash&id=eq.${WRITER_ROLE.dbId}`,
+    `${SUPABASE_URL}/rest/v1/app_access?select=passcode_hash&id=in.(${idsParam})`,
     { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
   );
   if (!r.ok) throw new Error(`Supabase app_access fetch failed (${r.status})`);
   const rows = await r.json();
-  const expectedHash = rows && rows[0] && rows[0].passcode_hash;
-  if (!expectedHash) return false;
-  return String(credentialHash).trim().toLowerCase() === String(expectedHash).trim().toLowerCase();
+  const expectedHashes = (rows || []).map(row => String(row.passcode_hash || '').trim().toLowerCase()).filter(Boolean);
+  if (!expectedHashes.length) return false;
+  return expectedHashes.includes(String(credentialHash).trim().toLowerCase());
 }
 
 module.exports = async function handler(req, res) {

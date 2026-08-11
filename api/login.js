@@ -16,11 +16,14 @@ const crypto = require('crypto');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 
-const ROLE_TO_DB_ID = {
-  'account-directors': 'tracker',
-  'training-manager': 'training-manager',
-  'training-team': 'training-team',
-  'team-leaders': 'team-leaders'
+// A role can have more than one valid passcode (each its own app_access
+// row/id) — account-directors currently has two: 'tracker' and 'tracker-2'.
+// A submitted passcode is accepted if it matches ANY row listed here.
+const ROLE_TO_DB_IDS = {
+  'account-directors': ['tracker', 'tracker-2'],
+  'training-manager': ['training-manager'],
+  'training-team': ['training-team'],
+  'team-leaders': ['team-leaders']
 };
 
 function sha256(text) {
@@ -39,24 +42,25 @@ module.exports = async function handler(req, res) {
   }
   const role = req.body && req.body.role;
   const passcode = req.body && req.body.passcode;
-  const dbId = ROLE_TO_DB_ID[role];
-  if (!dbId || !passcode) {
+  const dbIds = ROLE_TO_DB_IDS[role];
+  if (!dbIds || !passcode) {
     res.status(400).json({ ok: false, error: 'Missing role or passcode.' });
     return;
   }
 
   try {
+    const idsParam = dbIds.map(encodeURIComponent).join(',');
     const r = await fetch(
-      `${SUPABASE_URL}/rest/v1/app_access?select=passcode_hash&id=eq.${encodeURIComponent(dbId)}`,
+      `${SUPABASE_URL}/rest/v1/app_access?select=passcode_hash&id=in.(${idsParam})`,
       { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
     );
     if (!r.ok) throw new Error(`Supabase app_access fetch failed (${r.status})`);
     const rows = await r.json();
-    const expectedHash = rows && rows[0] && rows[0].passcode_hash;
-    if (!expectedHash) { res.status(200).json({ ok: false }); return; }
+    const expectedHashes = (rows || []).map(row => String(row.passcode_hash || '').trim().toLowerCase()).filter(Boolean);
+    if (!expectedHashes.length) { res.status(200).json({ ok: false }); return; }
 
     const submittedHash = sha256(passcode);
-    if (submittedHash.trim().toLowerCase() !== String(expectedHash).trim().toLowerCase()) {
+    if (!expectedHashes.includes(submittedHash.trim().toLowerCase())) {
       res.status(200).json({ ok: false });
       return;
     }
