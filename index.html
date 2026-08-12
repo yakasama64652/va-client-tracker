@@ -1051,7 +1051,7 @@
       <h1 class="lg-h1">Login</h1>
       <div class="lg-underline"></div>
       <div class="lg-statusline"><span class="lg-led"></span><span id="loginStatusTxt">System armed · awaiting passcode</span></div>
-      <div class="lg-field">
+      <div class="lg-field" id="passcodeFieldWrap">
         <label for="loginPass">Team passcode <b>*</b></label>
         <div class="lg-shell" id="lgShell">
           <div class="lg-row">
@@ -1064,13 +1064,17 @@
         </div>
         <div class="lg-heat" id="lgHeat"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
+      <div class="lg-field" id="googleLoginWrap" style="display:none">
+        <label>Sign in with your LAVA Automation Google account <b>*</b></label>
+        <div id="googleSignInBtn" style="margin-top:8px"></div>
+      </div>
       <div class="login-err" id="loginErr"></div>
       <button class="lg-unlock" id="unlockBtn">
         <span class="lg-spin"></span>
         <svg class="lg-lockico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 11V7a7 7 0 0114 0"/><rect x="3" y="11" width="18" height="11" rx="2"/></svg>
         <span class="lg-lbl">Login</span>
       </button>
-      <div class="login-foot">Access is limited to approved LAVA Automation team members. Keep this passcode private.</div>
+      <div class="login-foot" id="loginFootTxt">Access is limited to approved LAVA Automation team members. Keep this passcode private.</div>
     </div>
   </div>
 </div>
@@ -2113,9 +2117,10 @@ function ensureSupa(){
 const AUTH_FLAG    = 'lava_auth_ok';
 /* dbId maps a portal choice to its app_access row; the actual passcode
    hashes now live only in Supabase and inside /api/login's server-side
-   check (see verifyPasscode) — never shipped to the browser. */
+   check (see verifyPasscode) — never shipped to the browser.
+   account-directors isn't listed here — that portal signs in with Google
+   instead of a passcode (see initGoogleLogin/onGoogleCredential below). */
 const ROLE_CONFIG = {
-  'account-directors': { dbId: 'tracker', redirect: null },
   'training-manager': { dbId: 'training-manager', redirect: 'TrainingDept.html?role=manager' },
   'training-team': { dbId: 'training-team', redirect: 'TrainingDept.html?role=team' },
   'team-leaders': { dbId: 'team-leaders', redirect: 'TeamLead.html' }
@@ -2193,6 +2198,7 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
 function unlock(){
   const role = document.getElementById('loginRole').value;
   if(!role){ showLoginError('Please select your portal first.'); return; }
+  if(role==='account-directors'){ showLoginError('Please sign in with Google above instead.'); return; }
   let effectiveRole = role;
   if(role === 'training'){
     const sub = document.getElementById('loginTrainingRole').value;
@@ -2216,6 +2222,30 @@ function unlock(){
     finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
   })();
 }
+/* ---- account-directors: Google sign-in instead of a passcode ---- */
+let _googleLoginRendered=false, _googleLoginRetries=0;
+function initGoogleLogin(){
+  if(_googleLoginRendered) return;
+  if(!(window.google && google.accounts && google.accounts.id)){
+    if(_googleLoginRetries++ < 40) setTimeout(initGoogleLogin, 150); // GIS script loads async/defer — wait for it
+    return;
+  }
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential });
+  const el=document.getElementById('googleSignInBtn');
+  if(el) google.accounts.id.renderButton(el, { theme:'filled_black', size:'large', shape:'pill', text:'signin_with', width:280 });
+  _googleLoginRendered=true;
+}
+async function onGoogleCredential(response){
+  clearLoginError();
+  setBtnBusy('unlockBtn',true,'Checking…','Login');
+  try{
+    const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential }) });
+    const data = await r.json().catch(()=>({}));
+    if(data && data.ok){ try{ localStorage.setItem(AUTH_FLAG, data.token); }catch(e){} enterApp(); }
+    else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
+  }catch(e){ console.error(e); showLoginError('Could not verify sign-in right now.'); }
+  finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
+}
 function enterApp(){
   const who=document.getElementById('whoami'); if(who) who.textContent='Team access';
   document.getElementById('loginOverlay').classList.add('hidden');
@@ -2226,15 +2256,26 @@ function showLogin(){
   const i=document.getElementById('loginPass'); if(i) i.value='';
   setTimeout(()=>{ const p=document.getElementById('loginPass'); if(p) p.focus(); },80);
 }
-function signOut(){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} location.reload(); }
-/* A stored flag only ever gets set right after /api/login confirms a
-   correct passcode, so on return visits we just trust its presence
-   (and that it looks like a real sha256 hex hash) rather than re-checking
-   it live — there's nothing left client-side to re-check it against. */
+function signOut(){
+  try{ localStorage.removeItem(AUTH_FLAG); }catch(e){}
+  try{ if(window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); }catch(e){}
+  location.reload();
+}
+/* The stored flag is a signed session token minted by /api/google-login
+   (see _session.js) — it can't be forged without the server's private
+   signing key, so unlike a bare "does this look like a hash" check, this
+   re-verifies it's genuine (and its email is still on the allowlist) on
+   every reload rather than just trusting whatever's sitting in
+   localStorage. */
 async function authInit(){
   let saved=''; try{ saved=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
-  if(saved && /^[0-9a-f]{64}$/.test(saved)) enterApp();
-  else { if(saved){ try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} } showLogin(); }
+  if(!saved){ showLogin(); return; }
+  try{
+    const r = await fetch('/api/verify-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: saved }) });
+    const data = await r.json().catch(()=>({}));
+    if(data && data.ok) enterApp();
+    else { try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} showLogin(); }
+  }catch(e){ console.error('session check failed', e); showLogin(); }
 }
 function loginUX(){
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4719,6 +4760,14 @@ document.getElementById('loginRole').addEventListener('change',function(){
   const sub=document.getElementById('loginTrainingRole');
   if(this.value==='training'){ wrap.style.display=''; }
   else { wrap.style.display='none'; if(sub) sub.value=''; }
+  const isGoogle = this.value==='account-directors';
+  document.getElementById('passcodeFieldWrap').style.display = isGoogle ? 'none' : '';
+  document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
+  document.getElementById('unlockBtn').style.display = isGoogle ? 'none' : '';
+  document.getElementById('loginFootTxt').textContent = isGoogle
+    ? 'Access is limited to approved LAVA Automation team Google accounts.'
+    : 'Access is limited to approved LAVA Automation team members. Keep this passcode private.';
+  if(isGoogle) initGoogleLogin();
 });
 document.getElementById('loginTrainingRole').addEventListener('change',clearLoginError);
 /* theme */
