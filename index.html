@@ -489,6 +489,11 @@
   .lb-shell{display:flex;align-items:flex-start;gap:0}
   .lb-sidebar{width:250px;flex:none;display:flex;flex-direction:column;padding:2px 14px 20px 2px;position:sticky;top:22px;align-self:flex-start;max-height:calc(100vh - 44px)}
   .lb-sidebar .brand{padding:2px 6px 20px}
+  .lb-sidebar .brand--video{flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .sidebar-media{position:relative;width:84px;height:84px}
+  .sidebar-media video,.sidebar-media img{width:100%;height:100%;object-fit:contain;display:block;border-radius:12px}
+  .sidebar-media-fallback{display:none;position:absolute;inset:0}
+  .lb-sidebar .brand--video .brand-txt span{font-size:10px;letter-spacing:3px}
   .lb-sidebar select.view-select{width:100%;margin-bottom:18px;background:var(--glass);border:1px solid var(--glass-border);border-radius:10px;padding:9px 10px}
   .lb-sidebar .tabs{display:flex;flex-direction:column;gap:3px;border-bottom:none}
   .lb-sidebar .tab{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:13.5px;transition:background .14s,color .14s}
@@ -1142,18 +1147,16 @@
 <div class="wrap wrap--lb">
   <div class="lb-shell">
     <aside class="lb-sidebar">
-      <div class="brand">
-        <div class="logo">
-          <img src="LAVA Icon (2).png" alt="LAVA Automation"
-               onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-          <svg class="drop" style="display:none" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#lg)"/>
-            <defs><linearGradient id="lg" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
-          </svg>
+      <div class="brand brand--video">
+        <div class="sidebar-media">
+          <video autoplay loop muted playsinline preload="auto" poster="LAVA Icon (2).png"
+                 onerror="this.style.display='none';var f=this.parentElement.querySelector('.sidebar-media-fallback');if(f)f.style.display='block'">
+            <source src="LAVA Logo Animation.mp4" type="video/mp4">
+            <source src="https://raw.githubusercontent.com/yakasama64652/va-client-tracker/main/LAVA%20Logo%20Animation.mp4" type="video/mp4">
+          </video>
+          <img class="sidebar-media-fallback" src="LAVA Icon (2).png" alt="LAVA Automation">
         </div>
         <div class="brand-txt">
-          <h1><b>LAVA</b> Automation</h1>
           <span>Tracker Console</span>
         </div>
       </div>
