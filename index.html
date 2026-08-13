@@ -9,29 +9,31 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Cinzel:wght@400;600;700&family=Playfair+Display:wght@400;600;700;900&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --obsidian:#0B0C10;
-    --basalt:#14151D;
-    --basalt-2:#1B1D27;
-    --basalt-3:#222531;
-    --fissure:#2C2F3D;
-    --fissure-soft:#23252F;
+    --obsidian:#232E42;
+    --basalt:#2C3A52;
+    --basalt-2:#334463;
+    --basalt-3:#3C4F73;
+    --fissure:#4A5D82;
+    --fissure-soft:#3A4C6E;
     --magma:#FF5A1F;
     --ember:#FF8A3D;
     --gold:#FFC15E;
-    --ash:#9BA0AE;
-    --ash-dim:#6A6F7D;
-    --snow:#F4F5F8;
-    --red:#FF4D5E;
-    --amber:#FFB02E;
+    --ash:#B7C2D6;
+    --ash-dim:#8592AD;
+    --snow:#F6F8FC;
+    --red:#FF6B7A;
+    --amber:#FFC15E;
     --orange:#FF7A33;
-    --green:#36D399;
+    --green:#3ED598;
     --blue:#5BA4FF;
     --r:12px;
-    --r-sm:8px;
-    --shadow:0 18px 50px -18px rgba(0,0,0,.7);
+    --r-sm:9px;
+    --shadow:0 18px 50px -18px rgba(10,16,30,.7);
     --display:'Space Grotesk',system-ui,sans-serif;
     --body:'Inter',system-ui,sans-serif;
     --mono:'JetBrains Mono',ui-monospace,monospace;
+    --glass:rgba(255,255,255,.055);
+    --glass-border:rgba(255,255,255,.09);
   }
   /* The login screen always uses the default LAVA look, no matter what
      theme is selected inside the app (data-theme lives on <html>, so its
@@ -482,8 +484,41 @@
   .seam{position:absolute;bottom:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--magma),var(--gold));box-shadow:0 0 12px 1px rgba(255,90,31,.7);transition:left .32s cubic-bezier(.5,0,.2,1),width .32s cubic-bezier(.5,0,.2,1);}
   .seam::after{content:"";position:absolute;inset:0;border-radius:2px;background:linear-gradient(90deg,var(--magma),var(--gold));animation:pulse 2.6s ease-in-out infinite;}
   @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+  /* ============ Light-Blue-template-matched shell ============ */
+  .wrap--lb{padding-top:22px}
+  .lb-shell{display:flex;align-items:flex-start;gap:0}
+  .lb-sidebar{width:250px;flex:none;display:flex;flex-direction:column;padding:2px 14px 20px 2px;position:sticky;top:22px;align-self:flex-start;max-height:calc(100vh - 44px)}
+  .lb-sidebar .brand{padding:2px 6px 20px}
+  .lb-sidebar select.view-select{width:100%;margin-bottom:18px;background:var(--glass);border:1px solid var(--glass-border);border-radius:10px;padding:9px 10px}
+  .lb-sidebar .tabs{display:flex;flex-direction:column;gap:3px;border-bottom:none}
+  .lb-sidebar .tab{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:13.5px;transition:background .14s,color .14s}
+  .lb-sidebar .tab svg{width:16px;height:16px;flex:none;color:var(--ash-dim)}
+  .lb-sidebar .tab span:not(.count){flex:1}
+  .lb-sidebar .tab .count{background:var(--magma);color:#fff;border:0;font-weight:700}
+  .lb-sidebar .tab:hover{background:var(--glass)}
+  .lb-sidebar .tab.active{background:var(--glass);color:var(--snow)}
+  .lb-sidebar .tab.active svg{color:var(--magma)}
+  .lb-sidebar .seam{display:none}
+  .lb-sidebar-foot{margin-top:auto;padding-top:16px;border-top:1px solid var(--glass-border);display:flex;align-items:center;gap:8px}
+  .lb-sidebar-foot .who-chip{flex:1;min-width:0;background:var(--glass);border-color:var(--glass-border)}
+  .lb-main{flex:1;min-width:0;padding:2px 4px 0 26px}
+  .lb-topbar{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+  .lb-topbar-search{flex:1;max-width:420px}
+  .lb-icon-btn{width:38px;height:38px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-border);color:var(--ash);display:grid;place-items:center;cursor:pointer;transition:background .14s,color .14s}
+  .lb-icon-btn:hover{background:var(--basalt-3);color:var(--snow)}
+  .lb-icon-btn.danger:hover{color:var(--red)}
+  .lb-icon-btn svg{width:16px;height:16px}
+  .lb-avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--magma),var(--gold));color:#1a0d05;font-family:var(--display);font-weight:700;font-size:13px;display:grid;place-items:center;margin-left:4px}
+  .lb-page-title{margin-bottom:18px}
+  .lb-page-title h2{font-family:var(--display);font-weight:700;font-size:24px;color:var(--snow);margin:0;letter-spacing:-.3px}
+  .lb-page-title h2 span{font-weight:400;color:var(--ash-dim);margin-left:10px;font-size:18px}
+  @media (max-width:980px){
+    .lb-shell{flex-direction:column}
+    .lb-sidebar{width:100%;position:static;max-height:none}
+    .lb-main{padding-left:2px}
+  }
   .stats{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 18px}
-  .stat{flex:1 1 150px;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden;}
+  .stat{flex:1 1 150px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;padding:14px 16px;position:relative;overflow:hidden;}
   .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--magma);opacity:.8}
   .stat.g2::before{background:var(--gold)}
   .stat.g3::before{background:var(--blue)}
@@ -493,12 +528,38 @@
   .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
   .search{position:relative;flex:1 1 260px;min-width:200px}
   .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ash-dim)}
-  .search input{width:100%;background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13.5px;padding:10px 12px 10px 36px;}
+  .search input{width:100%;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13.5px;padding:10px 12px 10px 36px;}
   .search input::placeholder{color:var(--ash-dim)}
-  select.filter{background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13px;padding:10px 30px 10px 12px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239BA0AE' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;}
+  select.filter{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13px;padding:10px 30px 10px 12px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239BA0AE' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;}
   input:focus,select:focus,textarea:focus{outline:2px solid var(--magma);outline-offset:1px;border-color:transparent}
   select:disabled {opacity: 0.5; cursor: not-allowed;}
-  .panel{background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+  .panel{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+  /* ============ Light-Blue-template-matched widgets ============ */
+  .lb-widgets{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+  .lb-card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;padding:18px;position:relative}
+  .lb-card-title{font-size:14px;font-weight:600;color:var(--snow);margin-bottom:16px}
+  .lb-big-num{font-family:var(--display);font-size:34px;font-weight:700;color:var(--snow);display:flex;align-items:center;gap:10px}
+  .lb-trend{font-size:12px;font-weight:600}
+  .lb-mini-stats{display:flex;gap:18px;margin-top:14px;flex-wrap:wrap}
+  .lb-mini-stats div{font-size:11px;color:var(--ash-dim)}
+  .lb-mini-stats b{display:block;color:var(--snow);font-size:14px;font-weight:700;margin-bottom:2px}
+  .lb-donut-wrap-real{display:flex;align-items:center;gap:14px}
+  .lb-donut-wrap-real .rep-donut{width:88px;height:88px}
+  .lb-donut-wrap-real .rep-donut::after{inset:14px}
+  .lb-donut-wrap-real .rep-donut .rd-center b{font-size:18px}
+  .lb-donut-wrap-real .rep-legend{font-size:11.5px;gap:6px;min-width:0}
+  .lb-bar-row{margin-bottom:14px}
+  .lb-bar-row:last-child{margin-bottom:0}
+  .lb-bar-label{font-size:12px;color:var(--ash);margin-bottom:7px}
+  .lb-bar-track{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+  .lb-bar-fill{height:100%;border-radius:4px;transition:width .3s}
+  .lb-server-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;font-size:12.5px;color:var(--ash);border-bottom:1px solid var(--glass-border)}
+  .lb-server-row:last-child{border-bottom:0}
+  .lb-server-row b{color:var(--snow);font-family:var(--mono);font-weight:600}
+  .lb-chart-card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;padding:20px;margin-bottom:20px}
+  .lb-chart-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  @media (max-width:1200px){ .lb-widgets{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:700px){ .lb-widgets{grid-template-columns:1fr} }
   .tbl-meta{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--fissure-soft);font-size:12px;color:var(--ash)}
   .tbl-meta b{color:var(--snow);font-family:var(--mono)}
   .tbl-scroll{overflow-x:auto}
@@ -1078,86 +1139,93 @@
     </div>
   </div>
 </div>
-<div class="wrap">
-  <header>
-    <div class="brand">
-      <div class="logo">
-        <img src="LAVA Icon (2).png" alt="LAVA Automation"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-        <svg class="drop" style="display:none" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#lg)"/>
-          <defs><linearGradient id="lg" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
-        </svg>
+<div class="wrap wrap--lb">
+  <div class="lb-shell">
+    <aside class="lb-sidebar">
+      <div class="brand">
+        <div class="logo">
+          <img src="LAVA Icon (2).png" alt="LAVA Automation"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+          <svg class="drop" style="display:none" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#lg)"/>
+            <defs><linearGradient id="lg" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
+          </svg>
+        </div>
+        <div class="brand-txt">
+          <h1><b>LAVA</b> Automation</h1>
+          <span>Tracker Console</span>
+        </div>
       </div>
-      <div class="brand-txt">
-        <h1><b>LAVA</b> Automation</h1>
-        <span>Tracker Console</span>
-      </div>
-    </div>
-    <div class="head-actions">
       <select class="view-select" id="viewSelect" title="Switch view">
         <option value="dashboard">Main Dashboard</option>
         <option value="reports">Reports</option>
         <option value="sop">SOP</option>
       </select>
-      <select class="theme-select" id="themeSelect" title="Select Theme">
-        <option value="dark">Dark (Default)</option>
-        <option value="light">Light</option>
-        <option value="nebula">Nebula</option>
-        <option value="galaxy">Galaxy (moving galaxy)</option>
-        <option value="cyberpunk">Neon Cyberpunk (moving colors)</option>
-        <option value="polar-aurora">Polar Aurora (moving colors)</option>
-        <option value="nebula-bloom">Nebula Bloom (moving galaxy)</option>
-        <option value="rainbow-prism">Rainbow Prism (moving colors)</option>
-        <option value="vaporwave">Vaporwave / Synthwave (moving colors)</option>
-        <option value="art-deco">Art Deco</option>
-        <option value="newspaper">Newspaper / Sepia</option>
-        <option value="chalkboard">Chalkboard</option>
-        <option value="stained-glass">Stained Glass (moving colors)</option>
-        <option value="midnight-slate">Midnight Slate</option>
-        <option value="pastel-pink">Pastel Pink</option>
-        <option value="pastel-blue">Pastel Blue</option>
-        <option value="pastel-mint">Pastel Mint</option>
-      </select>
-      <button class="btn ghost" id="importBtn" title="Import JSON backup">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        <span class="lbl-txt">Import</span></button>
-      <input type="file" id="importFile" accept="application/json">
-      <button class="btn ghost" id="exportJson" title="Download full backup (JSON)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg>
-        <span class="lbl-txt">Backup</span></button>
-      <button class="btn ghost" id="exportCsv" title="Export current view to CSV">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
-        <span class="lbl-txt">CSV</span></button>
-      <button class="btn ghost danger" id="resetBtn" title="Restore original spreadsheet data">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>
-        <span class="lbl-txt">Reset</span></button>
-      <span class="who-chip" id="whoami" title="Signed in"></span>
-      <button class="btn ghost" id="signOutBtn" title="Sign out">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
-        <span class="lbl-txt">Sign out</span></button>
-    </div>
-  </header>
-  <div class="tabs" id="tabs">
-    <button class="tab active" data-tab="agency">Agency Accountability <span class="count" id="cnt-agency">0</span></button>
-    <button class="tab" data-tab="notes">Client Notes/Records <span class="count" id="cnt-notes">0</span></button>
-    <button class="tab" data-tab="agency-details">Account/VA Reports</button>
-    <button class="tab" data-tab="activity">Activity History <span class="count" id="cnt-activity">0</span></button>
-    <div class="seam" id="seam"></div>
-  </div>
-  <div class="stats" id="stats"></div>
-  <div class="toolbar" id="mainToolbar">
-    <div class="search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input type="text" id="search" placeholder="Search records…">
-    </div>
-    <div id="filters" style="display:flex;gap:10px;flex-wrap:wrap"></div>
-    <button class="btn primary" id="addBtn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-      Add record</button>
-  </div>
-  <div class="panel" id="mainPanel">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="agency"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
+        <button class="tab" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>Client Notes/Records</span><span class="count" id="cnt-notes">0</span></button>
+        <button class="tab" data-tab="agency-details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Account/VA Reports</span></button>
+        <button class="tab" data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Activity History</span><span class="count" id="cnt-activity">0</span></button>
+        <div class="seam" id="seam"></div>
+      </div>
+      <div class="lb-sidebar-foot">
+        <span class="who-chip" id="whoami" title="Signed in"></span>
+        <button class="btn ghost" id="signOutBtn" title="Sign out">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+          <span class="lbl-txt">Sign out</span></button>
+      </div>
+    </aside>
+    <div class="lb-main">
+      <div class="lb-topbar">
+        <div class="search lb-topbar-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="text" id="search" placeholder="Search agencies, contacts, or VA names…">
+        </div>
+        <span class="topbar-spacer"></span>
+        <select class="theme-select" id="themeSelect" title="Select Theme">
+          <option value="dark">Dark (Default)</option>
+          <option value="light">Light</option>
+          <option value="nebula">Nebula</option>
+          <option value="galaxy">Galaxy (moving galaxy)</option>
+          <option value="cyberpunk">Neon Cyberpunk (moving colors)</option>
+          <option value="polar-aurora">Polar Aurora (moving colors)</option>
+          <option value="nebula-bloom">Nebula Bloom (moving galaxy)</option>
+          <option value="rainbow-prism">Rainbow Prism (moving colors)</option>
+          <option value="vaporwave">Vaporwave / Synthwave (moving colors)</option>
+          <option value="art-deco">Art Deco</option>
+          <option value="newspaper">Newspaper / Sepia</option>
+          <option value="chalkboard">Chalkboard</option>
+          <option value="stained-glass">Stained Glass (moving colors)</option>
+          <option value="midnight-slate">Midnight Slate</option>
+          <option value="pastel-pink">Pastel Pink</option>
+          <option value="pastel-blue">Pastel Blue</option>
+          <option value="pastel-mint">Pastel Mint</option>
+        </select>
+        <button class="lb-icon-btn" id="importBtn" title="Import JSON backup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
+        <input type="file" id="importFile" accept="application/json">
+        <button class="lb-icon-btn" id="exportJson" title="Download full backup (JSON)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg></button>
+        <button class="lb-icon-btn" id="exportCsv" title="Export current view to CSV">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></button>
+        <button class="lb-icon-btn danger" id="resetBtn" title="Restore original spreadsheet data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <div class="lb-avatar" id="lbAvatar" title="Signed in">LA</div>
+      </div>
+      <div class="lb-page-title" id="lbPageTitle">
+        <h2>Agency Accountability <span>Team Performance</span></h2>
+      </div>
+      <div class="lb-widgets" id="lbWidgets"></div>
+      <div class="lb-chart-card" id="lbChartCard"></div>
+      <div class="stats" id="stats"></div>
+      <div class="toolbar" id="mainToolbar">
+        <div id="filters" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+        <button class="btn primary" id="addBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          Add record</button>
+      </div>
+      <div class="panel" id="mainPanel">
     <div class="tbl-meta">
       <span>Showing <b id="shownCount">0</b> of <b id="totalCount">0</b> records</span>
       <span id="filterNote" style="color:var(--ash-dim)"></span>
@@ -1210,6 +1278,8 @@
   <div class="panel" id="activityPanel" style="display:none;"></div>
   <div id="reportsView" style="display:none;"></div>
   <div id="sopView" style="display:none;"></div>
+    </div>
+  </div>
   <div class="rep-modal-scrim" id="repModalScrim"></div>
   <aside class="rep-modal" id="repModal" aria-hidden="true">
     <div class="rep-modal-head">
@@ -2326,7 +2396,7 @@ function refreshUI(){
   if (tab === 'agency-details') { renderAgencyDetails(); }
   else if (tab === 'va-scorecard') { renderVaScorecard(); }
   else if (tab === 'activity') { renderActivity(); }
-  else { buildFilters(); renderStats(); render(); }
+  else { buildFilters(); renderStats(); render(); if(tab==='agency') renderLbWidgets(); }
   if(typeof appView!=='undefined' && appView==='reports') renderReports();
   if(typeof appView!=='undefined' && appView==='sop') renderSop();
   renderAlerts();
@@ -2536,6 +2606,20 @@ async function boot(){
 /* ============ rendering ============ */
 const $ = s=>document.querySelector(s);
 const tbody=$('#tbody'), thead=$('#thead');
+const LB_TAB_TITLES = {
+  agency: ['Agency Accountability', 'Team Performance'],
+  notes: ['Client Notes/Records', 'Check-ins &amp; Meetings'],
+  activity: ['Activity History', 'Audit Trail'],
+  'agency-details': ['Account/VA Reports', 'Accounts Hub'],
+  'va-scorecard': ['VA Scorecard', 'Performance History'],
+  reports: ['Reports', 'Company Performance'],
+  sop: ['SOP', 'VA Documentation']
+};
+function renderLbPageTitle(t){
+  const el=document.getElementById('lbPageTitle'); if(!el) return;
+  const pair = LB_TAB_TITLES[t] || ['Tracker Console', ''];
+  el.innerHTML = `<h2>${pair[0]} <span>${pair[1]}</span></h2>`;
+}
 function setTab(t){
   tab=t; sortKey=null; search=''; filters={}; notesPage=1;
   agencyVaViewMode='grouped'; agencyVaNameSort='default';
@@ -2546,11 +2630,16 @@ function setTab(t){
   const isActivity = (t === 'activity');
   const hideMain = (isAd||isVaSc||isActivity);
   document.getElementById('mainToolbar').style.display = hideMain ? 'none' : 'flex';
-  document.getElementById('stats').style.display = hideMain ? 'none' : 'flex';
+  document.getElementById('stats').style.display = (hideMain || t==='agency') ? 'none' : 'flex';
   document.getElementById('mainPanel').style.display = hideMain ? 'none' : 'block';
   document.getElementById('agencyDetailsPanel').style.display = isAd ? 'block' : 'none';
   document.getElementById('vaScorecardPanel').style.display = isVaSc ? 'block' : 'none';
   const _ap=document.getElementById('activityPanel'); if(_ap) _ap.style.display = isActivity ? 'block' : 'none';
+  renderLbPageTitle(t);
+  const showWidgets = (t === 'agency');
+  const _lbw=document.getElementById('lbWidgets'); if(_lbw) _lbw.style.display = showWidgets ? 'grid' : 'none';
+  const _lbc=document.getElementById('lbChartCard'); if(_lbc) _lbc.style.display = showWidgets ? 'block' : 'none';
+  if(showWidgets) renderLbWidgets();
   if (isAd) { renderAgencyDetails(); }
   else if (isVaSc) { buildVaScFilters(); renderVaScorecard(); }
   else if (isActivity) { renderActivity(); }
@@ -4061,6 +4150,92 @@ function agencyById(id){ return (store.agency||[]).find(a=>a.id===id)||null; }
 function urgency(days){ if(days<0) return 'ov'; if(days===0) return 'today'; if(days<=3) return 'soon'; return 'up'; }
 function whenLabel(days){ if(days<0) return Math.abs(days)+'d overdue'; if(days===0) return 'Today'; if(days===1) return 'Tomorrow'; return 'in '+days+'d'; }
 /* ============ stats ============ */
+/* Real (Supabase-backed) widgets shown above the Agency Accountability
+   table — replaces the plain stat row there (see setTab) rather than
+   stacking alongside it. Every number here is computed from the same
+   store.agency/store.vas/store.notes/store.scorecards the rest of the
+   app already uses — nothing here is placeholder data. */
+function renderLbWidgets(){
+  const box=$('#lbWidgets'); const chartBox=$('#lbChartCard');
+  if(!box || tab!=='agency') return;
+  const agencies=store.agency||[];
+  const vas=store.vas||[];
+  const total=agencies.length;
+  const active=agencies.filter(a=>(a.status||'').trim()==='Active').length;
+  const statusGroups=['Active','Email','VM','Cancelled'].map(s=>({label:s, count:agencies.filter(a=>(a.status||'').trim()===s).length}));
+  const noStatus=agencies.filter(a=>!(a.status||'').trim()).length;
+  if(noStatus) statusGroups.push({label:'No status', count:noStatus});
+  const flagged=vas.filter(v=>isFlaggedRetention(v.retention)).length;
+  let overdue=0, dueToday=0, dueSoon=0;
+  vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days===0) dueToday++; else if(days<=7) dueSoon++; });
+  const weeklyVas=vas.filter(v=>/^Week/.test(v.checkinStatus||''));
+  const monthlyVas=vas.filter(v=>/^Month/.test(v.checkinStatus||''));
+  const onTrackPct=list=>{ if(!list.length) return null; const ontrack=list.filter(v=>{ const d=parseAnyDate(v.nextCheckin); return !d || d>=TODAY; }).length; return Math.round(ontrack/list.length*100); };
+  const weeklyPct=onTrackPct(weeklyVas), monthlyPct=onTrackPct(monthlyVas);
+  const cards=(store.scorecards||[]);
+  const avgScore=cards.length ? Math.round(cards.reduce((s,r)=>s+(r.totalPct||0),0)/cards.length) : null;
+
+  const donut=repDonut(statusGroups.map(g=>({label:g.label, count:g.count, color:
+    g.label==='Active'?'var(--green)':g.label==='Email'?'var(--amber)':g.label==='VM'?'var(--blue)':g.label==='Cancelled'?'var(--red)':'var(--basalt-3)'
+  })), total, 'agencies');
+
+  box.innerHTML = `
+    <div class="lb-card">
+      <div class="lb-card-title">Check-ins Due</div>
+      <div class="lb-big-num">${dueToday}<span class="lb-trend" style="color:${overdue?'var(--red)':'var(--ash-dim)'}">${overdue} overdue</span></div>
+      <div class="lb-mini-stats">
+        <div><b>${dueSoon}</b>Due in 7d</div>
+        <div><b>${active}</b>Active agencies</div>
+        <div><b>${vas.length}</b>VAs tracked</div>
+      </div>
+    </div>
+    <div class="lb-card">
+      <div class="lb-card-title">Status Breakdown</div>
+      ${donut.replace('rep-donut-wrap','rep-donut-wrap lb-donut-wrap-real')}
+    </div>
+    <div class="lb-card">
+      <div class="lb-card-title">Check-in Progress</div>
+      <div class="lb-bar-row"><div class="lb-bar-label">Weekly cadence on track${weeklyPct==null?' — n/a':''}</div><div class="lb-bar-track"><div class="lb-bar-fill" style="width:${weeklyPct||0}%;background:linear-gradient(90deg,var(--green),var(--blue))"></div></div></div>
+      <div class="lb-bar-row"><div class="lb-bar-label">Monthly cadence on track${monthlyPct==null?' — n/a':''}</div><div class="lb-bar-track"><div class="lb-bar-fill" style="width:${monthlyPct||0}%;background:linear-gradient(90deg,var(--magma),var(--gold))"></div></div></div>
+    </div>
+    <div class="lb-card">
+      <div class="lb-card-title">Retention Overview</div>
+      <div class="lb-server-row"><span>Agencies</span><b>${total}</b></div>
+      <div class="lb-server-row"><span>Active</span><b>${total?Math.round(active/total*100):0}%</b></div>
+      <div class="lb-server-row"><span>Retention flags</span><b>${vas.length?Math.round(flagged/vas.length*100):0}%</b></div>
+      <div class="lb-server-row"><span>Avg scorecard</span><b>${avgScore==null?'—':avgScore+'%'}</b></div>
+    </div>`;
+
+  if(chartBox){
+    const weeks=8;
+    const buckets=Array.from({length:weeks},(_,i)=>{
+      const end=new Date(TODAY); end.setDate(end.getDate()-(weeks-1-i)*7);
+      const start=new Date(end); start.setDate(start.getDate()-6);
+      return {start,end,count:0};
+    });
+    (store.notes||[]).forEach(n=>{ const d=parseAnyDate(n.date); if(!d) return; const b=buckets.find(b=>d>=b.start&&d<=b.end); if(b) b.count++; });
+    const max=Math.max(1,...buckets.map(b=>b.count));
+    const W=760,H=140,stepX=W/(weeks-1||1);
+    const pts=buckets.map((b,i)=>[i*stepX, H-(b.count/max*(H-18))-6]);
+    const line=pts.map((p,i)=>i===0?`M${p[0]},${p[1]}`:`L${p[0]},${p[1]}`).join(' ');
+    const area=`${line} L${W},${H} L0,${H} Z`;
+    chartBox.innerHTML = `
+      <div class="lb-chart-head">
+        <div class="lb-card-title" style="margin:0">Client Notes <b style="color:var(--snow)">Last 8 Weeks</b></div>
+      </div>
+      <svg viewBox="0 0 ${W} ${H+20}" width="100%" height="160" preserveAspectRatio="none">
+        <defs><linearGradient id="lbg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#FF5A1F" stop-opacity=".35"/><stop offset="100%" stop-color="#FF5A1F" stop-opacity="0"/>
+        </linearGradient></defs>
+        <g stroke="rgba(255,255,255,.08)" stroke-width="1">
+          <line x1="0" y1="20" x2="${W}" y2="20"/><line x1="0" y1="60" x2="${W}" y2="60"/>
+          <line x1="0" y1="100" x2="${W}" y2="100"/><line x1="0" y1="140" x2="${W}" y2="140"/>
+        </g>
+        <path d="${area}" fill="url(#lbg)"/>
+        <path d="${line}" fill="none" stroke="#FF7A3D" stroke-width="2.5"/>
+      </svg>`;
+  }
+}
 function renderStats(){
   const box=$('#stats'); if(!box) return;
   let html='';
@@ -4788,10 +4963,12 @@ function setView(v){
   const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
   const sv=document.getElementById('sopView'); if(sv) sv.style.display=isSop?'block':'none';
   if(isRep){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    renderLbPageTitle('reports');
     renderReports();
   } else if(isSop){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    renderLbPageTitle('sop');
     renderSop();
   } else {
     setTab(tab);
