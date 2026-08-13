@@ -4337,13 +4337,24 @@ function renderStats(){
   box.innerHTML=html;
 }
 /* ============ check-in alerts ============ */
-const READKEY='lava_alert_reads_v1';
-function reads(){ try{ return JSON.parse(localStorage.getItem(READKEY)||'{}')||{}; }catch(e){ return {}; } }
-function setRead(id,val){ const r=reads(); if(val) r[id]=1; else delete r[id]; try{ localStorage.setItem(READKEY,JSON.stringify(r)); }catch(e){} }
+/* "Read"/dismissed state used to live in this browser's localStorage only,
+   so marking a check-in as handled on one device never carried over to any
+   other device — every other login saw the same overdue items reappear as
+   fresh, unread notifications. It's now stored on the VA record itself
+   (checkin_ack_date) so it syncs through Supabase like everything else. An
+   ack only counts while it matches the VA's current nextCheckin — once the
+   date is rescheduled, the old ack no longer applies and it re-alerts. */
 let alertWindow=14, alertPoc='all';
+async function ackCheckin(vaId, ack){
+  const v=(store.vas||[]).find(x=>x.id===vaId); if(!v) return;
+  const ackDate = ack ? (v.nextCheckin||'') : '';
+  const {error} = await dbFrom(TABLES.vas).update({checkin_ack_date: ackDate}).eq('id', vaId);
+  if(error){ toast('Could not update — try again'); return; }
+  v.checkin_ack_date = ackDate;
+  renderAlerts();
+}
 function renderAlerts(){
   const list=document.getElementById('alertList'); if(!list) return;
-  const rd=reads();
   const items=[];
   (store.vas||[]).forEach(v=>{
     const d=parseAnyDate(v.nextCheckin); if(!d) return;
@@ -4351,7 +4362,7 @@ function renderAlerts(){
     if(alertPoc!=='all' && poc!==alertPoc) return;
     const days=Math.round((d.getTime()-TODAY)/86400000);
     if(days>alertWindow) return;
-    items.push({v, ag, poc, days, dt:d, read:!!rd['va:'+v.id]});
+    items.push({v, ag, poc, days, dt:d, read: !!v.nextCheckin && v.checkin_ack_date===v.nextCheckin});
   });
   items.sort((a,b)=>a.days-b.days);
   const count=items.filter(i=>!i.read).length;
@@ -4375,7 +4386,7 @@ function renderAlerts(){
   list.querySelectorAll('[data-mark]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
     const id=b.dataset.mark; const isDone=b.classList.contains('done');
-    setRead('va:'+id, !isDone); renderAlerts();
+    ackCheckin(id, !isDone);
   });
   list.querySelectorAll('.alert[data-va]').forEach(el=>el.onclick=()=>{
     const v=(store.vas||[]).find(x=>x.id===el.dataset.va); if(!v) return;
