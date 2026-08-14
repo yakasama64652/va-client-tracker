@@ -1787,7 +1787,7 @@ function logActivity(e){
   save();
   if(CLOUD && supa){
     dbFrom(TABLES.activity).insert({ ...rec, pos: store.activity.length })
-      .then(({error})=>{ if(error) console.warn('activity cloud sync unavailable — saved locally', error); });
+      .catch(error=>console.warn('activity cloud sync unavailable — saved locally', error));
   }
   const ca=document.getElementById('cnt-activity'); if(ca) ca.textContent=(store.activity||[]).length;
   if(tab==='activity') renderActivity();
@@ -1818,18 +1818,22 @@ function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.
    writes now require the same passcode credential /api/login checks,
    re-verified server-side with a private key. dbFrom() mimics just enough
    of the real supabase-js chain (.insert/.update().eq/.delete().eq/.not/
-   .upsert) that existing call sites barely change. */
+   .upsert) that existing call sites barely change.
+   This throws on any failure (HTTP error, network error, or a server-
+   reported error) instead of swallowing it into a resolved {error} value —
+   every call site already wraps these calls in try/catch expecting exactly
+   that, so a version that never throws made every one of those catch
+   blocks (and their "cloud sync failed" toasts) permanently unreachable,
+   which is how several real save failures went completely unnoticed. */
 async function dbRequest(table, op, opts){
   let credentialHash=''; try{ credentialHash = localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
-  try{
-    const r = await fetch('/api/write', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ role:'account-directors', credentialHash, table, op, ...opts })
-    });
-    const data = await r.json().catch(()=>({}));
-    if(!r.ok) return { data:null, error: (data && data.error) || ('HTTP '+r.status) };
-    return { data: data.data!=null?data.data:null, error: data.error||null };
-  }catch(e){ return { data:null, error:e }; }
+  const r = await fetch('/api/write', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ role:'account-directors', credentialHash, table, op, ...opts })
+  });
+  const data = await r.json().catch(()=>({}));
+  if(!r.ok || data.error) throw new Error((data && data.error && (data.error.message||JSON.stringify(data.error))) || ('HTTP '+r.status));
+  return { data: data.data!=null?data.data:null, error: null };
 }
 function dbFrom(table){
   return {
@@ -2479,13 +2483,17 @@ async function seedCloud(obj){
 }
 async function replaceCloud(obj){ await deleteAll('client'); await deleteAll('agency'); await seedCloud(obj); }
 const SEED_FLAG = 'lava_seeded_v1';
-/* The migrate*ToCloud() functions below have no way to know whether a local
-   value is newer or older than the cloud's — they just push local-over-cloud
-   wherever the two differ. That's correct exactly once, right after a schema
-   fix, to recover edits that silently failed to save. Run forever on every
-   boot, it becomes a hazard: any device/tab with an old cached copy would
-   overwrite someone else's newer cloud edit the next time it happened to
-   reload. This flag caps each recovery pass to one run per device. */
+/* migrateScorecardsToCloud() only INSERTs scorecards missing from the cloud
+   entirely — it never overwrites an existing row, so it can't clobber a
+   newer edit. (Earlier versions of this app also had migrateAgencyToCloud/
+   migrateNotesToCloud/migrateVasToCloud here, which pushed local-over-cloud
+   on any field that merely *differed*, with no way to tell "unsynced local
+   edit" apart from "this device's cache predates someone else's newer cloud
+   edit." On a multi-device team that's not a one-time recovery — it's a
+   standing hazard, and it silently reverted real check-in updates across
+   several VAs. They've been removed for that reason.) This flag still caps
+   the scorecard pass to one run per device, since it's a no-op past the
+   first run anyway. */
 const MIGRATION_FLAG = 'lava_migrated_v1';
 async function reloadAll(seedIfEmpty){
   const [c,a,v,n]=await Promise.all([dbSelect('client'),dbSelect('agency'),dbSelect('vas'),dbSelectSafe('notes')]);
@@ -2542,128 +2550,15 @@ async function migrateScorecardsToCloud(){
     toast('Uploaded '+missing.length+' existing scorecard'+(missing.length===1?'':'s')+' to the cloud');
   }catch(e){ console.error('scorecard migration failed', e); }
 }
-/* One-time recovery: if this browser's localStorage still has agency field
-   values (e.g. Project Manager) that never made it to Supabase — because a
-   schema mismatch made every save for that record silently fail — push those
-   local values back up once the cloud copy is loaded. Safe to run every boot:
-   it only touches fields where the local value is non-empty and differs from
-   the cloud copy, so once everything matches it's a no-op. */
-async function migrateAgencyToCloud(localAgencySnapshot){
-  if(!(CLOUD && supa)) return;
-  if(!localAgencySnapshot || !localAgencySnapshot.length) return;
-  const cloudById = new Map((store.agency||[]).map(r=>[r.id,r]));
-  const toInsert=[], toUpdate=[];
-  localAgencySnapshot.forEach(local=>{
-    if(!local || !local.id) return;
-    const cloud = cloudById.get(local.id);
-    if(!cloud){ toInsert.push(local); return; }
-    let changed=false;
-    SCHEMA.agency.fields.forEach(f=>{
-      const lv=local[f.k], cv=cloud[f.k];
-      if(lv && lv!==cv){ cloud[f.k]=lv; changed=true; } // merge straight into the live store record
-    });
-    if(changed) toUpdate.push(cloud);
-  });
-  if(!toInsert.length && !toUpdate.length) return;
-  if(toInsert.length) store.agency = (store.agency||[]).concat(toInsert);
-  save(); // keep the best-known (locally-recovered) data visible/persisted even if the push below fails
-  try{
-    if(toInsert.length){
-      const base=(store.agency||[]).length-toInsert.length;
-      await insertChunked('agency', toInsert.map((r,i)=>({...fieldsOnly('agency',r), id:r.id, pos:base+i})));
-    }
-    for(const rec of toUpdate){
-      await dbFrom(TABLES.agency).update(fieldsOnly('agency',rec)).eq('id',rec.id);
-    }
-    const n=toInsert.length+toUpdate.length;
-    toast('Recovered '+n+' local agency change'+(n===1?'':'s')+' that had not synced to the cloud');
-  }catch(e){ console.error('agency migration failed — will retry next load', e); }
-}
-/* Same recovery as migrateAgencyToCloud, for client notes — protects any
-   field added to SCHEMA.notes (e.g. the Onboarding "Tasks" box) against
-   the same missing-column failure mode. */
-async function migrateNotesToCloud(localNotesSnapshot){
-  if(!(CLOUD && supa)) return;
-  if(!localNotesSnapshot || !localNotesSnapshot.length) return;
-  const cloudById = new Map((store.notes||[]).map(r=>[r.id,r]));
-  const toInsert=[], toUpdate=[];
-  localNotesSnapshot.forEach(local=>{
-    if(!local || !local.id) return;
-    const cloud = cloudById.get(local.id);
-    if(!cloud){ toInsert.push(local); return; }
-    let changed=false;
-    SCHEMA.notes.fields.forEach(f=>{
-      const lv=local[f.k], cv=cloud[f.k];
-      if(lv && lv!==cv){ cloud[f.k]=lv; changed=true; }
-    });
-    if(changed) toUpdate.push(cloud);
-  });
-  if(!toInsert.length && !toUpdate.length) return;
-  if(toInsert.length) store.notes = (store.notes||[]).concat(toInsert);
-  save();
-  try{
-    if(toInsert.length){
-      const base=(store.notes||[]).length-toInsert.length;
-      await insertChunked('notes', toInsert.map((r,i)=>({...fieldsOnly('notes',r), id:r.id, pos:base+i})));
-    }
-    for(const rec of toUpdate){
-      await dbFrom(TABLES.notes).update(fieldsOnly('notes',rec)).eq('id',rec.id);
-    }
-    const n=toInsert.length+toUpdate.length;
-    toast('Recovered '+n+' local note'+(n===1?'':'s')+' that had not synced to the cloud');
-  }catch(e){ console.error('notes migration failed — will retry next load', e); }
-}
-/* Same recovery as migrateAgencyToCloud/migrateNotesToCloud, for VAs — protects
-   fields added to VA_SCHEMA (e.g. the VA-level "Tasks" box) against the same
-   missing-column failure mode. VA saves don't go through fieldsOnly(), so this
-   builds its own cloud payload from VA_SCHEMA.fields directly. */
-function vaFieldsOnly(r){ const o={}; VA_SCHEMA.fields.forEach(f=>o[f.k]=r[f.k]||''); return o; }
-async function migrateVasToCloud(localVasSnapshot){
-  if(!(CLOUD && supa)) return;
-  if(!localVasSnapshot || !localVasSnapshot.length) return;
-  const cloudById = new Map((store.vas||[]).map(r=>[r.id,r]));
-  const toInsert=[], toUpdate=[];
-  localVasSnapshot.forEach(local=>{
-    if(!local || !local.id) return;
-    const cloud = cloudById.get(local.id);
-    if(!cloud){ toInsert.push(local); return; }
-    let changed=false;
-    VA_SCHEMA.fields.forEach(f=>{
-      const lv=local[f.k], cv=cloud[f.k];
-      if(lv && lv!==cv){ cloud[f.k]=lv; changed=true; }
-    });
-    if(changed) toUpdate.push(cloud);
-  });
-  if(!toInsert.length && !toUpdate.length) return;
-  if(toInsert.length) store.vas = (store.vas||[]).concat(toInsert);
-  save();
-  try{
-    if(toInsert.length){
-      const base=(store.vas||[]).length-toInsert.length;
-      await insertChunked('vas', toInsert.map((r,i)=>({...vaFieldsOnly(r), id:r.id, agency_id:r.agency_id, pos:r.pos!=null?r.pos:base+i})));
-    }
-    for(const rec of toUpdate){
-      await dbFrom(TABLES.vas).update(vaFieldsOnly(rec)).eq('id',rec.id);
-    }
-    const n=toInsert.length+toUpdate.length;
-    toast('Recovered '+n+' local VA change'+(n===1?'':'s')+' that had not synced to the cloud');
-  }catch(e){ console.error('VA migration failed — will retry next load', e); }
-}
 async function boot(){
   if(!cloudConfigured()){ toast('Running locally — add Supabase keys to enable sync'); return; }
   if(!window.supabase){ toast('Supabase library did not load'); return; }
-  const localAgencySnapshot = (store.agency||[]).map(r=>({...r}));
-  const localNotesSnapshot = (store.notes||[]).map(r=>({...r}));
-  const localVasSnapshot = (store.vas||[]).map(r=>({...r}));
   try{
     ensureSupa();
     await reloadAll(!localStorage.getItem(SEED_FLAG));
     CLOUD = true;
     if(!localStorage.getItem(MIGRATION_FLAG)){
       await migrateScorecardsToCloud();
-      await migrateAgencyToCloud(localAgencySnapshot);
-      await migrateNotesToCloud(localNotesSnapshot);
-      await migrateVasToCloud(localVasSnapshot);
       localStorage.setItem(MIGRATION_FLAG,'1');
     }
     subscribeRealtime();
@@ -3592,7 +3487,7 @@ function confirmDeleteScorecard(id, e){
     saveScorecards();
     save();
     if(CLOUD && supa){
-      dbFrom(TABLES.scorecards).delete().eq('id',id).then(({error})=>{ if(error) console.error(error); });
+      dbFrom(TABLES.scorecards).delete().eq('id',id).catch(error=>console.error(error));
     }
     toast('Scorecard deleted');
     renderVaScorecard();
@@ -3675,7 +3570,7 @@ function openScorecardEdit(id){
       dbFrom(TABLES.scorecards).update({
         date:rec.date, agencyScore:rec.agencyScore, vaScore:rec.vaScore,
         amScore:rec.amScore, totalScore:rec.totalScore, totalPct:rec.totalPct, trending:rec.trending
-      }).eq('id',rec.id).then(({error})=>{ if(error) console.error(error); });
+      }).eq('id',rec.id).catch(error=>console.error(error));
     }
     toast('Scorecard updated');
     closeScorecard();
@@ -4004,7 +3899,7 @@ function scSubmit(){
   save();             // keep a copy inside the main store too
   if(CLOUD && supa){
     dbFrom(TABLES.scorecards).insert({...rec, pos: store.scorecards.length-1})
-      .then(({error})=>{ if(error){ console.error(error); toast('Saved locally — cloud sync failed'); } });
+      .catch(error=>{ console.error(error); toast('Saved locally — cloud sync failed'); });
   }
   toast('Scorecard saved for '+(rec.vaName||'this VA')+' — '+rec.totalPct+'%');
   scShowSuccess(rec);
@@ -5877,7 +5772,7 @@ function sopSet(vaId, patch){
       const linksClean=(rec.links||[]).filter(u=>u&&u.trim());
       dbFrom(SOP_TABLE)
         .upsert({va_id:vaId, link:JSON.stringify(linksClean), status:rec.status||'', training:rec.training||'', priority:rec.priority||'', notes:rec.notes||''}, {onConflict:'va_id'})
-        .then(({error})=>{ if(error) console.warn('SOP cloud sync unavailable — saved locally.', error); });
+        .catch(error=>console.warn('SOP cloud sync unavailable — saved locally.', error));
     }, 500);
   }
 }
@@ -6116,7 +6011,7 @@ function carrierCollect(){
     _carrierSaveTimer=setTimeout(()=>{
       dbFrom(CARRIER_TABLE)
         .upsert({agency_id:_carrierAgencyId, carriers, other_carriers:other, training, updated_at:new Date().toISOString()}, {onConflict:'agency_id'})
-        .then(({error})=>{ if(error) console.warn('Carrier cloud sync unavailable — saved locally.', error); });
+        .catch(error=>console.warn('Carrier cloud sync unavailable — saved locally.', error));
     }, 500);
   } else {
     _carrierSaveTimer=setTimeout(()=>{ if(savedEl) savedEl.classList.remove('show'); }, 1400);
@@ -6180,7 +6075,7 @@ function cancelCarrierModal(){
     if(CLOUD && supa){
       dbFrom(CARRIER_TABLE)
         .upsert({agency_id:id, carriers:snap.carriers, other_carriers:snap.other, training:snap.training, updated_at:new Date().toISOString()}, {onConflict:'agency_id'})
-        .then(({error})=>{ if(error) console.warn('Carrier cloud revert unavailable — reverted locally.', error); });
+        .catch(error=>console.warn('Carrier cloud revert unavailable — reverted locally.', error));
     }
   }
   closeCarrierModal();
