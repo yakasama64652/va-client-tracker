@@ -4207,32 +4207,42 @@ function renderLbWidgets(){
 
   if(chartBox){
     const weeks=8;
+    /* Weekly check-ins show rate = Show / (Show + No show) per week, over
+       the last 8 weeks — "Skip"/"Rescheduled" notes aren't a show/no-show
+       outcome so they're excluded from the rate itself. A week with no
+       Show/No-show notes at all reads as 0%, same as an empty week did
+       before this was a rate instead of a raw count. */
     const buckets=Array.from({length:weeks},(_,i)=>{
       const end=new Date(TODAY); end.setDate(end.getDate()-(weeks-1-i)*7);
       const start=new Date(end); start.setDate(start.getDate()-6);
-      return {start,end,count:0};
+      return {start,end,show:0,noShow:0};
     });
-    (store.notes||[]).forEach(n=>{ const d=parseAnyDate(n.date); if(!d) return; const b=buckets.find(b=>d>=b.start&&d<=b.end); if(b) b.count++; });
-    const max=Math.max(1,...buckets.map(b=>b.count));
+    (store.notes||[]).forEach(n=>{
+      const d=parseAnyDate(n.date); if(!d) return;
+      const b=buckets.find(b=>d>=b.start&&d<=b.end); if(!b) return;
+      const st=(n.status||'').trim();
+      if(st==='Show') b.show++; else if(st==='No show') b.noShow++;
+    });
+    buckets.forEach(b=>{ const total=b.show+b.noShow; b.rate = total ? Math.round(b.show/total*100) : 0; });
     const W=760,H=140,stepX=W/(weeks-1||1);
-    const pts=buckets.map((b,i)=>[i*stepX, H-(b.count/max*(H-18))-6]);
+    const pts=buckets.map((b,i)=>[i*stepX, H-(b.rate/100*(H-18))-6]);
     const line=pts.map((p,i)=>i===0?`M${p[0]},${p[1]}`:`L${p[0]},${p[1]}`).join(' ');
     const systemReduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const showStatic = chartAnimPaused || systemReduceMotion;
     const sweepDur='3.4s';
     /* Axis labels for scale reference only — purely static, no effect on
        the sweep animation above. A left margin holds the Y value ticks
-       (0 / half / max, at the exact y each maps to) and the existing
+       (0% / 50% / 100%, at the exact y each maps to) and the existing
        +20 bottom buffer holds one short date per week under its point. */
-    const marginLeft=28;
-    const yFor=v=>H-(v/max*(H-18))-6;
-    const yTicks=[...new Set([0, Math.round(max/2), max])];
+    const marginLeft=34;
+    const yFor=v=>H-(v/100*(H-18))-6;
+    const yTicks=[0,50,100];
     const pad2=n=>String(n).padStart(2,'0');
     const pauseIcon=`<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
     const playIcon=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>`;
     chartBox.innerHTML = `
       <div class="lb-chart-head">
-        <div class="lb-card-title" style="margin:0">Client Notes <b style="color:var(--snow)">Last 8 Weeks</b></div>
+        <div class="lb-card-title" style="margin:0">Check-ins Show Rate <b style="color:var(--snow)">Last 8 Weeks</b></div>
         ${systemReduceMotion ? '' : `
         <button type="button" class="lb-chart-toggle" onclick="toggleChartAnim()" title="${chartAnimPaused?'Play the animation':'Pause the animation'}">
           ${chartAnimPaused ? playIcon : pauseIcon}
@@ -4262,7 +4272,7 @@ function renderLbWidgets(){
             ${yTicks.map(t=>`<line x1="0" y1="${yFor(t)}" x2="${W}" y2="${yFor(t)}"/>`).join('')}
           </g>
           <g font-family="var(--mono)" font-size="10" fill="rgba(255,255,255,.4)">
-            ${yTicks.map(t=>`<text x="-8" y="${yFor(t)+3}" text-anchor="end">${t}</text>`).join('')}
+            ${yTicks.map(t=>`<text x="-8" y="${yFor(t)+3}" text-anchor="end">${t}%</text>`).join('')}
           </g>
           <g font-family="var(--mono)" font-size="9" fill="rgba(255,255,255,.32)">
             ${buckets.map((b,i)=>`<text x="${i*stepX}" y="${H+15}" text-anchor="${i===0?'start':i===buckets.length-1?'end':'middle'}">${pad2(b.end.getMonth()+1)}/${pad2(b.end.getDate())}</text>`).join('')}
