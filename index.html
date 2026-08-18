@@ -506,6 +506,16 @@
   .lb-sidebar .seam{display:none}
   .lb-sidebar-foot{margin-top:auto;padding-top:16px;border-top:1px solid var(--glass-border);display:flex;align-items:center;gap:8px}
   .lb-sidebar-foot .who-chip{flex:1;min-width:0;background:var(--glass);border-color:var(--glass-border)}
+  /* Reports-only sidebar sub-nav (Overview / Scorecard). Deliberately its
+     own class rather than reusing .tabs/.tab — those are targeted directly
+     by setTab()'s active-state loop and moveSeam(), and this nav isn't a
+     dashboard tab. */
+  .reports-subnav{display:flex;flex-direction:column;gap:3px;margin-top:16px}
+  .reports-subnav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:13.5px;background:none;border:0;color:var(--ash);cursor:pointer;font-family:inherit;transition:background .14s,color .14s}
+  .reports-subnav button svg{width:16px;height:16px;flex:none;color:var(--ash-dim)}
+  .reports-subnav button:hover{background:var(--glass)}
+  .reports-subnav button.active{background:var(--glass);color:var(--snow)}
+  .reports-subnav button.active svg{color:var(--magma)}
   .lb-main{flex:1;min-width:0;padding:2px 4px 0 26px}
   .lb-topbar{display:flex;align-items:center;gap:10px;margin-bottom:22px;position:sticky;top:0;z-index:5;background:var(--obsidian);padding:32px 0 10px;border-bottom:1px solid var(--glass-border)}
   .lb-topbar-search{flex:1;max-width:420px}
@@ -1078,7 +1088,40 @@
   .rep-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 22px;padding:14px 16px;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r)}
   .rep-filters-lbl{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ash-dim);font-weight:700;margin-right:2px}
   .rep-filters select.filter{min-width:132px}
+  .rep-filters input.filter{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13px;padding:10px 14px;min-width:170px}
+  .rep-filters input.filter::placeholder{color:var(--ash-dim)}
   .rep-clickable{cursor:pointer}
+  .scr-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+  .scr-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:520px}
+  .scr-print-header{display:none}
+  /* Printing a dark-themed page wastes ink and reads poorly on paper, so the
+     print output for the Scorecard report is forced to plain black-on-white
+     regardless of whichever on-screen theme is active. Chrome around the
+     report (sidebar, topbar, page title, filter bar, buttons) is hidden by
+     name with display:none rather than the usual "visibility:hidden +
+     reposition" print-isolation trick — .wrap already has position:relative,
+     which fights position:absolute/fixed on the print target, and
+     display:none also correctly reclaims the layout space so a long table
+     paginates normally across multiple printed pages. */
+  @media print{
+    .lb-sidebar, .lb-topbar, .lb-page-title, .scr-header, #scrFilterBar,
+    .bell-fab, #aiFab, #aiWidget, .rep-modal-scrim, .toast { display:none!important; }
+    body, .wrap, .wrap--lb, .lb-shell, .lb-main, #reportsView { background:#fff!important; }
+    body::before{display:none!important}
+    #scrPrintArea{color:#111}
+    #scrPrintArea .scr-print-header{display:block;margin-bottom:18px}
+    #scrPrintArea .scr-print-header h1{font-size:20px;margin:0 0 4px;color:#111}
+    #scrPrintArea .scr-print-meta{color:#555;font-size:11px}
+    #scrPrintArea .rep-kpis{display:flex;flex-wrap:wrap}
+    #scrPrintArea .rep-kpi{background:#fff;border:1px solid #ccc;color:#111}
+    #scrPrintArea .rk-num,#scrPrintArea .rk-lbl,#scrPrintArea .rk-sub{color:#111}
+    #scrPrintArea .panel{background:#fff;border:1px solid #ccc;box-shadow:none}
+    #scrPrintArea .tbl-meta{color:#333;border-bottom:1px solid #ccc}
+    #scrPrintArea table{width:100%;border-collapse:collapse}
+    #scrPrintArea th,#scrPrintArea td{border:1px solid #ccc;padding:6px 8px;color:#111;font-size:11.5px;background:#fff}
+    #scrPrintArea thead th{background:#eef1f6}
+    #scrPrintArea .badge{background:#f0f0f0!important;color:#111!important;border:1px solid #999}
+  }
   .rep-clickable:hover{border-color:var(--magma);transform:translateY(-2px);transition:border-color .15s,transform .1s}
   .rep-zoom{font-size:13px;color:var(--magma);margin-left:4px;vertical-align:super;font-weight:400}
   .rep-sublink{cursor:pointer;color:var(--magma);border-bottom:1px dotted var(--magma)}
@@ -1256,6 +1299,10 @@
         <button class="btn ghost" id="signOutBtn" title="Sign out">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
           <span class="lbl-txt">Sign out</span></button>
+      </div>
+      <div class="reports-subnav" id="reportsSubnav" style="display:none">
+        <button type="button" data-repsub="overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Overview</span></button>
+        <button type="button" data-repsub="scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Scorecard</span></button>
       </div>
       <div class="lb-widgets" id="lbWidgets"></div>
     </aside>
@@ -2591,6 +2638,7 @@ const LB_TAB_TITLES = {
   'agency-details': ['Account/VA Reports', 'Accounts Hub'],
   'va-scorecard': ['VA Scorecard', 'Performance History'],
   reports: ['Reports', 'Company Performance'],
+  'scorecard-report': ['Scorecard', 'VA Performance Overview'],
   sop: ['SOP', 'VA Documentation']
 };
 function renderLbPageTitle(t){
@@ -5008,6 +5056,14 @@ document.getElementById('loginTrainingRole').addEventListener('change',clearLogi
 })();
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
+let reportsSubView='overview'; // 'overview' | 'scorecard' — only meaningful while appView==='reports'
+function updateReportsSubnav(){
+  document.querySelectorAll('#reportsSubnav button').forEach(b=>b.classList.toggle('active', b.dataset.repsub===reportsSubView));
+}
+function renderReportsArea(){
+  if(reportsSubView==='scorecard') renderScorecardReportPage();
+  else renderReports();
+}
 function setView(v){
   appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : 'dashboard';
   const isRep = appView==='reports';
@@ -5015,10 +5071,13 @@ function setView(v){
   const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=(isRep||isSop)?'none':'flex';
   const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
   const sv=document.getElementById('sopView'); if(sv) sv.style.display=isSop?'block':'none';
+  const rsn=document.getElementById('reportsSubnav'); if(rsn) rsn.style.display=isRep?'flex':'none';
   if(isRep){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    reportsSubView='overview';
+    updateReportsSubnav();
     renderLbPageTitle('reports');
-    renderReports();
+    renderReportsArea();
   } else if(isSop){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     renderLbPageTitle('sop');
@@ -5627,6 +5686,125 @@ function repFilterBarHTML(){
     ${anyActive?`<button class="btn ghost" id="repClearFilters">Clear filters</button>`:''}
   </div>`;
 }
+/* ===================== Scorecard report (Reports sidebar sub-nav) =====================
+   One row per VA who has at least one scorecard, aggregated from the real
+   store.scorecards records — same data source and health/trend helpers as
+   the VA Scorecard tab and the main Reports page, just summarized across
+   every VA instead of one at a time. */
+let scrFilters={agency:'',name:'',type:'',health:''};
+function scrBuildSummaries(){
+  const F=scrFilters;
+  let cards=(store.scorecards||[]);
+  if(F.type) cards=cards.filter(c=>c.type===F.type);
+  const byVa=new Map();
+  cards.forEach(c=>{ if(!byVa.has(c.vaId)) byVa.set(c.vaId,[]); byVa.get(c.vaId).push(c); });
+  let list=Array.from(byVa.entries()).map(([vaId,recs])=>{
+    recs=recs.slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
+    const latest=recs[0];
+    const va=(store.vas||[]).find(v=>v.id===vaId);
+    const ag=va?agencyById(va.agency_id):agencyById(latest.agencyId);
+    return {
+      vaId, vaName: latest.vaName || (va?va.name:'') || '(unnamed VA)',
+      agencyName: ag?ag.agency:'—',
+      total: recs.length,
+      weekly: recs.filter(r=>r.type==='weekly').length,
+      monthly: recs.filter(r=>r.type==='monthly').length,
+      latestPct: latest.totalPct, latestDate: latest.date, trending: latest.trending,
+      band: vaScBandFor(latest.totalPct)
+    };
+  });
+  if(F.agency) list=list.filter(x=>x.agencyName===F.agency);
+  if(F.name){ const q=F.name.toLowerCase().trim(); if(q) list=list.filter(x=>x.vaName.toLowerCase().includes(q)); }
+  if(F.health) list=list.filter(x=>x.band.label===F.health);
+  const rank={Risk:3,Watch:2,Good:1,Great:0};
+  list.sort((a,b)=>(rank[b.band.label]-rank[a.band.label])||(a.latestPct-b.latestPct)||a.vaName.localeCompare(b.vaName));
+  return {list, filteredCards:cards};
+}
+function scrAnyFilterActive(){ return Object.keys(scrFilters).some(k=>scrFilters[k]); }
+function scrFilterBarHTML(){
+  const F=scrFilters;
+  const healthOpts=['Great','Good','Watch','Risk'];
+  /* The Clear-filters button is always in the DOM (just hidden via style
+     when no filter is active) rather than conditionally included in this
+     template — the name search updates via renderScrResults() alone, to
+     keep focus in the input while typing, so this button has to be a
+     stable node that a plain style toggle can reach afterward instead of
+     something that only gets (re)created by a full re-render. */
+  return `<div class="rep-filters">
+    <span class="rep-filters-lbl">Filters</span>
+    <select class="filter" data-scr-filter="agency"><option value="">Agency: All</option>${agencyNames().map(a=>`<option value="${esc(a)}"${F.agency===a?' selected':''}>${esc(a)}</option>`).join('')}</select>
+    <input type="text" class="filter" id="scrNameFilter" placeholder="Search VA name…" value="${esc(F.name)}">
+    <select class="filter" data-scr-filter="type"><option value="">Type: All</option><option value="weekly"${F.type==='weekly'?' selected':''}>Weekly</option><option value="monthly"${F.type==='monthly'?' selected':''}>Monthly</option></select>
+    <select class="filter" data-scr-filter="health"><option value="">Health: All</option>${healthOpts.map(h=>`<option value="${esc(h)}"${F.health===h?' selected':''}>${esc(h)}</option>`).join('')}</select>
+    <button type="button" class="btn ghost" id="scrClearFilters" style="display:${scrAnyFilterActive()?'inline-flex':'none'}">Clear filters</button>
+  </div>`;
+}
+function renderScorecardReportPage(){
+  const host=document.getElementById('reportsView'); if(!host) return;
+  host.innerHTML = `
+    <div class="scr-header">
+      <p>Every VA with at least one scorecard, weekly and monthly combined. Click a row to open that VA's full scorecard history.</p>
+      <button type="button" class="btn primary" id="scrPrintBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg> Save as PDF</button>
+    </div>
+    <div id="scrFilterBar"></div>
+    <div id="scrResults"></div>`;
+  document.getElementById('scrFilterBar').innerHTML = scrFilterBarHTML();
+  document.querySelectorAll('#scrFilterBar [data-scr-filter]').forEach(sel=>sel.onchange=()=>{ scrFilters[sel.dataset.scrFilter]=sel.value; renderScorecardReportPage(); });
+  const nameInput=document.getElementById('scrNameFilter');
+  if(nameInput) nameInput.oninput=()=>{
+    scrFilters.name=nameInput.value;
+    renderScrResults();
+    const clrBtn=document.getElementById('scrClearFilters'); if(clrBtn) clrBtn.style.display=scrAnyFilterActive()?'inline-flex':'none';
+  };
+  const clr=document.getElementById('scrClearFilters');
+  if(clr) clr.onclick=()=>{ scrFilters={agency:'',name:'',type:'',health:''}; renderScorecardReportPage(); };
+  const printBtn=document.getElementById('scrPrintBtn');
+  if(printBtn) printBtn.onclick=()=>window.print();
+  renderScrResults();
+}
+function renderScrResults(){
+  const container=document.getElementById('scrResults'); if(!container) return;
+  const {list, filteredCards}=scrBuildSummaries();
+  const total=list.length;
+  const avg=total?Math.round(list.reduce((s,x)=>s+(x.latestPct||0),0)/total):null;
+  const risk=list.filter(x=>x.band.label==='Risk').length;
+  const kpiHtml=`<div class="rep-kpis">
+    <div class="rep-kpi"><div class="rk-num">${total}</div><div class="rk-lbl">VAs with scorecards</div></div>
+    <div class="rep-kpi"><div class="rk-num">${avg==null?'—':avg+'%'}</div><div class="rk-lbl">Avg latest score</div></div>
+    <div class="rep-kpi ${risk?'warn':''}"><div class="rk-num">${risk}</div><div class="rk-lbl">At risk</div></div>
+    <div class="rep-kpi"><div class="rk-num">${filteredCards.length}</div><div class="rk-lbl">Total submissions</div></div>
+  </div>`;
+  const rows=list.length?list.map(x=>{
+    const latestBadge = x.latestPct==null ? '<span style="color:var(--ash-dim)">—</span>' : `<span class="badge ${x.band.cls}">${x.band.label} · ${x.latestPct}%</span>`;
+    return `<tr data-scr-va="${esc(x.vaId)}" style="cursor:pointer">
+      <td class="primary">${esc(x.vaName)}</td>
+      <td>${esc(x.agencyName)}</td>
+      <td class="mono">${x.weekly} weekly / ${x.monthly} monthly</td>
+      <td>${latestBadge}</td>
+      <td>${vaScTrendBadge(x.trending)}</td>
+      <td class="mono">${esc(x.latestDate||'—')}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="6" class="va-empty">No scorecards match these filters.</td></tr>`;
+  const today=new Date();
+  const pad2=n=>String(n).padStart(2,'0');
+  const filterSummary=Object.entries(scrFilters).filter(([,v])=>v).map(([k,v])=>`${k}: ${v}`).join(', ') || 'None';
+  container.innerHTML = `<div id="scrPrintArea">
+    <div class="scr-print-header">
+      <h1>VA Scorecard Report</h1>
+      <div class="scr-print-meta">Generated ${pad2(today.getMonth()+1)}/${pad2(today.getDate())}/${today.getFullYear()} &middot; Filters: ${esc(filterSummary)}</div>
+    </div>
+    ${kpiHtml}
+    <div class="panel" style="margin-top:16px">
+      <div class="tbl-meta"><span>VA scorecard summary — <b>${total}</b></span><span style="color:var(--ash-dim)">${filteredCards.length} submissions total</span></div>
+      <div class="tbl-scroll"><table style="min-width:760px"><thead><tr><th>VA</th><th>Agency</th><th>Submissions</th><th>Latest score</th><th>Trend</th><th>Last submitted</th></tr></thead><tbody>${rows}</tbody></table></div>
+    </div>
+  </div>`;
+  container.querySelectorAll('[data-scr-va]').forEach(el=>el.onclick=()=>{
+    const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard';
+    setView('dashboard');
+    goToVaScorecard(el.dataset.scrVa);
+  });
+}
 function repDetailData(kind){
   const {agencies, vas, cards, vaHealth}=repView;
   const agName=id=>{ const a=agencyById(id); return a?a.agency:'—'; };
@@ -5743,6 +5921,12 @@ const _repMClose=document.getElementById('repModalClose'); if(_repMClose) _repMC
 const _repMScrim=document.getElementById('repModalScrim'); if(_repMScrim) _repMScrim.onclick=closeRepDetail;
 const _viewSelEl=document.getElementById('viewSelect');
 if(_viewSelEl) _viewSelEl.onchange=(e)=>setView(e.target.value);
+document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=()=>{
+  reportsSubView=b.dataset.repsub;
+  updateReportsSubnav();
+  renderLbPageTitle(reportsSubView==='scorecard' ? 'scorecard-report' : 'reports');
+  renderReportsArea();
+});
 /* ===================== SOP view ===================== */
 /* SOP tracker: one row per VA (auto-populated from Agency Accountability).
    Editable per-VA fields (SOP link, Status, Training Session, Notes) are
