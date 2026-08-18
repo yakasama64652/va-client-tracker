@@ -432,6 +432,19 @@
   [data-theme="pastel-mint"] .bell-fab svg { color: #FFFFFF; }
   /* ---------- BASE CSS ---------- */
   *{box-sizing:border-box}
+  /* Most <select> rules in this file only style the closed control (its own
+     background/text color) and never touched the native OS-rendered open
+     option list, which then fell back to the browser's default light
+     popup — with this app's light text color still applied, so options
+     read as near-invisible pale text on a white dropdown. Setting
+     color-scheme tells the browser which palette to use for that native
+     popup. Default to dark (the app's primary look and every theme except
+     the explicitly light-background ones below); those get switched to
+     light so their already-dark text stays readable on the light popup
+     the browser renders for them. */
+  select{color-scheme:dark}
+  [data-theme="light"] select,[data-theme="newspaper"] select,
+  [data-theme="pastel-pink"] select,[data-theme="pastel-blue"] select,[data-theme="pastel-mint"] select{color-scheme:light}
   html{scroll-behavior:smooth}
   body{
     margin:0;background:var(--obsidian);color:var(--snow);
