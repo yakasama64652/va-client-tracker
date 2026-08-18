@@ -436,13 +436,16 @@
      background/text color) and never touched the native OS-rendered open
      option list, which then fell back to the browser's default light
      popup — with this app's light text color still applied, so options
-     read as near-invisible pale text on a white dropdown. Setting
-     color-scheme tells the browser which palette to use for that native
-     popup. Default to dark (the app's primary look and every theme except
-     the explicitly light-background ones below); those get switched to
-     light so their already-dark text stays readable on the light popup
-     the browser renders for them. */
+     read as near-invisible pale text on a white dropdown. color-scheme
+     alone isn't enough on every browser/OS combo (Windows Chrome/Edge in
+     particular still paints the popup with its native light listbox in
+     many versions regardless of color-scheme), so the options themselves
+     get explicit colors too — that's the part browsers reliably honor for
+     the popup — using the same --basalt/--snow tokens the rest of the app
+     already re-themes, so this stays correct across every theme without
+     needing a light/dark override list. */
   select{color-scheme:dark}
+  select option{background-color:var(--basalt);color:var(--snow)}
   [data-theme="light"] select,[data-theme="newspaper"] select,
   [data-theme="pastel-pink"] select,[data-theme="pastel-blue"] select,[data-theme="pastel-mint"] select{color-scheme:light}
   html{scroll-behavior:smooth}
