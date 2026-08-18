@@ -1105,7 +1105,7 @@
      paginates normally across multiple printed pages. */
   @media print{
     .lb-sidebar, .lb-topbar, .lb-page-title, .scr-header, #scrFilterBar,
-    .bell-fab, #aiFab, #aiWidget, .rep-modal-scrim, .toast { display:none!important; }
+    .bell-fab, #aiFab, #aiWidget, .rep-modal-scrim, .toast, .sc-overlay { display:none!important; }
     body, .wrap, .wrap--lb, .lb-shell, .lb-main, #reportsView { background:#fff!important; }
     body::before{display:none!important}
     #scrPrintArea{color:#111}
@@ -1121,6 +1121,29 @@
     #scrPrintArea th,#scrPrintArea td{border:1px solid #ccc;padding:6px 8px;color:#111;font-size:11.5px;background:#fff}
     #scrPrintArea thead th{background:#eef1f6}
     #scrPrintArea .badge{background:#f0f0f0!important;color:#111!important;border:1px solid #999}
+    /* Printing a single scorecard (from the Edit Scorecard modal or a
+       history row) reuses the same "hide chrome, force white" approach but
+       swaps which container is shown, gated by a body class set right
+       before window.print() and cleared on the browser's `afterprint`
+       event so the on-screen app is unaffected once the dialog closes. */
+    body:not(.print-single-sc) #scSinglePrint{display:none!important}
+    body.print-single-sc #scrPrintArea, body.print-single-sc .scr-header{display:none!important}
+    body.print-single-sc #scSinglePrint{display:block!important;color:#111;padding:24px 0}
+    #scSinglePrint h1{font-size:20px;margin:0 0 2px;color:#111}
+    #scSinglePrint h2{font-size:13px;margin:0 0 18px;color:#555;font-weight:600}
+    #scSinglePrint h3{font-size:13px;margin:20px 0 8px;color:#111;text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid #ccc;padding-bottom:4px}
+    #scSinglePrint .scp-basic{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:6px}
+    #scSinglePrint .scp-basic div{font-size:12px;color:#111;padding:3px 0;border-bottom:1px solid #eee}
+    #scSinglePrint .scp-basic b{color:#555;font-weight:600;margin-right:6px}
+    #scSinglePrint .scp-qa{display:flex;justify-content:space-between;gap:14px;font-size:12px;padding:5px 0;border-bottom:1px solid #eee}
+    #scSinglePrint .scp-qa b{flex:1;color:#111;font-weight:500}
+    #scSinglePrint .scp-qa span{white-space:nowrap;font-weight:600;color:#111;text-transform:capitalize}
+    #scSinglePrint .scp-note{font-size:11.5px;color:#777;font-style:italic;margin:8px 0}
+    #scSinglePrint .scp-scores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+    #scSinglePrint .scp-score-item{border:1px solid #ccc;padding:8px 10px;text-align:center}
+    #scSinglePrint .scp-score-item div:first-child{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#777;margin-bottom:4px}
+    #scSinglePrint .scp-score-item div:last-child{font-size:16px;font-weight:700;color:#111}
+    #scSinglePrint .scp-tasks{font-size:12px;padding-left:18px;margin:4px 0}
   }
   .rep-clickable:hover{border-color:var(--magma);transform:translateY(-2px);transition:border-color .15s,transform .1s}
   .rep-zoom{font-size:13px;color:var(--magma);margin-left:4px;vertical-align:super;font-weight:400}
@@ -1451,6 +1474,7 @@
     <div class="sc-body" id="scBody"></div>
   </div>
 </div>
+<div id="scSinglePrint" style="display:none"></div>
 <div class="sc-overlay" id="carrierOverlay" aria-hidden="true">
   <div class="sc-panel">
     <div class="sc-head">
@@ -3454,7 +3478,7 @@ function renderVaScorecard(){
       <td class="primary">${r.totalScore}${r.type==='weekly'?' / 18':' / 7'}</td>
       <td><span class="badge ${band.cls}">${band.label} &middot; ${r.totalPct}%</span></td>
       <td>${vaScTrendBadge(r.trending)}</td>
-      <td class="actions"><button class="icon-btn" data-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
+      <td class="actions"><button class="icon-btn" data-sc-print="${esc(r.id)}" title="Print this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button><button class="icon-btn" data-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
     </tr>`;
   }).join('') : `<tr><td colspan="9"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -3473,6 +3497,7 @@ function renderVaScorecard(){
   if(histSel){ histSel.value = histType; histSel.onchange = ()=>{ vaScFilters.histType = histSel.value; renderVaScorecard(); }; }
   container.querySelectorAll('[data-sc-del]').forEach(b=>b.onclick=e=>confirmDeleteScorecard(b.dataset.scDel, e));
   container.querySelectorAll('[data-sc-edit]').forEach(b=>b.onclick=()=>openScorecardEdit(b.dataset.scEdit));
+  container.querySelectorAll('[data-sc-print]').forEach(b=>b.onclick=()=>printScorecardRecord(b.dataset.scPrint));
 }
 /* All-VAs overview for a selected agency. */
 function renderVaScorecardAllForAgency(agencyName){
@@ -3573,6 +3598,7 @@ function confirmDeleteScorecard(id, e){
     }
     toast('Scorecard deleted');
     renderVaScorecard();
+    if(appView==='reports' && reportsSubView==='scorecard') renderScrResults();
   });
 }
 /* Edit a saved scorecard's component scores directly. */
@@ -3594,12 +3620,15 @@ function openScorecardEdit(id){
     <div class="sc-row">
       <div class="sc-field"><label>Date</label><input type="date" id="scEditDate" value="${esc(dateISO)}"></div>
       <div class="sc-field"><label>Trending</label>
-        <select id="scEditTrending">
-          <option value="">Select...</option>
-          <option value="growth"${rec.trending==='growth'?' selected':''}>Growth</option>
-          <option value="stability"${rec.trending==='stability'?' selected':''}>Stability</option>
-          <option value="risk"${rec.trending==='risk'?' selected':''}>Risk</option>
-        </select>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="scEditTrending" style="flex:1">
+            <option value="">Select...</option>
+            <option value="growth"${rec.trending==='growth'?' selected':''}>Growth</option>
+            <option value="stability"${rec.trending==='stability'?' selected':''}>Stability</option>
+            <option value="risk"${rec.trending==='risk'?' selected':''}>Risk</option>
+          </select>
+          <button type="button" class="icon-btn" id="scEditPrintBtn" title="Print this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button>
+        </div>
       </div>
     </div>
     <h3 class="sc-section-title sc-first">Scores</h3>
@@ -3634,6 +3663,7 @@ function openScorecardEdit(id){
   };
   body.querySelectorAll('#scEditAgency,#scEditVa,#scEditAm').forEach(el=>el.addEventListener('input',recalc));
   recalc();
+  const editPrintBtn=document.getElementById('scEditPrintBtn'); if(editPrintBtn) editPrintBtn.onclick=()=>printScorecardRecord(rec.id);
   document.getElementById('scEditCancelBtn').onclick=closeScorecard;
   document.getElementById('scEditSaveBtn').onclick=()=>{
     const s=recalc();
@@ -3657,6 +3687,7 @@ function openScorecardEdit(id){
     toast('Scorecard updated');
     closeScorecard();
     if(tab==='va-scorecard') renderVaScorecard();
+    if(appView==='reports' && reportsSubView==='scorecard') renderScrResults();
   };
   const ov=document.getElementById('scOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
   body.scrollTop=0;
@@ -3889,6 +3920,54 @@ function scGetTasks(){
   if(otherChk && otherChk.checked && otherTxt && otherTxt.value.trim()) tasks.push(otherTxt.value.trim());
   return tasks;
 }
+/* Walks the rendered form (in DOM order, grouped under whichever
+   <h3 class="sc-section-title"> precedes them) and records every field's
+   label + answer, so a submitted scorecard can later be reprinted looking
+   like the original form instead of only the aggregate scores. Generic by
+   design — it reads whatever .sc-field/.sc-row/.sc-question markup is on
+   the page rather than a hardcoded field list, so it keeps working if the
+   weekly/monthly form templates change. Task checkboxes and the score
+   summary are skipped here since scSubmit() already stores those (tasks,
+   agencyScore, vaScore, amScore, totalScore, totalPct) separately. */
+function scCaptureFormDetails(){
+  const scope=document.getElementById('scBody'); if(!scope) return null;
+  const cleanLabel=t=>String(t||'').replace(/\*$/,'').trim();
+  const fieldValue=el=>{
+    if(!el) return '';
+    if(el.tagName==='SELECT'){ const o=el.options[el.selectedIndex]; return o?o.text:el.value; }
+    if(el.type==='date' && el.value){ const p=el.value.split('-'); return p.length===3 ? (p[1]+'/'+p[2]+'/'+p[0]) : el.value; }
+    return el.value;
+  };
+  const captureField=fieldEl=>{
+    const label=fieldEl.querySelector('label'); if(!label) return null;
+    const nameRow=fieldEl.querySelector('.sc-name-row');
+    if(nameRow){
+      const val=[...nameRow.querySelectorAll('input')].map(i=>i.value.trim()).join(' ').trim();
+      return { label: cleanLabel(label.textContent), value: val };
+    }
+    const input=fieldEl.querySelector('input,select,textarea'); if(!input) return null;
+    return { label: cleanLabel(label.textContent), value: fieldValue(input) };
+  };
+  const sections=[]; let current=null;
+  const ensureSection=()=>{ if(!current){ current={title:'',items:[]}; sections.push(current); } return current; };
+  Array.from(scope.children).forEach(node=>{
+    const cls=node.classList; if(!cls) return;
+    if(cls.contains('sc-section-title')){
+      current={title:cleanLabel(node.textContent), items:[]};
+      sections.push(current);
+    } else if(cls.contains('sc-question')){
+      const radio=node.querySelector('input[type="radio"]:checked');
+      const label=node.querySelector('.sc-qlabel');
+      ensureSection().items.push({ label: cleanLabel(label?label.textContent:''), value: radio?radio.value:'(not answered)' });
+    } else if(cls.contains('sc-row')){
+      node.querySelectorAll(':scope > .sc-field').forEach(f=>{ const c=captureField(f); if(c) ensureSection().items.push(c); });
+    } else if(cls.contains('sc-field')){
+      if(node.querySelector('.sc-checkbox-grid') || node.querySelector('.sc-scores-grid')) return;
+      const c=captureField(node); if(c) ensureSection().items.push(c);
+    }
+  });
+  return sections.filter(s=>s.items.length);
+}
 function scPopulatePrevious(){
   const sel=document.getElementById('scPrevSubmission'); if(!sel) return;
   const prev=(store.scorecards||[]).filter(r=>r.vaId===scVaId && r.type==='monthly').sort((a,b)=>(b.ts||0)-(a.ts||0));
@@ -3923,6 +4002,68 @@ function closeScorecard(){
   ov.classList.remove('paired');
   scType=null; scVaId=null; scAgencyId=null; scEditId=null;
 }
+/* Renders one saved scorecard back into the shape of the original fill-in
+   form for printing. Scorecards saved after formDetails capture went live
+   show every section/question/answer in order; older records only have the
+   aggregate scores, so those print a reduced version (identity + scores)
+   with a note explaining why the detail is missing rather than silently
+   showing blanks. */
+function scSinglePrintHTML(rec){
+  const va=(store.vas||[]).find(v=>v.id===rec.vaId)||null;
+  const agency=agencyById(rec.agencyId)||(va?agencyById(va.agency_id):null)||null;
+  const isWeekly=rec.type==='weekly';
+  const maxTotal=isWeekly?18:7;
+  const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):'—';
+  const fd=rec.formDetails;
+  const basic = (fd && fd.length) ? fd[0] : null;
+  const restSections = (fd && fd.length) ? fd.slice(1) : [];
+  const basicHtml = (basic && basic.items.length)
+    ? `<div class="scp-basic">${basic.items.map(i=>`<div><b>${esc(i.label)}:</b> ${esc(i.value||'—')}</div>`).join('')}</div>`
+    : `<div class="scp-basic">
+        <div><b>VA Name:</b> ${esc(rec.vaName||(va?va.name:'')||'—')}</div>
+        <div><b>Agency:</b> ${esc(agency?agency.agency:'—')}</div>
+        <div><b>Date:</b> ${esc(rec.date||'—')}</div>
+        <div><b>Trending:</b> ${esc(cap(rec.trending))}</div>
+      </div>`;
+  const sectionsHtml = restSections.length
+    ? restSections.map(sec=>`
+        <h3>${esc(sec.title||'Additional details')}</h3>
+        ${sec.items.map(i=>`<div class="scp-qa"><b>${esc(i.label)}</b><span>${esc(i.value||'—')}</span></div>`).join('')}`).join('')
+    : `<div class="scp-note">Detailed question-by-question responses were not recorded for this submission — only the identity fields and scores below are available. Scorecards submitted going forward include the full breakdown.</div>`;
+  const tasksHtml = (rec.tasks && rec.tasks.length)
+    ? `<h3>Tasks the VA is working on</h3><ul class="scp-tasks">${rec.tasks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`
+    : '';
+  const scoresHtml = `
+    <h3>Scores</h3>
+    <div class="scp-scores">
+      <div class="scp-score-item"><div>Agency Score</div><div>${rec.agencyScore==null?'—':rec.agencyScore}${isWeekly?' / 5':' / 4'}</div></div>
+      ${isWeekly?`<div class="scp-score-item"><div>VA Score</div><div>${rec.vaScore==null?'—':rec.vaScore} / 5</div></div>`:''}
+      <div class="scp-score-item"><div>AM Evaluation Score</div><div>${rec.amScore==null?'—':rec.amScore}${isWeekly?' / 8':' / 3'}</div></div>
+      <div class="scp-score-item"><div>Total Score</div><div>${rec.totalScore==null?'—':rec.totalScore} / ${maxTotal}</div></div>
+      <div class="scp-score-item"><div>Total Percentage</div><div>${rec.totalPct==null?'—':rec.totalPct+'%'}</div></div>
+    </div>`;
+  const today=new Date();
+  const pad2=n=>String(n).padStart(2,'0');
+  return `
+    <h1>VA Score Card${isWeekly?' (First 6-Week)':' (Monthly)'}</h1>
+    <h2>${isWeekly?'Weekly Check-in':'Monthly Check-in'} &middot; ${esc(rec.date||'—')} &middot; Printed ${pad2(today.getMonth()+1)}/${pad2(today.getDate())}/${today.getFullYear()}</h2>
+    ${basicHtml}
+    ${sectionsHtml}
+    ${tasksHtml}
+    ${scoresHtml}`;
+}
+/* Populates the hidden #scSinglePrint container with one scorecard and
+   triggers the browser print dialog scoped to just it (see the
+   body.print-single-sc rules in the @media print block). */
+function printScorecardRecord(id){
+  const rec=(store.scorecards||[]).find(r=>r.id===id);
+  if(!rec){ toast('Could not find that scorecard to print.'); return; }
+  const area=document.getElementById('scSinglePrint'); if(!area) return;
+  area.innerHTML=scSinglePrintHTML(rec);
+  document.body.classList.add('print-single-sc');
+  window.print();
+}
+window.addEventListener('afterprint', ()=>{ document.body.classList.remove('print-single-sc'); });
 /* "+ Add Client Note/Record" from inside the scorecard: opens the normal
    record drawer for the Notes tab beside the scorecard instead of the user
    having to leave the scorecard, switch tabs, add the note there, then come
@@ -3973,7 +4114,8 @@ function scSubmit(){
     totalScore: scores.totalScore,
     totalPct: scores.totalPct,
     trending: scores.trending||'',
-    tasks: scGetTasks()
+    tasks: scGetTasks(),
+    formDetails: scCaptureFormDetails()
   };
   store.scorecards = store.scorecards || [];
   store.scorecards.push(rec);
@@ -5075,6 +5217,7 @@ function setView(v){
   if(isRep){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     reportsSubView='overview';
+    scrDetailVaId=null;
     updateReportsSubnav();
     renderLbPageTitle('reports');
     renderReportsArea();
@@ -5762,8 +5905,107 @@ function renderScorecardReportPage(){
   if(printBtn) printBtn.onclick=()=>window.print();
   renderScrResults();
 }
+/* Full scorecard history for one VA, rendered in place inside the
+   Scorecard report (Reports > Scorecard > VA name) instead of navigating
+   to the dashboard's VA Scorecard tab — mirrors renderVaScorecard()'s
+   info card / stats / history table but stays self-contained since it
+   targets #scrResults and its own scrDetailHistType filter rather than
+   the dashboard's vaScFilters. */
+let scrDetailVaId=null, scrDetailHistType='all';
+function scrRenderDetailHTML(vaId){
+  const backBtn=`<button type="button" class="btn ghost" id="scrBackBtn" style="margin-bottom:16px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px"><path d="M15 18l-6-6 6-6"/></svg>Back to all VAs</button>`;
+  const va=(store.vas||[]).find(v=>v.id===vaId);
+  if(!va) return backBtn+'<div class="empty">That VA could not be found — it may have been removed.</div>';
+  const agency=agencyById(va.agency_id);
+  const allRecs=(store.scorecards||[]).filter(r=>r.vaId===vaId).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const histType=scrDetailHistType;
+  const recs=histType==='all'?allRecs:allRecs.filter(r=>r.type===histType);
+  const health=healthFromRecs(recs);
+  const count=recs.length;
+  const avgPct=count?Math.round(recs.reduce((s,r)=>s+(r.totalPct||0),0)/count):null;
+  const bestPct=count?Math.max(...recs.map(r=>r.totalPct||0)):null;
+  const latestTrend=count?recs[0].trending:'';
+  const infoCard=`
+    <div class="panel" style="padding:20px 22px;margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
+        <div>
+          <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow);">${esc(va.name||'(unnamed VA)')}</div>
+          <div style="color:var(--ash-dim);font-size:12.5px;margin-top:4px;">${esc(agency?agency.agency:'No agency on file')}${va.email?' &middot; '+esc(va.email):''}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+            ${va.typeOfVa?`<span class="badge ${va.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(va.typeOfVa)}</span>`:''}
+            ${va.retention?`<span class="badge ${badgeClass.retention[va.retention]||'b-ash'}">${esc(va.retention)}</span>`:''}
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);">Current Health${histType!=='all'?' ('+histType+')':''}</div>
+          ${health
+            ? `<div class="badge ${health.cls}" style="font-size:14px;padding:7px 16px;margin-top:6px;display:inline-block;">${esc(health.band)} &middot; ${health.pct}%</div>`
+            : `<div style="color:var(--ash-dim);margin-top:6px;font-size:12.5px;">No scorecard yet</div>`}
+        </div>
+      </div>
+    </div>`;
+  const filterBar=`
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+      <span style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);font-weight:600;">Filter scores</span>
+      <select id="scrDetailHistType" class="filter">
+        <option value="all">All check-ins</option>
+        <option value="weekly">Weekly only</option>
+        <option value="monthly">Monthly only</option>
+      </select>
+      <span style="margin-left:auto;color:var(--ash-dim);font-size:12px;">Showing ${count} of ${allRecs.length} submission${allRecs.length===1?'':'s'}</span>
+    </div>`;
+  const statsRow=`
+    <div class="stats" style="margin-bottom:16px;">
+      <div class="stat"><div class="num">${count}</div><div class="lbl">Submissions</div></div>
+      <div class="stat g2"><div class="num">${avgPct==null?'—':avgPct+'%'}</div><div class="lbl">Average score</div></div>
+      <div class="stat g3"><div class="num">${bestPct==null?'—':bestPct+'%'}</div><div class="lbl">Best score</div></div>
+      <div class="stat g4"><div class="num">${latestTrend?esc(latestTrend.charAt(0).toUpperCase()+latestTrend.slice(1)):'—'}</div><div class="lbl">Latest trend</div></div>
+    </div>`;
+  const historyRows=recs.length?recs.map(r=>{
+    const band=vaScBandFor(r.totalPct);
+    return `<tr>
+      <td class="mono">${esc(r.date||'—')}</td>
+      <td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td>
+      <td>${r.agencyScore}${r.type==='weekly'?' / 5':' / 4'}</td>
+      <td>${r.type==='weekly' ? ((r.vaScore==null?0:r.vaScore)+' / 5') : '<span style="color:var(--ash-dim)">—</span>'}</td>
+      <td>${r.amScore}${r.type==='weekly'?' / 8':' / 3'}</td>
+      <td class="primary">${r.totalScore}${r.type==='weekly'?' / 18':' / 7'}</td>
+      <td><span class="badge ${band.cls}">${band.label} &middot; ${r.totalPct}%</span></td>
+      <td>${vaScTrendBadge(r.trending)}</td>
+      <td class="actions"><button class="icon-btn" data-sc-print="${esc(r.id)}" title="Print this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button><button class="icon-btn" data-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="9"><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>${histType==='all' ? 'No scorecards submitted yet for this VA.' : 'No '+histType+' scorecards on record for this VA yet.'}</div></div></td></tr>`;
+  return backBtn + infoCard + filterBar + statsRow + `
+    <div class="panel">
+      <div class="tbl-meta"><span>Scorecard history &mdash; <b>${count}</b> submission${count!==1?'s':''}</span></div>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Agency</th><th>VA</th><th>AM</th><th>Total</th><th>Health</th><th>Trending</th><th style="text-align:right">Print / Edit / Delete</th></tr></thead>
+          <tbody>${historyRows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
 function renderScrResults(){
   const container=document.getElementById('scrResults'); if(!container) return;
+  const filterBarEl=document.getElementById('scrFilterBar');
+  const headerP=document.querySelector('.scr-header p');
+  if(scrDetailVaId){
+    if(filterBarEl) filterBarEl.style.display='none';
+    if(headerP) headerP.textContent="Full scorecard history for this VA — every weekly and monthly submission on record.";
+    container.innerHTML = `<div id="scrPrintArea">${scrRenderDetailHTML(scrDetailVaId)}</div>`;
+    const back=document.getElementById('scrBackBtn'); if(back) back.onclick=()=>{ scrDetailVaId=null; renderScrResults(); };
+    const histSel=document.getElementById('scrDetailHistType');
+    if(histSel){ histSel.value=scrDetailHistType; histSel.onchange=()=>{ scrDetailHistType=histSel.value; renderScrResults(); }; }
+    container.querySelectorAll('[data-sc-print]').forEach(b=>b.onclick=()=>printScorecardRecord(b.dataset.scPrint));
+    container.querySelectorAll('[data-sc-edit]').forEach(b=>b.onclick=()=>openScorecardEdit(b.dataset.scEdit));
+    container.querySelectorAll('[data-sc-del]').forEach(b=>b.onclick=e=>confirmDeleteScorecard(b.dataset.scDel, e));
+    return;
+  }
+  if(filterBarEl) filterBarEl.style.display='';
+  if(headerP) headerP.textContent="Every VA with at least one scorecard, weekly and monthly combined. Click a row to open that VA's full scorecard history.";
   const {list, filteredCards}=scrBuildSummaries();
   const total=list.length;
   const avg=total?Math.round(list.reduce((s,x)=>s+(x.latestPct||0),0)/total):null;
@@ -5800,9 +6042,9 @@ function renderScrResults(){
     </div>
   </div>`;
   container.querySelectorAll('[data-scr-va]').forEach(el=>el.onclick=()=>{
-    const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard';
-    setView('dashboard');
-    goToVaScorecard(el.dataset.scrVa);
+    scrDetailVaId=el.dataset.scrVa;
+    scrDetailHistType='all';
+    renderScrResults();
   });
 }
 function repDetailData(kind){
@@ -5923,6 +6165,7 @@ const _viewSelEl=document.getElementById('viewSelect');
 if(_viewSelEl) _viewSelEl.onchange=(e)=>setView(e.target.value);
 document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=()=>{
   reportsSubView=b.dataset.repsub;
+  scrDetailVaId=null;
   updateReportsSubnav();
   renderLbPageTitle(reportsSubView==='scorecard' ? 'scorecard-report' : 'reports');
   renderReportsArea();
