@@ -5998,9 +5998,14 @@ function repFilterBarHTML(){
    the VA Scorecard tab and the main Reports page, just summarized across
    every VA instead of one at a time. */
 let scrFilters={agency:'',name:'',type:'',health:''};
+/* VAs no longer with the company shouldn't clutter an active-roster
+   report — drop them (and their submissions) once their retention status
+   is Terminated or Resigned, rather than filtering them out visually only. */
+const SCR_RETIRED_RETENTION=['Terminated','Resigned'];
 function scrBuildSummaries(){
   const F=scrFilters;
-  let cards=(store.scorecards||[]);
+  const retiredVaIds=new Set((store.vas||[]).filter(v=>SCR_RETIRED_RETENTION.includes((v.retention||'').trim())).map(v=>v.id));
+  let cards=(store.scorecards||[]).filter(c=>!retiredVaIds.has(c.vaId));
   if(F.type) cards=cards.filter(c=>c.type===F.type);
   const byVa=new Map();
   cards.forEach(c=>{ if(!byVa.has(c.vaId)) byVa.set(c.vaId,[]); byVa.get(c.vaId).push(c); });
