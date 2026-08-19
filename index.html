@@ -1137,29 +1137,6 @@
     #scrPrintArea th,#scrPrintArea td{border:1px solid #ccc;padding:6px 8px;color:#111;font-size:11.5px;background:#fff}
     #scrPrintArea thead th{background:#eef1f6}
     #scrPrintArea .badge{background:#f0f0f0!important;color:#111!important;border:1px solid #999}
-    /* Printing a single scorecard (from the Edit Scorecard modal or a
-       history row) reuses the same "hide chrome, force white" approach but
-       swaps which container is shown, gated by a body class set right
-       before window.print() and cleared on the browser's `afterprint`
-       event so the on-screen app is unaffected once the dialog closes. */
-    body:not(.print-single-sc) #scSinglePrint{display:none!important}
-    body.print-single-sc #scrPrintArea, body.print-single-sc .scr-header{display:none!important}
-    body.print-single-sc #scSinglePrint{display:block!important;color:#111;padding:24px 0}
-    #scSinglePrint h1{font-size:20px;margin:0 0 2px;color:#111}
-    #scSinglePrint h2{font-size:13px;margin:0 0 18px;color:#555;font-weight:600}
-    #scSinglePrint h3{font-size:13px;margin:20px 0 8px;color:#111;text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid #ccc;padding-bottom:4px}
-    #scSinglePrint .scp-basic{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:6px}
-    #scSinglePrint .scp-basic div{font-size:12px;color:#111;padding:3px 0;border-bottom:1px solid #eee}
-    #scSinglePrint .scp-basic b{color:#555;font-weight:600;margin-right:6px}
-    #scSinglePrint .scp-qa{display:flex;justify-content:space-between;gap:14px;font-size:12px;padding:5px 0;border-bottom:1px solid #eee}
-    #scSinglePrint .scp-qa b{flex:1;color:#111;font-weight:500}
-    #scSinglePrint .scp-qa span{white-space:nowrap;font-weight:600;color:#111;text-transform:capitalize}
-    #scSinglePrint .scp-note{font-size:11.5px;color:#777;font-style:italic;margin:8px 0}
-    #scSinglePrint .scp-scores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
-    #scSinglePrint .scp-score-item{border:1px solid #ccc;padding:8px 10px;text-align:center}
-    #scSinglePrint .scp-score-item div:first-child{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#777;margin-bottom:4px}
-    #scSinglePrint .scp-score-item div:last-child{font-size:16px;font-weight:700;color:#111}
-    #scSinglePrint .scp-tasks{font-size:12px;padding-left:18px;margin:4px 0}
   }
   .rep-clickable:hover{border-color:var(--magma);transform:translateY(-2px);transition:border-color .15s,transform .1s}
   .rep-zoom{font-size:13px;color:var(--magma);margin-left:4px;vertical-align:super;font-weight:400}
@@ -1490,7 +1467,7 @@
     <div class="sc-body" id="scBody"></div>
   </div>
 </div>
-<div id="scSinglePrint" style="display:none"></div>
+<div id="scSinglePrint" style="position:fixed;left:-9999px;top:0;width:800px;background:#fff"></div>
 <div class="sc-overlay" id="carrierOverlay" aria-hidden="true">
   <div class="sc-panel">
     <div class="sc-head">
@@ -1675,6 +1652,13 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<!-- Used only by downloadScorecardPdf() to turn one scorecard into a real
+     downloadable PDF file (html2canvas rasterizes the offscreen render,
+     jsPDF wraps it into a PDF) instead of the OS print dialog. Deferred
+     since they're only needed once a user clicks a scorecard's download
+     button, not on initial page load. -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script id="seed" type="application/json">{"client": [], "agency": []}</script>
 <script>
 /* ============ schema ============ */
@@ -3494,7 +3478,7 @@ function renderVaScorecard(){
       <td class="primary">${r.totalScore}${r.type==='weekly'?' / 18':' / 7'}</td>
       <td><span class="badge ${band.cls}">${band.label} &middot; ${r.totalPct}%</span></td>
       <td>${vaScTrendBadge(r.trending)}</td>
-      <td class="actions"><button class="icon-btn" data-sc-print="${esc(r.id)}" title="Print this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button><button class="icon-btn" data-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
+      <td class="actions"><button class="icon-btn" data-sc-print="${esc(r.id)}" title="Download this scorecard as PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg></button><button class="icon-btn" data-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
     </tr>`;
   }).join('') : `<tr><td colspan="9"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -3504,7 +3488,7 @@ function renderVaScorecard(){
       <div class="tbl-meta"><span>Scorecard history &mdash; <b>${count}</b> submission${count!==1?'s':''}</span></div>
       <div class="tbl-scroll">
         <table>
-          <thead><tr><th>Date</th><th>Type</th><th>Agency</th><th>VA</th><th>AM</th><th>Total</th><th>Health</th><th>Trending</th><th style="text-align:right">Edit / Delete</th></tr></thead>
+          <thead><tr><th>Date</th><th>Type</th><th>Agency</th><th>VA</th><th>AM</th><th>Total</th><th>Health</th><th>Trending</th><th style="text-align:right">Download / Edit / Delete</th></tr></thead>
           <tbody>${historyRows}</tbody>
         </table>
       </div>
@@ -3513,7 +3497,7 @@ function renderVaScorecard(){
   if(histSel){ histSel.value = histType; histSel.onchange = ()=>{ vaScFilters.histType = histSel.value; renderVaScorecard(); }; }
   container.querySelectorAll('[data-sc-del]').forEach(b=>b.onclick=e=>confirmDeleteScorecard(b.dataset.scDel, e));
   container.querySelectorAll('[data-sc-edit]').forEach(b=>b.onclick=()=>openScorecardEdit(b.dataset.scEdit));
-  container.querySelectorAll('[data-sc-print]').forEach(b=>b.onclick=()=>printScorecardRecord(b.dataset.scPrint));
+  container.querySelectorAll('[data-sc-print]').forEach(b=>b.onclick=()=>downloadScorecardPdf(b.dataset.scPrint));
 }
 /* All-VAs overview for a selected agency. */
 function renderVaScorecardAllForAgency(agencyName){
@@ -3643,7 +3627,7 @@ function openScorecardEdit(id){
             <option value="stability"${rec.trending==='stability'?' selected':''}>Stability</option>
             <option value="risk"${rec.trending==='risk'?' selected':''}>Risk</option>
           </select>
-          <button type="button" class="icon-btn" id="scEditPrintBtn" title="Print this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button>
+          <button type="button" class="icon-btn" id="scEditPrintBtn" title="Download this scorecard as PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg></button>
         </div>
       </div>
     </div>
@@ -3679,7 +3663,7 @@ function openScorecardEdit(id){
   };
   body.querySelectorAll('#scEditAgency,#scEditVa,#scEditAm').forEach(el=>el.addEventListener('input',recalc));
   recalc();
-  const editPrintBtn=document.getElementById('scEditPrintBtn'); if(editPrintBtn) editPrintBtn.onclick=()=>printScorecardRecord(rec.id);
+  const editPrintBtn=document.getElementById('scEditPrintBtn'); if(editPrintBtn) editPrintBtn.onclick=()=>downloadScorecardPdf(rec.id);
   document.getElementById('scEditCancelBtn').onclick=closeScorecard;
   document.getElementById('scEditSaveBtn').onclick=()=>{
     const s=recalc();
@@ -4024,6 +4008,10 @@ function closeScorecard(){
    aggregate scores, so those print a reduced version (identity + scores)
    with a note explaining why the detail is missing rather than silently
    showing blanks. */
+/* Fully inline-styled (no external stylesheet dependency) so this can be
+   rasterized by html2canvas from an offscreen container regardless of
+   screen vs. print media — it needs to look right under normal "screen"
+   rendering rules, which is what html2canvas captures. */
 function scSinglePrintHTML(rec){
   const va=(store.vas||[]).find(v=>v.id===rec.vaId)||null;
   const agency=agencyById(rec.agencyId)||(va?agencyById(va.agency_id):null)||null;
@@ -4033,53 +4021,77 @@ function scSinglePrintHTML(rec){
   const fd=rec.formDetails;
   const basic = (fd && fd.length) ? fd[0] : null;
   const restSections = (fd && fd.length) ? fd.slice(1) : [];
+  const rowStyle='font-size:12px;color:#111;padding:3px 0;border-bottom:1px solid #eee';
+  const lblStyle='color:#555;font-weight:600;margin-right:6px';
+  const h3Style='font-size:13px;margin:20px 0 8px;color:#111;text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid #ccc;padding-bottom:4px';
+  const qaStyle='display:flex;justify-content:space-between;gap:14px;font-size:12px;padding:5px 0;border-bottom:1px solid #eee';
   const basicHtml = (basic && basic.items.length)
-    ? `<div class="scp-basic">${basic.items.map(i=>`<div><b>${esc(i.label)}:</b> ${esc(i.value||'—')}</div>`).join('')}</div>`
-    : `<div class="scp-basic">
-        <div><b>VA Name:</b> ${esc(rec.vaName||(va?va.name:'')||'—')}</div>
-        <div><b>Agency:</b> ${esc(agency?agency.agency:'—')}</div>
-        <div><b>Date:</b> ${esc(rec.date||'—')}</div>
-        <div><b>Trending:</b> ${esc(cap(rec.trending))}</div>
+    ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:6px">${basic.items.map(i=>`<div style="${rowStyle}"><b style="${lblStyle}">${esc(i.label)}:</b> ${esc(i.value||'—')}</div>`).join('')}</div>`
+    : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:6px">
+        <div style="${rowStyle}"><b style="${lblStyle}">VA Name:</b> ${esc(rec.vaName||(va?va.name:'')||'—')}</div>
+        <div style="${rowStyle}"><b style="${lblStyle}">Agency:</b> ${esc(agency?agency.agency:'—')}</div>
+        <div style="${rowStyle}"><b style="${lblStyle}">Date:</b> ${esc(rec.date||'—')}</div>
+        <div style="${rowStyle}"><b style="${lblStyle}">Trending:</b> ${esc(cap(rec.trending))}</div>
       </div>`;
   const sectionsHtml = restSections.length
     ? restSections.map(sec=>`
-        <h3>${esc(sec.title||'Additional details')}</h3>
-        ${sec.items.map(i=>`<div class="scp-qa"><b>${esc(i.label)}</b><span>${esc(i.value||'—')}</span></div>`).join('')}`).join('')
-    : `<div class="scp-note">Detailed question-by-question responses were not recorded for this submission — only the identity fields and scores below are available. Scorecards submitted going forward include the full breakdown.</div>`;
+        <h3 style="${h3Style}">${esc(sec.title||'Additional details')}</h3>
+        ${sec.items.map(i=>`<div style="${qaStyle}"><b style="flex:1;color:#111;font-weight:500">${esc(i.label)}</b><span style="white-space:nowrap;font-weight:600;color:#111;text-transform:capitalize">${esc(i.value||'—')}</span></div>`).join('')}`).join('')
+    : `<div style="font-size:11.5px;color:#777;font-style:italic;margin:8px 0">Detailed question-by-question responses were not recorded for this submission — only the identity fields and scores below are available. Scorecards submitted going forward include the full breakdown.</div>`;
   const tasksHtml = (rec.tasks && rec.tasks.length)
-    ? `<h3>Tasks the VA is working on</h3><ul class="scp-tasks">${rec.tasks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`
+    ? `<h3 style="${h3Style}">Tasks the VA is working on</h3><ul style="font-size:12px;padding-left:18px;margin:4px 0;color:#111">${rec.tasks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`
     : '';
+  const scoreItem=(label,val)=>`<div style="border:1px solid #ccc;padding:8px 10px;text-align:center"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#777;margin-bottom:4px">${label}</div><div style="font-size:16px;font-weight:700;color:#111">${val}</div></div>`;
   const scoresHtml = `
-    <h3>Scores</h3>
-    <div class="scp-scores">
-      <div class="scp-score-item"><div>Agency Score</div><div>${rec.agencyScore==null?'—':rec.agencyScore}${isWeekly?' / 5':' / 4'}</div></div>
-      ${isWeekly?`<div class="scp-score-item"><div>VA Score</div><div>${rec.vaScore==null?'—':rec.vaScore} / 5</div></div>`:''}
-      <div class="scp-score-item"><div>AM Evaluation Score</div><div>${rec.amScore==null?'—':rec.amScore}${isWeekly?' / 8':' / 3'}</div></div>
-      <div class="scp-score-item"><div>Total Score</div><div>${rec.totalScore==null?'—':rec.totalScore} / ${maxTotal}</div></div>
-      <div class="scp-score-item"><div>Total Percentage</div><div>${rec.totalPct==null?'—':rec.totalPct+'%'}</div></div>
+    <h3 style="${h3Style}">Scores</h3>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px">
+      ${scoreItem('Agency Score', (rec.agencyScore==null?'—':rec.agencyScore)+(isWeekly?' / 5':' / 4'))}
+      ${isWeekly?scoreItem('VA Score', (rec.vaScore==null?'—':rec.vaScore)+' / 5'):''}
+      ${scoreItem('AM Evaluation Score', (rec.amScore==null?'—':rec.amScore)+(isWeekly?' / 8':' / 3'))}
+      ${scoreItem('Total Score', (rec.totalScore==null?'—':rec.totalScore)+' / '+maxTotal)}
+      ${scoreItem('Total Percentage', (rec.totalPct==null?'—':rec.totalPct+'%'))}
     </div>`;
   const today=new Date();
   const pad2=n=>String(n).padStart(2,'0');
   return `
-    <h1>VA Score Card${isWeekly?' (First 6-Week)':' (Monthly)'}</h1>
-    <h2>${isWeekly?'Weekly Check-in':'Monthly Check-in'} &middot; ${esc(rec.date||'—')} &middot; Printed ${pad2(today.getMonth()+1)}/${pad2(today.getDate())}/${today.getFullYear()}</h2>
-    ${basicHtml}
-    ${sectionsHtml}
-    ${tasksHtml}
-    ${scoresHtml}`;
+    <div style="font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff;padding:24px;width:752px">
+      <h1 style="font-size:20px;margin:0 0 2px;color:#111">VA Score Card${isWeekly?' (First 6-Week)':' (Monthly)'}</h1>
+      <h2 style="font-size:13px;margin:0 0 18px;color:#555;font-weight:600">${isWeekly?'Weekly Check-in':'Monthly Check-in'} &middot; ${esc(rec.date||'—')} &middot; Generated ${pad2(today.getMonth()+1)}/${pad2(today.getDate())}/${today.getFullYear()}</h2>
+      ${basicHtml}
+      ${sectionsHtml}
+      ${tasksHtml}
+      ${scoresHtml}
+    </div>`;
 }
-/* Populates the hidden #scSinglePrint container with one scorecard and
-   triggers the browser print dialog scoped to just it (see the
-   body.print-single-sc rules in the @media print block). */
-function printScorecardRecord(id){
+/* Renders one scorecard into the offscreen #scSinglePrint container and
+   rasterizes it straight into a downloaded .pdf file (jsPDF's html()
+   helper, backed by html2canvas) — a one-click file instead of the OS
+   print dialog the user would otherwise have to manually "Save as PDF"
+   from. */
+function downloadScorecardPdf(id){
   const rec=(store.scorecards||[]).find(r=>r.id===id);
-  if(!rec){ toast('Could not find that scorecard to print.'); return; }
+  if(!rec){ toast('Could not find that scorecard to download.'); return; }
+  if(typeof window.jspdf==='undefined' || typeof window.html2canvas==='undefined'){
+    toast('Still loading the PDF engine — try again in a moment.');
+    return;
+  }
   const area=document.getElementById('scSinglePrint'); if(!area) return;
   area.innerHTML=scSinglePrintHTML(rec);
-  document.body.classList.add('print-single-sc');
-  window.print();
+  const { jsPDF }=window.jspdf;
+  const doc=new jsPDF({unit:'pt', format:'letter'});
+  const safeName=(rec.vaName||'VA').replace(/[^a-z0-9]+/gi,'_').replace(/^_+|_+$/g,'');
+  const safeDate=(rec.date||'undated').replace(/\//g,'-');
+  toast('Generating PDF…');
+  doc.html(area, {
+    x:20, y:20,
+    width:555,
+    windowWidth:800,
+    callback:(pdf)=>{
+      pdf.save(`Scorecard_${safeName}_${safeDate}.pdf`);
+      area.innerHTML='';
+    }
+  });
 }
-window.addEventListener('afterprint', ()=>{ document.body.classList.remove('print-single-sc'); });
 /* "+ Add Client Note/Record" from inside the scorecard: opens the normal
    record drawer for the Notes tab beside the scorecard instead of the user
    having to leave the scorecard, switch tabs, add the note there, then come
@@ -5988,7 +6000,7 @@ function scrRenderDetailHTML(vaId){
       <td class="primary">${r.totalScore}${r.type==='weekly'?' / 18':' / 7'}</td>
       <td><span class="badge ${band.cls}">${band.label} &middot; ${r.totalPct}%</span></td>
       <td>${vaScTrendBadge(r.trending)}</td>
-      <td class="actions"><button class="icon-btn" data-sc-print="${esc(r.id)}" title="Print this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button><button class="icon-btn" data-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
+      <td class="actions"><button class="icon-btn" data-sc-print="${esc(r.id)}" title="Download this scorecard as PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg></button><button class="icon-btn" data-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button><button class="icon-btn del" data-sc-del="${esc(r.id)}" title="Delete this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button></td>
     </tr>`;
   }).join('') : `<tr><td colspan="9"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -5998,7 +6010,7 @@ function scrRenderDetailHTML(vaId){
       <div class="tbl-meta"><span>Scorecard history &mdash; <b>${count}</b> submission${count!==1?'s':''}</span></div>
       <div class="tbl-scroll">
         <table>
-          <thead><tr><th>Date</th><th>Type</th><th>Agency</th><th>VA</th><th>AM</th><th>Total</th><th>Health</th><th>Trending</th><th style="text-align:right">Print / Edit / Delete</th></tr></thead>
+          <thead><tr><th>Date</th><th>Type</th><th>Agency</th><th>VA</th><th>AM</th><th>Total</th><th>Health</th><th>Trending</th><th style="text-align:right">Download / Edit / Delete</th></tr></thead>
           <tbody>${historyRows}</tbody>
         </table>
       </div>
@@ -6015,7 +6027,7 @@ function renderScrResults(){
     const back=document.getElementById('scrBackBtn'); if(back) back.onclick=()=>{ scrDetailVaId=null; renderScrResults(); };
     const histSel=document.getElementById('scrDetailHistType');
     if(histSel){ histSel.value=scrDetailHistType; histSel.onchange=()=>{ scrDetailHistType=histSel.value; renderScrResults(); }; }
-    container.querySelectorAll('[data-sc-print]').forEach(b=>b.onclick=()=>printScorecardRecord(b.dataset.scPrint));
+    container.querySelectorAll('[data-sc-print]').forEach(b=>b.onclick=()=>downloadScorecardPdf(b.dataset.scPrint));
     container.querySelectorAll('[data-sc-edit]').forEach(b=>b.onclick=()=>openScorecardEdit(b.dataset.scEdit));
     container.querySelectorAll('[data-sc-del]').forEach(b=>b.onclick=e=>confirmDeleteScorecard(b.dataset.scDel, e));
     return;
