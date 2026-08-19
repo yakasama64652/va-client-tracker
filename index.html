@@ -592,8 +592,11 @@
   @media (max-width:560px){ .filters-panel-grid{grid-template-columns:1fr} .filters-panel{left:auto;right:0} }
   .search{position:relative;flex:1 1 260px;min-width:200px}
   .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ash-dim)}
-  .search input{width:100%;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13.5px;padding:10px 12px 10px 36px;}
+  .search input{width:100%;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13.5px;padding:10px 32px 10px 36px;}
   .search input::placeholder{color:var(--ash-dim)}
+  .search-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:none;border-radius:50%;background:transparent;color:var(--ash-dim);cursor:pointer;padding:0}
+  .search-clear svg{width:14px;height:14px}
+  .search-clear:hover{color:var(--snow);background:var(--basalt-3)}
   select.filter{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13px;padding:10px 30px 10px 12px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239BA0AE' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;}
   input:focus,select:focus,textarea:focus{outline:2px solid var(--magma);outline-offset:1px;border-color:transparent}
   select:disabled {opacity: 0.5; cursor: not-allowed;}
@@ -1360,6 +1363,9 @@
         <div class="search lb-topbar-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
           <input type="text" id="search" placeholder="Search agencies, contacts, or VA names…">
+          <button type="button" class="search-clear" id="searchClearBtn" title="Clear search" style="display:none">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
         </div>
         <span class="topbar-spacer"></span>
         <select class="theme-select" id="themeSelect" title="Select Theme">
@@ -3234,6 +3240,7 @@ function rows(){
 }
 function parseDate(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s); if(!m)return null; let y=+m[3]; if(y<100)y+=2000; return new Date(y,+m[1]-1,+m[2]).getTime(); }
 function render(){
+  updateSearchClearBtn();
   if(tab==='agency' && agencyVaViewMode==='flat'){ renderAgencyFlatVaList(); return; }
   const cols=SCHEMA[tab].cols;
   thead.innerHTML = cols.map(k=>{
@@ -5282,6 +5289,22 @@ function importJson(file){
 /* ============ wiring ============ */
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 document.getElementById('search').oninput=e=>{ search=e.target.value; if(tab==='notes') notesPage=1; else if(tab==='agency') agencyPage=1; render(); };
+/* Kept in sync from render() itself (rather than only the input's own
+   oninput) since several places jump into the Agency tab and set
+   #search's value directly — e.g. clicking an agency name from a Reports
+   drill-down — bypassing the input event entirely. */
+function updateSearchClearBtn(){
+  const inp=document.getElementById('search'), btn=document.getElementById('searchClearBtn');
+  if(!inp || !btn) return;
+  btn.style.display = inp.value ? 'flex' : 'none';
+}
+document.getElementById('searchClearBtn').onclick=()=>{
+  const inp=document.getElementById('search'); if(!inp) return;
+  inp.value=''; search='';
+  if(tab==='notes') notesPage=1; else if(tab==='agency') agencyPage=1;
+  render();
+  inp.focus();
+};
 document.getElementById('addBtn').onclick=()=>openDrawer(null);
 document.getElementById('filtersTriggerBtn').onclick=()=>toggleFiltersPanel();
 document.getElementById('filtersClearBtn').onclick=()=>{
