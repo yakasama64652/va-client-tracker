@@ -4715,6 +4715,25 @@ Hint: ${error.hint}` : ''}`);
       renderActivity();
     }
 
+    /* Re-checks a stored Training Manager/Team Google session token against
+       the server on every load — before this, arriving at
+       TrainingDept.html?role=manager (or restoring a saved session) simply
+       trusted the URL/localStorage with no verification at all, so anyone
+       who knew that URL pattern got full manager access. Returns
+       {email, role} if the token is still genuine and still on that
+       role's allowlist, or null (and clears the stale token) otherwise. */
+    async function checkTrainingToken(role){
+      const key = role==='manager' ? 'lava_auth_training-manager' : 'lava_auth_training-team';
+      let token=null; try{ token=localStorage.getItem(key); }catch(e){}
+      if(!token) return null;
+      try{
+        const r = await fetch('/api/verify-training-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token }) });
+        const data = await r.json().catch(()=>({}));
+        if(data && data.ok) return data;
+      }catch(e){ console.error('training session check failed', e); }
+      try{ localStorage.removeItem(key); }catch(e){}
+      return null;
+    }
     function showLogin(){
       const lo = document.getElementById('loginOverlay'); if(lo) lo.classList.add('show');
       const set=(id,disp)=>{ const e=document.getElementById(id); if(e) e.style.display=disp; };
@@ -4791,20 +4810,43 @@ Hint: ${error.hint}` : ''}`);
       if(!session && (incomingRole==='manager' || incomingRole==='team')){
         deepLinkRole = incomingRole;
         history.replaceState(null,'',location.pathname);
-        if(incomingRole==='manager'){ applyRole({ role:'manager' }); return; }
-        const lo=document.getElementById('loginOverlay'); if(lo) lo.classList.add('show');
-        document.getElementById('loginChoose').style.display='none';
-        document.getElementById('loginManager').style.display='none';
-        document.getElementById('loginTeam').style.display='block';
-        document.getElementById('teamPass').style.display='none';
-        document.getElementById('teamLoginBtn').style.display='none';
-        const sel=document.getElementById('teamName');
-        sel.innerHTML=trainerList().map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('') || '<option value="">No trainers yet — ask your manager to add you</option>';
-        document.getElementById('teamPick').style.display='block';
+        checkTrainingToken(incomingRole).then(result=>{
+          if(!result){
+            alert('Your Training ' + (incomingRole==='manager'?'Manager':'Team') + ' sign-in could not be verified. Please sign in again from the main portal.');
+            showLogin();
+            return;
+          }
+          if(incomingRole==='manager'){ applyRole({ role:'manager' }); return; }
+          const lo=document.getElementById('loginOverlay'); if(lo) lo.classList.add('show');
+          document.getElementById('loginChoose').style.display='none';
+          document.getElementById('loginManager').style.display='none';
+          document.getElementById('loginTeam').style.display='block';
+          document.getElementById('teamPass').style.display='none';
+          document.getElementById('teamLoginBtn').style.display='none';
+          const sel=document.getElementById('teamName');
+          sel.innerHTML=trainerList().map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('') || '<option value="">No trainers yet — ask your manager to add you</option>';
+          document.getElementById('teamPick').style.display='block';
+        });
         return;
       }
 
-      if(session && session.role){ applyRole(session); }
+      if(session && session.role){
+        /* Only sessions established through the Google-gated deep link
+           carry one of these tokens — a session from the internal
+           Manager/Team password screen below has none and is restored
+           as before, unaffected by this. */
+        const tokenRole = session.role==='manager' ? 'manager' : (session.role==='trainer' ? 'team' : null);
+        const tokenKey = tokenRole==='manager' ? 'lava_auth_training-manager' : (tokenRole==='team' ? 'lava_auth_training-team' : null);
+        let hasToken=false; try{ hasToken = tokenKey ? !!localStorage.getItem(tokenKey) : false; }catch(e){}
+        if(hasToken){
+          checkTrainingToken(tokenRole).then(result=>{
+            if(result) applyRole(session);
+            else { session=null; try{ localStorage.removeItem('toms_session_v1'); }catch(e){} showLogin(); }
+          });
+        } else {
+          applyRole(session);
+        }
+      }
       else { showLogin(); }
     }
 

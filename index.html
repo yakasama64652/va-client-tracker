@@ -2483,6 +2483,7 @@ function unlock(){
     if(!sub){ showLoginError('Please select Training Manager or Training Team.'); return; }
     effectiveRole = sub;
   }
+  if(effectiveRole==='training-manager' || effectiveRole==='training-team'){ showLoginError('Please sign in with Google above instead.'); return; }
   const pass = document.getElementById('loginPass').value;
   if(!pass){ showLoginError('Please enter the team passcode.'); return; }
   clearLoginError();
@@ -2517,6 +2518,18 @@ async function onGoogleCredential(response){
   clearLoginError();
   setBtnBusy('unlockBtn',true,'Checking…','Login');
   try{
+    const role = document.getElementById('loginRole').value;
+    if(role==='training'){
+      const effectiveRole = document.getElementById('loginTrainingRole').value;
+      if(!effectiveRole){ showLoginError('Please select Training Manager or Training Team.'); return; }
+      const r = await fetch('/api/training-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential, role: effectiveRole }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        try{ localStorage.setItem('lava_auth_' + effectiveRole, data.token); }catch(e){}
+        window.location.href = ROLE_CONFIG[effectiveRole].redirect;
+      } else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
+      return;
+    }
     const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential }) });
     const data = await r.json().catch(()=>({}));
     if(data && data.ok){ try{ localStorage.setItem(AUTH_FLAG, data.token); }catch(e){} enterApp(); }
@@ -5368,22 +5381,41 @@ window.addEventListener('resize',()=>{ moveSeam(); syncTopScroll(); });
 /* login wiring */
 document.getElementById('unlockBtn').onclick=unlock;
 document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
+/* Training Manager and Training Team also sign in with Google now (each
+   checked against its own allowlist in training-login.js) — only
+   account-directors used to. Until a training sub-role is actually picked
+   there's no role to send Google Sign-In with, so both the passcode field
+   AND the Google button stay hidden in that in-between state. */
+function currentEffectiveRole(){
+  const role=document.getElementById('loginRole').value;
+  if(role==='training') return document.getElementById('loginTrainingRole').value||'';
+  return role;
+}
+function applyLoginModeUI(){
+  const role=document.getElementById('loginRole').value;
+  const eff=currentEffectiveRole();
+  const isGoogle = role==='account-directors' || eff==='training-manager' || eff==='training-team';
+  const pendingSubRole = role==='training' && !eff;
+  document.getElementById('passcodeFieldWrap').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
+  document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
+  document.getElementById('unlockBtn').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
+  document.getElementById('loginFootTxt').textContent = isGoogle
+    ? 'Access is limited to approved LAVA Automation team Google accounts.'
+    : 'Access is limited to approved LAVA Automation team members. Keep this passcode private.';
+  if(isGoogle) initGoogleLogin();
+}
 document.getElementById('loginRole').addEventListener('change',function(){
   clearLoginError();
   const wrap=document.getElementById('trainingSubRoleWrap');
   const sub=document.getElementById('loginTrainingRole');
   if(this.value==='training'){ wrap.style.display=''; }
   else { wrap.style.display='none'; if(sub) sub.value=''; }
-  const isGoogle = this.value==='account-directors';
-  document.getElementById('passcodeFieldWrap').style.display = isGoogle ? 'none' : '';
-  document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
-  document.getElementById('unlockBtn').style.display = isGoogle ? 'none' : '';
-  document.getElementById('loginFootTxt').textContent = isGoogle
-    ? 'Access is limited to approved LAVA Automation team Google accounts.'
-    : 'Access is limited to approved LAVA Automation team members. Keep this passcode private.';
-  if(isGoogle) initGoogleLogin();
+  applyLoginModeUI();
 });
-document.getElementById('loginTrainingRole').addEventListener('change',clearLoginError);
+document.getElementById('loginTrainingRole').addEventListener('change',function(){
+  clearLoginError();
+  applyLoginModeUI();
+});
 /* theme */
 (function(){
   const sel=document.getElementById('themeSelect');
