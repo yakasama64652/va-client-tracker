@@ -2729,7 +2729,11 @@ function renderLbPageTitle(t){
    data/helpers (urgency math, retention flags, vaScBandFor) — no new state. */
 function agencyTickerSegments(){
   const segs=[];
-  const upcoming=(store.vas||[]).map(v=>{
+  /* Terminated/Resigned VAs are off the active roster — they shouldn't
+     announce upcoming check-ins, retention flags, or score alerts here
+     any more than they show up in the Scorecard report's list. */
+  const activeVas=(store.vas||[]).filter(v=>!isRetiredRetention(v.retention));
+  const upcoming=activeVas.map(v=>{
     const d=parseAnyDate(v.nextCheckin); if(!d) return null;
     const days=Math.round((d.getTime()-TODAY)/86400000);
     if(days<0 || days>7) return null;
@@ -2737,21 +2741,22 @@ function agencyTickerSegments(){
     return {days, text:`⏰ ${v.name||'VA'}${ag?' ('+ag.agency+')':''} check-in ${whenLabel(days)}`};
   }).filter(Boolean).sort((a,b)=>a.days-b.days);
   upcoming.forEach(u=>segs.push(u.text));
-  (store.vas||[]).filter(v=>(v.retention||'').trim()==='Floating').forEach(v=>{
+  activeVas.filter(v=>(v.retention||'').trim()==='Floating').forEach(v=>{
     const ag=agencyById(v.agency_id);
     segs.push(`🟡 Floating: ${v.name||'VA'}${ag?' ('+ag.agency+')':''}`);
   });
-  (store.vas||[]).filter(v=>['VA Concern','Client Concern'].includes((v.retention||'').trim())).forEach(v=>{
+  activeVas.filter(v=>['VA Concern','Client Concern'].includes((v.retention||'').trim())).forEach(v=>{
     const ag=agencyById(v.agency_id);
     segs.push(`🔴 ${v.retention}: ${v.name||'VA'}${ag?' ('+ag.agency+')':''}`);
   });
+  const activeVaIds=new Set(activeVas.map(v=>v.id));
   const byVa=new Map();
-  (store.scorecards||[]).forEach(c=>{ if(!byVa.has(c.vaId)) byVa.set(c.vaId,[]); byVa.get(c.vaId).push(c); });
+  (store.scorecards||[]).forEach(c=>{ if(!activeVaIds.has(c.vaId)) return; if(!byVa.has(c.vaId)) byVa.set(c.vaId,[]); byVa.get(c.vaId).push(c); });
   byVa.forEach((recs,vaId)=>{
     const sorted=recs.slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
     const h=healthFromRecs(sorted);
     if(h && h.band==='Risk'){
-      const v=(store.vas||[]).find(x=>x.id===vaId);
+      const v=activeVas.find(x=>x.id===vaId);
       const ag=v?agencyById(v.agency_id):null;
       segs.push(`⚠️ Low score: ${v?v.name:'VA'}${ag?' ('+ag.agency+')':''} — ${h.pct}%`);
     }
@@ -2811,6 +2816,11 @@ function amhVasFor(agencyId){ return (store.vas||[]).filter(v=>v.agency_id===age
    from the agency to each VA, so every flag count/sort now derives from VA data. */
 const RETENTION_FLAG_SET = ['Resigned','Terminated','AWOL','VA Concern','Client Concern'];
 function isFlaggedRetention(r){ return RETENTION_FLAG_SET.indexOf((r||'').trim())!==-1; }
+/* VAs no longer with the company — used to keep them out of the Scorecard
+   report and the Agency Accountability ticker, both of which are meant to
+   reflect the active roster rather than everyone who's ever had a record. */
+const RETIRED_RETENTION_SET = ['Terminated','Resigned'];
+function isRetiredRetention(r){ return RETIRED_RETENTION_SET.indexOf((r||'').trim())!==-1; }
 function amhRetentionRank(r){ r=(r||'').trim(); if(r==='Resigned'||r==='Terminated'||r==='AWOL') return 3; if(r==='VA Concern'||r==='Client Concern') return 2; return 0; }
 function amhRetentionColor(r){ return isFlaggedRetention(r)?'var(--red)':'var(--green)'; }
 function amhAgencies(){
@@ -6021,13 +6031,9 @@ function repFilterBarHTML(){
    the VA Scorecard tab and the main Reports page, just summarized across
    every VA instead of one at a time. */
 let scrFilters={agency:'',name:'',type:'',health:''};
-/* VAs no longer with the company shouldn't clutter an active-roster
-   report — drop them (and their submissions) once their retention status
-   is Terminated or Resigned, rather than filtering them out visually only. */
-const SCR_RETIRED_RETENTION=['Terminated','Resigned'];
 function scrBuildSummaries(){
   const F=scrFilters;
-  const retiredVaIds=new Set((store.vas||[]).filter(v=>SCR_RETIRED_RETENTION.includes((v.retention||'').trim())).map(v=>v.id));
+  const retiredVaIds=new Set((store.vas||[]).filter(v=>isRetiredRetention(v.retention)).map(v=>v.id));
   let cards=(store.scorecards||[]).filter(c=>!retiredVaIds.has(c.vaId));
   if(F.type) cards=cards.filter(c=>c.type===F.type);
   const byVa=new Map();
