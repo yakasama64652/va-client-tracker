@@ -1467,7 +1467,7 @@
     <div class="sc-body" id="scBody"></div>
   </div>
 </div>
-<div id="scSinglePrint" style="position:fixed;left:-9999px;top:0;width:800px;background:#fff"></div>
+<div id="scSinglePrint" style="display:none;width:800px;background:#fff"></div>
 <div class="sc-overlay" id="carrierOverlay" aria-hidden="true">
   <div class="sc-panel">
     <div class="sc-head">
@@ -4077,6 +4077,19 @@ function downloadScorecardPdf(id){
   }
   const area=document.getElementById('scSinglePrint'); if(!area) return;
   area.innerHTML=scSinglePrintHTML(rec);
+  /* jsPDF's .html() computes each descendant's PDF position from its live
+     getBoundingClientRect() rather than rebasing relative to the source
+     element — so parking this container off-screen (e.g. left:-9999px, the
+     original approach) makes every child render far outside the page and
+     the PDF comes out visually blank even though it's a valid, non-empty
+     file. Rendering it in-viewport (briefly, at the top-left corner, above
+     everything) keeps those coordinates sane; it's hidden again the moment
+     generation finishes. */
+  area.style.display='block';
+  area.style.position='fixed';
+  area.style.top='0';
+  area.style.left='0';
+  area.style.zIndex='99999';
   const { jsPDF }=window.jspdf;
   const doc=new jsPDF({unit:'pt', format:'letter'});
   const safeName=(rec.vaName||'VA').replace(/[^a-z0-9]+/gi,'_').replace(/^_+|_+$/g,'');
@@ -4088,6 +4101,7 @@ function downloadScorecardPdf(id){
     windowWidth:800,
     callback:(pdf)=>{
       pdf.save(`Scorecard_${safeName}_${safeDate}.pdf`);
+      area.style.display='none';
       area.innerHTML='';
     }
   });
