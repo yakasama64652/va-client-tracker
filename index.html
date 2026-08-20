@@ -4259,10 +4259,35 @@ function downloadScorecardPdf(id){
    restored the moment the drawer closes so the Agency Accountability view
    underneath is never actually navigated away from. */
 let _quickNoteReturnTab = null;
+/* Picks the next check-in label in sequence for this VA — "Week 1
+   check-in" the first time, "Week 2 check-in" the next, and so on (capped
+   at the option list's own range) — by counting how many of THIS VA's
+   existing notes already used a Week N/Month N label of the matching
+   cadence. Monthly starts at Month 3 since weekly already covers the
+   first 6 weeks, matching how the option list itself is laid out. */
+function nextCheckinTypeFor(vaName, agencyName, isWeekly){
+  const pattern = isWeekly ? /^week (\d+) check-in$/i : /^month (\d+) check-in$/i;
+  const nums=(store.notes||[])
+    .filter(n=>(n.va||'')===vaName && (n.agency||'')===agencyName)
+    .map(n=>{ const m=pattern.exec((n.checkinType||'').trim()); return m?parseInt(m[1],10):null; })
+    .filter(n=>n!=null);
+  const maxSeen = nums.length?Math.max(...nums):0;
+  const next = isWeekly ? Math.min(maxSeen+1, 6) : Math.min(Math.max(maxSeen,2)+1, 12);
+  return isWeekly ? `Week ${next} check-in` : `Month ${next} check-in`;
+}
 function openQuickNoteFromScorecard(){
   _quickNoteReturnTab = tab;
   tab = 'notes';
-  openDrawer(null);
+  const va=(store.vas||[]).find(v=>v.id===scVaId)||null;
+  const agency=agencyById(scAgencyId)||(va?agencyById(va.agency_id):null)||null;
+  const prefill = {
+    date: scTodayISO(),
+    agency: agency?agency.agency:'',
+    va: va?va.name:'',
+    accountManager: agency?(agency.poc||''):'',
+    checkinType: (va && agency && scType) ? nextCheckinTypeFor(va.name, agency.agency, scType==='weekly') : ''
+  };
+  openDrawer(null, prefill);
   // Pair visually with the scorecard's own backdrop instead of the drawer's
   // dedicated full-screen scrim, which would otherwise dim the scorecard
   // panel sitting behind it; and raise the drawer above the scorecard's
@@ -4800,10 +4825,10 @@ function nextCheckinSectionHTML(){
     <div class="field"><label>Check-in Status</label><select id="ncCheckinStatus">${csOpts.map(o=>`<option value="${esc(o)}">${esc(o||'—')}</option>`).join('')}</select></div>
     <div class="field"><label>Next Check-in Date</label><input type="date" id="ncNextCheckin"></div>`;
 }
-function openDrawer(index){
+function openDrawer(index, prefill){
   drawerMode='record';
   editIndex = (index==null?null:index);
-  const rec = editIndex==null ? {} : store[tab][editIndex];
+  const rec = editIndex==null ? (prefill||{}) : store[tab][editIndex];
   document.getElementById('drawerSub').textContent = editIndex==null?'New':'Edit';
   document.getElementById('drawerTitle').textContent = SCHEMA[tab].label;
   document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>{
