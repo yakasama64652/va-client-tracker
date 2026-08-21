@@ -521,6 +521,89 @@
     /* Custom fire cursor removed for performance; default cursor restored. */
 
     /* ===================================================================
+       TRAINING CALENDAR — ported from the standalone Multi-VA Training
+       Portal (design + the 15-day/3-week curriculum itself unchanged);
+       Agency/VA identity now comes from idxAgencies/idxVAs (the real
+       account-director roster) instead of free-typed text — see
+       renderTcCard() and the tc* functions below. Prefixed tc- throughout
+       so nothing collides with the unrelated "Calendar" (month/events) view.
+       =================================================================== */
+    .tc-stack{display:flex;flex-direction:column;gap:22px}
+    .tc-toolbar{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .tc-toolbar .conn-note{font-size:12px;color:var(--soft)}
+    .tc-card{padding:18px;display:flex;flex-direction:column;gap:14px}
+    .tc-editor-bar{background:rgba(255,255,255,.04);border:1px solid var(--border-soft);border-radius:12px;
+      padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+    .tc-editor-bar.hidden{display:none}
+    .tc-editor-group{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .tc-editor-group .select,.tc-editor-group .input{width:auto;padding:8px 12px;font-size:12.5px;border-radius:8px}
+    .tc-editor-group .select{min-width:150px}
+    .tc-editor-label{font-size:11px;font-weight:800;color:var(--molten);text-transform:uppercase;letter-spacing:.04em;
+      display:flex;align-items:center;gap:6px;white-space:nowrap}
+    .tc-photo-input{font-size:11.5px;color:var(--soft);max-width:150px}
+
+    .tc-profile{background:rgba(255,255,255,.04);border:1px solid var(--border-soft);border-radius:14px;
+      padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+    .tc-agency-box{display:flex;align-items:center;gap:14px}
+    .tc-agency-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+      background:rgba(255,106,0,.14);border:1px solid rgba(255,106,0,.4);color:var(--molten);flex-shrink:0}
+    .tc-agency-icon svg{width:20px;height:20px}
+    .tc-field-label{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);display:block}
+    .tc-field-value{font-size:17px;font-weight:800;color:#fff;line-height:1.2;margin-top:2px}
+    .tc-va-box{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .tc-avatar{width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid var(--molten);
+      box-shadow:0 0 12px rgba(255,106,0,.4)}
+    .tc-badges{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .tc-badge{font-size:11px;font-weight:800;padding:5px 12px;border-radius:20px;display:flex;align-items:center;
+      gap:6px;letter-spacing:.02em;border:1px solid transparent}
+    .tc-badge-support{background:rgba(30,58,138,.35);color:#93C5FD;border-color:#3B82F6}
+    .tc-badge-support.commercial{background:rgba(76,29,149,.35);color:#DDD6FE;border-color:#8B5CF6}
+    .tc-badge-support.both{background:rgba(131,24,67,.35);color:#FBCFE8;border-color:#F472B6}
+    .tc-badge-day{background:linear-gradient(135deg,var(--lava),var(--molten));color:#180a03}
+
+    /* Schedule grid stays light/printable regardless of app theme — these
+       are content-semantic category colors from the original design, not
+       brand colors, so they're intentionally not reskinned to the volcanic
+       palette. */
+    .tc-table-wrap{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.45);
+      border:1px solid rgba(255,255,255,.08)}
+    .tc-schedule{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center}
+    .tc-schedule th{font-weight:800;font-size:12.5px;padding:9px 4px;border:1px solid #D0D7DE}
+    .tc-week-row th{background:#7A0000;color:#fff;font-size:14px;font-weight:900;letter-spacing:1.2px;
+      text-transform:uppercase;border-color:#5A0000}
+    .tc-day-row th{background:#fff;color:#111827;font-size:11.5px;font-weight:800;line-height:1.2}
+    .tc-day-row th .tc-day-name{font-size:10.5px;font-weight:600;color:#6B7280;display:block}
+    .tc-cat-cell{padding:11px 12px;text-align:left;font-size:11.5px;font-weight:800;display:flex;align-items:center;
+      gap:10px;border-right:1px solid #D0D7DE;height:100%}
+    .tc-cat-cell svg{width:16px;height:16px;padding:7px;border-radius:50%;flex-shrink:0;color:#fff;box-sizing:content-box}
+    .tc-cat-blue{background:#E8EEFA;color:#1A5276;border:1px solid #C5D5F5}
+    .tc-cat-blue svg{background:#2563EB}
+    .tc-cat-green{background:#E2EFDA;color:#14532D;border:1px solid #C2E0B2}
+    .tc-cat-green svg{background:#16A34A}
+    .tc-cat-peach{background:#FCE4D6;color:#7C2D12;border:1px solid #F8CBAD}
+    .tc-cat-peach svg{background:#EA580C}
+    .tc-cat-gold{background:#FFF3E0;color:#B35900;border:1px solid #FFCC80}
+    .tc-cat-gold svg{background:#F57C00}
+    .tc-schedule td{border:1px solid #D0D7DE;padding:7px 5px;font-size:11px;font-weight:700;color:#1A5276;
+      vertical-align:middle;background:#fff;cursor:pointer;transition:background-color .15s}
+    .tc-schedule td:hover:not(.tc-cat-cell):not(.tc-empty){background:#F0F7FF;color:var(--lava)}
+    .tc-lavau-row td{background:#FCE4D6;color:#1A5276;font-weight:800;font-size:11.5px;border-color:#F8CBAD}
+
+    .tc-footer{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;flex-wrap:wrap;gap:14px}
+    .tc-lavau-tag{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;color:#fff}
+    .tc-lavau-badge{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--lava),var(--molten));
+      display:flex;align-items:center;justify-content:center;color:#180a03;flex-shrink:0}
+    .tc-lavau-badge svg{width:15px;height:15px}
+    .tc-lavau-tag em{font-style:italic;font-weight:400;color:var(--soft)}
+    .tc-legend{display:flex;align-items:center;gap:18px;font-size:11.5px;font-weight:700;color:var(--muted);flex-wrap:wrap}
+    .tc-legend-item{display:flex;align-items:center;gap:7px}
+    .tc-legend-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+    .tc-legend-dot.blue{background:#93C5FD}.tc-legend-dot.green{background:#86EFAC}
+    .tc-legend-dot.peach{background:#FDBA74}.tc-legend-dot.gold{background:#FFCC80}
+
+    body.viewer-mode .tc-editor-bar,body.viewer-mode .tc-toolbar-edit{display:none !important}
+
+    /* ===================================================================
        RESPONSIVE
        =================================================================== */
     @media (max-width:1200px){
@@ -1140,6 +1223,7 @@
         <button class="nav-item" data-view="team" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Team</span></button>
         <button class="nav-item" data-view="vas" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 11 2 2 4-4"/></svg><span>Virtual Assistants</span></button>
         <button class="nav-item" data-view="training" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1 2.5 3 6 3s6-2 6-3v-5"/><path d="M22 10v6"/></svg><span>Training VAs</span></button>
+        <button class="nav-item" data-view="trainingcalendar" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 15h2M8 18h2M14 15h2M14 18h2"/></svg><span>Training Calendar</span></button>
         <button class="nav-item" data-view="tasks" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Tasks</span></button>
         <button class="nav-item" data-view="projects" data-roles="manager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></button>
         <button class="nav-item" data-view="calendar" data-roles="manager trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Calendar</span></button>
@@ -1253,6 +1337,20 @@
           <div class="va-count" id="trCount"></div>
           <div class="va-grid" id="trGrid"></div>
           <div class="va-more" id="trMore"></div>
+        </section>
+
+        <section class="view" id="viewTrainingCalendar">
+          <div class="page-head between">
+            <div><h1 class="page-title">Training Calendar</h1><p class="page-sub">15-day / 3-week onboarding schedule for newly hired Virtual Assistants</p></div>
+            <div class="tc-toolbar-edit" style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-soft" id="tcPresentationBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg> Presentation Mode</button>
+              <button class="btn btn-primary" id="tcAddBtn">＋ Add VA Calendar</button>
+            </div>
+          </div>
+          <div class="tc-toolbar glass" style="margin-bottom:18px">
+            <span class="conn-note" id="tcConnNote">Agency and VA names come from the account-director roster.</span>
+          </div>
+          <div id="tcContainer" class="tc-stack"></div>
         </section>
 
         <section class="view" id="viewTasks">
@@ -1670,6 +1768,39 @@
     </div>
   </div>
 
+  <!-- ADD VA CALENDAR — Agency/VA pickers only, both sourced live from the
+       account-director roster (idxAgencies/idxVAs), never free-typed. -->
+  <div class="modal-backdrop" id="tcAddBackdrop">
+    <div class="modal glass" style="width:min(480px,100%)">
+      <div class="modal-head">
+        <div><h3>Add VA Calendar</h3><p>Pick the agency and VA this training schedule is for.</p></div>
+        <button class="close" id="tcAddClose">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="full"><label class="label">Agency</label><select class="select" id="tcAddAgency"><option value="">— Select agency —</option></select></div>
+        <div class="full"><label class="label">Virtual Assistant</label><select class="select" id="tcAddVa" disabled><option value="">— Choose an agency first —</option></select></div>
+      </div>
+      <div class="status-note" id="tcAddNote" style="display:none"></div>
+      <div class="modal-actions">
+        <button class="btn btn-soft" id="tcAddCancel">Cancel</button>
+        <button class="btn btn-primary" id="tcAddSave">Add Calendar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRAINING-DAY DETAIL — same click-a-cell popup as the standalone portal -->
+  <div class="modal-backdrop" id="tcDayBackdrop">
+    <div class="modal glass" style="width:min(420px,100%)">
+      <div class="modal-head">
+        <div><span class="tc-editor-label" id="tcDayLabel">Day 1</span><h3 id="tcDayTopic">Topic Details</h3></div>
+        <button class="close" id="tcDayClose">✕</button>
+      </div>
+      <div class="status-note" style="display:block">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg> Assigned lesson module for Virtual Assistant onboarding and training progression.
+      </div>
+    </div>
+  </div>
+
   <div class="login-overlay" id="loginOverlay" aria-hidden="true">
     <div class="login-card glass">
       <div class="login-brand"><div class="login-logo">L</div><div><div class="login-title">TOMS</div><div class="login-sub">Training Ops Center</div></div></div>
@@ -1821,6 +1952,352 @@
     function idxTeamLeaderForAgency(agencyName){
       const ag=idxAgencyByName(agencyName);
       return (ag && ag.teamLeader) ? String(ag.teamLeader).trim() : '';
+    }
+
+    /* ===================================================================
+       TRAINING CALENDAR — the 15-day/3-week onboarding curriculum ported
+       from the standalone Multi-VA Training Portal, unchanged. What's
+       different from that standalone version: a calendar row only stores
+       va_id + support/active_day/photo — Agency and VA display names are
+       always resolved live from idxAgencies/idxVAs (the real
+       account-director roster) via tcRowToView(), never free-typed, so a
+       rename on index.html shows up here automatically instead of drifting.
+       =================================================================== */
+    const TC_TABLE = 'training_calendars';
+    const TC_LOCAL_KEY = 'toms_tc_v1';
+    const TC_FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80';
+    let tcCalendars = [];
+    let tcPresentation = false;
+    let tcLoaded = false;
+    const _tcSaveTimers = {};
+
+    function tcIcon(name){
+      const paths = {
+        users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>',
+        userPlus:'<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+        shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>',
+        headset:'<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="1" y="14" width="6" height="7" rx="2"/><rect x="17" y="14" width="6" height="7" rx="2"/>',
+        laptop:'<rect x="4" y="4" width="16" height="11" rx="1"/><path d="M2 19h20"/>',
+        building:'<path d="M6 22V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v18"/><path d="M2 22h20M9 8h1M14 8h1M9 12h1M14 12h1M9 16h1M14 16h1"/>',
+        fileText:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',
+        playCircle:'<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/>',
+        gradCap:'<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1 2.5 3 6 3s6-2 6-3v-5"/><path d="M22 10v6"/>',
+        trash:'<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>',
+        pencil:'<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/>',
+      };
+      return paths[name] || '';
+    }
+    function tcSvg(name, size){ return '<svg viewBox="0 0 24 24" width="'+(size||16)+'" height="'+(size||16)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+tcIcon(name)+'</svg>'; }
+
+    function tcResizePhoto(file){
+      return new Promise((resolve, reject)=>{
+        const reader = new FileReader();
+        reader.onload = (e)=>{
+          const img = new Image();
+          img.onload = ()=>{
+            const MAX = 220;
+            let w = img.width, h = img.height;
+            if(w > h){ if(w > MAX){ h = Math.round(h * MAX / w); w = MAX; } }
+            else { if(h > MAX){ w = Math.round(w * MAX / h); h = MAX; } }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function loadTc(){
+      if(!SUPABASE_ENABLED || !supabase){ tcCalendars = tomsLoad(TC_LOCAL_KEY, []); return; }
+      try{
+        const { data, error } = await supabase.from(TC_TABLE).select('*').order('created_at', { ascending: true });
+        if(error) throw error;
+        tcCalendars = data || [];
+        tomsSave(TC_LOCAL_KEY, tcCalendars);
+      }catch(e){
+        console.warn('training_calendars table unavailable; using local copy', e);
+        tcCalendars = tomsLoad(TC_LOCAL_KEY, []);
+      }
+    }
+    async function persistTc(id, patch){
+      if(!SUPABASE_ENABLED || !supabase) return;
+      try{ const { error } = await supabase.from(TC_TABLE).update(patch).eq('id', id); if(error) throw error; }
+      catch(e){ console.warn('Training calendar save failed', e); }
+    }
+    function persistTcDebounced(id, patch){
+      clearTimeout(_tcSaveTimers[id]);
+      _tcSaveTimers[id] = setTimeout(()=>persistTc(id, patch), 500);
+    }
+    async function createTcCalendar(vaId){
+      const defaults = { va_id: String(vaId), support: 'Commercial Lines', active_day: 1, photo_url: null };
+      if(!SUPABASE_ENABLED || !supabase){
+        const row = Object.assign({ id: 'tc' + Date.now(), created_at: new Date().toISOString() }, defaults);
+        tcCalendars.push(row);
+        tomsSave(TC_LOCAL_KEY, tcCalendars);
+        return row;
+      }
+      const { data, error } = await supabase.from(TC_TABLE).insert(defaults).select().single();
+      if(error) throw error;
+      tcCalendars.push(data);
+      return data;
+    }
+    async function deleteTcCalendarRow(id){
+      tcCalendars = tcCalendars.filter(r=>String(r.id)!==String(id));
+      tomsSave(TC_LOCAL_KEY, tcCalendars);
+      if(!SUPABASE_ENABLED || !supabase) return;
+      try{ const { error } = await supabase.from(TC_TABLE).delete().eq('id', id); if(error) throw error; }
+      catch(e){ console.warn('Training calendar delete failed', e); }
+    }
+    function tcRowToView(row){
+      const va = (idxVAs||[]).find(v=>v && String(v.id)===String(row.va_id)) || null;
+      const agency = va ? (idxAgencies||[]).find(a=>a && a.id===va.agency_id) : null;
+      return {
+        id: row.id,
+        vaId: row.va_id,
+        vaName: va ? (va.name || 'Unassigned VA') : 'VA no longer on record',
+        agencyName: agency ? (agency.agency || '—') : '—',
+        support: row.support || 'Commercial Lines',
+        activeDay: String(row.active_day != null ? row.active_day : 1),
+        photo: row.photo_url || TC_FALLBACK_PHOTO,
+      };
+    }
+
+    /* ---- the curriculum table itself — unchanged from the standalone portal ---- */
+    function tcDayHeaders(){
+      const names = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
+      let out = '';
+      for(let d=1; d<=15; d++){
+        out += '<th><span class="tc-day-name">'+names[(d-1)%5]+'</span>Day '+d+'</th>';
+      }
+      return out;
+    }
+    function tcCell(day, topic, display, opts){
+      opts = opts || {};
+      if(display === '') return '<td class="tc-empty"></td>';
+      const rowspan = opts.rowspan ? ' rowspan="'+opts.rowspan+'"' : '';
+      return '<td'+rowspan+' data-tc-day="Day '+day+'" data-tc-topic="'+esc(display).replace(/"/g,'&quot;')+'">'+display+'</td>';
+    }
+    function tcRow1(){
+      return '<tr><td class="tc-cat-cell tc-cat-blue">'+tcSvg('users')+'<span>HR Contract Signing</span></td>'+
+        tcCell(1,'HR Contract Signing','HR Contract Signing')+tcCell(2,'Getting to know you','Getting to know you')+
+        '<td class="tc-empty"></td><td class="tc-empty"></td><td class="tc-empty"></td>'+
+        tcCell(6,'Home Insurance Types','Home Insurance Types')+tcCell(7,'Intro to Auto Insurance','Intro to Auto Insurance')+
+        tcCell(8,'Analyzing a Sample Home Dec Page','Analyzing a Sample Home Dec Page')+
+        tcCell(9,'Trailer Overview and Quoting','Trailer Overview and Quoting')+tcCell(10,'AMS','AMS')+
+        tcCell(11,'Personal/Commercial Insurance ACORD Forms','Personal/Commercial Insurance ACORD Forms',{rowspan:2})+
+        tcCell(12,'Personal Test/Review','Personal Test/Review')+
+        '<td class="tc-empty"></td><td class="tc-empty"></td><td class="tc-empty"></td></tr>';
+    }
+    function tcRow2(){
+      return '<tr><td class="tc-cat-cell tc-cat-blue">'+tcSvg('userPlus')+'<span>HR New Hire Orientation</span></td>'+
+        tcCell(1,'HR New Hire Orientation','HR New Hire Orientation')+tcCell(2,'Different Roles of a LAVA VA','Different Roles of a LAVA VA')+
+        tcCell(3,'Insurance 101','Insurance 101')+tcCell(4,'Insurance Documents','Insurance Documents')+tcCell(5,'English 101','English 101')+
+        tcCell(6,'Coverages in Home Insurance','Coverages in Home Insurance')+
+        tcCell(7,'Common Fields You Will See When Quoting Home & Auto','Common Fields You Will See When Quoting Home & Auto')+
+        tcCell(8,'Analyzing a Sample Auto Dec Page','Analyzing a Sample Auto Dec Page')+
+        tcCell(9,'Boat & RV Overview and Quoting','Boat & RV Overview and Quoting')+tcCell(10,'CRM','CRM')+
+        tcCell(13,'Insurance Final Exam','Insurance Final Exam')+tcCell(14,'Lava U Completion','Lava U Completion')+
+        tcCell(15,"Recognition with TL's and Trainers (Certificate)","Recognition with TL's and Trainers (Certificate)")+'</tr>';
+    }
+    function tcRow3(){
+      return '<tr><td class="tc-cat-cell tc-cat-green">'+tcSvg('shield')+'<span>Insurance Onboarding Meeting</span></td>'+
+        tcCell(1,'Insurance Onboarding Meeting','Insurance Onboarding Meeting')+tcCell(2,'Standard Work Ethics','Standard Work Ethics')+
+        tcCell(3,'Policy Cycle','Policy Cycle')+tcCell(4,'Admin Task','Admin Task')+tcCell(5,'Insurance CSR','Insurance CSR')+
+        tcCell(6,'Home Construction Knowledge','Home Construction Knowledge')+tcCell(7,'Home and Auto Quoting','Home and Auto Quoting')+
+        tcCell(8,'Home & Auto Quote Simulations','Home Quote Simulation<br><br>Auto Quote Simulation')+
+        tcCell(9,'Umbrella Insurance','Umbrella Insurance')+tcCell(10,'Raters & Carriers','Raters<br><br>Carriers')+
+        tcCell(11,'SOP','SOP')+tcCell(12,'Commercial Summative Test/Review','Commercial Summative Test/Review')+
+        '<td class="tc-empty"></td><td class="tc-empty"></td><td class="tc-empty"></td></tr>';
+    }
+    function tcRow4(){
+      let cells = '';
+      for(let d=1; d<=15; d++) cells += tcCell(d, d===1?'Lava U Setup':d===15?'Lava U Graduation':'Lava U Modules', 'Lava U');
+      return '<tr class="tc-lavau-row"><td class="tc-cat-cell tc-cat-peach">'+tcSvg('headset')+'<span>Virtual Assistant Onboarding</span></td>'+cells+'</tr>';
+    }
+    function tcRow5(){
+      let clientRow = '<tr><td class="tc-cat-cell tc-cat-gold" rowspan="2">'+tcSvg('laptop')+
+        '<span style="font-size:10px;line-height:1.3;">Virtual Assistant Onboarding / LAVA University Courses (VA onboarding and Security Awareness)</span></td>';
+      for(let d=1; d<=11; d++) clientRow += tcCell(d, 'Client Tasks and Agency Training', 'Client Tasks and Agency Training');
+      for(let d=12; d<=15; d++) clientRow += tcCell(d, 'Client Tasks and Agency Training', 'Client Tasks and Agency Training', {rowspan:2});
+      clientRow += '</tr>';
+      const courses = {
+        1:'LAVA University Course',2:'LAVA University Course',3:'LAVA University Course',4:'LAVA University Course',5:'LAVA University Course',
+        6:'LAVA U Course on Client Specific AMS and CRM',7:'LAVA U Course on Home Quoting Simulator',8:'LAVA U Course on Auto Quoting Simulator',
+        9:'LAVA U Course on Client Specific Carriers',10:'LAVA U Course on Client Specific Carriers',11:'LAVA U Course on ACORD Forms',
+      };
+      let courseRow = '<tr>';
+      for(let d=1; d<=11; d++) courseRow += tcCell(d, courses[d], courses[d]);
+      courseRow += '</tr>';
+      return clientRow + courseRow;
+    }
+    function tcScheduleTableHTML(){
+      return '<div class="tc-table-wrap"><table class="tc-schedule"><thead>'+
+        '<tr class="tc-week-row"><th style="width:15%;background:#4A0000;">Category</th>'+
+        '<th colspan="5">WEEK 1</th><th colspan="5">WEEK 2</th><th colspan="5">WEEK 3</th></tr>'+
+        '<tr class="tc-day-row"><th style="background:#FAFAFA;">Training Days</th>'+tcDayHeaders()+'</tr>'+
+        '</thead><tbody>'+tcRow1()+tcRow2()+tcRow3()+tcRow4()+tcRow5()+'</tbody></table></div>';
+    }
+
+    function tcSupportBadgeClass(support){
+      if(support === 'Commercial Lines') return 'commercial';
+      if(support === 'Personal & Commercial Lines') return 'both';
+      return '';
+    }
+    function renderTcCard(view){
+      const id = view.id;
+      const card = document.createElement('div');
+      card.className = 'tc-card glass';
+      card.id = 'tc-card-' + id;
+      card.dataset.id = id;
+
+      const days = Array.from({length:15}, (_, i)=>{
+        const n = i + 1;
+        return '<option value="'+n+'"'+(String(view.activeDay)===String(n)?' selected':'')+'>Day '+n+' of 15</option>';
+      }).join('');
+      const supportOpts = ['Personal Lines','Commercial Lines','Personal & Commercial Lines']
+        .map(s=>'<option value="'+esc(s)+'"'+(view.support===s?' selected':'')+'>'+esc(s)+'</option>').join('');
+
+      card.innerHTML =
+        '<div class="tc-editor-bar'+(tcPresentation ? ' hidden' : '')+'">'+
+          '<div class="tc-editor-group">'+
+            '<span class="tc-editor-label">'+tcSvg('pencil',13)+' Settings:</span>'+
+            '<select class="select" id="tcSupport-'+id+'">'+supportOpts+'</select>'+
+            '<select class="select" id="tcDay-'+id+'">'+days+'</select>'+
+            '<input type="file" class="input tc-photo-input" id="tcPhoto-'+id+'" accept="image/*">'+
+          '</div>'+
+          '<button class="btn btn-danger" id="tcRemove-'+id+'">'+tcSvg('trash',13)+' Remove</button>'+
+        '</div>'+
+        '<section class="tc-profile">'+
+          '<div class="tc-agency-box">'+
+            '<div class="tc-agency-icon">'+tcSvg('building',20)+'</div>'+
+            '<div><label class="tc-field-label">Insurance Agency</label><div class="tc-field-value">'+esc(view.agencyName)+'</div></div>'+
+          '</div>'+
+          '<div class="tc-va-box">'+
+            '<img class="tc-avatar" id="tcAvatar-'+id+'" src="'+esc(view.photo)+'" alt="">'+
+            '<div><label class="tc-field-label">Assigned Virtual Assistant</label><div class="tc-field-value">'+esc(view.vaName)+'</div></div>'+
+            '<div class="tc-badges">'+
+              '<span class="tc-badge tc-badge-support '+tcSupportBadgeClass(view.support)+'" id="tcSupportBadge-'+id+'">'+tcSvg('fileText',12)+' '+esc(view.support)+'</span>'+
+              '<span class="tc-badge tc-badge-day" id="tcDayBadge-'+id+'">'+tcSvg('playCircle',12)+' Active: Day '+esc(view.activeDay)+' of 15</span>'+
+            '</div>'+
+          '</div>'+
+        '</section>'+
+        tcScheduleTableHTML()+
+        '<footer class="tc-footer">'+
+          '<div class="tc-lavau-tag"><div class="tc-lavau-badge">'+tcSvg('gradCap',15)+'</div><span>LAVA U &ndash; <em>Continuous Learning. Endless Growth.</em></span></div>'+
+          '<div class="tc-legend">'+
+            '<div class="tc-legend-item"><span class="tc-legend-dot blue"></span><span>HR & Orientation</span></div>'+
+            '<div class="tc-legend-item"><span class="tc-legend-dot green"></span><span>Insurance Onboarding</span></div>'+
+            '<div class="tc-legend-item"><span class="tc-legend-dot peach"></span><span>VA Onboarding</span></div>'+
+            '<div class="tc-legend-item"><span class="tc-legend-dot gold"></span><span>Client & Agency Tasks</span></div>'+
+          '</div>'+
+        '</footer>';
+
+      document.getElementById('tcContainer').appendChild(card);
+
+      card.querySelectorAll('td[data-tc-day]').forEach(td=>{
+        td.addEventListener('click', ()=>openTcDayDetail(td.dataset.tcDay, td.dataset.tcTopic));
+      });
+      const supportSel = document.getElementById('tcSupport-'+id);
+      const daySel = document.getElementById('tcDay-'+id);
+      const changed = ()=>{
+        const supportVal = supportSel.value, dayVal = daySel.value;
+        document.getElementById('tcSupportBadge-'+id).innerHTML = tcSvg('fileText',12)+' '+esc(supportVal);
+        document.getElementById('tcSupportBadge-'+id).className = 'tc-badge tc-badge-support '+tcSupportBadgeClass(supportVal);
+        document.getElementById('tcDayBadge-'+id).innerHTML = tcSvg('playCircle',12)+' Active: Day '+esc(dayVal)+' of 15';
+        persistTcDebounced(id, { support: supportVal, active_day: parseInt(dayVal,10) });
+      };
+      supportSel.addEventListener('change', changed);
+      daySel.addEventListener('change', changed);
+      document.getElementById('tcPhoto-'+id).addEventListener('change', async (e)=>{
+        const file = e.target.files[0]; if(!file) return;
+        try{
+          const dataUrl = await tcResizePhoto(file);
+          document.getElementById('tcAvatar-'+id).src = dataUrl;
+          await persistTc(id, { photo_url: dataUrl });
+        }catch(err){ console.error(err); alert('Could not process that photo.'); }
+      });
+      document.getElementById('tcRemove-'+id).addEventListener('click', async ()=>{
+        if(!window.confirm('Remove this VA’s training calendar? This cannot be undone.')) return;
+        await deleteTcCalendarRow(id);
+        card.remove();
+      });
+    }
+    function renderAllTc(){
+      const box = document.getElementById('tcContainer'); if(!box) return;
+      box.innerHTML = '';
+      if(!tcCalendars.length){
+        box.innerHTML = '<div class="empty">No training calendars yet. Click “+ Add VA Calendar” to create one for a newly hired VA.</div>';
+        return;
+      }
+      tcCalendars.forEach(row=>renderTcCard(tcRowToView(row)));
+    }
+    async function ensureTcView(){
+      if(!tcLoaded){ tcLoaded = true; await loadTc(); }
+      renderAllTc();
+    }
+
+    function openTcAddModal(){
+      const bd = document.getElementById('tcAddBackdrop'); if(!bd) return;
+      const agSel = document.getElementById('tcAddAgency'), vaSel = document.getElementById('tcAddVa');
+      const note = document.getElementById('tcAddNote'); note.style.display = 'none';
+      agSel.innerHTML = '<option value="">— Select agency —</option>' +
+        idxAgencyNames().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+      vaSel.innerHTML = '<option value="">— Choose an agency first —</option>';
+      vaSel.disabled = true;
+      agSel.onchange = ()=>{
+        const already = new Set(tcCalendars.map(r=>String(r.va_id)));
+        const names = idxVANamesForAgency(agSel.value).filter(nm=>{
+          const va = idxVAByAgencyAndName(agSel.value, nm);
+          return va && !already.has(String(va.id));
+        });
+        if(!agSel.value){ vaSel.innerHTML = '<option value="">— Choose an agency first —</option>'; vaSel.disabled = true; return; }
+        vaSel.disabled = false;
+        vaSel.innerHTML = '<option value="">— Select VA —</option>' + (names.length
+          ? names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')
+          : '');
+        if(!names.length){ vaSel.innerHTML = '<option value="">No VAs without a calendar yet</option>'; vaSel.disabled = true; }
+      };
+      bd.classList.add('show');
+    }
+    function closeTcAddModal(){ document.getElementById('tcAddBackdrop').classList.remove('show'); }
+    async function saveTcAdd(){
+      const agSel = document.getElementById('tcAddAgency'), vaSel = document.getElementById('tcAddVa');
+      const note = document.getElementById('tcAddNote');
+      const va = idxVAByAgencyAndName(agSel.value, vaSel.value);
+      if(!va){ note.textContent = 'Please select an agency and a VA.'; note.style.display = 'block'; return; }
+      try{
+        const row = await createTcCalendar(va.id);
+        renderTcCard(tcRowToView(row));
+        const empty = document.querySelector('#tcContainer .empty'); if(empty) empty.remove();
+        closeTcAddModal();
+      }catch(e){
+        console.error(e);
+        note.textContent = 'Could not create this calendar. Check the Supabase connection.';
+        note.style.display = 'block';
+      }
+    }
+
+    function openTcDayDetail(day, topic){
+      document.getElementById('tcDayLabel').textContent = day;
+      document.getElementById('tcDayTopic').textContent = topic;
+      document.getElementById('tcDayBackdrop').classList.add('show');
+    }
+    function closeTcDayDetail(){ document.getElementById('tcDayBackdrop').classList.remove('show'); }
+
+    function toggleTcPresentation(){
+      tcPresentation = !tcPresentation;
+      document.querySelectorAll('#tcContainer .tc-editor-bar').forEach(b=>b.classList.toggle('hidden', tcPresentation));
+      const addBtn = document.getElementById('tcAddBtn');
+      if(addBtn) addBtn.style.display = tcPresentation ? 'none' : '';
+      const presBtn = document.getElementById('tcPresentationBtn');
+      if(presBtn) presBtn.innerHTML = tcPresentation
+        ? tcSvg('playCircle',15)+' Exit Presentation'
+        : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg> Presentation Mode';
     }
 
     /* ===================================================================
@@ -3042,16 +3519,17 @@ Hint: ${error.hint}` : ''}`);
     /* ---------------- NAVIGATION ---------------- */
     function switchView(view){
       const _role = document.body.classList.contains('role-trainer') ? 'trainer' : 'manager';
-      const _allowed = _role==='trainer' ? ['mydash','vas','training','calendar','notes'] : ['mydash','dashboard','team','vas','training','tasks','projects','calendar','notes','reports','settings'];
+      const _allowed = _role==='trainer' ? ['mydash','vas','training','trainingcalendar','calendar','notes'] : ['mydash','dashboard','team','vas','training','trainingcalendar','tasks','projects','calendar','notes','reports','settings'];
       if(!_allowed.includes(view)) view = _role==='trainer' ? 'mydash' : 'dashboard';
       activeView = view;
       document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      const map = { mydash:'viewMyDash', dashboard:'viewDashboard', team:'viewTeam', vas:'viewVAs', training:'viewTraining', tasks:'viewTasks', projects:'viewProjects', calendar:'viewCalendar', notes:'viewNotes', reports:'viewReports', settings:'viewSettings' };
+      const map = { mydash:'viewMyDash', dashboard:'viewDashboard', team:'viewTeam', vas:'viewVAs', training:'viewTraining', trainingcalendar:'viewTrainingCalendar', tasks:'viewTasks', projects:'viewProjects', calendar:'viewCalendar', notes:'viewNotes', reports:'viewReports', settings:'viewSettings' };
       const el = document.getElementById(map[view]); if(el) el.classList.add('active');
-      const titles = { mydash:'My Dashboard', dashboard:'Dashboard', team:'Team', vas:'Virtual Assistants', training:'Training VAs', tasks:'Tasks', projects:'Projects', calendar:document.body.classList.contains('role-trainer')?'Training Schedule':'Calendar', notes:'Team Notes', reports:'Reports', settings:'Settings' };
+      const titles = { mydash:'My Dashboard', dashboard:'Dashboard', team:'Team', vas:'Virtual Assistants', training:'Training VAs', trainingcalendar:'Training Calendar', tasks:'Tasks', projects:'Projects', calendar:document.body.classList.contains('role-trainer')?'Training Schedule':'Calendar', notes:'Team Notes', reports:'Reports', settings:'Settings' };
       const tt = document.getElementById('topbarTitle'); if(tt) tt.textContent = titles[view] || 'Dashboard';
       const shell = document.getElementById('appShell'); if(shell){ shell.dataset.view = view; shell.classList.remove('nav-open'); }
+      if(view === 'trainingcalendar') ensureTcView();
       tomsRefresh();
     }
 
@@ -4759,8 +5237,8 @@ Hint: ${error.hint}` : ''}`);
     function canManageEvent(e){ return isManager() || e.createdBy===currentUser; }
 
     const ROLE_VIEWS = {
-      manager: ['dashboard','team','vas','training','tasks','projects','calendar','notes','reports','settings','mydash'],
-      trainer: ['mydash','vas','training','calendar','notes']
+      manager: ['dashboard','team','vas','training','trainingcalendar','tasks','projects','calendar','notes','reports','settings','mydash'],
+      trainer: ['mydash','vas','training','trainingcalendar','calendar','notes']
     };
 
     function applyRole(sess){
@@ -5098,6 +5576,24 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('noteBackdrop').addEventListener('click', e=>{ if(e.target.id==='noteBackdrop') closeNoteModal(); });
       const noteSave = document.getElementById('noteSave');
       if(noteSave) noteSave.addEventListener('click', saveNoteModal);
+
+      // training calendar
+      const tcAddBtn = document.getElementById('tcAddBtn');
+      if(tcAddBtn) tcAddBtn.addEventListener('click', openTcAddModal);
+      const tcAddClose = document.getElementById('tcAddClose');
+      if(tcAddClose) tcAddClose.addEventListener('click', closeTcAddModal);
+      const tcAddCancel = document.getElementById('tcAddCancel');
+      if(tcAddCancel) tcAddCancel.addEventListener('click', closeTcAddModal);
+      const tcAddBackdrop = document.getElementById('tcAddBackdrop');
+      if(tcAddBackdrop) tcAddBackdrop.addEventListener('click', e=>{ if(e.target.id==='tcAddBackdrop') closeTcAddModal(); });
+      const tcAddSave = document.getElementById('tcAddSave');
+      if(tcAddSave) tcAddSave.addEventListener('click', saveTcAdd);
+      const tcDayClose = document.getElementById('tcDayClose');
+      if(tcDayClose) tcDayClose.addEventListener('click', closeTcDayDetail);
+      const tcDayBackdrop = document.getElementById('tcDayBackdrop');
+      if(tcDayBackdrop) tcDayBackdrop.addEventListener('click', e=>{ if(e.target.id==='tcDayBackdrop') closeTcDayDetail(); });
+      const tcPresentationBtn = document.getElementById('tcPresentationBtn');
+      if(tcPresentationBtn) tcPresentationBtn.addEventListener('click', toggleTcPresentation);
 
       // settings
       const rfx = document.getElementById('reduceFx'); if(rfx) rfx.addEventListener('change', e=>applyReduceFx(e.target.checked));
