@@ -2521,13 +2521,19 @@
     }
 
     /* ---- public read-only share view — no login required. Reached either
-       via a short link (/c/<code>, rewritten by vercel.json to
-       ?scode=<code>) or the older raw ?tcid=<uuid> links already shared
-       before short codes existed. ---- */
+       via a short link (/c/<code> — a Vercel REWRITE, so the browser's own
+       URL/location.search never actually carries the destination's query
+       string; the code has to be read straight out of location.pathname)
+       or the older raw ?tcid=<uuid> links already shared before short
+       codes existed. ---- */
     async function tcTryViewerMode(){
       const params = new URLSearchParams(location.search);
-      const scode = params.get('scode');
       const tcid = params.get('tcid');
+      let scode = params.get('scode');
+      if(!scode){
+        const m = location.pathname.match(/\/c\/([^/?#]+)/);
+        if(m) scode = decodeURIComponent(m[1]);
+      }
       if(!scode && !tcid) return false;
       document.body.classList.add('tc-viewer-mode');
       const root = document.getElementById('tcViewerRoot');
