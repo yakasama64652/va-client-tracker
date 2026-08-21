@@ -603,6 +603,46 @@
 
     body.viewer-mode .tc-editor-bar,body.viewer-mode .tc-toolbar-edit{display:none !important}
 
+    /* Active-day column highlight, driven live by each card's Day select */
+    .tc-empty{color:#B9C2CC}
+    th.tc-current-col{background:#7A0000 !important;color:#fff !important;position:relative}
+    .tc-day-row th.tc-current-col{background:#7A0000 !important;color:#fff !important}
+    .tc-day-row th.tc-current-col .tc-day-name{color:#FFD9C2}
+    .tc-current-tag{display:block;margin-top:2px;font-size:8.5px;font-weight:900;letter-spacing:.8px;color:#FFCC80}
+    td.tc-current-col{background:#FDE8E8 !important}
+    .tc-lavau-row td.tc-current-col{background:#FBD5C3 !important}
+    .tc-schedule td.tc-editable{cursor:pointer}
+
+    /* Per-card training-progress bar (active day / 15) */
+    .tc-progress-wrap{margin:2px 0 16px;display:flex;flex-direction:column;gap:6px}
+    .tc-progress-head{display:flex;justify-content:space-between;font-size:11px;font-weight:800;
+      letter-spacing:.6px;color:var(--muted);text-transform:uppercase}
+    .tc-progress-pct{color:var(--gold);font-variant-numeric:tabular-nums}
+    .tc-progress-track{height:7px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden}
+    .tc-progress-bar{height:100%;border-radius:5px;background:linear-gradient(90deg,var(--lava),var(--gold));
+      transition:width .3s ease}
+
+    /* VA typeahead search modal */
+    .tc-suggest-list{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;
+      border:1px solid var(--border-soft);border-radius:10px;padding:6px}
+    .tc-suggest-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;
+      background:transparent;border:none;border-radius:7px;padding:8px 10px;cursor:pointer;text-align:left;
+      color:var(--text);font:inherit;transition:background-color .12s}
+    .tc-suggest-item:hover{background:rgba(255,255,255,.07)}
+    .tc-suggest-name{font-weight:700;font-size:13px}
+    .tc-suggest-agency{font-size:11.5px;color:var(--muted)}
+    .tc-suggest-empty{padding:14px;text-align:center;color:var(--muted);font-size:12.5px}
+
+    /* Public read-only ?tcid= viewer — a standalone page, app shell hidden */
+    body.tc-viewer-mode > *:not(#tcViewerRoot){display:none !important}
+    #tcViewerRoot{min-height:100vh;background:var(--bg,#0c0705)}
+    .tc-viewer-bar{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;
+      background:rgba(0,0,0,.35);border-bottom:1px solid var(--border-soft)}
+    .tc-viewer-brand{font-weight:800;letter-spacing:.4px;color:#fff}
+    .tc-viewer-tag{font-size:11.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+      color:var(--gold);border:1px solid var(--gold);border-radius:20px;padding:4px 12px}
+    .tc-viewer-inner{max-width:1200px;margin:0 auto;padding:24px}
+
     /* ===================================================================
        RESPONSIVE
        =================================================================== */
@@ -1198,6 +1238,17 @@
   </style>
 </head>
 <body>
+  <!-- Public read-only share view for ?tcid=<id> links — see tcTryViewerMode().
+       Hidden by default; shown (with everything else hidden) only when a
+       calendar id is present in the URL, so no login is required to view it. -->
+  <div id="tcViewerRoot" style="display:none">
+    <div class="tc-viewer-bar">
+      <span class="tc-viewer-brand">LAVA Training Calendar</span>
+      <span class="tc-viewer-tag">Read-only view</span>
+    </div>
+    <div class="tc-viewer-inner"></div>
+  </div>
+
   <!-- Volcanic atmosphere: gradient → smoke → glow → embers → heat -->
   <div class="atmos" aria-hidden="true">
     <div class="lava-gradient"></div>
@@ -1344,7 +1395,7 @@
             <div><h1 class="page-title">Training Calendar</h1><p class="page-sub">15-day / 3-week onboarding schedule for newly hired Virtual Assistants</p></div>
             <div class="tc-toolbar-edit" style="display:flex;gap:10px;flex-wrap:wrap">
               <button class="btn btn-soft" id="tcPresentationBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg> Presentation Mode</button>
-              <button class="btn btn-primary" id="tcAddBtn">＋ Add VA Calendar</button>
+              <button class="btn btn-primary" id="tcAddBtn" style="padding:8px 14px;font-size:13px">＋ Add VA</button>
             </div>
           </div>
           <div class="tc-toolbar glass" style="margin-bottom:18px">
@@ -1768,35 +1819,40 @@
     </div>
   </div>
 
-  <!-- ADD VA CALENDAR — Agency/VA pickers only, both sourced live from the
-       account-director roster (idxAgencies/idxVAs), never free-typed. -->
-  <div class="modal-backdrop" id="tcAddBackdrop">
+  <!-- VA PICKER — typeahead search over idxVAs (the account-director roster),
+       used both to create a brand-new calendar and to reassign an existing
+       one's VA. Replaces the old two-step Agency-then-VA dropdown modal. -->
+  <div class="modal-backdrop" id="tcVaPickerBackdrop">
     <div class="modal glass" style="width:min(480px,100%)">
       <div class="modal-head">
-        <div><h3>Add VA Calendar</h3><p>Pick the agency and VA this training schedule is for.</p></div>
-        <button class="close" id="tcAddClose">✕</button>
+        <div><h3 id="tcVaPickerTitle">Add VA Calendar</h3><p id="tcVaPickerSub">Type a VA’s name — matches come straight from the account-director roster.</p></div>
+        <button class="close" id="tcVaPickerClose">✕</button>
       </div>
       <div class="form-grid">
-        <div class="full"><label class="label">Agency</label><select class="select" id="tcAddAgency"><option value="">— Select agency —</option></select></div>
-        <div class="full"><label class="label">Virtual Assistant</label><select class="select" id="tcAddVa" disabled><option value="">— Choose an agency first —</option></select></div>
+        <div class="full"><input type="text" class="input" id="tcVaSearchInput" placeholder="Start typing a VA name…" autocomplete="off"></div>
+        <div class="full tc-suggest-list" id="tcVaSuggestions"></div>
       </div>
-      <div class="status-note" id="tcAddNote" style="display:none"></div>
+      <div class="status-note" id="tcVaPickerNote" style="display:none"></div>
       <div class="modal-actions">
-        <button class="btn btn-soft" id="tcAddCancel">Cancel</button>
-        <button class="btn btn-primary" id="tcAddSave">Add Calendar</button>
+        <button class="btn btn-soft" id="tcVaPickerCancel">Cancel</button>
       </div>
     </div>
   </div>
 
-  <!-- TRAINING-DAY DETAIL — same click-a-cell popup as the standalone portal -->
+  <!-- TRAINING-DAY DETAIL — click-a-cell popup; editable by managers/trainers,
+       read-only in Presentation Mode and in the public share-link viewer. -->
   <div class="modal-backdrop" id="tcDayBackdrop">
-    <div class="modal glass" style="width:min(420px,100%)">
+    <div class="modal glass" style="width:min(460px,100%)">
       <div class="modal-head">
-        <div><span class="tc-editor-label" id="tcDayLabel">Day 1</span><h3 id="tcDayTopic">Topic Details</h3></div>
+        <div><span class="tc-editor-label" id="tcDayLabel">Day 1</span><h3 id="tcDayTopic">Edit Topic</h3></div>
         <button class="close" id="tcDayClose">✕</button>
       </div>
-      <div class="status-note" style="display:block">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg> Assigned lesson module for Virtual Assistant onboarding and training progression.
+      <div class="form-grid">
+        <div class="full"><textarea class="textarea" id="tcDayEditText" rows="4" placeholder="What happens on this day…"></textarea></div>
+      </div>
+      <div class="modal-actions" id="tcDayActions">
+        <button class="btn btn-soft" id="tcDayCancel">Cancel</button>
+        <button class="btn btn-primary" id="tcDaySave">Save</button>
       </div>
     </div>
   </div>
@@ -2064,66 +2120,75 @@
         support: row.support || 'Commercial Lines',
         activeDay: String(row.active_day != null ? row.active_day : 1),
         photo: row.photo_url || TC_FALLBACK_PHOTO,
+        cellOverrides: row.cell_overrides || {},
       };
     }
 
-    /* ---- the curriculum table itself — unchanged from the standalone portal ---- */
-    function tcDayHeaders(){
+    /* ---- the curriculum table itself — unchanged from the standalone portal,
+       except each cell now carries a stable key (row+day) so an authorized
+       user's edit (see openTcDayDetail/saveTcDayEdit) can be stored as a
+       per-calendar override in that row's cell_overrides jsonb column and
+       layered back on top of the same default text everyone else sees. ---- */
+    function tcDayHeaders(activeDay){
       const names = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
       let out = '';
       for(let d=1; d<=15; d++){
-        out += '<th><span class="tc-day-name">'+names[(d-1)%5]+'</span>Day '+d+'</th>';
+        const cur = String(d)===String(activeDay);
+        out += '<th'+(cur?' class="tc-current-col"':'')+' data-tc-daycol="'+d+'"><span class="tc-day-name">'+names[(d-1)%5]+'</span>Day '+d+
+          (cur ? '<span class="tc-current-tag">CURRENT</span>' : '') + '</th>';
       }
       return out;
     }
-    function tcCell(day, topic, display, opts){
+    function tcCell(rowKey, day, topic, display, overrides, activeDay, opts){
       opts = opts || {};
-      if(display === '') return '<td class="tc-empty"></td>';
+      const key = rowKey + '-d' + day;
+      const text = (overrides && overrides[key] != null) ? overrides[key] : display;
       const rowspan = opts.rowspan ? ' rowspan="'+opts.rowspan+'"' : '';
-      return '<td'+rowspan+' data-tc-day="Day '+day+'" data-tc-topic="'+esc(display).replace(/"/g,'&quot;')+'">'+display+'</td>';
+      const cur = String(day)===String(activeDay) ? ' tc-current-col' : '';
+      const empty = text === '' ? ' tc-empty' : '';
+      return '<td class="tc-editable'+empty+cur+'"'+rowspan+' data-tc-key="'+key+'" data-tc-day="Day '+day+'" data-tc-topic="'+esc(text).replace(/"/g,'&quot;')+'">'+text+'</td>';
     }
-    function tcRow1(){
+    function tcRow1(ov, activeDay){
       return '<tr><td class="tc-cat-cell tc-cat-blue">'+tcSvg('users')+'<span>HR Contract Signing</span></td>'+
-        tcCell(1,'HR Contract Signing','HR Contract Signing')+tcCell(2,'Getting to know you','Getting to know you')+
-        '<td class="tc-empty"></td><td class="tc-empty"></td><td class="tc-empty"></td>'+
-        tcCell(6,'Home Insurance Types','Home Insurance Types')+tcCell(7,'Intro to Auto Insurance','Intro to Auto Insurance')+
-        tcCell(8,'Analyzing a Sample Home Dec Page','Analyzing a Sample Home Dec Page')+
-        tcCell(9,'Trailer Overview and Quoting','Trailer Overview and Quoting')+tcCell(10,'AMS','AMS')+
-        tcCell(11,'Personal/Commercial Insurance ACORD Forms','Personal/Commercial Insurance ACORD Forms',{rowspan:2})+
-        tcCell(12,'Personal Test/Review','Personal Test/Review')+
-        '<td class="tc-empty"></td><td class="tc-empty"></td><td class="tc-empty"></td></tr>';
+        tcCell('r1',1,'HR Contract Signing','HR Contract Signing',ov,activeDay)+tcCell('r1',2,'Getting to know you','Getting to know you',ov,activeDay)+
+        tcCell('r1',3,'','',ov,activeDay)+tcCell('r1',4,'','',ov,activeDay)+tcCell('r1',5,'','',ov,activeDay)+
+        tcCell('r1',6,'Home Insurance Types','Home Insurance Types',ov,activeDay)+tcCell('r1',7,'Intro to Auto Insurance','Intro to Auto Insurance',ov,activeDay)+
+        tcCell('r1',8,'Analyzing a Sample Home Dec Page','Analyzing a Sample Home Dec Page',ov,activeDay)+
+        tcCell('r1',9,'Trailer Overview and Quoting','Trailer Overview and Quoting',ov,activeDay)+tcCell('r1',10,'AMS','AMS',ov,activeDay)+
+        tcCell('r1',11,'Personal/Commercial Insurance ACORD Forms','Personal/Commercial Insurance ACORD Forms',ov,activeDay,{rowspan:2})+
+        tcCell('r1',12,'Personal Test/Review','Personal Test/Review',ov,activeDay)+
+        tcCell('r1',13,'','',ov,activeDay)+tcCell('r1',14,'','',ov,activeDay)+tcCell('r1',15,'','',ov,activeDay)+'</tr>';
     }
-    function tcRow2(){
+    function tcRow2(ov, activeDay){
       return '<tr><td class="tc-cat-cell tc-cat-blue">'+tcSvg('userPlus')+'<span>HR New Hire Orientation</span></td>'+
-        tcCell(1,'HR New Hire Orientation','HR New Hire Orientation')+tcCell(2,'Different Roles of a LAVA VA','Different Roles of a LAVA VA')+
-        tcCell(3,'Insurance 101','Insurance 101')+tcCell(4,'Insurance Documents','Insurance Documents')+tcCell(5,'English 101','English 101')+
-        tcCell(6,'Coverages in Home Insurance','Coverages in Home Insurance')+
-        tcCell(7,'Common Fields You Will See When Quoting Home & Auto','Common Fields You Will See When Quoting Home & Auto')+
-        tcCell(8,'Analyzing a Sample Auto Dec Page','Analyzing a Sample Auto Dec Page')+
-        tcCell(9,'Boat & RV Overview and Quoting','Boat & RV Overview and Quoting')+tcCell(10,'CRM','CRM')+
-        tcCell(13,'Insurance Final Exam','Insurance Final Exam')+tcCell(14,'Lava U Completion','Lava U Completion')+
-        tcCell(15,"Recognition with TL's and Trainers (Certificate)","Recognition with TL's and Trainers (Certificate)")+'</tr>';
+        tcCell('r2',1,'HR New Hire Orientation','HR New Hire Orientation',ov,activeDay)+tcCell('r2',2,'Different Roles of a LAVA VA','Different Roles of a LAVA VA',ov,activeDay)+
+        tcCell('r2',3,'Insurance 101','Insurance 101',ov,activeDay)+tcCell('r2',4,'Insurance Documents','Insurance Documents',ov,activeDay)+tcCell('r2',5,'English 101','English 101',ov,activeDay)+
+        tcCell('r2',6,'Coverages in Home Insurance','Coverages in Home Insurance',ov,activeDay)+tcCell('r2',7,'Common Fields You Will See When Quoting Home & Auto','Common Fields You Will See When Quoting Home & Auto',ov,activeDay)+
+        tcCell('r2',8,'Analyzing a Sample Auto Dec Page','Analyzing a Sample Auto Dec Page',ov,activeDay)+
+        tcCell('r2',9,'Boat & RV Overview and Quoting','Boat & RV Overview and Quoting',ov,activeDay)+tcCell('r2',10,'CRM','CRM',ov,activeDay)+
+        tcCell('r2',13,'Insurance Final Exam','Insurance Final Exam',ov,activeDay)+tcCell('r2',14,'Lava U Completion','Lava U Completion',ov,activeDay)+
+        tcCell('r2',15,"Recognition with TL's and Trainers (Certificate)","Recognition with TL's and Trainers (Certificate)",ov,activeDay)+'</tr>';
     }
-    function tcRow3(){
+    function tcRow3(ov, activeDay){
       return '<tr><td class="tc-cat-cell tc-cat-green">'+tcSvg('shield')+'<span>Insurance Onboarding Meeting</span></td>'+
-        tcCell(1,'Insurance Onboarding Meeting','Insurance Onboarding Meeting')+tcCell(2,'Standard Work Ethics','Standard Work Ethics')+
-        tcCell(3,'Policy Cycle','Policy Cycle')+tcCell(4,'Admin Task','Admin Task')+tcCell(5,'Insurance CSR','Insurance CSR')+
-        tcCell(6,'Home Construction Knowledge','Home Construction Knowledge')+tcCell(7,'Home and Auto Quoting','Home and Auto Quoting')+
-        tcCell(8,'Home & Auto Quote Simulations','Home Quote Simulation<br><br>Auto Quote Simulation')+
-        tcCell(9,'Umbrella Insurance','Umbrella Insurance')+tcCell(10,'Raters & Carriers','Raters<br><br>Carriers')+
-        tcCell(11,'SOP','SOP')+tcCell(12,'Commercial Summative Test/Review','Commercial Summative Test/Review')+
-        '<td class="tc-empty"></td><td class="tc-empty"></td><td class="tc-empty"></td></tr>';
+        tcCell('r3',1,'Insurance Onboarding Meeting','Insurance Onboarding Meeting',ov,activeDay)+tcCell('r3',2,'Standard Work Ethics','Standard Work Ethics',ov,activeDay)+
+        tcCell('r3',3,'Policy Cycle','Policy Cycle',ov,activeDay)+tcCell('r3',4,'Admin Task','Admin Task',ov,activeDay)+tcCell('r3',5,'Insurance CSR','Insurance CSR',ov,activeDay)+
+        tcCell('r3',6,'Home Construction Knowledge','Home Construction Knowledge',ov,activeDay)+tcCell('r3',7,'Home and Auto Quoting','Home and Auto Quoting',ov,activeDay)+
+        tcCell('r3',8,'Home & Auto Quote Simulations','Home Quote Simulation<br><br>Auto Quote Simulation',ov,activeDay)+
+        tcCell('r3',9,'Umbrella Insurance','Umbrella Insurance',ov,activeDay)+tcCell('r3',10,'Raters & Carriers','Raters<br><br>Carriers',ov,activeDay)+
+        tcCell('r3',11,'SOP','SOP',ov,activeDay)+tcCell('r3',12,'Commercial Summative Test/Review','Commercial Summative Test/Review',ov,activeDay)+
+        tcCell('r3',13,'','',ov,activeDay)+tcCell('r3',14,'','',ov,activeDay)+tcCell('r3',15,'','',ov,activeDay)+'</tr>';
     }
-    function tcRow4(){
+    function tcRow4(ov, activeDay){
       let cells = '';
-      for(let d=1; d<=15; d++) cells += tcCell(d, d===1?'Lava U Setup':d===15?'Lava U Graduation':'Lava U Modules', 'Lava U');
+      for(let d=1; d<=15; d++) cells += tcCell('r4',d, d===1?'Lava U Setup':d===15?'Lava U Graduation':'Lava U Modules', 'Lava U', ov, activeDay);
       return '<tr class="tc-lavau-row"><td class="tc-cat-cell tc-cat-peach">'+tcSvg('headset')+'<span>Virtual Assistant Onboarding</span></td>'+cells+'</tr>';
     }
-    function tcRow5(){
+    function tcRow5(ov, activeDay){
       let clientRow = '<tr><td class="tc-cat-cell tc-cat-gold" rowspan="2">'+tcSvg('laptop')+
         '<span style="font-size:10px;line-height:1.3;">Virtual Assistant Onboarding / LAVA University Courses (VA onboarding and Security Awareness)</span></td>';
-      for(let d=1; d<=11; d++) clientRow += tcCell(d, 'Client Tasks and Agency Training', 'Client Tasks and Agency Training');
-      for(let d=12; d<=15; d++) clientRow += tcCell(d, 'Client Tasks and Agency Training', 'Client Tasks and Agency Training', {rowspan:2});
+      for(let d=1; d<=11; d++) clientRow += tcCell('r5a',d, 'Client Tasks and Agency Training', 'Client Tasks and Agency Training', ov, activeDay);
+      for(let d=12; d<=15; d++) clientRow += tcCell('r5a',d, 'Client Tasks and Agency Training', 'Client Tasks and Agency Training', ov, activeDay, {rowspan:2});
       clientRow += '</tr>';
       const courses = {
         1:'LAVA University Course',2:'LAVA University Course',3:'LAVA University Course',4:'LAVA University Course',5:'LAVA University Course',
@@ -2131,16 +2196,17 @@
         9:'LAVA U Course on Client Specific Carriers',10:'LAVA U Course on Client Specific Carriers',11:'LAVA U Course on ACORD Forms',
       };
       let courseRow = '<tr>';
-      for(let d=1; d<=11; d++) courseRow += tcCell(d, courses[d], courses[d]);
+      for(let d=1; d<=11; d++) courseRow += tcCell('r5b',d, courses[d], courses[d], ov, activeDay);
       courseRow += '</tr>';
       return clientRow + courseRow;
     }
-    function tcScheduleTableHTML(){
+    function tcScheduleTableHTML(overrides, activeDay){
+      const ov = overrides || {};
       return '<div class="tc-table-wrap"><table class="tc-schedule"><thead>'+
         '<tr class="tc-week-row"><th style="width:15%;background:#4A0000;">Category</th>'+
         '<th colspan="5">WEEK 1</th><th colspan="5">WEEK 2</th><th colspan="5">WEEK 3</th></tr>'+
-        '<tr class="tc-day-row"><th style="background:#FAFAFA;">Training Days</th>'+tcDayHeaders()+'</tr>'+
-        '</thead><tbody>'+tcRow1()+tcRow2()+tcRow3()+tcRow4()+tcRow5()+'</tbody></table></div>';
+        '<tr class="tc-day-row"><th style="background:#FAFAFA;">Training Days</th>'+tcDayHeaders(activeDay)+'</tr>'+
+        '</thead><tbody>'+tcRow1(ov,activeDay)+tcRow2(ov,activeDay)+tcRow3(ov,activeDay)+tcRow4(ov,activeDay)+tcRow5(ov,activeDay)+'</tbody></table></div>';
     }
 
     function tcSupportBadgeClass(support){
@@ -2148,7 +2214,29 @@
       if(support === 'Personal & Commercial Lines') return 'both';
       return '';
     }
-    function renderTcCard(view){
+    /* Re-applies the "current day" highlight to an already-rendered table
+       without rebuilding it, so changing the Day select doesn't lose focus
+       or flicker the whole card. */
+    function tcApplyCurrentDay(card, activeDay){
+      card.querySelectorAll('[data-tc-daycol]').forEach(th=>{
+        const cur = th.dataset.tcDaycol === String(activeDay);
+        th.classList.toggle('tc-current-col', cur);
+        const tag = th.querySelector('.tc-current-tag');
+        if(cur && !tag) th.insertAdjacentHTML('beforeend','<span class="tc-current-tag">CURRENT</span>');
+        if(!cur && tag) tag.remove();
+      });
+      card.querySelectorAll('td[data-tc-day]').forEach(td=>{
+        td.classList.toggle('tc-current-col', td.dataset.tcDay === 'Day '+activeDay);
+      });
+      const bar = card.querySelector('.tc-progress-bar');
+      if(bar) bar.style.width = Math.round((activeDay/15)*100) + '%';
+      const pct = card.querySelector('.tc-progress-pct');
+      if(pct) pct.textContent = Math.round((activeDay/15)*100) + '%';
+    }
+    function renderTcCard(view, opts){
+      opts = opts || {};
+      const readOnly = !!opts.readOnly;
+      const container = opts.container || document.getElementById('tcContainer');
       const id = view.id;
       const card = document.createElement('div');
       card.className = 'tc-card glass';
@@ -2161,17 +2249,23 @@
       }).join('');
       const supportOpts = ['Personal Lines','Commercial Lines','Personal & Commercial Lines']
         .map(s=>'<option value="'+esc(s)+'"'+(view.support===s?' selected':'')+'>'+esc(s)+'</option>').join('');
+      const pct = Math.round((Number(view.activeDay)/15)*100);
 
       card.innerHTML =
+        (readOnly ? '' :
         '<div class="tc-editor-bar'+(tcPresentation ? ' hidden' : '')+'">'+
           '<div class="tc-editor-group">'+
-            '<span class="tc-editor-label">'+tcSvg('pencil',13)+' Settings:</span>'+
+            '<span class="tc-editor-label">'+tcSvg('pencil',13)+' Calendar Settings:</span>'+
             '<select class="select" id="tcSupport-'+id+'">'+supportOpts+'</select>'+
             '<select class="select" id="tcDay-'+id+'">'+days+'</select>'+
             '<input type="file" class="input tc-photo-input" id="tcPhoto-'+id+'" accept="image/*">'+
+            '<button class="btn btn-soft" id="tcChangeVa-'+id+'" title="Change the assigned VA">'+tcSvg('userPlus',13)+' Add VA</button>'+
           '</div>'+
-          '<button class="btn btn-danger" id="tcRemove-'+id+'">'+tcSvg('trash',13)+' Remove</button>'+
-        '</div>'+
+          '<div style="display:flex;gap:10px">'+
+            '<button class="btn btn-soft" id="tcCopyLink-'+id+'">'+tcSvg('fileText',13)+' Copy Link</button>'+
+            '<button class="btn btn-danger" id="tcRemove-'+id+'">'+tcSvg('trash',13)+' Remove</button>'+
+          '</div>'+
+        '</div>') +
         '<section class="tc-profile">'+
           '<div class="tc-agency-box">'+
             '<div class="tc-agency-icon">'+tcSvg('building',20)+'</div>'+
@@ -2186,7 +2280,11 @@
             '</div>'+
           '</div>'+
         '</section>'+
-        tcScheduleTableHTML()+
+        '<div class="tc-progress-wrap">'+
+          '<div class="tc-progress-head"><span>TRAINING PROGRESS</span><span class="tc-progress-pct">'+pct+'%</span></div>'+
+          '<div class="tc-progress-track"><div class="tc-progress-bar" style="width:'+pct+'%"></div></div>'+
+        '</div>'+
+        tcScheduleTableHTML(view.cellOverrides, view.activeDay)+
         '<footer class="tc-footer">'+
           '<div class="tc-lavau-tag"><div class="tc-lavau-badge">'+tcSvg('gradCap',15)+'</div><span>LAVA U &ndash; <em>Continuous Learning. Endless Growth.</em></span></div>'+
           '<div class="tc-legend">'+
@@ -2197,11 +2295,16 @@
           '</div>'+
         '</footer>';
 
-      document.getElementById('tcContainer').appendChild(card);
+      container.appendChild(card);
 
       card.querySelectorAll('td[data-tc-day]').forEach(td=>{
-        td.addEventListener('click', ()=>openTcDayDetail(td.dataset.tcDay, td.dataset.tcTopic));
+        td.addEventListener('click', ()=>openTcDayDetail({
+          day: td.dataset.tcDay, cardId: id, cellKey: td.dataset.tcKey,
+          text: td.dataset.tcTopic, readOnly: readOnly || tcPresentation,
+        }));
       });
+      if(readOnly) return;
+
       const supportSel = document.getElementById('tcSupport-'+id);
       const daySel = document.getElementById('tcDay-'+id);
       const changed = ()=>{
@@ -2209,6 +2312,7 @@
         document.getElementById('tcSupportBadge-'+id).innerHTML = tcSvg('fileText',12)+' '+esc(supportVal);
         document.getElementById('tcSupportBadge-'+id).className = 'tc-badge tc-badge-support '+tcSupportBadgeClass(supportVal);
         document.getElementById('tcDayBadge-'+id).innerHTML = tcSvg('playCircle',12)+' Active: Day '+esc(dayVal)+' of 15';
+        tcApplyCurrentDay(card, dayVal);
         persistTcDebounced(id, { support: supportVal, active_day: parseInt(dayVal,10) });
       };
       supportSel.addEventListener('change', changed);
@@ -2221,17 +2325,20 @@
           await persistTc(id, { photo_url: dataUrl });
         }catch(err){ console.error(err); alert('Could not process that photo.'); }
       });
+      document.getElementById('tcChangeVa-'+id).addEventListener('click', ()=>openTcVaPicker({ cardId: id }));
+      document.getElementById('tcCopyLink-'+id).addEventListener('click', ()=>copyTcShareLink(id));
       document.getElementById('tcRemove-'+id).addEventListener('click', async ()=>{
         if(!window.confirm('Remove this VA’s training calendar? This cannot be undone.')) return;
         await deleteTcCalendarRow(id);
         card.remove();
+        if(!tcCalendars.length) renderAllTc();
       });
     }
     function renderAllTc(){
       const box = document.getElementById('tcContainer'); if(!box) return;
       box.innerHTML = '';
       if(!tcCalendars.length){
-        box.innerHTML = '<div class="empty">No training calendars yet. Click “+ Add VA Calendar” to create one for a newly hired VA.</div>';
+        box.innerHTML = '<div class="empty">No training calendars yet. Click "+ Add VA" to create one for a newly hired VA.</div>';
         return;
       }
       tcCalendars.forEach(row=>renderTcCard(tcRowToView(row)));
@@ -2241,53 +2348,122 @@
       renderAllTc();
     }
 
-    function openTcAddModal(){
-      const bd = document.getElementById('tcAddBackdrop'); if(!bd) return;
-      const agSel = document.getElementById('tcAddAgency'), vaSel = document.getElementById('tcAddVa');
-      const note = document.getElementById('tcAddNote'); note.style.display = 'none';
-      agSel.innerHTML = '<option value="">— Select agency —</option>' +
-        idxAgencyNames().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
-      vaSel.innerHTML = '<option value="">— Choose an agency first —</option>';
-      vaSel.disabled = true;
-      agSel.onchange = ()=>{
-        const already = new Set(tcCalendars.map(r=>String(r.va_id)));
-        const names = idxVANamesForAgency(agSel.value).filter(nm=>{
-          const va = idxVAByAgencyAndName(agSel.value, nm);
-          return va && !already.has(String(va.id));
-        });
-        if(!agSel.value){ vaSel.innerHTML = '<option value="">— Choose an agency first —</option>'; vaSel.disabled = true; return; }
-        vaSel.disabled = false;
-        vaSel.innerHTML = '<option value="">— Select VA —</option>' + (names.length
-          ? names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')
-          : '');
-        if(!names.length){ vaSel.innerHTML = '<option value="">No VAs without a calendar yet</option>'; vaSel.disabled = true; }
-      };
-      bd.classList.add('show');
+    function copyTcShareLink(id){
+      const base = location.href.split('?')[0].split('#')[0];
+      const shareUrl = base + '?tcid=' + encodeURIComponent(id);
+      navigator.clipboard.writeText(shareUrl).then(
+        ()=>toast('View-only link copied to clipboard!'),
+        ()=>window.prompt('Copy this share link:', shareUrl)
+      );
     }
-    function closeTcAddModal(){ document.getElementById('tcAddBackdrop').classList.remove('show'); }
-    async function saveTcAdd(){
-      const agSel = document.getElementById('tcAddAgency'), vaSel = document.getElementById('tcAddVa');
-      const note = document.getElementById('tcAddNote');
-      const va = idxVAByAgencyAndName(agSel.value, vaSel.value);
-      if(!va){ note.textContent = 'Please select an agency and a VA.'; note.style.display = 'block'; return; }
+
+    /* ---- VA picker (typeahead) — used both to create a new calendar
+       (cardId omitted) and to change the VA on an existing one (cardId
+       given). Searches idxVAs by name across every agency at once, so
+       there's no separate "pick an agency first" step. ---- */
+    let _tcPickerCardId = null;
+    function tcVaSearchResults(q){
+      const already = new Set(tcCalendars.map(r=>String(r.va_id)));
+      if(_tcPickerCardId){
+        const cur = tcCalendars.find(r=>String(r.id)===String(_tcPickerCardId));
+        if(cur) already.delete(String(cur.va_id));
+      }
+      const term = (q||'').trim().toLowerCase();
+      return (idxVAs||[])
+        .filter(v=>v && v.name && !already.has(String(v.id)))
+        .filter(v=>!term || v.name.toLowerCase().includes(term))
+        .map(v=>{
+          const ag = (idxAgencies||[]).find(a=>a && a.id===v.agency_id);
+          return { id: v.id, name: v.name, agency: ag ? ag.agency : '—' };
+        })
+        .sort((a,b)=>a.name.localeCompare(b.name))
+        .slice(0, 30);
+    }
+    function tcRenderVaSuggestions(list){
+      const box = document.getElementById('tcVaSuggestions'); if(!box) return;
+      if(!list.length){ box.innerHTML = '<div class="tc-suggest-empty">No matching VAs without a calendar.</div>'; return; }
+      box.innerHTML = list.map(v=>
+        '<button type="button" class="tc-suggest-item" data-va-id="'+esc(v.id)+'" data-va-name="'+esc(v.name)+'">'+
+          '<span class="tc-suggest-name">'+esc(v.name)+'</span><span class="tc-suggest-agency">'+esc(v.agency)+'</span>'+
+        '</button>'
+      ).join('');
+      box.querySelectorAll('.tc-suggest-item').forEach(btn=>{
+        btn.addEventListener('click', ()=>saveTcVaPick(btn.dataset.vaId, btn.dataset.vaName));
+      });
+    }
+    function openTcVaPicker(opts){
+      opts = opts || {};
+      _tcPickerCardId = opts.cardId || null;
+      const bd = document.getElementById('tcVaPickerBackdrop'); if(!bd) return;
+      document.getElementById('tcVaPickerTitle').textContent = _tcPickerCardId ? 'Change Assigned VA' : 'Add VA Calendar';
+      document.getElementById('tcVaPickerSub').textContent = _tcPickerCardId
+        ? 'Search for the VA this calendar should follow instead.'
+        : 'Type a VA’s name — matches come straight from the account-director roster.';
+      const input = document.getElementById('tcVaSearchInput');
+      input.value = '';
+      const note = document.getElementById('tcVaPickerNote'); note.style.display = 'none';
+      tcRenderVaSuggestions(tcVaSearchResults(''));
+      bd.classList.add('show');
+      setTimeout(()=>input.focus(), 60);
+    }
+    function closeTcVaPicker(){ document.getElementById('tcVaPickerBackdrop').classList.remove('show'); _tcPickerCardId = null; }
+    async function saveTcVaPick(vaId, vaName){
+      const note = document.getElementById('tcVaPickerNote');
       try{
-        const row = await createTcCalendar(va.id);
-        renderTcCard(tcRowToView(row));
-        const empty = document.querySelector('#tcContainer .empty'); if(empty) empty.remove();
-        closeTcAddModal();
+        if(_tcPickerCardId){
+          const row = tcCalendars.find(r=>String(r.id)===String(_tcPickerCardId));
+          if(row){
+            row.va_id = String(vaId);
+            await persistTc(_tcPickerCardId, { va_id: String(vaId) });
+            const old = document.getElementById('tc-card-'+_tcPickerCardId);
+            if(old) old.remove();
+            renderTcCard(tcRowToView(row));
+          }
+        } else {
+          const row = await createTcCalendar(vaId);
+          renderTcCard(tcRowToView(row));
+          const empty = document.querySelector('#tcContainer .empty'); if(empty) empty.remove();
+        }
+        closeTcVaPicker();
       }catch(e){
         console.error(e);
-        note.textContent = 'Could not create this calendar. Check the Supabase connection.';
+        note.textContent = 'Could not save this VA. Check the Supabase connection.';
         note.style.display = 'block';
       }
     }
 
-    function openTcDayDetail(day, topic){
-      document.getElementById('tcDayLabel').textContent = day;
-      document.getElementById('tcDayTopic').textContent = topic;
+    let _tcDayCtx = null;
+    function openTcDayDetail(ctx){
+      _tcDayCtx = ctx;
+      document.getElementById('tcDayLabel').textContent = ctx.day;
+      document.getElementById('tcDayTopic').textContent = ctx.readOnly ? 'Topic Details' : 'Edit Topic';
+      const ta = document.getElementById('tcDayEditText');
+      ta.value = ctx.text || '';
+      ta.readOnly = !!ctx.readOnly;
+      document.getElementById('tcDayActions').style.display = ctx.readOnly ? 'none' : 'flex';
       document.getElementById('tcDayBackdrop').classList.add('show');
+      if(!ctx.readOnly) setTimeout(()=>ta.focus(), 60);
     }
-    function closeTcDayDetail(){ document.getElementById('tcDayBackdrop').classList.remove('show'); }
+    function closeTcDayDetail(){ document.getElementById('tcDayBackdrop').classList.remove('show'); _tcDayCtx = null; }
+    async function saveTcDayEdit(){
+      if(!_tcDayCtx || _tcDayCtx.readOnly) return;
+      const { cardId, cellKey } = _tcDayCtx;
+      const newText = document.getElementById('tcDayEditText').value;
+      const row = tcCalendars.find(r=>String(r.id)===String(cardId));
+      if(row){
+        const overrides = Object.assign({}, row.cell_overrides || {});
+        overrides[cellKey] = newText;
+        row.cell_overrides = overrides;
+        persistTcDebounced(cardId, { cell_overrides: overrides });
+        const td = document.querySelector('#tc-card-'+cardId+' td[data-tc-key="'+cellKey+'"]');
+        if(td){
+          td.textContent = newText;
+          td.dataset.tcTopic = newText;
+          td.classList.toggle('tc-empty', newText === '');
+        }
+      }
+      closeTcDayDetail();
+    }
 
     function toggleTcPresentation(){
       tcPresentation = !tcPresentation;
@@ -2298,6 +2474,29 @@
       if(presBtn) presBtn.innerHTML = tcPresentation
         ? tcSvg('playCircle',15)+' Exit Presentation'
         : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg> Presentation Mode';
+    }
+
+    /* ---- public read-only share view: ?tcid=<id>, no login required ---- */
+    async function tcTryViewerMode(){
+      const tcid = new URLSearchParams(location.search).get('tcid');
+      if(!tcid) return false;
+      document.body.classList.add('tc-viewer-mode');
+      const root = document.getElementById('tcViewerRoot');
+      root.style.display = 'block';
+      root.innerHTML = '<div class="tc-viewer-inner"><div class="empty" style="margin:60px auto;max-width:420px;">Loading calendar…</div></div>';
+      try{
+        await loadIdxRoster();
+        const { data, error } = await supabase.from(TC_TABLE).select('*').eq('id', tcid).single();
+        if(error || !data) throw error || new Error('Calendar not found');
+        const inner = root.querySelector('.tc-viewer-inner');
+        inner.innerHTML = '';
+        renderTcCard(tcRowToView(data), { readOnly: true, container: inner });
+      }catch(e){
+        console.error(e);
+        root.querySelector('.tc-viewer-inner').innerHTML =
+          '<div class="empty" style="margin:60px auto;max-width:420px;">This calendar link could not be opened — it may have been removed.</div>';
+      }
+      return true;
     }
 
     /* ===================================================================
@@ -5579,17 +5778,21 @@ Hint: ${error.hint}` : ''}`);
 
       // training calendar
       const tcAddBtn = document.getElementById('tcAddBtn');
-      if(tcAddBtn) tcAddBtn.addEventListener('click', openTcAddModal);
-      const tcAddClose = document.getElementById('tcAddClose');
-      if(tcAddClose) tcAddClose.addEventListener('click', closeTcAddModal);
-      const tcAddCancel = document.getElementById('tcAddCancel');
-      if(tcAddCancel) tcAddCancel.addEventListener('click', closeTcAddModal);
-      const tcAddBackdrop = document.getElementById('tcAddBackdrop');
-      if(tcAddBackdrop) tcAddBackdrop.addEventListener('click', e=>{ if(e.target.id==='tcAddBackdrop') closeTcAddModal(); });
-      const tcAddSave = document.getElementById('tcAddSave');
-      if(tcAddSave) tcAddSave.addEventListener('click', saveTcAdd);
+      if(tcAddBtn) tcAddBtn.addEventListener('click', ()=>openTcVaPicker());
+      const tcVaPickerClose = document.getElementById('tcVaPickerClose');
+      if(tcVaPickerClose) tcVaPickerClose.addEventListener('click', closeTcVaPicker);
+      const tcVaPickerCancel = document.getElementById('tcVaPickerCancel');
+      if(tcVaPickerCancel) tcVaPickerCancel.addEventListener('click', closeTcVaPicker);
+      const tcVaPickerBackdrop = document.getElementById('tcVaPickerBackdrop');
+      if(tcVaPickerBackdrop) tcVaPickerBackdrop.addEventListener('click', e=>{ if(e.target.id==='tcVaPickerBackdrop') closeTcVaPicker(); });
+      const tcVaSearchInput = document.getElementById('tcVaSearchInput');
+      if(tcVaSearchInput) tcVaSearchInput.addEventListener('input', ()=>tcRenderVaSuggestions(tcVaSearchResults(tcVaSearchInput.value)));
       const tcDayClose = document.getElementById('tcDayClose');
       if(tcDayClose) tcDayClose.addEventListener('click', closeTcDayDetail);
+      const tcDayCancel = document.getElementById('tcDayCancel');
+      if(tcDayCancel) tcDayCancel.addEventListener('click', closeTcDayDetail);
+      const tcDaySave = document.getElementById('tcDaySave');
+      if(tcDaySave) tcDaySave.addEventListener('click', saveTcDayEdit);
       const tcDayBackdrop = document.getElementById('tcDayBackdrop');
       if(tcDayBackdrop) tcDayBackdrop.addEventListener('click', e=>{ if(e.target.id==='tcDayBackdrop') closeTcDayDetail(); });
       const tcPresentationBtn = document.getElementById('tcPresentationBtn');
@@ -5686,26 +5889,30 @@ Hint: ${error.hint}` : ''}`);
     }
     const _bootMinDisplay=new Promise(resolve=>setTimeout(resolve,2600));
 
-    await loadTasks(); bootTick();
-    tasks = tasks.map(ensureTaskMeta);
-    subscribeTaskRealtime();
-    await loadTrainers(); bootTick();
-    await loadVAs(); bootTick();
-    await loadTrainees(); bootTick();
-    await loadEvents(); bootTick();
-    await loadNotes(); bootTick();
-    await loadActivity(); bootTick();
-    subscribeActivityRealtime();
-    setup();
-    render();
-    initTOMS();
-    initAuth();
-    initPerf();
-    initBackgroundSparkles();
-    loadIdxRoster();
-    await _bootMinDisplay;
-    document.getElementById('bootLoader')?.classList.add('hidden');
-    setInterval(render, 60000);
+    if(!(await tcTryViewerMode())){
+      await loadTasks(); bootTick();
+      tasks = tasks.map(ensureTaskMeta);
+      subscribeTaskRealtime();
+      await loadTrainers(); bootTick();
+      await loadVAs(); bootTick();
+      await loadTrainees(); bootTick();
+      await loadEvents(); bootTick();
+      await loadNotes(); bootTick();
+      await loadActivity(); bootTick();
+      subscribeActivityRealtime();
+      setup();
+      render();
+      initTOMS();
+      initAuth();
+      initPerf();
+      initBackgroundSparkles();
+      loadIdxRoster();
+      await _bootMinDisplay;
+      document.getElementById('bootLoader')?.classList.add('hidden');
+      setInterval(render, 60000);
+    } else {
+      document.getElementById('bootLoader')?.remove();
+    }
   </script>
 </body>
 </html>
