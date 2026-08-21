@@ -2365,9 +2365,36 @@
       renderAllTc();
     }
 
-    function copyTcShareLink(id){
-      const base = location.href.split('?')[0].split('#')[0];
-      const shareUrl = base + '?tcid=' + encodeURIComponent(id);
+    /* Short codes turn a share link from ".../TrainingDept.html?tcid=<uuid>"
+       into ".../c/<code>" (see vercel.json). Generated lazily on first
+       Copy Link click and cached on the row so repeat clicks reuse it. */
+    function tcGenShortCode(){
+      const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+      let out = '';
+      for(let i=0;i<7;i++) out += chars[Math.floor(Math.random()*chars.length)];
+      return out;
+    }
+    async function tcEnsureShortCode(row){
+      if(row.short_code) return row.short_code;
+      if(!SUPABASE_ENABLED || !supabase){ row.short_code = tcGenShortCode(); return row.short_code; }
+      for(let attempt=0; attempt<5; attempt++){
+        const code = tcGenShortCode();
+        try{
+          const { error } = await supabase.from(TC_TABLE).update({ short_code: code }).eq('id', row.id);
+          if(error) throw error;
+          row.short_code = code;
+          return code;
+        }catch(e){ console.warn('short code attempt failed, retrying', e); }
+      }
+      return null;
+    }
+    async function copyTcShareLink(id){
+      const row = tcCalendars.find(r=>String(r.id)===String(id));
+      if(!row) return;
+      const code = await tcEnsureShortCode(row);
+      const shareUrl = code
+        ? location.origin + '/c/' + code
+        : location.href.split('?')[0].split('#')[0] + '?tcid=' + encodeURIComponent(id);
       navigator.clipboard.writeText(shareUrl).then(
         ()=>toast('View-only link copied to clipboard!'),
         ()=>window.prompt('Copy this share link:', shareUrl)
@@ -2493,10 +2520,15 @@
         : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg> Presentation Mode';
     }
 
-    /* ---- public read-only share view: ?tcid=<id>, no login required ---- */
+    /* ---- public read-only share view — no login required. Reached either
+       via a short link (/c/<code>, rewritten by vercel.json to
+       ?scode=<code>) or the older raw ?tcid=<uuid> links already shared
+       before short codes existed. ---- */
     async function tcTryViewerMode(){
-      const tcid = new URLSearchParams(location.search).get('tcid');
-      if(!tcid) return false;
+      const params = new URLSearchParams(location.search);
+      const scode = params.get('scode');
+      const tcid = params.get('tcid');
+      if(!scode && !tcid) return false;
       document.body.classList.add('tc-viewer-mode');
       const root = document.getElementById('tcViewerRoot');
       root.style.display = 'block';
@@ -2504,7 +2536,9 @@
       inner.innerHTML = '<div class="empty" style="margin:60px auto;max-width:420px;">Loading calendar…</div>';
       try{
         await loadIdxRoster();
-        const { data, error } = await supabase.from(TC_TABLE).select('*').eq('id', tcid).single();
+        const { data, error } = scode
+          ? await supabase.from(TC_TABLE).select('*').eq('short_code', scode).single()
+          : await supabase.from(TC_TABLE).select('*').eq('id', tcid).single();
         if(error || !data) throw error || new Error('Calendar not found');
         inner.innerHTML = '';
         renderTcCard(tcRowToView(data), { readOnly: true, container: inner });
