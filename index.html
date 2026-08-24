@@ -1848,7 +1848,7 @@ const SCHEMA = {
       {k:'agency',label:'Agency',primary:true},
       {k:'contact',label:'Agency Contact'},
       {k:'number',label:'Agency Number',mono:true},
-      {k:'state',label:'Agency State'},
+      {k:'state',label:'Agency State',usStateSelect:true},
       {k:'poc',label:'POC',type:'select',opts:['Alicia','Karla','Niccole','Cancelled'],badge:'poc'},
       {k:'projectManager',label:'Project Manager',type:'select',picklist:'projectManager'},
       {k:'obDate',label:'OB Date (1st VA)',mono:true},
@@ -1941,6 +1941,21 @@ const MISSING_VA_FIELDS = [
   {k:'nextCheckin',label:'Next Check-in'},
   {k:'retention',label:'Retention'},
   {k:'status',label:'Status'},
+];
+/* Agency State dropdown — each US state/DC paired with its predominant
+   time zone abbreviation (e.g. "IL - CST"), for the Agency State field
+   (see usStateSelect in fieldInputHTML). States that actually straddle two
+   zones (TX, TN, KY, IN, MI, etc.) are labeled with whichever zone the
+   majority of the state/population observes — a deliberate simplification,
+   not a per-county lookup. */
+const US_STATE_TZ = [
+  'AL - CST','AK - AKST','AZ - MST','AR - CST','CA - PST','CO - MST','CT - EST','DE - EST',
+  'FL - EST','GA - EST','HI - HST','ID - MST','IL - CST','IN - EST','IA - CST','KS - CST',
+  'KY - EST','LA - CST','ME - EST','MD - EST','MA - EST','MI - EST','MN - CST','MS - CST',
+  'MO - CST','MT - MST','NE - CST','NV - PST','NH - EST','NJ - EST','NM - MST','NY - EST',
+  'NC - EST','ND - CST','OH - EST','OK - CST','OR - PST','PA - EST','RI - EST','SC - EST',
+  'SD - CST','TN - CST','TX - CST','UT - MST','VT - EST','VA - EST','WA - PST','WV - EST',
+  'WI - CST','WY - MST','DC - EST',
 ];
 /* Combined predicate for every VA-row-level filter (Type of VA, Missing
    VA Info) — used wherever individual VA rows are listed (subtable, VA
@@ -4913,6 +4928,11 @@ function rebuildVaDropdown(sel, agencyName, selected){
 }
 function fieldInputHTML(f, val, rec){
   val = val==null?'':val;
+  if(f.usStateSelect){
+    let opts=['',...US_STATE_TZ];
+    if(val && opts.indexOf(val)===-1) opts=[val,...opts]; // keep an already-saved value visible even if it predates this list
+    return `<select data-k="${f.k}">`+opts.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o||'—')}</option>`).join('')+`</select>`;
+  }
   if(f.dynamic==='vasByAgency'){
     const nm=String(rec?(rec.agency||''):'').trim();
     if(!nm) return `<select data-k="${f.k}" data-va-dependent="1" disabled><option value="">— Choose an agency first —</option></select>`;
