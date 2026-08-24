@@ -677,6 +677,16 @@
       cursor:pointer;padding:0;text-decoration:underline}
     .wfh-manual-tag{font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;
       color:var(--gold);border:1px solid var(--gold);border-radius:10px;padding:2px 7px;margin-left:4px}
+    .wfh-toolbar{margin-bottom:14px}
+    .wfh-search{width:100%;max-width:420px}
+    /* Countdown-to-WFH-date highlight — a tinted row + left stripe so the
+       urgency reads at a glance without needing to parse the date column. */
+    .wfh-row-red{background:rgba(255,59,0,.12);box-shadow:inset 3px 0 0 var(--lava)}
+    .wfh-row-amber{background:rgba(255,193,7,.10);box-shadow:inset 3px 0 0 var(--gold)}
+    .wfh-row-green{background:rgba(34,197,94,.08);box-shadow:inset 3px 0 0 #22C55E}
+    .wfh-actions-cell{text-align:right}
+    .wfh-delete-btn{color:var(--muted)}
+    .wfh-delete-btn:hover{color:var(--lava)}
 
     /* ===================================================================
        RESPONSIVE
@@ -1450,6 +1460,9 @@
           <div class="page-head between">
             <div><h1 class="page-title">WFH Status</h1><p class="page-sub">Work-from-home eligibility — 45 working days (Mon–Fri) from each VA's start date, sourced from the account-director roster.</p></div>
           </div>
+          <div class="wfh-toolbar">
+            <input type="search" class="input wfh-search" id="wfhSearchInput" placeholder="Search VA, agency, team leader, account manager…">
+          </div>
           <div class="wfh-tabs">
             <button class="wfh-tab active" id="wfhTabPending" data-wfhtab="pending">In Training <span class="wfh-tab-count" id="wfhCountPending">0</span></button>
             <button class="wfh-tab" id="wfhTabEligible" data-wfhtab="eligible">WFH Eligible <span class="wfh-tab-count" id="wfhCountEligible">0</span></button>
@@ -1458,7 +1471,7 @@
             <table class="wfh-table">
               <thead><tr>
                 <th>VA Name</th><th>Agency</th><th>Team Leader</th><th>Account Manager</th>
-                <th>Start Date</th><th>WFH Date</th>
+                <th>Start Date</th><th>WFH Date</th><th class="mgr-only"></th>
               </tr></thead>
               <tbody id="wfhTableBody"></tbody>
             </table>
@@ -2096,21 +2109,31 @@
     function wfhOverrideRowFor(vaId){
       return (wfhOverrides||[]).find(r=>r && String(r.va_id)===String(vaId)) || null;
     }
-    async function persistWfhOverride(vaId, isoDateOrNull){
+    /* Every WFH-local field (manual WFH date, manual start date, "removed
+       from this list") lives in training_wfh, keyed by va_id — none of it
+       ever writes back to agency_vas/agency_accountability in index.html. */
+    async function persistWfhFields(vaId, patch){
       if(!SUPABASE_ENABLED || !supabase) return;
       try{
         const existing = wfhOverrideRowFor(vaId);
         if(existing){
-          const { error } = await supabase.from(WFH_TABLE).update({ wfh_override: isoDateOrNull }).eq('id', existing.id);
+          const { error } = await supabase.from(WFH_TABLE).update(patch).eq('id', existing.id);
           if(error) throw error;
-          existing.wfh_override = isoDateOrNull;
+          Object.assign(existing, patch);
         } else {
-          const { data, error } = await supabase.from(WFH_TABLE).insert({ va_id: String(vaId), wfh_override: isoDateOrNull }).select().single();
+          const { data, error } = await supabase.from(WFH_TABLE).insert({ va_id: String(vaId), ...patch }).select().single();
           if(error) throw error;
           wfhOverrides.push(data);
         }
         tomsSave(WFH_LOCAL_KEY, wfhOverrides);
-      }catch(e){ console.warn('WFH date save failed', e); }
+      }catch(e){ console.warn('WFH field save failed', e); }
+    }
+    async function persistWfhOverride(vaId, isoDateOrNull){ return persistWfhFields(vaId, { wfh_override: isoDateOrNull }); }
+    async function persistWfhStartOverride(vaId, isoDateOrNull){ return persistWfhFields(vaId, { start_override: isoDateOrNull }); }
+    async function removeWfhRow(vaId){
+      if(!window.confirm('Remove this VA from the WFH Status list? This only hides them here — nothing in the account-director roster is affected.')) return;
+      await persistWfhFields(vaId, { hidden: true });
+      renderWfhStatus();
     }
 
     /* VA start dates come from index.html as "MM/DD/YYYY" (or occasionally
@@ -2152,9 +2175,12 @@
     function wfhRows(){
       return (idxVAs||[]).map(v=>{
         const ag = (idxAgencies||[]).find(a=>a && a.id===v.agency_id);
-        const startDate = wfhParseDate(v.startDate);
-        const estimate = startDate ? wfhAddWorkingDays(startDate, WFH_WORKING_DAYS) : null;
         const ov = wfhOverrideRowFor(v.id);
+        if(ov && ov.hidden) return null;
+        const rosterStart = wfhParseDate(v.startDate);
+        const startOverride = (ov && ov.start_override) ? wfhParseDate(ov.start_override) : null;
+        const startDate = startOverride || rosterStart;
+        const estimate = startDate ? wfhAddWorkingDays(startDate, WFH_WORKING_DAYS) : null;
         const overrideDate = (ov && ov.wfh_override) ? wfhParseDate(ov.wfh_override) : null;
         return {
           vaId: v.id,
@@ -2162,11 +2188,12 @@
           agencyName: ag ? (ag.agency || '—') : '—',
           teamLeader: ag ? (ag.teamLeader || '—') : '—',
           accountManager: ag ? (ag.poc || '—') : '—',
-          startDate, estimate, overrideDate,
+          rosterStart, startOverride, startDate, estimate, overrideDate,
           effective: overrideDate || estimate,
+          isStartManual: !!startOverride,
           isManual: !!overrideDate,
         };
-      }).filter(r=>r.startDate);
+      }).filter(r=>r && r.startDate);
     }
     function switchWfhTab(t){
       wfhTabActive = t;
@@ -2174,36 +2201,58 @@
       document.getElementById('wfhTabEligible').classList.toggle('active', t==='eligible');
       renderWfhStatus();
     }
+    /* Row highlight — how close is this VA to their WFH date, counting
+       plain calendar days (not working days) so "3 days before" reads the
+       same way a manager would say it out loud. */
+    function wfhUrgencyClass(effectiveDate, today){
+      if(!effectiveDate) return '';
+      const daysUntil = Math.round((effectiveDate - today) / 86400000);
+      if(daysUntil <= 3) return 'wfh-row-red';
+      if(daysUntil <= 5) return 'wfh-row-amber';
+      return 'wfh-row-green';
+    }
+    function wfhMatchesSearch(r, term){
+      if(!term) return true;
+      const hay = [r.vaName, r.agencyName, r.teamLeader, r.accountManager].join(' ').toLowerCase();
+      return hay.includes(term);
+    }
     function renderWfhStatus(){
       const rows = wfhRows();
       const today = new Date(); today.setHours(0,0,0,0);
+      const term = ((document.getElementById('wfhSearchInput')||{}).value || '').trim().toLowerCase();
       const pending = rows.filter(r=>r.effective && r.effective > today).sort((a,b)=>a.effective-b.effective);
       const eligible = rows.filter(r=>r.effective && r.effective <= today).sort((a,b)=>b.effective-a.effective);
       document.getElementById('wfhCountPending').textContent = pending.length;
       document.getElementById('wfhCountEligible').textContent = eligible.length;
-      const list = wfhTabActive==='pending' ? pending : eligible;
+      const list = (wfhTabActive==='pending' ? pending : eligible).filter(r=>wfhMatchesSearch(r, term));
       const body = document.getElementById('wfhTableBody'); if(!body) return;
       if(!list.length){
-        body.innerHTML = `<tr><td colspan="6" class="empty">No VAs ${wfhTabActive==='pending' ? 'currently in their first 45 working days.' : 'have reached their 45th working day yet.'}</td></tr>`;
+        const reason = term ? 'match that search.' : (wfhTabActive==='pending' ? 'currently in their first 45 working days.' : 'have reached their 45th working day yet.');
+        body.innerHTML = `<tr><td colspan="7" class="empty">No VAs ${reason}</td></tr>`;
         return;
       }
       const mgr = isManager();
       body.innerHTML = list.map(r=>{
-        const dateCell = mgr
-          ? `<input type="date" class="input wfh-date-input" data-va-id="${esc(r.vaId)}" value="${esc(wfhToISO(r.effective))}">`
-            + (r.isManual ? `<div class="wfh-est-note">Est. ${esc(wfhFmtDate(r.estimate))} · <button type="button" class="wfh-reset-btn" data-va-id="${esc(r.vaId)}">Reset</button></div>` : '')
+        const startCell = mgr
+          ? `<input type="date" class="input wfh-date-input" data-role="start" data-va-id="${esc(r.vaId)}" value="${esc(wfhToISO(r.startDate))}">`
+            + (r.isStartManual ? `<div class="wfh-est-note">Roster: ${esc(wfhFmtDate(r.rosterStart))} · <button type="button" class="wfh-reset-btn" data-role="start" data-va-id="${esc(r.vaId)}">Reset</button></div>` : '')
+          : `${esc(wfhFmtDate(r.startDate))}${r.isStartManual ? ` <span class="wfh-manual-tag" title="Roster start: ${esc(wfhFmtDate(r.rosterStart))}">Manual</span>` : ''}`;
+        const wfhCell = mgr
+          ? `<input type="date" class="input wfh-date-input" data-role="wfh" data-va-id="${esc(r.vaId)}" value="${esc(wfhToISO(r.effective))}">`
+            + (r.isManual ? `<div class="wfh-est-note">Est. ${esc(wfhFmtDate(r.estimate))} · <button type="button" class="wfh-reset-btn" data-role="wfh" data-va-id="${esc(r.vaId)}">Reset</button></div>` : '')
           : `${esc(wfhFmtDate(r.effective))}${r.isManual ? ` <span class="wfh-manual-tag" title="Estimated: ${esc(wfhFmtDate(r.estimate))}">Manual</span>` : ''}`;
-        return `<tr>
+        return `<tr class="${wfhUrgencyClass(r.effective, today)}">
           <td>${esc(r.vaName)}</td>
           <td>${esc(r.agencyName)}</td>
           <td>${esc(r.teamLeader)}</td>
           <td>${esc(r.accountManager)}</td>
-          <td>${esc(wfhFmtDate(r.startDate))}</td>
-          <td class="wfh-date-cell">${dateCell}</td>
+          <td class="wfh-date-cell">${startCell}</td>
+          <td class="wfh-date-cell">${wfhCell}</td>
+          <td class="mgr-only wfh-actions-cell"><button type="button" class="icon-btn wfh-delete-btn" data-va-id="${esc(r.vaId)}" title="Remove from this list">${tcSvg('trash',14)}</button></td>
         </tr>`;
       }).join('');
       if(mgr){
-        body.querySelectorAll('.wfh-date-input').forEach(inp=>{
+        body.querySelectorAll('input.wfh-date-input[data-role="wfh"]').forEach(inp=>{
           inp.addEventListener('change', async ()=>{
             const vaId = inp.dataset.vaId;
             const row = rows.find(r=>String(r.vaId)===String(vaId));
@@ -2212,11 +2261,29 @@
             renderWfhStatus();
           });
         });
-        body.querySelectorAll('.wfh-reset-btn').forEach(b=>{
+        body.querySelectorAll('button.wfh-reset-btn[data-role="wfh"]').forEach(b=>{
           b.addEventListener('click', async ()=>{
             await persistWfhOverride(b.dataset.vaId, null);
             renderWfhStatus();
           });
+        });
+        body.querySelectorAll('input.wfh-date-input[data-role="start"]').forEach(inp=>{
+          inp.addEventListener('change', async ()=>{
+            const vaId = inp.dataset.vaId;
+            const row = rows.find(r=>String(r.vaId)===String(vaId));
+            const rosterIso = row && row.rosterStart ? wfhToISO(row.rosterStart) : '';
+            await persistWfhStartOverride(vaId, inp.value===rosterIso ? null : (inp.value || null));
+            renderWfhStatus();
+          });
+        });
+        body.querySelectorAll('button.wfh-reset-btn[data-role="start"]').forEach(b=>{
+          b.addEventListener('click', async ()=>{
+            await persistWfhStartOverride(b.dataset.vaId, null);
+            renderWfhStatus();
+          });
+        });
+        body.querySelectorAll('.wfh-delete-btn').forEach(b=>{
+          b.addEventListener('click', ()=>removeWfhRow(b.dataset.vaId));
         });
       }
     }
@@ -6059,6 +6126,8 @@ Hint: ${error.hint}` : ''}`);
       if(wfhTabPending) wfhTabPending.addEventListener('click', ()=>switchWfhTab('pending'));
       const wfhTabEligible = document.getElementById('wfhTabEligible');
       if(wfhTabEligible) wfhTabEligible.addEventListener('click', ()=>switchWfhTab('eligible'));
+      const wfhSearchInput = document.getElementById('wfhSearchInput');
+      if(wfhSearchInput) wfhSearchInput.addEventListener('input', renderWfhStatus);
 
       // settings
       const rfx = document.getElementById('reduceFx'); if(rfx) rfx.addEventListener('change', e=>applyReduceFx(e.target.checked));
