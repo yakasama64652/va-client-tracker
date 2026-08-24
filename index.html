@@ -775,40 +775,36 @@
   .mail-cell .icon-btn{color:var(--magma)}
   .mail-cell .icon-btn:hover{color:var(--ember)}
   .mail-trigger{background:transparent;border:1px solid transparent;cursor:pointer}
-  /* Floating "LAVA Assistant" chat — a small FAB, bottom-right, above where
+  /* Floating scratch-note pad — a small FAB, bottom-right, above where
      the compose window docks. Opening one closes the other so they never
      stack on top of each other in the same corner. */
-  .ai-fab{position:fixed;bottom:24px;right:24px;width:52px;height:52px;border-radius:50%;
+  .note-fab{position:fixed;bottom:24px;right:24px;width:52px;height:52px;border-radius:50%;
     background:linear-gradient(135deg,var(--magma),var(--ember));border:none;color:#fff;
     display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:149;
     box-shadow:0 10px 28px -8px rgba(255,90,31,.55);transition:transform .15s}
-  .ai-fab:hover{transform:translateY(-2px) scale(1.04)}
-  .ai-fab svg{width:24px;height:24px}
-  .ai-widget{position:fixed;bottom:0;right:24px;width:380px;max-width:calc(100vw - 32px);height:520px;max-height:calc(100vh - 48px);
+  .note-fab:hover{transform:translateY(-2px) scale(1.04)}
+  .note-fab svg{width:24px;height:24px}
+  .note-widget{position:fixed;bottom:0;right:24px;width:340px;max-width:calc(100vw - 32px);height:420px;max-height:calc(100vh - 48px);
     background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r) var(--r) 0 0;
     box-shadow:var(--shadow);z-index:150;display:none;flex-direction:column;overflow:hidden;
     animation:lgCardIn .22s cubic-bezier(.2,.7,.2,1) both;}
-  .ai-widget.open{display:flex}
+  .note-widget.open{display:flex}
   /* The FAB is position:fixed, so it renders above everything regardless of
      DOM nesting — including the login screen, before anyone's signed in.
-     Hide both it and its chat panel for as long as the login overlay (its
+     Hide both it and its panel for as long as the login overlay (its
      next sibling in the DOM) is showing. */
-  #loginOverlay:not(.hidden) ~ #aiFab,
-  #loginOverlay:not(.hidden) ~ #aiWidget{display:none}
-  .ai-widget.minimized .ai-messages,.ai-widget.minimized .ai-input-row{display:none}
-  .ai-messages{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-  .ai-msg{max-width:85%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.5;white-space:pre-wrap}
-  .ai-msg-bot{align-self:flex-start;background:var(--basalt-2);color:var(--snow);border:1px solid var(--fissure-soft)}
-  .ai-msg-user{align-self:flex-end;background:linear-gradient(135deg,var(--magma),var(--ember));color:#1a0d05}
-  .ai-msg-bot .ai-h{font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--snow);margin:8px 0 4px}
-  .ai-msg-bot .ai-h:first-child{margin-top:0}
-  .ai-msg-bot .ai-hr{border:none;border-top:1px solid var(--fissure-soft);margin:8px 0}
-  .ai-msg-bot .ai-ul{margin:4px 0;padding-left:18px}
-  .ai-msg-bot .ai-ul li{margin-bottom:3px}
-  .ai-msg-bot strong{color:var(--snow)}
-  .ai-input-row{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--fissure-soft)}
-  .ai-input-row textarea{flex:1;resize:none;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13px;padding:9px 11px;max-height:100px;outline:none}
-  .ai-input-row .btn{padding:9px 16px}
+  #loginOverlay:not(.hidden) ~ #noteFab,
+  #loginOverlay:not(.hidden) ~ #noteWidget{display:none}
+  .note-widget.minimized .note-body,.note-widget.minimized .note-foot{display:none}
+  .note-body{flex:1;display:flex;padding:12px 14px}
+  .note-body textarea{flex:1;resize:none;background:transparent;border:none;color:var(--snow);
+    font-family:var(--body);font-size:13.5px;line-height:1.6;outline:none}
+  .note-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 14px;border-top:1px solid var(--fissure-soft)}
+  .note-status{font-size:11.5px;color:var(--ash-dim)}
+  .note-clear{background:transparent;border:none;color:var(--ash-dim);font-size:11.5px;
+    font-family:var(--body);cursor:pointer;padding:2px 4px}
+  .note-clear:hover{color:var(--magma)}
   /* Floating "New Message" panel, docked bottom-right like Gmail's own
      compose window — non-blocking, so the rest of the page stays usable. */
   .compose-widget{position:fixed;bottom:0;right:24px;width:480px;max-width:calc(100vw - 32px);
@@ -1255,7 +1251,7 @@
      paginates normally across multiple printed pages. */
   @media print{
     .lb-sidebar, .lb-topbar, .lb-page-title, .scr-header, #scrFilterBar,
-    .bell-fab, #aiFab, #aiWidget, .rep-modal-scrim, .toast, .sc-overlay { display:none!important; }
+    .bell-fab, #noteFab, #noteWidget, .rep-modal-scrim, .toast, .sc-overlay { display:none!important; }
     body, .wrap, .wrap--lb, .lb-shell, .lb-main, #reportsView { background:#fff!important; }
     body::before{display:none!important}
     #scrPrintArea{color:#111}
@@ -1688,21 +1684,21 @@
     </div>
   </div>
 </div>
-<button type="button" id="aiFab" class="ai-fab" title="Ask the LAVA Assistant">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="M19 15l.75 2.25L22 18l-2.25.75L19 21l-.75-2.25L16 18l2.25-.75z"/></svg>
+<button type="button" id="noteFab" class="note-fab" title="Scratch notepad">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
 </button>
-<div class="ai-widget" id="aiWidget" aria-hidden="true">
+<div class="note-widget" id="noteWidget" aria-hidden="true">
   <div class="compose-head">
-    <span class="compose-title">✨ LAVA Assistant</span>
+    <span class="compose-title">📝 Notepad</span>
     <div class="compose-head-actions">
-      <button type="button" class="icon-btn" id="aiMinBtn" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
-      <button type="button" class="icon-btn" id="aiCloseBtn" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      <button type="button" class="icon-btn" id="noteMinBtn" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
+      <button type="button" class="icon-btn" id="noteCloseBtn" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
   </div>
-  <div class="ai-messages" id="aiMessages"></div>
-  <div class="ai-input-row">
-    <textarea id="aiInput" placeholder="Ask me anything…" rows="1"></textarea>
-    <button type="button" class="btn primary" id="aiSendBtn">Send</button>
+  <div class="note-body"><textarea id="noteText" placeholder="Jot down a quick note…"></textarea></div>
+  <div class="note-foot">
+    <span class="note-status" id="noteStatus">Saved on this device</span>
+    <button type="button" class="note-clear" id="noteClearBtn">Clear</button>
   </div>
 </div>
 <div class="compose-widget" id="composeWidget" aria-hidden="true">
@@ -2164,8 +2160,8 @@ function b64urlEncodeUnicode(str){
    Gmail API using whatever account was connected via connectGmail(). */
 function openCompose(toEmail){
   const w=document.getElementById('composeWidget'); if(!w) return;
-  closeAiWidget();
-  document.getElementById('aiFab').style.display='none';
+  closeNoteWidget();
+  document.getElementById('noteFab').style.display='none';
   document.getElementById('composeTo').value = toEmail||'';
   document.getElementById('composeCc').value = '';
   document.getElementById('composeBcc').value = '';
@@ -2182,85 +2178,46 @@ function closeCompose(){
   w.classList.remove('open'); w.setAttribute('aria-hidden','true');
   w.classList.remove('minimized');
   closeComposeTemplateMenu();
-  document.getElementById('aiFab').style.display='';
+  document.getElementById('noteFab').style.display='';
 }
-/* Floating "LAVA Assistant" chat — free-tier Gemini (Flash model) behind a
-   tiny serverless proxy (api/chat.js) so the API key never reaches the
-   browser. Conversation is kept in memory only (not persisted), resetting
-   each page load — this is a quick-question helper, not a saved chat log. */
-let aiMessages = [];
-function openAiWidget(){
+/* Floating scratch notepad — a quick place to jot something down without
+   leaving the page. Saved to this browser's localStorage only (not
+   Supabase), so it's personal-device scratch space, not a shared record. */
+const NOTE_KEY = 'lava_scratch_note_v1';
+let _noteSaveTimer=null;
+function openNoteWidget(){
   closeCompose();
-  const w=document.getElementById('aiWidget'); if(!w) return;
-  document.getElementById('aiFab').style.display='none';
+  const w=document.getElementById('noteWidget'); if(!w) return;
+  document.getElementById('noteFab').style.display='none';
   w.classList.add('open'); w.setAttribute('aria-hidden','false');
-  if(!aiMessages.length){
-    aiMessages.push({role:'model', text:'Hi! I’m the LAVA Assistant. Ask me anything.'});
-    renderAiMessages();
-  }
-  setTimeout(()=>{ const i=document.getElementById('aiInput'); if(i) i.focus(); },50);
+  const ta=document.getElementById('noteText');
+  if(ta){ try{ ta.value = localStorage.getItem(NOTE_KEY) || ''; }catch(e){} }
+  setTimeout(()=>{ if(ta) ta.focus(); },50);
 }
-function closeAiWidget(){
-  const w=document.getElementById('aiWidget'); if(!w) return;
+function closeNoteWidget(){
+  const w=document.getElementById('noteWidget'); if(!w) return;
   w.classList.remove('open'); w.setAttribute('aria-hidden','true');
   w.classList.remove('minimized');
-  document.getElementById('aiFab').style.display='';
+  document.getElementById('noteFab').style.display='';
 }
-function toggleAiMinimize(){
-  const w=document.getElementById('aiWidget'); if(!w) return;
+function toggleNoteMinimize(){
+  const w=document.getElementById('noteWidget'); if(!w) return;
   w.classList.toggle('minimized');
 }
-/* Gemini naturally answers structured questions (stats, comparisons) with
-   markdown — **bold**, ### headers, --- dividers, "* " bullet lists. The
-   chat bubble only ever showed the raw characters, so a "give me a
-   breakdown" answer read as a wall of asterisks and hashes. This renders
-   the small subset of markdown Gemini actually uses into real HTML.
-   Escaping happens FIRST (via esc()) so nothing in the model's own text
-   can inject markup — only the literal tags added below are trusted. */
-function mdToHtml(text){
-  let t = esc(text);
-  t = t.replace(/^(?:-{3,}|\*{3,})\s*$/gm, '<hr class="ai-hr">');
-  t = t.replace(/^#{1,6}\s?(.+)$/gm, '<div class="ai-h">$1</div>');
-  t = t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  t = t.replace(/(^|\n)[*-]\s+(.+)/g, (m,pre,item)=>`${pre}<li>${item}</li>`);
-  t = t.replace(/(<li>[\s\S]*?<\/li>\n?)+/g, m=>`<ul class="ai-ul">${m}</ul>`);
-  t = t.replace(/\n/g, '<br>');
-  t = t.replace(/<br>(?=<li>|<ul|<\/ul>|<div class="ai-h"|<hr)/g, '').replace(/(<\/li>|<\/ul>|<\/div>|<hr class="ai-hr">)<br>/g, '$1');
-  return t;
+function saveNoteDebounced(){
+  const status=document.getElementById('noteStatus'); if(status) status.textContent='Saving…';
+  clearTimeout(_noteSaveTimer);
+  _noteSaveTimer=setTimeout(()=>{
+    const ta=document.getElementById('noteText');
+    try{ localStorage.setItem(NOTE_KEY, ta ? ta.value : ''); }catch(e){}
+    if(status) status.textContent='Saved on this device';
+  }, 300);
 }
-function renderAiMessages(){
-  const box=document.getElementById('aiMessages'); if(!box) return;
-  box.innerHTML = aiMessages.map(m=>{
-    const isUser = m.role==='user';
-    return `<div class="ai-msg ai-msg-${isUser?'user':'bot'}">${isUser?esc(m.text):mdToHtml(m.text)}</div>`;
-  }).join('');
-  box.scrollTop = box.scrollHeight;
-}
-async function sendAiMessage(){
-  const input=document.getElementById('aiInput');
-  const text=(input.value||'').trim();
-  if(!text) return;
-  aiMessages.push({role:'user', text});
-  input.value=''; input.style.height='auto';
-  renderAiMessages();
-  aiMessages.push({role:'model', text:'…'});
-  const thinkingIdx=aiMessages.length-1;
-  renderAiMessages();
-  const sendBtn=document.getElementById('aiSendBtn');
-  if(sendBtn) sendBtn.disabled=true;
-  try{
-    const r=await fetch('/api/chat', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ history: aiMessages.slice(0,-1).map(m=>({role:m.role, text:m.text})) })
-    });
-    const data=await r.json().catch(()=>({}));
-    aiMessages[thinkingIdx] = { role:'model', text: (r.ok && data.reply) ? data.reply : ('Sorry, something went wrong: '+(data.error||r.status)) };
-  }catch(e){
-    aiMessages[thinkingIdx] = { role:'model', text:'Sorry, I couldn’t reach the assistant. Please check your connection and try again.' };
-  }
-  renderAiMessages();
-  if(sendBtn) sendBtn.disabled=false;
+function clearNote(){
+  const ta=document.getElementById('noteText'); if(ta) ta.value='';
+  try{ localStorage.removeItem(NOTE_KEY); }catch(e){}
+  const status=document.getElementById('noteStatus'); if(status) status.textContent='Saved on this device';
+  if(ta) ta.focus();
 }
 function toggleComposeMinimize(){
   const w=document.getElementById('composeWidget'); if(!w) return;
@@ -5071,12 +5028,11 @@ document.getElementById('picklistCancelBtn').onclick=()=>closeAddPicklistName(tr
 document.getElementById('picklistSaveBtn').onclick=saveAddPicklistName;
 document.getElementById('picklistOverlay').addEventListener('click', e=>{ if(e.target.id==='picklistOverlay') closeAddPicklistName(true); });
 document.getElementById('picklistNameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') saveAddPicklistName(); });
-document.getElementById('aiFab').onclick=openAiWidget;
-document.getElementById('aiCloseBtn').onclick=closeAiWidget;
-document.getElementById('aiMinBtn').onclick=toggleAiMinimize;
-document.getElementById('aiSendBtn').onclick=sendAiMessage;
-document.getElementById('aiInput').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendAiMessage(); } });
-document.getElementById('aiInput').addEventListener('input', e=>{ e.target.style.height='auto'; e.target.style.height=Math.min(e.target.scrollHeight,100)+'px'; });
+document.getElementById('noteFab').onclick=openNoteWidget;
+document.getElementById('noteCloseBtn').onclick=closeNoteWidget;
+document.getElementById('noteMinBtn').onclick=toggleNoteMinimize;
+document.getElementById('noteClearBtn').onclick=clearNote;
+document.getElementById('noteText').addEventListener('input', saveNoteDebounced);
 document.getElementById('composeCloseBtn').onclick=closeCompose;
 document.getElementById('composeSendBtn').onclick=sendComposeEmail;
 document.getElementById('composeMinBtn').onclick=toggleComposeMinimize;
