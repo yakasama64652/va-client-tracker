@@ -650,6 +650,8 @@
   .tbl-meta{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--fissure-soft);font-size:12px;color:var(--ash)}
   .tbl-meta b{color:var(--snow);font-family:var(--mono)}
   .tbl-scroll{overflow-x:auto}
+  .tbl-scroll-top{overflow-x:auto;overflow-y:hidden;height:16px;margin-bottom:2px}
+  .tbl-scroll-top-inner{height:1px}
   .tbl-scroll-top{overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--fissure-soft)}
   .tbl-scroll-top-inner{height:1px}
   table{border-collapse:collapse;width:100%;min-width:880px}
@@ -6688,7 +6690,7 @@ function sopReadyInfo(checkinStatus){
    color scheme. */
 const sopRetentionBadge = { Terminated:'b-red', Resigned:'b-red', Floating:'b-amber', Active:'b-green' };
 let sopData = loadSops();
-let sopSearch='', sopStatusFilter='', sopTrainingFilter='', sopPriorityFilter='';
+let sopSearch='', sopStatusFilter='', sopTrainingFilter='', sopPriorityFilter='', sopReadyFilter='';
 let _sopCloudLoaded=false;
 const _sopSaveTimers = {};
 function loadSops(){ try{ const o=JSON.parse(localStorage.getItem(SOPKEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
@@ -6793,6 +6795,7 @@ function sopRows(){
   if(sopStatusFilter) list=list.filter(x=>(x.sop.status||'')===sopStatusFilter);
   if(sopTrainingFilter) list=list.filter(x=>(x.sop.training||'')===sopTrainingFilter);
   if(sopPriorityFilter) list=list.filter(x=>(x.sop.priority||'')===sopPriorityFilter);
+  if(sopReadyFilter) list=list.filter(x=>sopReadyInfo(x.v.checkinStatus).text===sopReadyFilter);
   list.sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||''));
   return list;
 }
@@ -6829,6 +6832,12 @@ function renderSop(){
       <select class="filter" id="sopPriorityFilter">
         <option value="">Priority Level: All</option>
         ${SOP_PRIORITY_OPTS.map(o=>`<option value="${esc(o)}"${sopPriorityFilter===o?' selected':''}>${esc(o)}</option>`).join('')}
+      </select>
+      <select class="filter" id="sopReadyFilter">
+        <option value="">SOP Ready: All</option>
+        <option value="YES"${sopReadyFilter==='YES'?' selected':''}>SOP Ready: Yes</option>
+        <option value="NO"${sopReadyFilter==='NO'?' selected':''}>SOP Ready: No</option>
+        <option value="No check-in date"${sopReadyFilter==='No check-in date'?' selected':''}>SOP Ready: No check-in date</option>
       </select>
     </div>`;
   const bodyRows = list.length ? list.map(x=>{
@@ -6889,7 +6898,8 @@ function renderSop(){
         <span>Showing <b>${list.length}</b> of <b>${total}</b> VAs</span>
         <span style="color:var(--ash-dim)">SOP links, status, training &amp; notes save automatically</span>
       </div>
-      <div class="tbl-scroll">
+      <div class="tbl-scroll-top" id="sopScrollTop"><div class="tbl-scroll-top-inner" id="sopScrollTopInner"></div></div>
+      <div class="tbl-scroll" id="sopScrollBody">
         <table style="min-width:1180px">
           <thead><tr>
             <th>VA Name</th><th>Agency</th><th>VA Email</th><th>SOP Link</th><th>Status</th><th>Training Session</th><th>Priority Level</th><th>SOP Ready</th><th>Notes</th>
@@ -6898,6 +6908,19 @@ function renderSop(){
         </table>
       </div>
     </div>`;
+  /* Top scrollbar, synced with the table's own bottom one — the SOP table
+     is wide AND often has 100+ rows, so the native horizontal scrollbar at
+     the bottom of the table is far below the fold; this lets you scroll
+     sideways without hunting for it. */
+  (function(){
+    const top=document.getElementById('sopScrollTop'), inner=document.getElementById('sopScrollTopInner'), body=document.getElementById('sopScrollBody');
+    if(!top || !inner || !body) return;
+    const table=body.querySelector('table');
+    inner.style.width=(table?table.scrollWidth:0)+'px';
+    let syncing=false;
+    top.onscroll=()=>{ if(syncing) return; syncing=true; body.scrollLeft=top.scrollLeft; syncing=false; };
+    body.onscroll=()=>{ if(syncing) return; syncing=true; top.scrollLeft=body.scrollLeft; syncing=false; };
+  })();
   /* toolbar wiring */
   const si=document.getElementById('sopSearchInput');
   if(si){
@@ -6914,6 +6937,8 @@ function renderSop(){
   if(tf) tf.onchange=e=>{ sopTrainingFilter=e.target.value; renderSop(); };
   const pf=document.getElementById('sopPriorityFilter');
   if(pf) pf.onchange=e=>{ sopPriorityFilter=e.target.value; renderSop(); };
+  const rf=document.getElementById('sopReadyFilter');
+  if(rf) rf.onchange=e=>{ sopReadyFilter=e.target.value; renderSop(); };
   /* row wiring — inputs save as you type (no re-render, so focus is kept) */
   host.querySelectorAll('[data-sop-link]').forEach(inp=>{
     inp.oninput=()=>{
