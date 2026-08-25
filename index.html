@@ -635,6 +635,18 @@
   .lb-chart-toggle{width:28px;height:28px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-border);color:var(--ash);display:grid;place-items:center;cursor:pointer;flex:none;transition:background .14s,color .14s}
   .lb-chart-toggle:hover{background:var(--basalt-3);color:var(--snow)}
   .lb-chart-toggle svg{width:14px;height:14px}
+  /* Trends / Client Show Rate — fixed "dark, cool accent" card treatment
+     (deliberately NOT theme-token-driven, unlike the rest of this app —
+     the user asked for this exact look regardless of the active theme). */
+  .rkc-card{background:#0f1420 !important;border:1px solid rgba(255,255,255,.06) !important;border-radius:20px !important;padding:18px 18px 16px !important}
+  .rkc-card h4{color:#f4f0ec}
+  .rkc-card .rep-sub,.rkc-card .conn-note{color:#8894ad}
+  .rkc-kpis{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  .rkc-kpi{flex:1;min-width:110px;border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.05);display:flex;flex-direction:column;gap:4px}
+  .rkc-kpi-lbl{font-size:10.5px;font-weight:600;color:#8894ad}
+  .rkc-kpi-num{font-family:var(--display);font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;color:#f4f0ec}
+  .rkc-kpi-hl{background:var(--rkc-hl-c)}
+  .rkc-kpi-hl .rkc-kpi-lbl,.rkc-kpi-hl .rkc-kpi-num{color:#04231c}
   .tbl-meta{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--fissure-soft);font-size:12px;color:var(--ash)}
   .tbl-meta b{color:var(--snow);font-family:var(--mono)}
   .tbl-scroll{overflow-x:auto}
@@ -5726,45 +5738,117 @@ function repYearSelect(id, years, sel){
    month's count), every point becomes hoverable — see showChartTip/
    the document-level 'mouseover' delegate wired near the bottom of the
    Reports section — showing "which records", not just "how many". */
-function repLineChartSVG(labels, series){
-  const W=520,H=300,padL=40,padR=16,padT=14,padB=46;
+/* Per-chart pause state for the animated sweep below, keyed by whatever
+   chartId each caller passes (e.g. 'acctTrend', 'showWeekly') — independent
+   of chartAnimPaused above, which only affects the Check-ins Show Rate
+   widget. */
+/* Fixed accent hues for the Trends/Client Show Rate cards — intentionally
+   NOT the app's var(--green)/var(--red)/var(--amber) theme tokens, since
+   these four charts are meant to look the same dark-navy/teal way in
+   every theme, not adapt to whichever theme is active. */
+const RKC_TEAL='#34e2c4', RKC_ROSE='#ff7597', RKC_AMBER='#ffd166';
+let repLineAnimPaused = {};
+function toggleRepLineAnim(chartId){ repLineAnimPaused[chartId] = !repLineAnimPaused[chartId]; renderReports(); }
+/* Matches the "C — Dark, cool accent" card exactly: the area fill AND
+   every line reveal together left-to-right, hold, fade, and loop — no
+   gridlines, no axis, no hover dots on the chart itself (the written
+   report/narrative box and the KPI numbers above are the "data" now;
+   this is purely the visual). */
+function repLineChartSVG(labels, series, chartId){
+  const W=520,H=300,padL=6,padR=6,padT=6,padB=22;
   const plotW=W-padL-padR, plotH=H-padT-padB;
   let maxVal=0; series.forEach(s=>s.values.forEach(v=>{ if(v>maxVal) maxVal=v; }));
-  const sc=repNiceScale(maxVal,6), yMax=sc.max||5, N=labels.length;
+  const yMax=repNiceScale(maxVal,6).max||5, N=labels.length;
   const xAt=i=> N===1 ? padL+plotW/2 : padL+(i/(N-1))*plotW;
   const yAt=v=> padT+plotH-(v/yMax)*plotH;
-  let grid='';
-  for(let val=0; val<=yMax+0.0001; val+=sc.step){
-    const y=yAt(val);
-    grid+=`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL+plotW}" y2="${y.toFixed(1)}" style="stroke:var(--fissure-soft)" stroke-width="1"/>`;
-    grid+=`<text x="${padL-8}" y="${(y+3.5).toFixed(1)}" text-anchor="end" style="fill:var(--ash-dim);font-family:var(--mono)" font-size="11">${Math.round(val)}</text>`;
-  }
+  const baseY=padT+plotH;
+
   const labelStep=Math.ceil(N/12);
   let xlabels='';
   labels.forEach((lb,i)=>{
     if(i % labelStep !== 0 && i !== N-1) return;
-    xlabels+=`<text x="${xAt(i).toFixed(1)}" y="${(padT+plotH+18).toFixed(1)}" text-anchor="middle" style="fill:var(--ash-dim);font-family:var(--body)" font-size="10">${esc(lb)}</text>`;
+    xlabels+=`<text x="${xAt(i).toFixed(1)}" y="${(H-6).toFixed(1)}" text-anchor="middle" style="fill:#8894ad;font-family:var(--body)" font-size="10">${esc(lb)}</text>`;
   });
-  let lines='';
-  series.forEach(s=>{
-    const pts=s.values.map((v,i)=>`${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(' ');
-    lines+=`<polyline points="${pts}" fill="none" style="stroke:${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-    s.values.forEach((v,i)=>{
-      const hoverable = Array.isArray(s.items);
-      const tipAttrs = hoverable
-        ? ` class="rep-pt" data-tip-title="${esc(s.name+' — '+labels[i]+' ('+v+')')}" data-tip-items="${esc(JSON.stringify(s.items[i]||[]))}"`
-        : '';
-      const rHit = hoverable ? `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="9" style="fill:transparent" ${tipAttrs}/>` : '';
-      lines+=`${rHit}<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3" style="fill:${s.color};${hoverable?'pointer-events:none':''}"${hoverable?'':' '+tipAttrs}/>`;
-    });
-  });
-  const axis=`<line x1="${padL}" y1="${padT+plotH}" x2="${padL+plotW}" y2="${padT+plotH}" style="stroke:var(--fissure)" stroke-width="1.5"/>`;
-  const legend=`<div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:10px">
-    ${series.map(s=>`<span style="display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ash)"><span style="width:15px;height:3px;border-radius:2px;background:${s.color};display:inline-block"></span>${esc(s.name)}</span>`).join('')}
+
+  const paths=series.map(s=>s.values.map((v,i)=>(i===0?'M':'L')+xAt(i).toFixed(1)+','+yAt(v).toFixed(1)).join(' '));
+  const primary=series[0];
+  const areaD=`${paths[0]} L${xAt(N-1).toFixed(1)},${baseY.toFixed(1)} L${xAt(0).toFixed(1)},${baseY.toFixed(1)} Z`;
+  const secondaryLines=series.map((s,i)=> i===0 ? '' : `<path d="${paths[i]}" fill="none" style="stroke:${s.color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`).join('');
+  const primaryLine=`<path d="${paths[0]}" fill="none" style="stroke:${primary.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  const systemReduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animOn = chartId && !systemReduceMotion && !repLineAnimPaused[chartId];
+  const fillDef=`<linearGradient id="fill_${chartId}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" style="stop-color:${primary.color};stop-opacity:.28"/>
+      <stop offset="100%" style="stop-color:${primary.color};stop-opacity:0"/>
+    </linearGradient>`;
+
+  let defs, chartGroup, tipGlow='';
+  if(animOn){
+    const dur='6.2s', revealW=(plotW+padL+4).toFixed(1);
+    defs=`<defs>${fillDef}
+      <clipPath id="reveal_${chartId}">
+        <rect x="0" y="0" width="0" height="${H}">
+          <animate attributeName="width" values="0;${revealW};${revealW};0" keyTimes="0;0.45;0.82;1"
+            calcMode="spline" keySplines="0.33 0 0.2 1;0 0 1 1;0.7 0 1 1" dur="${dur}" repeatCount="indefinite"/>
+        </rect>
+      </clipPath>
+      <filter id="tip_${chartId}" x="-200%" y="-200%" width="500%" height="500%">
+        <feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>`;
+    chartGroup=`<g clip-path="url(#reveal_${chartId})"><path d="${areaD}" style="fill:url(#fill_${chartId})"/>${secondaryLines}${primaryLine}</g>`;
+    tipGlow=`<circle r="3.6" style="fill:#fff;mix-blend-mode:screen" filter="url(#tip_${chartId})">
+      <animateMotion dur="${dur}" repeatCount="indefinite" path="${paths[0]}" keyPoints="0;1;1;1;0" keyTimes="0;0.45;0.82;0.999;1" calcMode="linear"/>
+    </circle>`;
+  } else {
+    defs=`<defs>${fillDef}</defs>`;
+    chartGroup=`<path d="${areaD}" style="fill:url(#fill_${chartId})"/>${secondaryLines}${primaryLine}`;
+  }
+
+  const pauseIcon=`<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
+  const playIcon=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>`;
+  const toggleBtn = (chartId && !systemReduceMotion)
+    ? `<button type="button" class="lb-chart-toggle" style="width:22px;height:22px" onclick="toggleRepLineAnim('${chartId}')" title="${animOn?'Pause the animation':'Play the animation'}">${animOn?pauseIcon:playIcon}</button>`
+    : '';
+  const legend=`<div style="display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:10px">
+    ${series.map(s=>`<span style="display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#8894ad"><span style="width:15px;height:3px;border-radius:2px;background:${s.color};display:inline-block"></span>${esc(s.name)}</span>`).join('')}
+    ${toggleBtn}
   </div>`;
-  return `<div style="width:100%;overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:340px;display:block" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Monthly line chart">
-    ${grid}${axis}${xlabels}${lines}
+  return `<div style="width:100%;overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:340px;height:170px;display:block" preserveAspectRatio="none" role="img" aria-label="Monthly line chart">
+    ${defs}${xlabels}${chartGroup}${tipGlow}
   </svg></div>${legend}`;
+}
+/* KPI stat row shown above a repLineChartSVG — one box per series (first
+   one highlighted as the "hero" metric), numbers count up on render via
+   animateRepKpiCounters(). mode:'last' uses each series' final value
+   (right for a running-total series); mode:'sum' totals every value in
+   view (right for a per-month count series, e.g. Show/No show). */
+function repKpiRow(series, mode){
+  return `<div class="rkc-kpis">` + series.map((s,i)=>{
+    const val = mode==='sum' ? s.values.reduce((a,b)=>a+b,0) : s.values[s.values.length-1];
+    const hl = i===0;
+    return `<div class="rkc-kpi${hl?' rkc-kpi-hl':''}"${hl?` style="--rkc-hl-c:${s.color}"`:''}>
+      <span class="rkc-kpi-lbl">${esc(s.name)}</span>
+      <span class="rkc-kpi-num rep-kpi-counter" data-target="${val}"${hl?'':` style="color:${s.color}"`}>${val.toLocaleString()}</span>
+    </div>`;
+  }).join('') + `</div>`;
+}
+/* Counts every .rep-kpi-counter inside container up from 0 to its
+   data-target once (not on a repeating loop — a real report the manager
+   is reading shouldn't keep resetting itself every few seconds). */
+function animateRepKpiCounters(container){
+  const els=[...container.querySelectorAll('.rep-kpi-counter')];
+  if(!els.length || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  els.forEach(el=>{ el.textContent='0'; });
+  const start=performance.now(), durMs=1500;
+  function tick(){
+    const t=Math.min(1, (performance.now()-start)/durMs);
+    const e=1-Math.pow(1-t,3);
+    els.forEach(el=>{ const target=+el.dataset.target; el.textContent=Math.round(target*e).toLocaleString(); });
+    if(t<1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 }
 /* Bucket dated records into 12 months for the chosen year (or all years).
    Keeps the actual matching items per month (not just a count) so charts
@@ -5808,8 +5892,8 @@ function repNarrative(scopeLabel, series){
   return parts.join(' ');
 }
 function repNarrativeBox(text){
-  return `<div style="margin-top:12px;padding:11px 14px;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-left:3px solid var(--magma);border-radius:var(--r-sm);font-size:12.5px;color:var(--ash);line-height:1.65">
-    <div style="font-family:var(--display);font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin-bottom:5px">Summary</div>${esc(text)}</div>`;
+  return `<div style="margin-top:12px;padding:11px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-left:3px solid ${RKC_TEAL};border-radius:12px;font-size:12.5px;color:#c3c8d9;line-height:1.65">
+    <div style="font-family:var(--display);font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:#8894ad;margin-bottom:5px">Summary</div>${esc(text)}</div>`;
 }
 /* Running totals as of the end of each month in `year`: how many agencies
    were Active vs Cancelled by that point, not just how many newly onboarded
@@ -5861,8 +5945,8 @@ function repAcctChartPanel(agencies){
        actual snapshot the request asked for. */
     const {activeCounts, cancelledCounts, activeItems, cancelledItems} = repAcctRunningTotals(dated, repAcctYear);
     series=[
-      {name:'Active accounts', color:'var(--green)', values:activeCounts, items:activeItems},
-      {name:'Cancelled accounts', color:'var(--red)', values:cancelledCounts, items:cancelledItems}
+      {name:'Active accounts', color:RKC_TEAL, values:activeCounts, items:activeItems},
+      {name:'Cancelled accounts', color:RKC_ROSE, values:cancelledCounts, items:cancelledItems}
     ];
     narrativeHtml=repNarrativeBox(repAcctRunningNarrative(repAcctYear, activeCounts, cancelledCounts));
     footnote='Each month shows the running total as of that month’s end — active accounts onboarded by then and not yet cancelled, and accounts cancelled by then. A month with no change just holds the same count as the month before.';
@@ -5875,20 +5959,21 @@ function repAcctChartPanel(agencies){
     const emptyMonths=()=>Array.from({length:12},()=>[]);
     const activeItems=itemBuckets['Active accounts']||emptyMonths(), cancelledItems=itemBuckets['Cancelled accounts']||emptyMonths();
     series=[
-      {name:'Active accounts', color:'var(--green)', values:activeItems.map(m=>m.length), items:activeItems},
-      {name:'Cancelled accounts', color:'var(--red)', values:cancelledItems.map(m=>m.length), items:cancelledItems}
+      {name:'Active accounts', color:RKC_TEAL, values:activeItems.map(m=>m.length), items:activeItems},
+      {name:'Cancelled accounts', color:RKC_ROSE, values:cancelledItems.map(m=>m.length), items:cancelledItems}
     ];
     narrativeHtml=repNarrativeBox(repNarrative('all years', series));
     footnote='Showing new onboardings and new cancellations per calendar month across every year. Pick a specific year above to see the running total of active vs cancelled accounts instead.';
   }
-  return `<div class="amh-panel">
+  return `<div class="amh-panel rkc-card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <h4 style="margin:0">Accounts — Active vs Cancelled</h4>
       ${repYearSelect('acct', years, repAcctYear)}
     </div>
-    ${repLineChartSVG(REP_MONTHS, series)}
+    ${repKpiRow(series, repAcctYear!=null ? 'last' : 'sum')}
+    ${repLineChartSVG(REP_MONTHS, series, 'acctTrend')}
     ${narrativeHtml}
-    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">${footnote}</div>
+    <div style="margin-top:10px;font-size:11.5px;color:#8894ad;line-height:1.6">${footnote}</div>
   </div>`;
 }
 function repVAChartPanel(vas){
@@ -5915,19 +6000,20 @@ function repVAChartPanel(vas){
   const emptyMonths=()=>Array.from({length:12},()=>[]);
   const activeItems=itemBuckets['Active']||emptyMonths(), resignedItems=itemBuckets['Resigned']||emptyMonths(), terminatedItems=itemBuckets['Terminated']||emptyMonths();
   const series=[
-    {name:'Active', color:'var(--green)', values:activeItems.map(m=>m.length), items:activeItems},
-    {name:'Resigned', color:'var(--amber)', values:resignedItems.map(m=>m.length), items:resignedItems},
-    {name:'Terminated', color:'var(--red)', values:terminatedItems.map(m=>m.length), items:terminatedItems}
+    {name:'Active', color:RKC_TEAL, values:activeItems.map(m=>m.length), items:activeItems},
+    {name:'Resigned', color:RKC_AMBER, values:resignedItems.map(m=>m.length), items:resignedItems},
+    {name:'Terminated', color:RKC_ROSE, values:terminatedItems.map(m=>m.length), items:terminatedItems}
   ];
   const scopeLabel = repVAYear!=null ? String(repVAYear) : 'all years';
-  return `<div class="amh-panel">
+  return `<div class="amh-panel rkc-card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <h4 style="margin:0">VAs — Active vs Resigned vs Terminated</h4>
       ${repYearSelect('va', years, repVAYear)}
     </div>
-    ${repLineChartSVG(REP_MONTHS, series)}
+    ${repKpiRow(series, 'sum')}
+    ${repLineChartSVG(REP_MONTHS, series, 'vaTrend')}
     ${repNarrativeBox(repNarrative(scopeLabel, series))}
-    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">Active VAs are grouped by Start Date; Resigned/Terminated VAs by their Resignation/Termination Date (falling back to Start Date for older records without one).</div>
+    <div style="margin-top:10px;font-size:11.5px;color:#8894ad;line-height:1.6">Active VAs are grouped by Start Date; Resigned/Terminated VAs by their Resignation/Termination Date (falling back to Start Date for older records without one).</div>
   </div>`;
 }
 /* Client Show Rate: month-by-month Show vs No show trend among Client
@@ -5964,18 +6050,19 @@ function repShowRateChartPanel(idKey, title, hint, notesList, typeRegex, year, s
   const emptyMonths=()=>Array.from({length:12},()=>[]);
   const showItems=itemBuckets['Show']||emptyMonths(), noShowItems=itemBuckets['No show']||emptyMonths();
   const series=[
-    {name:'Show', color:'var(--green)', values:showItems.map(m=>m.length), items:showItems},
-    {name:'No show', color:'var(--red)', values:noShowItems.map(m=>m.length), items:noShowItems}
+    {name:'Show', color:RKC_TEAL, values:showItems.map(m=>m.length), items:showItems},
+    {name:'No show', color:RKC_ROSE, values:noShowItems.map(m=>m.length), items:noShowItems}
   ];
   const scopeLabel = (am ? am+', ' : '') + (y!=null ? String(y) : 'all years');
-  return `<div class="amh-panel">
+  return `<div class="amh-panel rkc-card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <h4 style="margin:0">${esc(title)}</h4>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${repAmSelect(idKey, am)}${repYearSelect(idKey, years, y)}</div>
     </div>
-    ${repLineChartSVG(REP_MONTHS, series)}
+    ${repKpiRow(series, 'sum')}
+    ${repLineChartSVG(REP_MONTHS, series, idKey)}
     ${repNarrativeBox(repNarrative(scopeLabel, series))}
-    <div style="margin-top:10px;font-size:11.5px;color:var(--ash-dim);line-height:1.6">${esc(hint)}</div>
+    <div style="margin-top:10px;font-size:11.5px;color:#8894ad;line-height:1.6">${esc(hint)}</div>
   </div>`;
 }
 /* Score band -> LAVA theme color + label. Used by the agency score radar. */
@@ -6179,6 +6266,7 @@ function renderReports(){
        <h4 class="rep-h2">Client Show Rate</h4>
        <div class="rep-grid2">${repShowRateChartPanel('showWeekly','Weekly Check-in (Week 1–6)','From Client Notes/Records logged as a Week 1–6 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^week\s/i, repShowWeeklyYear, y=>repShowWeeklyYear=y, repShowWeeklyAM)}${repShowRateChartPanel('showMonthly','Monthly Check-in (Month 3–12)','From Client Notes/Records logged as a Month 3–12 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^month\s/i, repShowMonthlyYear, y=>repShowMonthlyYear=y, repShowMonthlyAM)}</div>`);
 
+  animateRepKpiCounters(host);
   host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
   host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
   host.querySelectorAll('.rep-kpi[data-rep-detail]').forEach(el=>el.onclick=()=>openRepDetail(el.dataset.repDetail));
