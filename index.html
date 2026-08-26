@@ -1971,14 +1971,27 @@ const US_STATE_TZ = [
   'SD - CST','TN - CST','TX - CST','UT - MST','VT - EST','VA - EST','WA - PST','WV - EST',
   'WI - CST','WY - MST','DC - EST',
 ];
-/* Combined predicate for every VA-row-level filter (Type of VA, Missing
-   VA Info) — used wherever individual VA rows are listed (subtable, VA
-   Names Only, the VA-count pill) so all of them narrow the same way. */
+/* A handful of older VA records have their onboarding date under the
+   pre-rename field 'onboardDate' instead of 'startDate' — the display cell
+   already falls back to it (see vaRowHtml), so the "missing" check and any
+   other read of a VA field needs the same fallback or those VAs wrongly
+   look like they have no start date. */
+function vaFieldValue(va, key){
+  if(key==='startDate') return va.startDate || va.onboardDate || '';
+  return va[key] || '';
+}
+/* Combined predicate for every VA-row-level filter (Type of VA, Retention,
+   Missing VA Info) — used wherever individual VA rows are listed (subtable,
+   VA Names Only, the VA-count pill) so all of them narrow the same way, and
+   also to decide whether an agency has any VA that satisfies every active
+   VA-level filter AT ONCE (see rows()) rather than each filter separately. */
 function vaPassesRowFilters(v){
   const vaType=filters.__vaType;
   if(vaType && (v.typeOfVa||'').trim()!==vaType) return false;
+  const vaRetention=filters.__vaRetention;
+  if(vaRetention && (v.retention||'').trim()!==vaRetention) return false;
   const missingField=filters.__missingVaField;
-  if(missingField && (v[missingField]||'').toString().trim()!=='') return false;
+  if(missingField && vaFieldValue(v, missingField).toString().trim()!=='') return false;
   return true;
 }
 /* ============ state ============ */
@@ -3392,10 +3405,7 @@ function rows(){
   Object.entries(filters).forEach(([k,v])=>{
     if(!v) return;
     if(tab==='notes' && k==='__week'){ data=data.filter(r=>{ const w=weekInfo(r.date); return w && w.key===v; }); return; }
-    if(tab==='agency' && k==='__vaRetention'){ data=data.filter(r=>(store.vas||[]).some(va=>va.agency_id===r.id && (va.retention||'').trim()===v)); return; }
-    if(tab==='agency' && k==='__vaType'){ data=data.filter(r=>(store.vas||[]).some(va=>va.agency_id===r.id && (va.typeOfVa||'').trim()===v)); return; }
     if(tab==='agency' && k==='__missingAgencyField'){ data=data.filter(r=>!(r[v]||'').toString().trim()); return; }
-    if(tab==='agency' && k==='__missingVaField'){ data=data.filter(r=>(store.vas||[]).some(va=>va.agency_id===r.id && !(va[v]||'').toString().trim())); return; }
     if(k.startsWith('__')) return;
     if(tab==='notes' && k==='checkinType'){
       if(v==='Monthly'){ data=data.filter(r=>/^month\s/i.test((r.checkinType||'').trim())); return; }
@@ -3403,6 +3413,14 @@ function rows(){
     }
     data=data.filter(r=>(r[k]||'').trim()===v);
   });
+  /* Type of VA, Retention, and Missing Info (VA) all narrow by a VA-level
+     field, not an agency-level one — an agency only qualifies if it has a
+     SINGLE VA satisfying every active one of these at once (vaPassesRowFilters
+     is the same predicate used to pick which VAs actually get shown, so a
+     qualifying agency is never left with zero matching rows underneath it). */
+  if(tab==='agency' && (filters.__vaType || filters.__vaRetention || filters.__missingVaField)){
+    data=data.filter(r=>(store.vas||[]).some(va=>va.agency_id===r.id && vaPassesRowFilters(va)));
+  }
   if(sortKey) data.sort((a,b)=>{
     const x=(a[sortKey]||'').toString(), y=(b[sortKey]||'').toString();
     const nx=parseDate(x), ny=parseDate(y);
