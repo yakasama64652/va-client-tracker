@@ -723,6 +723,14 @@
     .sop-badge-amber{color:var(--gold);background:rgba(255,193,7,.14);border:1px solid rgba(255,193,7,.4)}
     .sop-badge-ash{color:var(--muted);background:rgba(255,255,255,.06);border:1px solid var(--border-soft)}
     .sop-badge-orange{color:#ffb37a;background:rgba(255,106,0,.14);border:1px solid rgba(255,106,0,.4)}
+    .sop-name-hover{cursor:help;text-decoration:underline dotted var(--muted);text-decoration-thickness:1px}
+    .tc-chart-tip{position:fixed;z-index:200;display:none;max-width:260px;max-height:220px;overflow-y:auto;
+      background:#1a1712;border:1px solid var(--border-soft);border-radius:10px;box-shadow:0 14px 34px -16px rgba(0,0,0,.6);
+      padding:10px 12px;font-family:inherit;pointer-events:none}
+    .tc-chart-tip.show{display:block}
+    .tct-title{font-size:12.5px;color:var(--text);margin-bottom:6px;font-weight:700}
+    .tct-item{font-size:12px;color:var(--muted);padding:3px 0;border-top:1px solid var(--border-soft)}
+    .tct-item:first-child{border-top:none}
 
     /* ===================================================================
        RESPONSIVE
@@ -2118,7 +2126,7 @@
       try{
         const [ar, vr] = await Promise.all([
           idxSupabase.from(IDX_TABLES.agency).select('id,agency,teamLeader,poc'),
-          idxSupabase.from(IDX_TABLES.vas).select('id,name,agency_id,email,startDate,checkinStatus')
+          idxSupabase.from(IDX_TABLES.vas).select('id,name,agency_id,email,startDate,checkinStatus,typeOfVa')
         ]);
         if(ar.error) throw ar.error;
         if(vr.error) throw vr.error;
@@ -2376,6 +2384,43 @@
        Training Manager and Training Team can edit SOP link, Status,
        Training Session, Priority Level, and Notes.
        =================================================================== */
+    /* Point-and-show hover card — any [data-tip-title] element gets a
+       floating tooltip listing data-tip-items (a JSON array of strings).
+       One shared element, wired via delegation so it survives re-renders. */
+    function tcEnsureChartTip(){
+      let tip = document.getElementById('tcChartTip');
+      if(!tip){ tip = document.createElement('div'); tip.id = 'tcChartTip'; tip.className = 'tc-chart-tip'; document.body.appendChild(tip); }
+      return tip;
+    }
+    function tcPositionChartTip(evt){
+      const tip = document.getElementById('tcChartTip'); if(!tip) return;
+      const pad = 16;
+      let x = evt.clientX + pad, y = evt.clientY + pad;
+      const rect = tip.getBoundingClientRect();
+      if(x + rect.width > window.innerWidth - 10) x = evt.clientX - rect.width - pad;
+      if(y + rect.height > window.innerHeight - 10) y = evt.clientY - rect.height - pad;
+      if(x < 10) x = 10; if(y < 10) y = 10;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    }
+    function tcShowChartTip(evt, title, items){
+      const tip = tcEnsureChartTip();
+      const list = items.length ? items.map(n=>`<div class="tct-item">${esc(n)}</div>`).join('') : '<div class="tct-item">No details</div>';
+      tip.innerHTML = `<div class="tct-title">${esc(title)}</div><div>${list}</div>`;
+      tip.classList.add('show');
+      tcPositionChartTip(evt);
+    }
+    function tcHideChartTip(){ const tip = document.getElementById('tcChartTip'); if(tip) tip.classList.remove('show'); }
+    document.addEventListener('mouseover', e=>{
+      const pt = e.target.closest('[data-tip-title]'); if(!pt) return;
+      let items = []; try{ items = JSON.parse(pt.dataset.tipItems || '[]'); }catch(err){}
+      tcShowChartTip(e, pt.dataset.tipTitle || '', items);
+    });
+    document.addEventListener('mousemove', e=>{
+      const tip = document.getElementById('tcChartTip');
+      if(tip && tip.classList.contains('show') && e.target.closest('[data-tip-title]')) tcPositionChartTip(e);
+    });
+    document.addEventListener('mouseout', e=>{ if(e.target.closest('[data-tip-title]')) tcHideChartTip(); });
+
     const SOP_TABLE = 'sops';
     const SOP_LOCAL_KEY = 'toms_sop_v1';
     const SOP_STATUS_OPTS = ['Initial Review','Done','SOP Sent back to VA','Final Review','Awaiting VA SOP','SOP Received'];
@@ -2509,8 +2554,14 @@
           const statusBadge = s.status ? `<div><span class="sop-badge ${SOP_STATUS_BADGE[s.status]||'sop-badge-ash'}">${esc(s.status)}</span></div>` : '';
           const priorityBadge = s.priority ? `<div><span class="sop-badge ${SOP_PRIORITY_BADGE[s.priority]||'sop-badge-ash'}">${esc(s.priority)}</span></div>` : '';
           const sopReady = sopReadyInfo(v.checkinStatus);
+          const vaTipItems = JSON.stringify([
+            'Type of VA: '+(v.typeOfVa||'—'),
+            'Team Leader: '+(ag && ag.teamLeader ? ag.teamLeader : '—'),
+            'POC: '+(ag && ag.poc ? ag.poc : '—'),
+            'Check-in Status: '+(v.checkinStatus||'no status')
+          ]);
           return `<tr>
-            <td>${esc(v.name||'(unnamed VA)')}</td>
+            <td class="sop-name-hover" data-tip-title="${esc(v.name||'(unnamed VA)')}" data-tip-items="${esc(vaTipItems)}">${esc(v.name||'(unnamed VA)')}</td>
             <td>${esc(ag ? ag.agency||'—' : '—')}</td>
             <td>${v.email ? esc(v.email) : '—'}</td>
             <td class="sop-link-col">
