@@ -1889,7 +1889,7 @@ const SCHEMA = {
       {k:'teamLeader',label:'Team Leader',type:'select',picklist:'teamLeader'},
       {k:'mustContact',label:'Agency Contact e-mail',mono:true},
       {k:'salesRep',label:'Sales Rep',type:'select',opts:['','Celina','Johnny','Mike','Austin'],badge:'salesRep'},
-      {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Cancelled'],badge:'status'},
+      {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Client Concern','Cancelled'],badge:'status'},
       {k:'cancelDate',label:'Cancellation Date',type:'date',mono:true},
       {k:'notes',label:'Notes',type:'textarea',note:true},
       {k:'update',label:'Update',type:'textarea',note:true},
@@ -1925,7 +1925,7 @@ const badgeClass = {
   poc:{Alicia:'b-poc',Karla:'b-poc',Niccole:'b-poc',Cancelled:'b-ash'},
   retention:{'Red Flag':'b-red','VA Concern':'b-amber','Client Concern':'b-orange','Resigned':'b-ash','Terminated':'b-red','AWOL':'b-orange','Floating':'b-blue','Active':'b-green','Reprofiled':'b-blue'},
   salesRep:{Celina:'b-poc',Johnny:'b-blue',Mike:'b-green',Austin:'b-amber'},
-  status:{Active:'b-green',Email:'b-blue',VM:'b-ash',Cancelled:'b-red'},
+  status:{Active:'b-green',Email:'b-blue',VM:'b-ash','Client Concern':'b-orange',Cancelled:'b-red'},
   noteStatus:{'Show':'b-green','No show':'b-red','Skip':'b-ash','Rescheduled':'b-amber'},
   accountManager:{Alicia:'b-poc',Niccole:'b-poc',Karla:'b-poc'},
   /* CHANNEL DROPDOWN (added): pill colors for the Channel values */
@@ -1944,7 +1944,12 @@ const VA_SCHEMA = {
     {k:'tasks',label:'Tasks',type:'textarea'},
     {k:'startDate',label:'Start Date',type:'date'},
     {k:'nextCheckin',label:'Next Check-in Date',type:'date'},
-    {k:'retention',label:'Retention',type:'select',opts:['','Client Concern','VA Concern','Red Flag','Resigned','Terminated','AWOL','Floating','Active','Reprofiled']},
+    /* 'Client Concern' used to be offered here — moved to Agency > Status
+       instead, since it's a relationship-level flag, not a per-VA one.
+       Left out of these opts on purpose; badgeClass.retention/RETENTION_FLAG_SET/
+       amhRetentionRank still recognize it so any VA record saved with that
+       value before the move keeps displaying and counting correctly. */
+    {k:'retention',label:'Retention',type:'select',opts:['','VA Concern','Red Flag','Resigned','Terminated','AWOL','Floating','Active','Reprofiled']},
     {k:'retentionDate',label:'Resignation / Termination Date',type:'date'},
     {k:'status',label:'Status',type:'select',opts:['','Email','Cancelled','Zoom','Phone call']},
     {k:'notes',label:'Notes',type:'textarea'},
@@ -5276,6 +5281,11 @@ function fieldInputHTML(f, val, rec){
     if(f.dynamic==='agencies') opts=['',...agencyNames()];
     else if(f.picklist) opts=['',...picklists[f.picklist]];
     else opts=f.opts||[''];
+    // Keep an already-saved value in the list even if it's no longer one of
+    // the offered choices (e.g. VA Retention's old "Client Concern") — a
+    // plain <select> silently drops to its first option otherwise, which
+    // would overwrite the record's real value the next time it's saved.
+    if(val && opts.indexOf(val)===-1) opts=[...opts, val];
     const addNewOpt = f.picklist ? `<option value="__add_new__">+ Add New…</option>` : '';
     return `<select data-k="${f.k}"${f.picklist?` data-picklist="${f.picklist}"`:''}>`+opts.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o||'—')}</option>`).join('')+addNewOpt+`</select>`;
   }
