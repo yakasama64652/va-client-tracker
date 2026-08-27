@@ -1038,6 +1038,19 @@
   .amh-health-card:hover{border-color:var(--ash-dim);transform:translateY(-2px)}
   .amh-health-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
   .amh-health-name{font-family:var(--display);font-size:13.5px;font-weight:700;color:var(--snow);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* Inline expand — clicking a card's name shows its VA subtable right
+     there instead of always leaving the tab (see amhCardHeaderHTML). */
+  .amh-health-card.expanded{grid-column:1/-1}
+  .amh-card-toggle{cursor:pointer;display:flex;align-items:center;gap:6px;overflow:hidden;min-width:0;flex:1}
+  .amh-card-chev{width:11px;height:11px;flex:none;color:var(--ash-dim);transition:transform .15s}
+  .amh-card-chev.open{transform:rotate(90deg)}
+  .amh-card-name-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .amh-card-right{display:flex;align-items:center;gap:8px;flex:none}
+  .amh-card-open{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:var(--ash-dim);cursor:pointer;transition:color .15s,background .15s}
+  .amh-card-open:hover{color:var(--snow);background:rgba(255,255,255,.08)}
+  .amh-card-open svg{width:13px;height:13px}
+  .amh-card-subtable{margin-top:14px;border-top:1px solid var(--fissure-soft);padding-top:12px}
+  .amh-card-subtable .va-wrap{padding:0}
   .amh-health-bar-row{display:flex;align-items:center;gap:8px;font-size:11px;margin-bottom:6px}
   .amh-health-bar-row:last-child{margin-bottom:0}
   .amh-health-bar-lbl{width:128px;flex:0 0 auto;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3511,6 +3524,48 @@ function amhAccountHealth(a){
   const band = score==null ? {label:'No data', cls:'b-ash'} : vaScBandFor(score);
   return {score, band, parts};
 }
+/* Shared by the Health and Data Quality card grids: clicking a card's name
+   expands its VA subtable right there (reusing the exact same
+   renderVaSubtable()/expandedAgencies Set Agency Accountability's own
+   "All Details" view uses, so the expand state — and every inline edit —
+   stays in sync across all three) instead of always leaving the tab. A
+   small separate "open" icon still jumps to Agency Accountability
+   directly, for editing the agency's own fields. */
+function amhCardHeaderHTML(agency, scoreBadgeHTML){
+  const open=expandedAgencies.has(agency.id);
+  return `<div class="amh-health-top">
+    <span class="amh-health-name amh-card-toggle" data-toggle-agency="${esc(agency.id)}" title="${esc(agency.agency||'(unnamed agency)')}">
+      <svg class="amh-card-chev ${open?'open':''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+      <span class="amh-card-name-text">${esc(agency.agency||'(unnamed agency)')}</span>
+    </span>
+    <span class="amh-card-right">
+      ${scoreBadgeHTML}
+      <span class="amh-card-open" data-agency="${esc(agency.id)}" title="Open in Agency Accountability">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
+      </span>
+    </span>
+  </div>`;
+}
+function amhCardSubtableHTML(agency){
+  if(!expandedAgencies.has(agency.id)) return '';
+  return `<div class="amh-card-subtable">${renderVaSubtable(agency)}</div>`;
+}
+function amhWireCardExpand(){
+  document.querySelectorAll('#amHubBody [data-toggle-agency]').forEach(el=>{
+    el.onclick=(e)=>{
+      e.stopPropagation();
+      const id=el.dataset.toggleAgency;
+      if(expandedAgencies.has(id)) expandedAgencies.delete(id); else expandedAgencies.add(id);
+      renderAmHubBody();
+    };
+  });
+  document.querySelectorAll('#amHubBody .amh-card-open[data-agency]').forEach(el=>{
+    el.onclick=(e)=>{ e.stopPropagation(); goToAgencyRecord(el.dataset.agency); };
+  });
+  document.querySelectorAll('#amHubBody [data-va-add]').forEach(b=>{ b.onclick=(e)=>{ e.stopPropagation(); openVaDrawer(b.dataset.vaAdd,null); }; });
+  document.querySelectorAll('#amHubBody [data-va-edit]').forEach(b=>{ b.onclick=(e)=>{ e.stopPropagation(); const v=(store.vas||[]).find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); }; });
+  document.querySelectorAll('#amHubBody [data-va-del]').forEach(b=>{ b.onclick=(e)=>{ e.stopPropagation(); confirmDeleteVa(b.dataset.vaDel,e); }; });
+}
 function amhHealthHTML(){
   const all=amhFilterSearch(amhAgencies());
   const searchBar=`<div class="amhub-toolbar">
@@ -3610,11 +3665,9 @@ function amhHealthHTML(){
   const barColor=p=> p==null ? 'var(--fissure-soft)' : p>=75?'var(--green)':p>=60?'var(--amber)':'var(--red)';
   const scoreCard=(x)=>{
     const {a,h}=x;
-    return `<div class="amh-health-card" data-agency="${esc(a.id)}">
-      <div class="amh-health-top">
-        <span class="amh-health-name" title="${esc(a.agency||'(unnamed agency)')}">${esc(a.agency||'(unnamed agency)')}</span>
-        <span class="badge ${h.band.cls}">${h.score==null?'No data':h.score+'%'}</span>
-      </div>
+    const expanded=expandedAgencies.has(a.id);
+    return `<div class="amh-health-card${expanded?' expanded':''}" data-agency-card="${esc(a.id)}">
+      ${amhCardHeaderHTML(a, `<span class="badge ${h.band.cls}">${h.score==null?'No data':h.score+'%'}</span>`)}
       <div class="amh-health-bars">
         ${h.parts.map(p=>`<div class="amh-health-bar-row" title="${esc(p.label)}: ${p.pct==null?'no data':p.pct+'%'}">
           <span class="amh-health-bar-lbl">${esc(p.label)}</span>
@@ -3622,6 +3675,7 @@ function amhHealthHTML(){
           <span class="amh-health-bar-val">${p.pct==null?'—':p.pct+'%'}</span>
         </div>`).join('')}
       </div>
+      ${amhCardSubtableHTML(a)}
     </div>`;
   };
   const gridPanel=`<div class="amh-panel"><h4>Account health, worst first (${sorted.length})</h4><div class="amh-health-grid">${
@@ -3637,9 +3691,7 @@ function amhWireHealth(){
     const el=document.getElementById('amHubSearchInput');
     if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
   };
-  document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
-    el.onclick=()=>goToAgencyRecord(el.dataset.agency);
-  });
+  amhWireCardExpand();
   document.querySelectorAll('#amHubBody [data-alert-va]').forEach(el=>{
     el.onclick=()=>{
       const v=(store.vas||[]).find(x=>x.id===el.dataset.alertVa); if(!v) return;
@@ -3900,11 +3952,9 @@ function amhCompletenessHTML(){
     if(c.missingAgencyFields.length) missingBits.push(`${c.missingAgencyFields.length} agency field${c.missingAgencyFields.length===1?'':'s'}`);
     if(vaMissingTotal) missingBits.push(`${vaMissingTotal} VA field${vaMissingTotal===1?'':'s'} across ${c.vaCount} VA${c.vaCount===1?'':'s'}`);
     const missingLine = missingBits.length ? `Missing: ${missingBits.join(', ')}` : 'All tracked fields filled in.';
-    return `<div class="amh-health-card" data-agency="${esc(a.id)}">
-      <div class="amh-health-top">
-        <span class="amh-health-name" title="${esc(a.agency||'(unnamed agency)')}">${esc(a.agency||'(unnamed agency)')}</span>
-        <span class="badge ${band.cls}">${c.score}%</span>
-      </div>
+    const expanded=expandedAgencies.has(a.id);
+    return `<div class="amh-health-card${expanded?' expanded':''}" data-agency-card="${esc(a.id)}">
+      ${amhCardHeaderHTML(a, `<span class="badge ${band.cls}">${c.score}%</span>`)}
       <div class="amh-health-bars">
         <div class="amh-health-bar-row" title="Agency fields: ${c.agencyPct}%">
           <span class="amh-health-bar-lbl">Agency info</span>
@@ -3918,6 +3968,7 @@ function amhCompletenessHTML(){
         </div>
       </div>
       <div style="margin-top:9px;font-size:11px;color:var(--ash-dim);line-height:1.5">${esc(missingLine)}</div>
+      ${amhCardSubtableHTML(a)}
     </div>`;
   };
   const gridPanel=`<div class="amh-panel"><h4>Account completeness, worst first (${sorted.length})</h4><div class="amh-health-grid">${
@@ -3938,9 +3989,7 @@ function amhWireCompleteness(){
     const el=document.getElementById('amHubSearchInput');
     if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
   };
-  document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
-    el.onclick=()=>goToAgencyRecord(el.dataset.agency);
-  });
+  amhWireCardExpand();
 }
 function amhBarPanel(title, entries){
   const max=Math.max(1,...entries.map(e=>e[1]));
