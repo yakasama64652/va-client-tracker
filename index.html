@@ -1577,6 +1577,7 @@
         <button class="amhub-tab active" data-am="accounts">Accounts</button>
         <button class="amhub-tab" data-am="dashboard">Dashboard</button>
         <button class="amhub-tab" data-am="health">Health</button>
+        <button class="amhub-tab" data-am="quality">Data Quality</button>
         <button class="amhub-tab" data-am="reports">Reports</button>
         <button class="amhub-tab" data-am="cancelled">Cancelled</button>
       </div>
@@ -3290,6 +3291,104 @@ function amhWireHealth(){
     };
   });
 }
+/* ============ AM Hub > Data Quality ============ */
+/* Data Completeness Score: reuses the exact field lists already curated for
+   the "Missing Info" filters (MISSING_AGENCY_FIELDS/MISSING_VA_FIELDS) so
+   "what counts as complete" stays in one place. Distinct band labels from
+   vaScBandFor on purpose — "Risk"/"Great" reads as account performance,
+   which this isn't; same color thresholds (90/75/60) for visual consistency
+   with the Health tab, different words so the two scores aren't confused. */
+function completenessBand(score){
+  if(score>=90) return {label:'Complete', cls:'b-green'};
+  if(score>=75) return {label:'Mostly complete', cls:'b-general'};
+  if(score>=60) return {label:'Needs attention', cls:'b-amber'};
+  return {label:'Incomplete', cls:'b-red'};
+}
+/* Per-agency completeness: the agency's own curated fields, plus the
+   average completeness of its VAs' curated fields, blended 50/50. An
+   agency with no VAs yet is scored on its own fields alone rather than
+   averaged against an empty VA set (which would read as 0% VA data). */
+function amhAgencyCompleteness(a){
+  const vas=amhVasFor(a.id);
+  const missingAgencyFields=MISSING_AGENCY_FIELDS.filter(f=>!(a[f.k]||'').toString().trim());
+  const agencyTotal=MISSING_AGENCY_FIELDS.length;
+  const agencyPct=agencyTotal ? Math.round((agencyTotal-missingAgencyFields.length)/agencyTotal*100) : 100;
+  let vaFilled=0, vaTotal=0;
+  const missingVaFieldCounts={};
+  vas.forEach(v=>{
+    MISSING_VA_FIELDS.forEach(f=>{
+      vaTotal++;
+      if((v[f.k]||'').toString().trim()) vaFilled++;
+      else missingVaFieldCounts[f.label]=(missingVaFieldCounts[f.label]||0)+1;
+    });
+  });
+  const vaPct = vas.length ? Math.round(vaFilled/vaTotal*100) : null;
+  const score = vaPct==null ? agencyPct : Math.round(agencyPct*0.5 + vaPct*0.5);
+  return {score, agencyPct, vaPct, missingAgencyFields, missingVaFieldCounts, vaCount:vas.length};
+}
+function amhCompletenessHTML(){
+  const all=amhAgencies();
+  const rows=all.map(a=>({a, c:amhAgencyCompleteness(a)}));
+  const avgScore=rows.length ? Math.round(rows.reduce((s,r)=>s+r.c.score,0)/rows.length) : null;
+  const below70=rows.filter(r=>r.c.score<70).length;
+  const fullyComplete=rows.filter(r=>r.c.score===100).length;
+  const stats=`<div class="amh-stats">
+    <div class="amh-stat"><div class="n">${avgScore==null?'—':avgScore+'%'}</div><div class="l">Avg completeness</div></div>
+    <div class="amh-stat" style="border-color:${below70?'rgba(255,77,94,.4)':'var(--fissure-soft)'}"><div class="n" style="color:${below70?'var(--red)':'var(--snow)'}">${below70}</div><div class="l">Below 70%</div></div>
+    <div class="amh-stat"><div class="n">${fullyComplete}</div><div class="l">Fully complete</div></div>
+    <div class="amh-stat"><div class="n">${rows.length}</div><div class="l">Accounts scored</div></div>
+  </div>`;
+  const agencyFieldCount=new Map(MISSING_AGENCY_FIELDS.map(f=>[f.label,0]));
+  rows.forEach(r=>r.c.missingAgencyFields.forEach(f=>agencyFieldCount.set(f.label,(agencyFieldCount.get(f.label)||0)+1)));
+  const agencyFieldEntries=[...agencyFieldCount.entries()].filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
+  const vaFieldCount=new Map(MISSING_VA_FIELDS.map(f=>[f.label,0]));
+  rows.forEach(r=>Object.entries(r.c.missingVaFieldCounts).forEach(([label,n])=>vaFieldCount.set(label,(vaFieldCount.get(label)||0)+n)));
+  const vaFieldEntries=[...vaFieldCount.entries()].filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
+  const agencyFieldPanel=amhBarPanel('Most commonly missing agency fields', agencyFieldEntries);
+  const vaFieldPanel=amhBarPanel('Most commonly missing VA fields (count across all VAs)', vaFieldEntries);
+  const sorted=[...rows].sort((x,y)=>x.c.score-y.c.score);
+  const scoreCard=(x)=>{
+    const {a,c}=x;
+    const band=completenessBand(c.score);
+    const vaMissingTotal=Object.values(c.missingVaFieldCounts).reduce((s,n)=>s+n,0);
+    const missingBits=[];
+    if(c.missingAgencyFields.length) missingBits.push(`${c.missingAgencyFields.length} agency field${c.missingAgencyFields.length===1?'':'s'}`);
+    if(vaMissingTotal) missingBits.push(`${vaMissingTotal} VA field${vaMissingTotal===1?'':'s'} across ${c.vaCount} VA${c.vaCount===1?'':'s'}`);
+    const missingLine = missingBits.length ? `Missing: ${missingBits.join(', ')}` : 'All tracked fields filled in.';
+    return `<div class="amh-health-card" data-agency="${esc(a.id)}">
+      <div class="amh-health-top">
+        <span class="amh-health-name" title="${esc(a.agency||'(unnamed agency)')}">${esc(a.agency||'(unnamed agency)')}</span>
+        <span class="badge ${band.cls}">${c.score}%</span>
+      </div>
+      <div class="amh-health-bars">
+        <div class="amh-health-bar-row" title="Agency fields: ${c.agencyPct}%">
+          <span class="amh-health-bar-lbl">Agency info</span>
+          <span class="amh-health-bar-track"><span class="amh-health-bar-fill" style="width:${c.agencyPct}%;background:${c.agencyPct>=75?'var(--green)':c.agencyPct>=60?'var(--amber)':'var(--red)'}"></span></span>
+          <span class="amh-health-bar-val">${c.agencyPct}%</span>
+        </div>
+        <div class="amh-health-bar-row" title="VA fields: ${c.vaPct==null?'no VAs yet':c.vaPct+'%'}">
+          <span class="amh-health-bar-lbl">VA info</span>
+          <span class="amh-health-bar-track"><span class="amh-health-bar-fill" style="width:${c.vaPct==null?0:c.vaPct}%;background:${c.vaPct==null?'var(--fissure-soft)':c.vaPct>=75?'var(--green)':c.vaPct>=60?'var(--amber)':'var(--red)'}"></span></span>
+          <span class="amh-health-bar-val">${c.vaPct==null?'—':c.vaPct+'%'}</span>
+        </div>
+      </div>
+      <div style="margin-top:9px;font-size:11px;color:var(--ash-dim);line-height:1.5">${esc(missingLine)}</div>
+    </div>`;
+  };
+  const gridPanel=`<div class="amh-panel"><h4>Account completeness, worst first (${sorted.length})</h4><div class="amh-health-grid">${
+    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No accounts yet.</span>`
+  }</div></div>`;
+  return stats + `<div class="amh-2col">${agencyFieldPanel}${vaFieldPanel}</div>` + gridPanel;
+}
+function amhWireCompleteness(){
+  document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
+    el.onclick=()=>{
+      const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
+      setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
+      expandedAgencies.add(ag.id); render();
+    };
+  });
+}
 function amhBarPanel(title, entries){
   const max=Math.max(1,...entries.map(e=>e[1]));
   return `<div class="amh-panel"><h4>${esc(title)}</h4>${
@@ -3417,6 +3516,7 @@ function renderAmHubBody(){
   if(amHubMode==='accounts'){ body.innerHTML=amhAccountsHTML(); amhWireAccounts(); }
   else if(amHubMode==='dashboard'){ body.innerHTML=amhDashboardHTML(); amhWireDashboard(); }
   else if(amHubMode==='health'){ body.innerHTML=amhHealthHTML(); amhWireHealth(); }
+  else if(amHubMode==='quality'){ body.innerHTML=amhCompletenessHTML(); amhWireCompleteness(); }
   else if(amHubMode==='reports'){ body.innerHTML=amhReportsHTML(); }
   else { body.innerHTML=amhCancelledHTML(); amhWireCancelled(); }
 }
