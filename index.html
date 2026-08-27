@@ -955,6 +955,11 @@
   .amh-health-bar-track{flex:1;background:var(--basalt-3,rgba(255,255,255,.06));border-radius:5px;height:7px;position:relative;overflow:hidden}
   .amh-health-bar-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
   .amh-health-bar-val{width:32px;flex:0 0 auto;text-align:right;color:var(--ash);font-family:var(--mono);font-size:10.5px}
+  /* One-shot highlight for goToAgencyRecord() — the row a card/link jumped
+     to needs to be findable at a glance, especially among many agencies
+     that share a blank or duplicate name. */
+  @keyframes amhRowFlash{ 0%{background:rgba(255,90,31,.4)} 100%{background:transparent} }
+  tr.amh-row-flash>td{animation:amhRowFlash 1.8s ease-out}
   .sc-overlay{position:fixed;inset:0;z-index:70;background:rgba(5,6,9,.65);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;}
   .sc-overlay.open{display:flex}
   /* Paired with the "+ Add Client Note/Record" quick-add drawer: dock the
@@ -3096,11 +3101,7 @@ function amhWireAccounts(){
   const seg=document.getElementById('amHubViewSeg');
   if(seg) seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amHubView=b.dataset.v; renderAmHubBody(); });
   document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
-    el.onclick=()=>{
-      const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
-      setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
-      expandedAgencies.add(ag.id); render();
-    };
+    el.onclick=()=>goToAgencyRecord(el.dataset.agency);
   });
   /* NEW: clicking an agency name opens the Top Carriers & Training popup.
      stopPropagation keeps the card/row's own navigation from also firing. */
@@ -3132,11 +3133,7 @@ function amhDashboardHTML(){
 }
 function amhWireDashboard(){
   document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
-    el.onclick=()=>{
-      const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
-      setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
-      expandedAgencies.add(ag.id); render();
-    };
+    el.onclick=()=>goToAgencyRecord(el.dataset.agency);
   });
 }
 /* ============ AM Hub > Account Health ============ */
@@ -3278,11 +3275,7 @@ function amhHealthHTML(){
 }
 function amhWireHealth(){
   document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
-    el.onclick=()=>{
-      const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
-      setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
-      expandedAgencies.add(ag.id); render();
-    };
+    el.onclick=()=>goToAgencyRecord(el.dataset.agency);
   });
   document.querySelectorAll('#amHubBody [data-alert-va]').forEach(el=>{
     el.onclick=()=>{
@@ -3382,11 +3375,7 @@ function amhCompletenessHTML(){
 }
 function amhWireCompleteness(){
   document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
-    el.onclick=()=>{
-      const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
-      setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
-      expandedAgencies.add(ag.id); render();
-    };
+    el.onclick=()=>goToAgencyRecord(el.dataset.agency);
   });
 }
 function amhBarPanel(title, entries){
@@ -3501,11 +3490,7 @@ function amhWireCancelled(){
     const sortSeg=document.getElementById('amHubCancelledSortSeg');
     if(sortSeg) sortSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledVaSort=b.dataset.s; renderAmHubBody(); });
     document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
-      el.onclick=()=>{
-        const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
-        setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
-        expandedAgencies.add(ag.id); render();
-      };
+      el.onclick=()=>goToAgencyRecord(el.dataset.agency);
     });
   } else {
     amhWireAccounts();
@@ -4980,6 +4965,34 @@ function parseAnyDate(s){
 function toISO(s){ const d=parseAnyDate(s); if(!d) return ''; const z=n=>('0'+n).slice(-2); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
 function fmtDisp(s){ const d=parseAnyDate(s); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
 function agencyById(id){ return (store.agency||[]).find(a=>a.id===id)||null; }
+/* Every "jump to this agency" link across AM Hub/Reports used to filter the
+   Agency Accountability search box by the agency's own name — which fails
+   completely once two agencies share a name, or the agency has no name at
+   all ("(unnamed agency)"): an empty search matches nothing specific, so
+   the user lands on page 1 of the FULL unfiltered list with no way to tell
+   which row is theirs. This jumps by id instead — no text search involved
+   — computes which page that agency actually falls on, expands its VA
+   subtable, and flashes the row so it's unambiguous even next to other
+   blank/duplicate-named rows. */
+function goToAgencyRecord(agencyId){
+  const ag=agencyById(agencyId); if(!ag) return;
+  const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard';
+  setView('dashboard');
+  setTab('agency'); // resets search/filters/sort and switches to grouped view
+  expandedAgencies.add(ag.id);
+  const list=rows();
+  const idx=list.findIndex(r=>r.id===ag.id);
+  if(idx>=0) agencyPage=Math.floor(idx/AGENCY_PAGE_SIZE)+1;
+  render();
+  requestAnimationFrame(()=>{
+    const cell=document.querySelector(`[data-expand="${CSS.escape(ag.id)}"]`);
+    const row=cell ? cell.closest('tr') : null;
+    if(!row) return;
+    row.scrollIntoView({behavior:'smooth', block:'center'});
+    row.classList.add('amh-row-flash');
+    setTimeout(()=>row.classList.remove('amh-row-flash'), 1800);
+  });
+}
 function urgency(days){ if(days<0) return 'ov'; if(days===0) return 'today'; if(days<=3) return 'soon'; return 'up'; }
 function whenLabel(days){ if(days<0) return Math.abs(days)+'d overdue'; if(days===0) return 'Today'; if(days===1) return 'Tomorrow'; return 'in '+days+'d'; }
 /* ============ stats ============ */
@@ -5200,11 +5213,8 @@ function renderAlerts(){
   });
   list.querySelectorAll('.alert[data-va]').forEach(el=>el.onclick=()=>{
     const v=(store.vas||[]).find(x=>x.id===el.dataset.va); if(!v) return;
-    const ag=agencyById(v.agency_id);
     closeSidebar();
-    setTab('agency');
-    if(ag){ search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); }
-    render();
+    if(v.agency_id) goToAgencyRecord(v.agency_id);
   });
 }
 function openSidebar(){ document.getElementById('sidebar').classList.add('show'); document.getElementById('sideScrim').classList.add('open'); }
@@ -6417,7 +6427,7 @@ function renderAgencyScorePanel(){
     </div>`;
   const pv=document.getElementById('agAvgPrev'); if(pv) pv.onclick=()=>{ if(repAgencyPage>1){ repAgencyPage--; renderAgencyScorePanel(); } };
   const nx=document.getElementById('agAvgNext'); if(nx) nx.onclick=()=>{ if(repAgencyPage<totalPages){ repAgencyPage++; renderAgencyScorePanel(); } };
-  hostEl.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
+  hostEl.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>goToAgencyRecord(el.dataset.repAgency));
 }
 /* Renders the "Flagged VAs" table into #flaggedPanelHost, paginated at
    REP_FLAGGED_PAGE_SIZE (10) per page with prev/next. */
@@ -6554,7 +6564,7 @@ function renderReports(){
        <div class="rep-grid2">${repShowRateChartPanel('showWeekly','Weekly Check-in (Week 1–6)','From Client Notes/Records logged as a Week 1–6 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^week\s/i, repShowWeeklyYear, y=>repShowWeeklyYear=y, repShowWeeklyAM)}${repShowRateChartPanel('showMonthly','Monthly Check-in (Month 3–12)','From Client Notes/Records logged as a Month 3–12 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^month\s/i, repShowMonthlyYear, y=>repShowMonthlyYear=y, repShowMonthlyAM)}</div>`);
 
   animateRepKpiCounters(host);
-  host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
+  host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>goToAgencyRecord(el.dataset.repAgency));
   host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
   host.querySelectorAll('.rep-kpi[data-rep-detail]').forEach(el=>el.onclick=()=>openRepDetail(el.dataset.repDetail));
   host.querySelectorAll('.rep-sublink[data-rep-detail]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); openRepDetail(el.dataset.repDetail); });
@@ -6858,7 +6868,7 @@ function openRepDetail(kind){
   if(t) t.textContent=title;
   if(b){
     b.innerHTML=html;
-    b.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ const ag=agencyById(el.dataset.repAgency); if(!ag) return; closeRepDetail(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); setTab('agency'); search=ag.agency||''; const si=document.getElementById('search'); if(si) si.value=search; expandedAgencies.add(ag.id); render(); });
+    b.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>{ closeRepDetail(); goToAgencyRecord(el.dataset.repAgency); });
     b.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ closeRepDetail(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
   }
   document.getElementById('repModal').classList.add('open');
