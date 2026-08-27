@@ -679,6 +679,10 @@
   .badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap;font-family:var(--body)}
   .badge::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor}
   .b-general{color:var(--blue);background:rgba(91,164,255,.12)}
+  /* badgeClass maps several values (retention "Floating"/"Reprofiled", status
+     "Email", channel "E-mail") to 'b-blue', but no rule for it ever existed —
+     those badges rendered as plain text with no pill. Same blue as b-general. */
+  .b-blue{color:var(--blue);background:rgba(91,164,255,.12)}
   .b-combo{color:var(--gold);background:rgba(255,193,94,.13)}
   .b-red{color:var(--red);background:rgba(255,77,94,.13)}
   .b-amber{color:var(--amber);background:rgba(255,176,46,.13)}
@@ -686,6 +690,17 @@
   .b-green{color:var(--green);background:rgba(54,211,153,.13)}
   .b-ash{color:var(--ash);background:rgba(155,160,174,.12)}
   .b-poc{color:var(--ember);background:rgba(255,138,61,.12)}
+  /* Inline quick-edit — click a Retention/Status badge to change it on the
+     spot instead of opening the full edit drawer for one field. */
+  .inline-edit-wrap{cursor:pointer;display:inline-block;border-radius:20px;transition:box-shadow .12s}
+  .inline-edit-wrap:hover{box-shadow:0 0 0 2px var(--fissure-soft)}
+  .inline-edit-wrap:focus-visible{outline:2px solid var(--magma);outline-offset:2px}
+  .inline-edit-empty{display:inline-block;color:var(--ash-dim);font-size:11px;padding:3px 8px;border-radius:20px;border:1px dashed var(--fissure-soft)}
+  .inline-flyout{position:fixed;z-index:250;background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure);
+    border-radius:9px;box-shadow:var(--shadow);padding:5px;min-width:160px;font-size:12.5px;max-height:260px;overflow-y:auto}
+  .inline-flyout div{padding:7px 10px;border-radius:6px;color:var(--ash);cursor:pointer}
+  .inline-flyout div:hover{background:rgba(255,255,255,.06);color:var(--snow)}
+  .inline-flyout div.on{background:rgba(255,90,31,.14);color:var(--ember);font-weight:600}
   .empty{padding:60px 20px;text-align:center;color:var(--ash-dim)}
   .empty svg{width:38px;height:38px;margin-bottom:10px;opacity:.5}
   .sidebar{position:fixed;left:0;top:0;bottom:0;width:300px;z-index:35;background:var(--basalt);border-right:1px solid var(--fissure-soft);display:flex;flex-direction:column;transform:translateX(-102%);transition:transform .3s cubic-bezier(.5,0,.2,1)}
@@ -955,6 +970,16 @@
   .amh-health-bar-track{flex:1;background:var(--basalt-3,rgba(255,255,255,.06));border-radius:5px;height:7px;position:relative;overflow:hidden}
   .amh-health-bar-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
   .amh-health-bar-val{width:32px;flex:0 0 auto;text-align:right;color:var(--ash);font-family:var(--mono);font-size:10.5px}
+  /* Duplicate-agency finder (Data Quality) */
+  .dupe-group{border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:14px 16px;margin-bottom:12px}
+  .dupe-group:last-child{margin-bottom:0}
+  .dupe-group-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px}
+  .match-pct{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--gold)}
+  .dupe-row{padding:8px 0;border-top:1px solid var(--fissure-soft)}
+  .dupe-row:first-of-type{border-top:none}
+  .dupe-name{font-weight:600;font-size:13px;color:var(--snow)}
+  .dupe-meta{font-size:11.5px;color:var(--ash-dim);margin-top:2px}
+  .dupe-actions{display:flex;gap:8px;margin-top:12px}
   /* One-shot highlight for goToAgencyRecord() — the row a card/link jumped
      to needs to be findable at a glance, especially among many agencies
      that share a blank or duplicate name. */
@@ -1956,6 +1981,116 @@ const VA_SCHEMA = {
   ]
 };
 const vaStatusBadge = {Email:'b-blue',Zoom:'b-green','Phone call':'b-amber',Cancelled:'b-ash'};
+/* ============ Inline quick-edit (Retention / Status badges) ============
+   Click a Retention (VA) or Status (VA/Agency) badge anywhere it's shown in
+   a table and pick a new value on the spot, instead of opening the full
+   edit drawer for a one-field change. VA Retention → Terminated/Resigned
+   and Agency Status → Cancelled still route through the full drawer, since
+   those already trigger the existing cancellation-date/reason modal and
+   that flow shouldn't be duplicated here. */
+const INLINE_EDIT_FIELDS = {
+  'va-retention': { kind:'va', key:'retention', opts:()=>VA_SCHEMA.fields.find(f=>f.k==='retention').opts, badgeMap:()=>badgeClass.retention },
+  'va-status':    { kind:'va', key:'status',    opts:()=>VA_SCHEMA.fields.find(f=>f.k==='status').opts,    badgeMap:()=>vaStatusBadge },
+  'agency-status':{ kind:'agency', key:'status', opts:()=>SCHEMA.agency.fields.find(f=>f.k==='status').opts, badgeMap:()=>badgeClass.status },
+};
+function inlineBadgeHTML(fieldKind, recordId, currentValue){
+  const inner = currentValue
+    ? `<span class="badge ${INLINE_EDIT_FIELDS[fieldKind].badgeMap()[currentValue]||'b-ash'}">${esc(currentValue)}</span>`
+    : `<span class="inline-edit-empty">—</span>`;
+  return `<span class="inline-edit-wrap" data-inline-kind="${esc(fieldKind)}" data-inline-id="${esc(recordId)}" data-inline-val="${esc(currentValue||'')}" tabindex="0" role="button" aria-haspopup="listbox">${inner}</span>`;
+}
+let _inlineFlyoutEl=null, _inlineFlyoutFor=null;
+function closeInlineFlyout(){ if(_inlineFlyoutEl){ _inlineFlyoutEl.remove(); _inlineFlyoutEl=null; _inlineFlyoutFor=null; } }
+function openInlineFlyout(wrap){
+  closeInlineFlyout();
+  const fieldKind=wrap.dataset.inlineKind, recordId=wrap.dataset.inlineId, curVal=wrap.dataset.inlineVal;
+  const cfg=INLINE_EDIT_FIELDS[fieldKind]; if(!cfg) return;
+  const fly=document.createElement('div');
+  fly.className='inline-flyout';
+  fly.setAttribute('role','listbox');
+  fly.innerHTML=cfg.opts().map(o=>`<div data-val="${esc(o)}" class="${o===curVal?'on':''}" role="option">${esc(o||'— None —')}</div>`).join('');
+  document.body.appendChild(fly);
+  const r=wrap.getBoundingClientRect();
+  fly.style.left=Math.max(6,Math.min(r.left, window.innerWidth-fly.offsetWidth-6))+'px';
+  fly.style.top=Math.max(6,Math.min(r.bottom+6, window.innerHeight-fly.offsetHeight-6))+'px';
+  fly.querySelectorAll('[data-val]').forEach(row=>{
+    row.onclick=(e)=>{ e.stopPropagation(); closeInlineFlyout(); commitInlineEdit(fieldKind, recordId, row.dataset.val); };
+  });
+  _inlineFlyoutEl=fly; _inlineFlyoutFor=wrap;
+}
+document.addEventListener('click', e=>{
+  const wrap=e.target.closest('.inline-edit-wrap');
+  if(wrap){ if(_inlineFlyoutFor===wrap) closeInlineFlyout(); else openInlineFlyout(wrap); return; }
+  if(_inlineFlyoutEl && !e.target.closest('.inline-flyout')) closeInlineFlyout();
+});
+document.addEventListener('keydown', e=>{
+  if(e.key==='Enter' && document.activeElement && document.activeElement.classList.contains('inline-edit-wrap')){
+    openInlineFlyout(document.activeElement);
+  } else if(e.key==='Escape' && _inlineFlyoutEl){ closeInlineFlyout(); }
+});
+async function commitInlineEdit(fieldKind, recordId, newVal){
+  const cfg=INLINE_EDIT_FIELDS[fieldKind]; if(!cfg) return;
+  if(cfg.kind==='va'){
+    const rec=(store.vas||[]).find(v=>v.id===recordId); if(!rec) return;
+    if(newVal===(rec[cfg.key]||'')) return;
+    if(cfg.key==='retention' && (newVal==='Terminated' || newVal==='Resigned')){
+      openVaDrawer(rec.agency_id, rec.id);
+      requestAnimationFrame(()=>{
+        const retSel=document.querySelector('#drawerBody select[data-k="retention"]');
+        if(retSel){ retSel.value=newVal; retSel.dispatchEvent(new Event('change')); }
+      });
+      return;
+    }
+    await inlineSaveVaField(rec, cfg.key, newVal);
+  } else {
+    const rec=(store.agency||[]).find(a=>a.id===recordId); if(!rec) return;
+    if(newVal===(rec[cfg.key]||'')) return;
+    if(cfg.key==='status' && newVal==='Cancelled'){
+      const idx=store.agency.findIndex(a=>a.id===recordId); if(idx<0) return;
+      openDrawer(idx);
+      requestAnimationFrame(()=>{
+        const statusSel=document.querySelector('#drawerBody select[data-k="status"]');
+        if(statusSel){ statusSel.value='Cancelled'; statusSel.dispatchEvent(new Event('change')); }
+      });
+      return;
+    }
+    await inlineSaveAgencyField(rec, cfg.key, newVal);
+  }
+}
+async function inlineSaveVaField(rec, key, newVal){
+  const _before={...rec};
+  rec[key]=newVal;
+  if(CLOUD && supa){ try{ await dbFrom(TABLES.vas).update({[key]:newVal}).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
+  else save();
+  toast('VA updated');
+  const changes=diffFields(VA_SCHEMA.fields, _before, rec);
+  if(changes.length){
+    const _ag=agencyById(rec.agency_id);
+    const nm=rec.name||'(unnamed VA)';
+    const retChange=changes.find(c=>c.k==='retention');
+    const type=retChange?'va-retention':'va-updated';
+    const prev=retChange?(retChange.prev||'(none)'):(changes.length===1?(changes[0].prev||'(empty)'):'');
+    const next=retChange?(retChange.next||'(none)'):(changes.length===1?(changes[0].next||'(empty)'):'');
+    logActivity({type, entity:nm, prev, next, detail:`VA “${nm}”${_ag?` (${_ag.agency})`:''} updated — ${changeSummary(changes)}`});
+  }
+  refreshUI();
+}
+async function inlineSaveAgencyField(rec, key, newVal){
+  const _before={...rec};
+  rec[key]=newVal;
+  if(CLOUD && supa){ try{ await dbFrom(TABLES.agency).update({[key]:newVal}).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
+  else save();
+  toast('Account updated');
+  const changes=diffFields(SCHEMA.agency.fields, _before, rec);
+  if(changes.length){
+    const statusChange=changes.find(c=>c.k==='status');
+    const type=statusChange?'account-status':'account-updated';
+    const prev=statusChange?(statusChange.prev||'(none)'):(changes.length===1?(changes[0].prev||'(empty)'):'');
+    const next=statusChange?(statusChange.next||'(none)'):(changes.length===1?(changes[0].next||'(empty)'):'');
+    logActivity({type, entity:rec.agency||'(unnamed agency)', prev, next, detail:`Account “${rec.agency||'—'}” updated — ${changeSummary(changes)}`});
+  }
+  refreshUI();
+}
 /* "Missing Info" filter (Agency Accountability): pick a field and see only
    agencies (or agencies whose VAs) are missing it. Two separate pickers —
    one for agency-level fields, one for VA-level fields — each built from
@@ -3335,6 +3470,191 @@ function amhAgencyCompleteness(a){
   const score = vaPct==null ? agencyPct : Math.round(agencyPct*0.5 + vaPct*0.5);
   return {score, agencyPct, vaPct, missingAgencyFields, missingVaFieldCounts, vaCount:vas.length};
 }
+/* ============ Data Quality > Duplicate-agency finder ============ */
+function normalizeAgencyName(s){
+  return (s||'').toLowerCase()
+    .replace(/[.,'’&]/g,'')
+    .replace(/\b(insurance|agency|agencies|group|llc|inc|services|solutions|co|company|corp|corporation)\b/g,'')
+    .replace(/[^a-z0-9]+/g,' ')
+    .trim();
+}
+/* Plain Levenshtein edit distance -> a 0..1 similarity ratio. No fuzzy-match
+   library in this app, and at a few hundred agencies (run once per Data
+   Quality render, not per keystroke) this is fast enough in vanilla JS. */
+function levenshtein(a,b){
+  const m=a.length, n=b.length;
+  if(!m) return n; if(!n) return m;
+  let prev=Array.from({length:n+1},(_,i)=>i);
+  for(let i=1;i<=m;i++){
+    const cur=[i];
+    for(let j=1;j<=n;j++) cur[j] = a[i-1]===b[j-1] ? prev[j-1] : 1+Math.min(prev[j-1],prev[j],cur[j-1]);
+    prev=cur;
+  }
+  return prev[n];
+}
+function nameSimilarity(a,b){
+  if(!a || !b) return 0;
+  const maxLen=Math.max(a.length,b.length);
+  return maxLen ? 1-(levenshtein(a,b)/maxLen) : 0;
+}
+const DUPE_NAME_THRESHOLD=0.72;
+/* Groups likely-duplicate agencies by (in order of confidence): a shared
+   contact e-mail, a shared agency-contact name, a close name match, or —
+   the case this app turned out to have a lot of — two blank-named records
+   with the same POC and zero VAs each. Pairs are merged into connected
+   components (union-find-lite) so an agency matched two different ways
+   doesn't show up in two separate overlapping suggestions. */
+function findDuplicateAgencyGroups(){
+  const all=(store.agency||[]).filter(a=>(a.status||'').trim()!=='Cancelled');
+  const pairs=[];
+  for(let i=0;i<all.length;i++){
+    for(let j=i+1;j<all.length;j++){
+      const a=all[i], b=all[j];
+      const aEmail=(a.mustContact||'').trim().toLowerCase(), bEmail=(b.mustContact||'').trim().toLowerCase();
+      if(aEmail && aEmail===bEmail){ pairs.push({a,b,reason:'Matched on shared contact e-mail',pct:97}); continue; }
+      const aContact=(a.contact||'').trim().toLowerCase(), bContact=(b.contact||'').trim().toLowerCase();
+      if(aContact && aContact===bContact && aContact.length>=3){ pairs.push({a,b,reason:'Matched on shared agency contact',pct:88}); continue; }
+      const an=normalizeAgencyName(a.agency), bn=normalizeAgencyName(b.agency);
+      if(an && bn){
+        const sim=nameSimilarity(an,bn);
+        if(sim>=DUPE_NAME_THRESHOLD){ pairs.push({a,b,reason:'Matched on similar name',pct:Math.round(sim*100)}); continue; }
+      }
+      if(!(a.agency||'').trim() && !(b.agency||'').trim()){
+        const aPoc=(a.poc||'').trim(), bPoc=(b.poc||'').trim();
+        if(aPoc && aPoc===bPoc && amhVasFor(a.id).length===0 && amhVasFor(b.id).length===0){
+          pairs.push({a,b,reason:'Matched on identical blank record shape',pct:65});
+        }
+      }
+    }
+  }
+  const groupOf=new Map(), groups=[];
+  pairs.forEach(p=>{
+    const ga=groupOf.get(p.a.id), gb=groupOf.get(p.b.id);
+    if(ga && gb && ga!==gb){
+      gb.members.forEach(m=>groupOf.set(m.id, ga));
+      ga.members.push(...gb.members.filter(m=>!ga.members.some(x=>x.id===m.id)));
+      ga.reasons.add(p.reason);
+      ga.pct=Math.max(ga.pct,p.pct);
+      groups.splice(groups.indexOf(gb),1);
+    } else if(ga){
+      if(!ga.members.some(m=>m.id===p.b.id)) ga.members.push(p.b);
+      groupOf.set(p.b.id, ga); ga.reasons.add(p.reason); ga.pct=Math.max(ga.pct,p.pct);
+    } else if(gb){
+      if(!gb.members.some(m=>m.id===p.a.id)) gb.members.push(p.a);
+      groupOf.set(p.a.id, gb); gb.reasons.add(p.reason); gb.pct=Math.max(gb.pct,p.pct);
+    } else {
+      const g={members:[p.a,p.b], reasons:new Set([p.reason]), pct:p.pct};
+      groupOf.set(p.a.id,g); groupOf.set(p.b.id,g); groups.push(g);
+    }
+  });
+  groups.sort((x,y)=>y.pct-x.pct);
+  return groups;
+}
+const DUPE_DISMISS_KEY='lava_dupe_dismissed_v1';
+function loadDismissedDupes(){ try{ return new Set(JSON.parse(localStorage.getItem(DUPE_DISMISS_KEY)||'[]')); }catch(e){ return new Set(); } }
+function saveDismissedDupes(){ try{ localStorage.setItem(DUPE_DISMISS_KEY, JSON.stringify([...dismissedDupes])); }catch(e){} }
+let dismissedDupes=loadDismissedDupes();
+function dupeGroupSig(members){ return members.map(m=>m.id).sort().join('|'); }
+/* Which record survives a merge — the one with the most filled-in fields
+   and the most VAs, so we never strand real VA/roster data on the record
+   that's about to be deleted. */
+function dupeKeepCandidate(members){
+  const scoreOf=x=>{
+    let s=MISSING_AGENCY_FIELDS.filter(f=>(x[f.k]||'').toString().trim()).length;
+    s += amhVasFor(x.id).length*2;
+    if((x.agency||'').trim()) s+=1;
+    return s;
+  };
+  return [...members].sort((a,b)=>scoreOf(b)-scoreOf(a))[0];
+}
+async function mergeDuplicateAgencies(sig){
+  const groups=findDuplicateAgencyGroups();
+  const group=groups.find(g=>dupeGroupSig(g.members)===sig); if(!group) return;
+  const members=group.members;
+  const keep=dupeKeepCandidate(members);
+  const others=members.filter(m=>m.id!==keep.id);
+  if(!others.length) return;
+  const vaCount=others.reduce((s,o)=>s+amhVasFor(o.id).length,0);
+  const msg=`Merge ${others.length} record${others.length===1?'':'s'} into “${keep.agency||'(unnamed agency)'}”?\n\n`+
+    `${vaCount} VA${vaCount===1?'':'s'} will move over, any filled-in field the other record${others.length===1?'':'s'} `+
+    `${others.length===1?'has':'have'} that this one is missing will be copied in, and the other record${others.length===1?'':'s'} will be deleted.\n\nThis can't be undone.`;
+  if(!window.confirm(msg)) return;
+  MISSING_AGENCY_FIELDS.forEach(f=>{
+    if((keep[f.k]||'').toString().trim()) return;
+    const donor=others.find(o=>(o[f.k]||'').toString().trim());
+    if(donor) keep[f.k]=donor[f.k];
+  });
+  if(!(keep.agency||'').trim()){
+    const donor=others.find(o=>(o.agency||'').trim());
+    if(donor) keep.agency=donor.agency;
+  }
+  others.forEach(other=>{
+    const otherName=(other.agency||'').trim();
+    (store.vas||[]).forEach(v=>{ if(v.agency_id===other.id) v.agency_id=keep.id; });
+    if(otherName && otherName!==(keep.agency||'').trim()){
+      (store.notes||[]).forEach(n=>{ if((n.agency||'').trim()===otherName) n.agency=keep.agency||''; });
+    }
+  });
+  if(CLOUD && supa){
+    try{
+      await dbFrom(TABLES.agency).update(fieldsOnly('agency',keep)).eq('id',keep.id);
+      for(const other of others){
+        await dbFrom(TABLES.vas).update({agency_id:keep.id}).eq('agency_id',other.id);
+        const otherName=(other.agency||'').trim();
+        if(otherName && otherName!==(keep.agency||'').trim()){
+          await dbFrom(TABLES.notes).update({agency:keep.agency||''}).eq('agency',otherName);
+        }
+        await dbFrom(TABLES.agency).delete().eq('id',other.id);
+      }
+    }catch(e){ console.error(e); toast('Merged locally — cloud sync failed'); save(); }
+  }
+  others.forEach(o=>{ const idx=store.agency.findIndex(a=>a.id===o.id); if(idx>=0) store.agency.splice(idx,1); });
+  save();
+  toast('Accounts merged');
+  logActivity({type:'account-updated', entity:keep.agency||'(unnamed agency)', detail:`Merged ${others.length} duplicate record${others.length===1?'':'s'} into “${keep.agency||'—'}”`});
+  dismissedDupes.add(sig); saveDismissedDupes();
+  refreshUI();
+}
+function dismissDupeGroup(sig){ dismissedDupes.add(sig); saveDismissedDupes(); renderAmHubBody(); }
+function amhDuplicatesPanelHTML(){
+  const allGroups=findDuplicateAgencyGroups();
+  const groups=allGroups.filter(g=>!dismissedDupes.has(dupeGroupSig(g.members)));
+  const dismissedCount=allGroups.length-groups.length;
+  const groupRow=(g)=>{
+    const keep=dupeKeepCandidate(g.members);
+    const sig=dupeGroupSig(g.members);
+    const rows=g.members.map(m=>{
+      const n=amhVasFor(m.id).length;
+      return `<div class="dupe-row">
+        <div class="dupe-name">${esc(m.agency||'(unnamed agency)')}${m.id===keep.id?' <span style="color:var(--ash-dim);font-weight:400;font-size:11px">— will be kept</span>':''}</div>
+        <div class="dupe-meta">${m.poc?`POC: ${esc(m.poc)} &middot; `:''}${n} VA${n===1?'':'s'}</div>
+      </div>`;
+    }).join('');
+    return `<div class="dupe-group">
+      <div class="dupe-group-head">
+        <span style="font-size:12px;color:var(--ash-dim)">${esc([...g.reasons].join(' · '))}</span>
+        <span class="match-pct">${g.pct}% match</span>
+      </div>
+      ${rows}
+      <div class="dupe-actions">
+        <button type="button" class="btn primary" data-dupe-merge="${esc(sig)}">Merge into one</button>
+        <button type="button" class="btn ghost" data-dupe-dismiss="${esc(sig)}">Not a duplicate</button>
+      </div>
+    </div>`;
+  };
+  return `<div class="amh-panel" id="dupePanel">
+    <h4>Possible duplicates <span style="color:var(--ash-dim);font-weight:400">(${groups.length} group${groups.length===1?'':'s'} found${dismissedCount?`, ${dismissedCount} dismissed`:''})</span></h4>
+    ${groups.length ? groups.map(groupRow).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${dismissedCount?'No likely duplicates left to review.':'No likely duplicates found.'}</span>`}
+  </div>`;
+}
+function amhWireDuplicatesPanel(){
+  document.querySelectorAll('#amHubBody [data-dupe-merge]').forEach(b=>{
+    b.onclick=()=>mergeDuplicateAgencies(b.dataset.dupeMerge);
+  });
+  document.querySelectorAll('#amHubBody [data-dupe-dismiss]').forEach(b=>{
+    b.onclick=()=>dismissDupeGroup(b.dataset.dupeDismiss);
+  });
+}
 function amhCompletenessHTML(){
   const all=amhFilterSearch(amhAgencies());
   const searchBar=`<div class="amhub-toolbar">
@@ -3391,9 +3711,14 @@ function amhCompletenessHTML(){
   const gridPanel=`<div class="amh-panel"><h4>Account completeness, worst first (${sorted.length})</h4><div class="amh-health-grid">${
     sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${amHubSearch?'No accounts match your search.':'No accounts yet.'}</span>`
   }</div></div>`;
-  return searchBar + stats + `<div class="amh-2col">${agencyFieldPanel}${vaFieldPanel}</div>` + gridPanel;
+  /* Duplicate detection runs against the full roster regardless of the
+     search box above — a search that's narrowed the completeness grid
+     shouldn't also hide duplicate suggestions for accounts not matching it. */
+  const duplicatesPanel=amhDuplicatesPanelHTML();
+  return searchBar + stats + `<div class="amh-2col">${agencyFieldPanel}${vaFieldPanel}</div>` + duplicatesPanel + gridPanel;
 }
 function amhWireCompleteness(){
+  amhWireDuplicatesPanel();
   const si=document.getElementById('amHubSearchInput');
   if(si) si.oninput=e=>{
     amHubSearch=e.target.value;
@@ -3797,6 +4122,7 @@ function render(){
           : `<td class="mail-cell"><span class="icon-btn" style="opacity:.35;cursor:default" title="No agency contact e-mail on file">${mailIcon}</span></td>`;
         return agencyCell+mailCell;
       }
+      if(tab==='agency' && k==='status'){ return `<td>${inlineBadgeHTML('agency-status', r.id, v)}</td>`; }
       if(f.badge && v){ const cls=badgeClass[f.badge][v]||'b-ash'; return `<td><span class="badge ${cls}">${esc(v)}</span></td>`; }
       if(f.type==='date') return `<td class="mono">${v?fmtDisp(v):'<span style="color:var(--ash-dim)">—</span>'}</td>`;
       if(f.note) return `<td class="note" title="${esc(v)}"><div class="clip">${esc(v)||'—'}</div></td>`;
@@ -3860,8 +4186,8 @@ function combinedVaTasks(v, agencyId){
 function vaRowHtml(v, agencyId, agencyName){
   const q=search.toLowerCase().trim();
   const hit=q && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q));
-  const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
-  const st=v.status?`<span class="badge ${vaStatusBadge[v.status]||'b-ash'}">${esc(v.status)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+  const ret=inlineBadgeHTML('va-retention', v.id, v.retention);
+  const st=inlineBadgeHTML('va-status', v.id, v.status);
   const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
   const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
   let taskItems=combinedVaTasks(v, agencyId);
