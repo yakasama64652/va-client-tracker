@@ -3202,7 +3202,11 @@ function amhAccountHealth(a){
   return {score, band, parts};
 }
 function amhHealthHTML(){
-  const all=amhAgencies();
+  const all=amhFilterSearch(amhAgencies());
+  const searchBar=`<div class="amhub-toolbar">
+    <input type="text" id="amHubSearchInput" placeholder="Search agency, POC, or VA…" value="${esc(amHubSearch)}" style="min-width:220px">
+    <span style="margin-left:auto;color:var(--ash-dim);font-size:12px">${all.length} account${all.length===1?'':'s'}</span>
+  </div>`;
   const healthList=all.map(a=>({a, h:amhAccountHealth(a)}));
   const scored=healthList.filter(x=>x.h.score!=null);
   const avgScore=scored.length ? Math.round(scored.reduce((s,x)=>s+x.h.score,0)/scored.length) : null;
@@ -3269,11 +3273,18 @@ function amhHealthHTML(){
     </div>`;
   };
   const gridPanel=`<div class="amh-panel"><h4>Account health, worst first (${sorted.length})</h4><div class="amh-health-grid">${
-    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No accounts yet.</span>`
+    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${amHubSearch?'No accounts match your search.':'No accounts yet.'}</span>`
   }</div></div>`;
-  return stats + `<div class="amh-2col">${overduePanel}${dueSoonPanel}</div>` + gridPanel;
+  return searchBar + stats + `<div class="amh-2col">${overduePanel}${dueSoonPanel}</div>` + gridPanel;
 }
 function amhWireHealth(){
+  const si=document.getElementById('amHubSearchInput');
+  if(si) si.oninput=e=>{
+    amHubSearch=e.target.value;
+    renderAmHubBody();
+    const el=document.getElementById('amHubSearchInput');
+    if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
+  };
   document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
     el.onclick=()=>goToAgencyRecord(el.dataset.agency);
   });
@@ -3320,7 +3331,11 @@ function amhAgencyCompleteness(a){
   return {score, agencyPct, vaPct, missingAgencyFields, missingVaFieldCounts, vaCount:vas.length};
 }
 function amhCompletenessHTML(){
-  const all=amhAgencies();
+  const all=amhFilterSearch(amhAgencies());
+  const searchBar=`<div class="amhub-toolbar">
+    <input type="text" id="amHubSearchInput" placeholder="Search agency, POC, or VA…" value="${esc(amHubSearch)}" style="min-width:220px">
+    <span style="margin-left:auto;color:var(--ash-dim);font-size:12px">${all.length} account${all.length===1?'':'s'}</span>
+  </div>`;
   const rows=all.map(a=>({a, c:amhAgencyCompleteness(a)}));
   const avgScore=rows.length ? Math.round(rows.reduce((s,r)=>s+r.c.score,0)/rows.length) : null;
   const below70=rows.filter(r=>r.c.score<70).length;
@@ -3369,11 +3384,18 @@ function amhCompletenessHTML(){
     </div>`;
   };
   const gridPanel=`<div class="amh-panel"><h4>Account completeness, worst first (${sorted.length})</h4><div class="amh-health-grid">${
-    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No accounts yet.</span>`
+    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${amHubSearch?'No accounts match your search.':'No accounts yet.'}</span>`
   }</div></div>`;
-  return stats + `<div class="amh-2col">${agencyFieldPanel}${vaFieldPanel}</div>` + gridPanel;
+  return searchBar + stats + `<div class="amh-2col">${agencyFieldPanel}${vaFieldPanel}</div>` + gridPanel;
 }
 function amhWireCompleteness(){
+  const si=document.getElementById('amHubSearchInput');
+  if(si) si.oninput=e=>{
+    amHubSearch=e.target.value;
+    renderAmHubBody();
+    const el=document.getElementById('amHubSearchInput');
+    if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
+  };
   document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
     el.onclick=()=>goToAgencyRecord(el.dataset.agency);
   });
