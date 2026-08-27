@@ -942,6 +942,19 @@
   .amh-bar-count{width:26px;text-align:right;color:var(--ash-dim);font-weight:600}
   .amh-listrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--fissure-soft);font-size:12.5px}
   .amh-listrow:first-child{border-top:none}
+  .amh-2col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:820px){ .amh-2col{grid-template-columns:1fr} }
+  .amh-health-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+  .amh-health-card{background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:12px 14px;cursor:pointer;transition:border-color .15s,transform .15s}
+  .amh-health-card:hover{border-color:var(--ash-dim);transform:translateY(-2px)}
+  .amh-health-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+  .amh-health-name{font-family:var(--display);font-size:13.5px;font-weight:700;color:var(--snow);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .amh-health-bar-row{display:flex;align-items:center;gap:8px;font-size:11px;margin-bottom:6px}
+  .amh-health-bar-row:last-child{margin-bottom:0}
+  .amh-health-bar-lbl{width:128px;flex:0 0 auto;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .amh-health-bar-track{flex:1;background:var(--basalt-3,rgba(255,255,255,.06));border-radius:5px;height:7px;position:relative;overflow:hidden}
+  .amh-health-bar-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+  .amh-health-bar-val{width:32px;flex:0 0 auto;text-align:right;color:var(--ash);font-family:var(--mono);font-size:10.5px}
   .sc-overlay{position:fixed;inset:0;z-index:70;background:rgba(5,6,9,.65);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;}
   .sc-overlay.open{display:flex}
   /* Paired with the "+ Add Client Note/Record" quick-add drawer: dock the
@@ -1563,6 +1576,7 @@
       <div class="amhub-nav" id="amHubNav">
         <button class="amhub-tab active" data-am="accounts">Accounts</button>
         <button class="amhub-tab" data-am="dashboard">Dashboard</button>
+        <button class="amhub-tab" data-am="health">Health</button>
         <button class="amhub-tab" data-am="reports">Reports</button>
         <button class="amhub-tab" data-am="cancelled">Cancelled</button>
       </div>
@@ -3124,6 +3138,158 @@ function amhWireDashboard(){
     };
   });
 }
+/* ============ AM Hub > Account Health ============ */
+/* Rolling 8-week check-in show rate for one agency (Show / (Show+No show)
+   among its own Client Notes/Records), same bucketing as the company-wide
+   "Check-ins Show Rate Last 8 Weeks" leaderboard chart, just scoped to a
+   single agency's notes instead of every note in the system. Notes store
+   the agency as a plain name string (not agency_id), so matching is by
+   trimmed name like every other note lookup in this file. */
+function amhAgencyShowRate8w(agencyName){
+  const weeks=8;
+  const buckets=Array.from({length:weeks},(_,i)=>{
+    const end=new Date(TODAY); end.setDate(end.getDate()-(weeks-1-i)*7);
+    const start=new Date(end); start.setDate(start.getDate()-6);
+    return {start,end,show:0,noShow:0};
+  });
+  (store.notes||[]).filter(n=>(n.agency||'').trim()===agencyName).forEach(n=>{
+    const d=parseAnyDate(n.date); if(!d) return;
+    const b=buckets.find(x=>d>=x.start&&d<=x.end); if(!b) return;
+    const st=(n.status||'').trim();
+    if(st==='Show') b.show++; else if(st==='No show') b.noShow++;
+  });
+  const show=buckets.reduce((s,b)=>s+b.show,0), noShow=buckets.reduce((s,b)=>s+b.noShow,0);
+  const total=show+noShow;
+  return total ? Math.round(show/total*100) : null; // null = no Show/No-show notes in the window at all
+}
+/* Account Health Score: one 0-100 number per agency, blending four signals
+   that otherwise live on four separate pages — check-in show rate (8wk),
+   VA retention health, SOP readiness, and scorecard average. Any signal
+   with no data yet (e.g. a brand-new account with no scorecards) is left
+   out of the blend entirely and the remaining weights are re-normalized,
+   so a new account isn't punished for missing history it hasn't had time
+   to build. Bands reuse vaScBandFor's thresholds (90/75/60) so "Great/Good/
+   Watch/Risk" means the same thing here as it does on VA scorecards. */
+function amhAccountHealth(a){
+  const vas=amhVasFor(a.id);
+  const showRate=amhAgencyShowRate8w((a.agency||'').trim());
+  const retentionPct = vas.length
+    ? Math.round((vas.length - vas.filter(v=>isFlaggedRetention(v.retention)).length)/vas.length*100)
+    : null;
+  const sopEligible = vas.filter(v=>sopReadyInfo(v.checkinStatus).text!=='No check-in date');
+  const sopPct = sopEligible.length
+    ? Math.round(sopEligible.filter(v=>sopReadyInfo(v.checkinStatus).text==='YES').length/sopEligible.length*100)
+    : null;
+  const vaIds=new Set(vas.map(v=>v.id));
+  const cards=(store.scorecards||[]).filter(r=>vaIds.has(r.vaId));
+  const scorePct = cards.length ? Math.round(cards.reduce((s,r)=>s+(r.totalPct||0),0)/cards.length) : null;
+  const parts=[
+    {key:'showRate', label:'Check-in show rate (8wk)', pct:showRate, weight:0.3},
+    {key:'retention', label:'Retention health', pct:retentionPct, weight:0.3},
+    {key:'sop', label:'SOP readiness', pct:sopPct, weight:0.2},
+    {key:'scorecard', label:'Scorecard average', pct:scorePct, weight:0.2},
+  ];
+  /* Require at least 2 of the 4 signals before scoring an account at all —
+     a single signal (often just "retention: Active", the default state for
+     a freshly-added VA) isn't enough evidence to call an account healthy,
+     and re-normalizing weights over just one signal can hand a brand-new,
+     otherwise-untracked account a misleadingly perfect 100%. */
+  const present=parts.filter(p=>p.pct!=null);
+  let score=null;
+  if(present.length>=2){
+    const wSum=present.reduce((s,p)=>s+p.weight,0);
+    score=Math.round(present.reduce((s,p)=>s+p.pct*p.weight,0)/wSum);
+  }
+  const band = score==null ? {label:'No data', cls:'b-ash'} : vaScBandFor(score);
+  return {score, band, parts};
+}
+function amhHealthHTML(){
+  const all=amhAgencies();
+  const healthList=all.map(a=>({a, h:amhAccountHealth(a)}));
+  const scored=healthList.filter(x=>x.h.score!=null);
+  const avgScore=scored.length ? Math.round(scored.reduce((s,x)=>s+x.h.score,0)/scored.length) : null;
+  const atRisk=scored.filter(x=>x.h.score<60).length;
+  const watch=scored.filter(x=>x.h.score>=60 && x.h.score<75).length;
+  let overdueRows=[], dueSoonRows=[];
+  all.forEach(a=>amhVasFor(a.id).forEach(v=>{
+    const d=parseAnyDate(v.nextCheckin); if(!d) return;
+    const days=Math.round((d-TODAY)/86400000);
+    if(days<0) overdueRows.push({v,a,days});
+    else if(days<=7) dueSoonRows.push({v,a,days});
+  }));
+  overdueRows.sort((x,y)=>x.days-y.days);
+  dueSoonRows.sort((x,y)=>x.days-y.days);
+  const stats=`<div class="amh-stats">
+    <div class="amh-stat"><div class="n">${avgScore==null?'—':avgScore+'%'}</div><div class="l">Avg health score</div></div>
+    <div class="amh-stat" style="border-color:${atRisk?'rgba(255,77,94,.4)':'var(--fissure-soft)'}"><div class="n" style="color:${atRisk?'var(--red)':'var(--snow)'}">${atRisk}</div><div class="l">At risk &lt;60%</div></div>
+    <div class="amh-stat" style="border-color:${watch?'rgba(255,176,46,.35)':'var(--fissure-soft)'}"><div class="n" style="color:${watch?'var(--amber)':'var(--snow)'}">${watch}</div><div class="l">Watch 60–74%</div></div>
+    <div class="amh-stat" style="border-color:${overdueRows.length?'rgba(255,77,94,.4)':'var(--fissure-soft)'}"><div class="n" style="color:${overdueRows.length?'var(--red)':'var(--snow)'}">${overdueRows.length}</div><div class="l">Overdue check-ins</div></div>
+    <div class="amh-stat"><div class="n">${dueSoonRows.length}</div><div class="l">Due within 7d</div></div>
+  </div>`;
+  const alertRow=(r)=>`<div class="amh-listrow" data-alert-va="${esc(r.v.id)}" style="cursor:pointer">
+    <span style="display:flex;flex-direction:column;gap:2px;min-width:0">
+      <span style="color:var(--snow);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.v.name||'(unnamed VA)')}</span>
+      <span style="font-size:11px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.a.agency||'(unnamed agency)')}</span>
+    </span>
+    <span class="badge ${r.days<0?'b-red':r.days===0?'b-orange':'b-amber'}" style="flex:none">${whenLabel(r.days)}</span>
+  </div>`;
+  const ALERT_CAP=25;
+  const overduePanel=`<div class="amh-panel"><h4>Overdue check-ins (${overdueRows.length})</h4>${
+    overdueRows.length
+      ? overdueRows.slice(0,ALERT_CAP).map(alertRow).join('') + (overdueRows.length>ALERT_CAP?`<div style="margin-top:8px;font-size:11.5px;color:var(--ash-dim)">+ ${overdueRows.length-ALERT_CAP} more — narrow this down in Agency Accountability.</div>`:'')
+      : `<span style="color:var(--ash-dim);font-size:12.5px">Nothing overdue right now.</span>`
+  }</div>`;
+  const dueSoonPanel=`<div class="amh-panel"><h4>Due within 7 days (${dueSoonRows.length})</h4>${
+    dueSoonRows.length
+      ? dueSoonRows.slice(0,ALERT_CAP).map(alertRow).join('') + (dueSoonRows.length>ALERT_CAP?`<div style="margin-top:8px;font-size:11.5px;color:var(--ash-dim)">+ ${dueSoonRows.length-ALERT_CAP} more — narrow this down in Agency Accountability.</div>`:'')
+      : `<span style="color:var(--ash-dim);font-size:12.5px">Nothing due this week.</span>`
+  }</div>`;
+  /* Worst-first, but "No data" accounts (not yet enough signals to score)
+     sort to the end rather than mixing in with confirmed low scores —
+     an unscored account isn't known to be struggling, just untracked. */
+  const sorted=[...healthList].sort((x,y)=>{
+    if(x.h.score==null && y.h.score==null) return 0;
+    if(x.h.score==null) return 1;
+    if(y.h.score==null) return -1;
+    return x.h.score-y.h.score;
+  });
+  const barColor=p=> p==null ? 'var(--fissure-soft)' : p>=75?'var(--green)':p>=60?'var(--amber)':'var(--red)';
+  const scoreCard=(x)=>{
+    const {a,h}=x;
+    return `<div class="amh-health-card" data-agency="${esc(a.id)}">
+      <div class="amh-health-top">
+        <span class="amh-health-name" title="${esc(a.agency||'(unnamed agency)')}">${esc(a.agency||'(unnamed agency)')}</span>
+        <span class="badge ${h.band.cls}">${h.score==null?'No data':h.score+'%'}</span>
+      </div>
+      <div class="amh-health-bars">
+        ${h.parts.map(p=>`<div class="amh-health-bar-row" title="${esc(p.label)}: ${p.pct==null?'no data':p.pct+'%'}">
+          <span class="amh-health-bar-lbl">${esc(p.label)}</span>
+          <span class="amh-health-bar-track"><span class="amh-health-bar-fill" style="width:${p.pct==null?0:p.pct}%;background:${barColor(p.pct)}"></span></span>
+          <span class="amh-health-bar-val">${p.pct==null?'—':p.pct+'%'}</span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  };
+  const gridPanel=`<div class="amh-panel"><h4>Account health, worst first (${sorted.length})</h4><div class="amh-health-grid">${
+    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No accounts yet.</span>`
+  }</div></div>`;
+  return stats + `<div class="amh-2col">${overduePanel}${dueSoonPanel}</div>` + gridPanel;
+}
+function amhWireHealth(){
+  document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
+    el.onclick=()=>{
+      const ag=(store.agency||[]).find(x=>x.id===el.dataset.agency); if(!ag) return;
+      setTab('agency'); search=ag.agency||''; document.getElementById('search').value=search;
+      expandedAgencies.add(ag.id); render();
+    };
+  });
+  document.querySelectorAll('#amHubBody [data-alert-va]').forEach(el=>{
+    el.onclick=()=>{
+      const v=(store.vas||[]).find(x=>x.id===el.dataset.alertVa); if(!v) return;
+      openVaDrawer(v.agency_id, v.id);
+    };
+  });
+}
 function amhBarPanel(title, entries){
   const max=Math.max(1,...entries.map(e=>e[1]));
   return `<div class="amh-panel"><h4>${esc(title)}</h4>${
@@ -3250,6 +3416,7 @@ function renderAmHubBody(){
   const body=document.getElementById('amHubBody'); if(!body) return;
   if(amHubMode==='accounts'){ body.innerHTML=amhAccountsHTML(); amhWireAccounts(); }
   else if(amHubMode==='dashboard'){ body.innerHTML=amhDashboardHTML(); amhWireDashboard(); }
+  else if(amHubMode==='health'){ body.innerHTML=amhHealthHTML(); amhWireHealth(); }
   else if(amHubMode==='reports'){ body.innerHTML=amhReportsHTML(); }
   else { body.innerHTML=amhCancelledHTML(); amhWireCancelled(); }
 }
