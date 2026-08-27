@@ -701,6 +701,10 @@
   .inline-flyout div{padding:7px 10px;border-radius:6px;color:var(--ash);cursor:pointer}
   .inline-flyout div:hover{background:rgba(255,255,255,.06);color:var(--snow)}
   .inline-flyout div.on{background:rgba(255,90,31,.14);color:var(--ember);font-weight:600}
+  .inline-date-display{font-family:var(--mono)}
+  .inline-date-input{font-family:var(--mono);font-size:12.5px;background:var(--basalt-2,var(--basalt));
+    color:var(--snow);border:1.5px solid var(--magma);border-radius:6px;padding:3px 6px;
+    box-shadow:0 0 0 3px rgba(255,90,31,.15)}
   .empty{padding:60px 20px;text-align:center;color:var(--ash-dim)}
   .empty svg{width:38px;height:38px;margin-bottom:10px;opacity:.5}
   .sidebar{position:fixed;left:0;top:0;bottom:0;width:300px;z-index:35;background:var(--basalt);border-right:1px solid var(--fissure-soft);display:flex;flex-direction:column;transform:translateX(-102%);transition:transform .3s cubic-bezier(.5,0,.2,1)}
@@ -1982,22 +1986,52 @@ const VA_SCHEMA = {
 };
 const vaStatusBadge = {Email:'b-blue',Zoom:'b-green','Phone call':'b-amber',Cancelled:'b-ash'};
 /* ============ Inline quick-edit (Retention / Status badges) ============
-   Click a Retention (VA) or Status (VA/Agency) badge anywhere it's shown in
-   a table and pick a new value on the spot, instead of opening the full
-   edit drawer for a one-field change. VA Retention → Terminated/Resigned
-   and Agency Status → Cancelled still route through the full drawer, since
-   those already trigger the existing cancellation-date/reason modal and
-   that flow shouldn't be duplicated here. */
+   Click a Retention/Status/Type/Check-in-Status badge, a POC/Sales Rep/
+   Project Manager/Team Leader/Agency State value, or a Start Date/Next
+   Check-in date anywhere it's shown in a table, and change it on the spot
+   instead of opening the full edit drawer for a one-field change. VA
+   Retention → Terminated/Resigned and Agency Status → Cancelled still
+   route through the full drawer, since those already trigger the existing
+   cancellation-date/reason modal and that flow shouldn't be duplicated
+   here. Picklist fields (Project Manager, Team Leader) offer every
+   existing name but not "+ Add New…" — adding a brand-new name still goes
+   through the full drawer, which already supports it. */
 const INLINE_EDIT_FIELDS = {
-  'va-retention': { kind:'va', key:'retention', opts:()=>VA_SCHEMA.fields.find(f=>f.k==='retention').opts, badgeMap:()=>badgeClass.retention },
-  'va-status':    { kind:'va', key:'status',    opts:()=>VA_SCHEMA.fields.find(f=>f.k==='status').opts,    badgeMap:()=>vaStatusBadge },
-  'agency-status':{ kind:'agency', key:'status', opts:()=>SCHEMA.agency.fields.find(f=>f.k==='status').opts, badgeMap:()=>badgeClass.status },
+  'va-retention':      { kind:'va', key:'retention', render:'badge', opts:()=>VA_SCHEMA.fields.find(f=>f.k==='retention').opts, badgeMap:()=>badgeClass.retention },
+  'va-status':         { kind:'va', key:'status', render:'badge', opts:()=>VA_SCHEMA.fields.find(f=>f.k==='status').opts, badgeMap:()=>vaStatusBadge },
+  'va-checkinStatus':  { kind:'va', key:'checkinStatus', render:'tag', opts:()=>VA_SCHEMA.fields.find(f=>f.k==='checkinStatus').opts },
+  'va-typeOfVa':       { kind:'va', key:'typeOfVa', render:'badge', opts:()=>VA_SCHEMA.fields.find(f=>f.k==='typeOfVa').opts, badgeMap:()=>({'Combo':'b-combo','General VA':'b-general'}) },
+  'va-startDate':      { kind:'va', key:'startDate', render:'date' },
+  'va-nextCheckin':    { kind:'va', key:'nextCheckin', render:'date' },
+  'agency-status':         { kind:'agency', key:'status', render:'badge', opts:()=>SCHEMA.agency.fields.find(f=>f.k==='status').opts, badgeMap:()=>badgeClass.status },
+  'agency-poc':            { kind:'agency', key:'poc', render:'badge', opts:()=>SCHEMA.agency.fields.find(f=>f.k==='poc').opts, badgeMap:()=>badgeClass.poc },
+  'agency-salesRep':       { kind:'agency', key:'salesRep', render:'badge', opts:()=>SCHEMA.agency.fields.find(f=>f.k==='salesRep').opts, badgeMap:()=>badgeClass.salesRep },
+  'agency-projectManager': { kind:'agency', key:'projectManager', render:'plain', opts:()=>['',...(picklists.projectManager||[])] },
+  'agency-teamLeader':     { kind:'agency', key:'teamLeader', render:'plain', opts:()=>['',...(picklists.teamLeader||[])] },
+  'agency-state':          { kind:'agency', key:'state', render:'plain', opts:()=>['',...US_STATE_TZ] },
 };
-function inlineBadgeHTML(fieldKind, recordId, currentValue){
-  const inner = currentValue
-    ? `<span class="badge ${INLINE_EDIT_FIELDS[fieldKind].badgeMap()[currentValue]||'b-ash'}">${esc(currentValue)}</span>`
-    : `<span class="inline-edit-empty">—</span>`;
-  return `<span class="inline-edit-wrap" data-inline-kind="${esc(fieldKind)}" data-inline-id="${esc(recordId)}" data-inline-val="${esc(currentValue||'')}" tabindex="0" role="button" aria-haspopup="listbox">${inner}</span>`;
+/* Maps an Agency Accountability column key to its INLINE_EDIT_FIELDS entry,
+   for the main table's generic per-column renderer (see render()). */
+const AGENCY_INLINE_COLS={status:'agency-status', poc:'agency-poc', salesRep:'agency-salesRep', projectManager:'agency-projectManager', teamLeader:'agency-teamLeader', state:'agency-state'};
+/* displayValue lets a caller show a different (read-only) fallback value
+   than the one actually being edited — used only by Start Date, whose
+   display already falls back to the legacy 'onboardDate' field while the
+   edit itself always targets 'startDate' (see vaRowHtml). */
+function inlineFieldHTML(fieldKind, recordId, currentValue, displayValue){
+  const cfg=INLINE_EDIT_FIELDS[fieldKind];
+  const dv = displayValue===undefined ? currentValue : displayValue;
+  let inner;
+  if(cfg.render==='date'){
+    inner=`<span class="inline-date-display">${fmtDisp(dv)}</span>`;
+  } else if(cfg.render==='badge'){
+    inner = dv ? `<span class="badge ${cfg.badgeMap()[dv]||'b-ash'}">${esc(dv)}</span>` : `<span class="inline-edit-empty">—</span>`;
+  } else if(cfg.render==='tag'){
+    inner = dv ? `<span class="va-tag">${esc(dv)}</span>` : `<span class="inline-edit-empty">—</span>`;
+  } else {
+    inner = dv ? esc(dv) : `<span class="inline-edit-empty">—</span>`;
+  }
+  const cls='inline-edit-wrap'+(cfg.render==='date'?' inline-edit-date':'');
+  return `<span class="${cls}" data-inline-kind="${esc(fieldKind)}" data-inline-id="${esc(recordId)}" data-inline-val="${esc(currentValue||'')}" tabindex="0" role="button" aria-haspopup="${cfg.render==='date'?'dialog':'listbox'}">${inner}</span>`;
 }
 let _inlineFlyoutEl=null, _inlineFlyoutFor=null;
 function closeInlineFlyout(){ if(_inlineFlyoutEl){ _inlineFlyoutEl.remove(); _inlineFlyoutEl=null; _inlineFlyoutFor=null; } }
@@ -2018,14 +2052,47 @@ function openInlineFlyout(wrap){
   });
   _inlineFlyoutEl=fly; _inlineFlyoutFor=wrap;
 }
+/* Start Date / Next Check-in swap the badge/text for a native
+   <input type="date"> in place — clicking (or Enter) opens the browser's
+   own calendar popup via showPicker(), matching every other date field's
+   input type in this app; committing goes through the same
+   commitInlineEdit() path as every other inline field. */
+function activateInlineDateEdit(wrap){
+  if(wrap.querySelector('input')) return;
+  const fieldKind=wrap.dataset.inlineKind, recordId=wrap.dataset.inlineId, curVal=wrap.dataset.inlineVal;
+  const input=document.createElement('input');
+  input.type='date'; input.className='inline-date-input';
+  input.value=toISO(curVal);
+  wrap.innerHTML=''; wrap.appendChild(input);
+  input.addEventListener('click', e=>e.stopPropagation());
+  input.addEventListener('keydown', e=>{
+    if(e.key==='Enter'){ e.preventDefault(); input.blur(); }
+    else if(e.key==='Escape'){ e.preventDefault(); input.value=toISO(curVal); input.blur(); }
+  });
+  input.addEventListener('blur', ()=>{
+    const newVal = input.value ? fmtDispPlain(input.value) : '';
+    if(newVal !== (curVal||'')) commitInlineEdit(fieldKind, recordId, newVal);
+    else refreshUI();
+  });
+  input.focus();
+  if(input.showPicker){ try{ input.showPicker(); }catch(err){} }
+}
 document.addEventListener('click', e=>{
   const wrap=e.target.closest('.inline-edit-wrap');
-  if(wrap){ if(_inlineFlyoutFor===wrap) closeInlineFlyout(); else openInlineFlyout(wrap); return; }
+  if(wrap){
+    if(e.target.tagName==='INPUT') return;
+    const cfg=INLINE_EDIT_FIELDS[wrap.dataset.inlineKind];
+    if(cfg && cfg.render==='date'){ activateInlineDateEdit(wrap); return; }
+    if(_inlineFlyoutFor===wrap) closeInlineFlyout(); else openInlineFlyout(wrap);
+    return;
+  }
   if(_inlineFlyoutEl && !e.target.closest('.inline-flyout')) closeInlineFlyout();
 });
 document.addEventListener('keydown', e=>{
-  if(e.key==='Enter' && document.activeElement && document.activeElement.classList.contains('inline-edit-wrap')){
-    openInlineFlyout(document.activeElement);
+  const ae=document.activeElement;
+  if(e.key==='Enter' && ae && ae.classList && ae.classList.contains('inline-edit-wrap')){
+    const cfg=INLINE_EDIT_FIELDS[ae.dataset.inlineKind];
+    if(cfg && cfg.render==='date') activateInlineDateEdit(ae); else openInlineFlyout(ae);
   } else if(e.key==='Escape' && _inlineFlyoutEl){ closeInlineFlyout(); }
 });
 async function commitInlineEdit(fieldKind, recordId, newVal){
@@ -4122,7 +4189,7 @@ function render(){
           : `<td class="mail-cell"><span class="icon-btn" style="opacity:.35;cursor:default" title="No agency contact e-mail on file">${mailIcon}</span></td>`;
         return agencyCell+mailCell;
       }
-      if(tab==='agency' && k==='status'){ return `<td>${inlineBadgeHTML('agency-status', r.id, v)}</td>`; }
+      if(tab==='agency' && AGENCY_INLINE_COLS[k]){ return `<td>${inlineFieldHTML(AGENCY_INLINE_COLS[k], r.id, v)}</td>`; }
       if(f.badge && v){ const cls=badgeClass[f.badge][v]||'b-ash'; return `<td><span class="badge ${cls}">${esc(v)}</span></td>`; }
       if(f.type==='date') return `<td class="mono">${v?fmtDisp(v):'<span style="color:var(--ash-dim)">—</span>'}</td>`;
       if(f.note) return `<td class="note" title="${esc(v)}"><div class="clip">${esc(v)||'—'}</div></td>`;
@@ -4186,13 +4253,15 @@ function combinedVaTasks(v, agencyId){
 function vaRowHtml(v, agencyId, agencyName){
   const q=search.toLowerCase().trim();
   const hit=q && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q));
-  const ret=inlineBadgeHTML('va-retention', v.id, v.retention);
-  const st=inlineBadgeHTML('va-status', v.id, v.status);
-  const cs=v.checkinStatus?`<span class="va-tag">${esc(v.checkinStatus)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+  const ret=inlineFieldHTML('va-retention', v.id, v.retention);
+  const st=inlineFieldHTML('va-status', v.id, v.status);
+  const cs=inlineFieldHTML('va-checkinStatus', v.id, v.checkinStatus);
   const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
   let taskItems=combinedVaTasks(v, agencyId);
   if(!taskItems.length) taskItems=['No tasks details'];
-  const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+  const tv=inlineFieldHTML('va-typeOfVa', v.id, v.typeOfVa);
+  const startCell=inlineFieldHTML('va-startDate', v.id, v.startDate, v.startDate || v.onboardDate);
+  const nextCheckinCell=inlineFieldHTML('va-nextCheckin', v.id, v.nextCheckin);
   const scorecard=`<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Monthly</button></span>`;
   const agencyCell = agencyName!=null ? `<td>${esc(agencyName)}</td>` : '';
   return `<tr class="${hit?'va-hit':''}">
@@ -4201,8 +4270,8 @@ function vaRowHtml(v, agencyId, agencyName){
     <td>${em}</td>
     <td>${cs}</td>
     <td>${tv}</td>
-    <td class="mono">${fmtDisp(v.startDate || v.onboardDate)}</td>
-    <td class="mono">${fmtDisp(v.nextCheckin)}</td>
+    <td class="mono">${startCell}</td>
+    <td class="mono">${nextCheckinCell}</td>
     <td>${ret}</td>
     <td>${st}</td>
     <td>${scorecard}</td>
