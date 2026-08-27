@@ -540,6 +540,9 @@
   .lb-icon-btn.danger:hover{color:var(--red)}
   .lb-icon-btn svg{width:16px;height:16px}
   .lb-avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--magma),var(--gold));color:#1a0d05;font-family:var(--display);font-weight:700;font-size:13px;display:grid;place-items:center;margin-left:4px}
+  .cmdk-trigger-btn{width:auto;height:38px;border-radius:20px;padding:0 12px;display:inline-flex;align-items:center;gap:7px}
+  .cmdk-trigger-btn kbd{font-family:var(--mono);font-size:10.5px;color:var(--ash-dim);border:1px solid var(--fissure-soft,rgba(255,255,255,.14));border-radius:5px;padding:1px 5px}
+  .cmdk-trigger-btn:hover kbd{color:var(--snow)}
   .lb-page-title{margin-bottom:18px;display:flex;align-items:center;gap:24px;min-width:0}
   .lb-page-title h2{font-family:var(--display);font-weight:700;font-size:24px;color:var(--snow);margin:0;letter-spacing:-.3px;white-space:nowrap;flex:0 0 auto}
   .lb-page-title h2 span{font-weight:400;color:var(--ash-dim);margin-left:10px;font-size:18px}
@@ -705,6 +708,73 @@
   .inline-date-input{font-family:var(--mono);font-size:12.5px;background:var(--basalt-2,var(--basalt));
     color:var(--snow);border:1.5px solid var(--magma);border-radius:6px;padding:3px 6px;
     box-shadow:0 0 0 3px rgba(255,90,31,.15)}
+  .inline-check-flash{position:fixed;z-index:260;width:20px;height:20px;margin-top:-10px;border-radius:50%;
+    background:var(--green);display:flex;align-items:center;justify-content:center;transform:scale(0);opacity:0;
+    pointer-events:none;box-shadow:0 4px 14px -4px rgba(62,213,152,.6)}
+  .inline-check-flash svg{width:12px;height:12px;color:#04140c}
+  .inline-check-flash.go{animation:inlineCheckPop .55s cubic-bezier(.34,1.56,.64,1) forwards}
+  .inline-check-flash.fade{animation:inlineCheckFade .4s ease forwards}
+  @keyframes inlineCheckPop{0%{transform:scale(0);opacity:0}55%{transform:scale(1.18);opacity:1}75%{transform:scale(.92)}100%{transform:scale(1);opacity:1}}
+  @keyframes inlineCheckFade{to{transform:scale(.6);opacity:0}}
+  /* Ambient pulse on the Health tab's average-score stat */
+  .amh-stat-pulse{display:flex;flex-direction:column;gap:8px}
+  .amh-stat-pulse .pulse-ring-wrap{position:relative;width:44px;height:44px}
+  .amh-stat-pulse .pulse-ring-wrap svg{width:100%;height:100%}
+  .amh-stat-pulse .pulse-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:11px;color:var(--snow)}
+  @keyframes amhPulseRing{0%{stroke-opacity:.55;stroke-width:2}70%{stroke-opacity:0;stroke-width:7}100%{stroke-opacity:0;stroke-width:7}}
+  .amh-pulse-ping{transform-origin:22px 22px;animation:amhPulseRing 2.6s cubic-bezier(.3,.6,.4,1) infinite}
+  .amh-pulse-ping.d2{animation-delay:.9s}
+  @media (prefers-reduced-motion: reduce){ .amh-pulse-ping{animation:none;stroke-opacity:.3} }
+  /* WFH progress ring — 45 working days from Start Date, in the VA roster */
+  .wfh-ring-wrap{position:relative;display:inline-flex;width:30px;height:30px;flex:none;cursor:default}
+  .wfh-ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .wfh-ring-track{stroke:var(--fissure-soft)}
+  .wfh-ring-fill{stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(.3,.7,.3,1)}
+  .wfh-ring-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:8.5px;font-weight:700;color:var(--snow)}
+  /* Recurring check-in reminders — 7-day strip */
+  .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:16px}
+  .strip-day{background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft);border-radius:9px;padding:9px 4px;text-align:center}
+  .strip-day .d{font-family:var(--mono);font-size:9.5px;color:var(--ash-dim);text-transform:uppercase}
+  .strip-day .n{font-family:var(--display);font-size:15px;font-weight:700;margin-top:3px;color:var(--snow)}
+  .strip-day .dots{display:flex;justify-content:center;gap:3px;margin-top:5px;min-height:5px}
+  .strip-day .strip-dot{width:5px;height:5px;border-radius:50%;background:var(--amber)}
+  .strip-day.today{border-color:var(--magma)}
+  /* Command palette (Ctrl/Cmd+K) */
+  .cmdk-overlay{position:fixed;inset:0;background:rgba(5,6,9,.72);backdrop-filter:blur(3px);z-index:500;display:none;align-items:flex-start;justify-content:center;padding-top:12vh}
+  .cmdk-overlay.open{display:flex}
+  .cmdk-box{width:min(560px,92vw);max-height:70vh;display:flex;flex-direction:column;background:var(--basalt);border:1px solid var(--fissure);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;animation:cmdkIn .16s ease-out}
+  @keyframes cmdkIn{from{transform:translateY(-8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+  .cmdk-input-row{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--fissure-soft);flex:none}
+  .cmdk-input-row svg{width:17px;height:17px;color:var(--ash-dim);flex:none}
+  .cmdk-input-row input{flex:1;background:transparent;border:none;outline:none;color:var(--snow);font-family:var(--body,inherit);font-size:14.5px}
+  .cmdk-input-row kbd{font-family:var(--mono);font-size:11px;color:var(--ash-dim);border:1px solid var(--fissure-soft);border-radius:5px;padding:2px 6px}
+  .cmdk-results{overflow-y:auto;padding:8px}
+  .cmdk-group-label{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--ash-dim);padding:10px 10px 6px}
+  .cmdk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
+  .cmdk-row:hover,.cmdk-row.sel{background:rgba(255,90,31,.13)}
+  .cmdk-row .l{color:var(--snow)}
+  .cmdk-row .h{color:var(--ash-dim);font-family:var(--mono);font-size:11px}
+  .cmdk-empty{padding:24px;text-align:center;color:var(--ash-dim);font-size:13px}
+  /* Org Chart view (Agency Accountability) */
+  .org-chart-list{display:flex;flex-direction:column;gap:16px;padding:16px}
+  .org-chart-card{background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft);border-radius:var(--r);padding:18px 20px}
+  .org-wrap{display:flex;flex-direction:column;align-items:center}
+  .org-node{background:var(--basalt-3,var(--basalt-2,var(--basalt)));border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:9px 16px;text-align:center;cursor:pointer;transition:border-color .15s}
+  .org-node:hover{border-color:var(--magma)}
+  .org-node .name{font-family:var(--display);font-weight:700;font-size:13.5px;color:var(--snow)}
+  .org-node .meta{font-size:11px;color:var(--ash-dim);margin-top:3px}
+  .org-node-agency{min-width:220px}
+  .org-stem{width:1.5px;height:22px;background:var(--fissure-soft)}
+  .org-row{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 18px;border-top:1.5px solid var(--fissure-soft);padding-top:22px;width:100%}
+  .org-col{position:relative}
+  .org-col::before{content:"";position:absolute;top:-22px;left:50%;width:1.5px;height:22px;background:var(--fissure-soft);transform:translateX(-50%)}
+  .org-va{display:flex;align-items:center;gap:8px}
+  .org-avatar{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--magma),var(--ember));color:#1a0d05;font-weight:700;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none}
+  /* Time-travel restore (Activity History) */
+  .tt-restore-btn{font-size:11.5px;padding:6px 10px;white-space:nowrap}
+  .tt-restore-na{font-size:11px;color:var(--ash-dim);cursor:help;white-space:nowrap}
+  @keyframes restoreFieldFlash{0%{background:rgba(255,193,94,.22)}100%{background:transparent}}
+  .restore-field-flash{animation:restoreFieldFlash 1.8s ease-out;border-radius:8px}
   .empty{padding:60px 20px;text-align:center;color:var(--ash-dim)}
   .empty svg{width:38px;height:38px;margin-bottom:10px;opacity:.5}
   .sidebar{position:fixed;left:0;top:0;bottom:0;width:300px;z-index:35;background:var(--basalt);border-right:1px solid var(--fissure-soft);display:flex;flex-direction:column;transform:translateX(-102%);transition:transform .3s cubic-bezier(.5,0,.2,1)}
@@ -1538,6 +1608,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
+        <button type="button" class="lb-icon-btn cmdk-trigger-btn" id="cmdkOpenBtn" title="Jump to any agency, VA, or action">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <kbd>&#8984;K</kbd>
+        </button>
         <span class="topbar-spacer"></span>
         <select class="theme-select" id="themeSelect" title="Select Theme">
           <option value="dark">Dark (Default)</option>
@@ -1557,6 +1631,12 @@
           <option value="pastel-pink">Pastel Pink</option>
           <option value="pastel-blue">Pastel Blue</option>
           <option value="pastel-mint">Pastel Mint</option>
+        </select>
+        <select class="theme-select" id="accentSelect" title="Seasonal accent — layers on top of any theme above">
+          <option value="">Accent: Default</option>
+          <option value="autumn">Accent: Autumn</option>
+          <option value="winter">Accent: Winter</option>
+          <option value="spring">Accent: Spring</option>
         </select>
         <button class="lb-icon-btn" id="importBtn" title="Import JSON backup">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
@@ -2095,6 +2175,27 @@ document.addEventListener('keydown', e=>{
     if(cfg && cfg.render==='date') activateInlineDateEdit(ae); else openInlineFlyout(ae);
   } else if(e.key==='Escape' && _inlineFlyoutEl){ closeInlineFlyout(); }
 });
+/* A quick checkmark pulse right at the edited cell, instead of only the
+   toast at the bottom of the screen — the confirmation lands where the
+   eyes already are. Looked up by the same data-inline-* attributes the
+   wrap already carries, so it works whether the cell is showing a badge,
+   plain text, or (mid-edit) a date <input>. */
+function inlineWrapRect(fieldKind, recordId){
+  const el=document.querySelector('[data-inline-kind="'+fieldKind+'"][data-inline-id="'+recordId+'"]');
+  return el ? el.getBoundingClientRect() : null;
+}
+function flashInlineCheck(rect){
+  if(!rect) return;
+  const el=document.createElement('span');
+  el.className='inline-check-flash';
+  el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  el.style.left=(rect.right+6)+'px';
+  el.style.top=(rect.top+rect.height/2)+'px';
+  document.body.appendChild(el);
+  requestAnimationFrame(()=>el.classList.add('go'));
+  setTimeout(()=>el.classList.add('fade'), 1100);
+  setTimeout(()=>el.remove(), 1500);
+}
 async function commitInlineEdit(fieldKind, recordId, newVal){
   const cfg=INLINE_EDIT_FIELDS[fieldKind]; if(!cfg) return;
   if(cfg.kind==='va'){
@@ -2108,6 +2209,7 @@ async function commitInlineEdit(fieldKind, recordId, newVal){
       });
       return;
     }
+    flashInlineCheck(inlineWrapRect(fieldKind, recordId));
     await inlineSaveVaField(rec, cfg.key, newVal);
   } else {
     const rec=(store.agency||[]).find(a=>a.id===recordId); if(!rec) return;
@@ -2121,6 +2223,7 @@ async function commitInlineEdit(fieldKind, recordId, newVal){
       });
       return;
     }
+    flashInlineCheck(inlineWrapRect(fieldKind, recordId));
     await inlineSaveAgencyField(rec, cfg.key, newVal);
   }
 }
@@ -3428,8 +3531,21 @@ function amhHealthHTML(){
   }));
   overdueRows.sort((x,y)=>x.days-y.days);
   dueSoonRows.sort((x,y)=>x.days-y.days);
+  /* Ambient pulse — a quiet, continuous ping behind the average score
+     instead of a static number, so the dashboard reads as "alive" even
+     when nothing's actively changing. Color/rhythm track the real band. */
+  const pulseColor = avgScore==null ? 'var(--ash-dim)' : avgScore>=75 ? 'var(--green)' : avgScore>=60 ? 'var(--amber)' : 'var(--red)';
+  const pulseFill = avgScore==null ? 'rgba(155,160,174,.08)' : avgScore>=75 ? 'rgba(62,213,152,.08)' : avgScore>=60 ? 'rgba(255,193,94,.08)' : 'rgba(255,107,122,.08)';
+  const pulseHTML = `<div class="pulse-ring-wrap">
+    <svg viewBox="0 0 44 44">
+      <circle cx="22" cy="22" r="16" fill="none" stroke="${pulseColor}" stroke-width="2" class="amh-pulse-ping"></circle>
+      <circle cx="22" cy="22" r="16" fill="none" stroke="${pulseColor}" stroke-width="2" class="amh-pulse-ping d2"></circle>
+      <circle cx="22" cy="22" r="16" fill="${pulseFill}" stroke="${pulseColor}" stroke-width="1.5"></circle>
+    </svg>
+    <div class="pulse-num">${avgScore==null?'—':avgScore+'%'}</div>
+  </div>`;
   const stats=`<div class="amh-stats">
-    <div class="amh-stat"><div class="n">${avgScore==null?'—':avgScore+'%'}</div><div class="l">Avg health score</div></div>
+    <div class="amh-stat amh-stat-pulse">${pulseHTML}<div class="l">Avg health score</div></div>
     <div class="amh-stat" style="border-color:${atRisk?'rgba(255,77,94,.4)':'var(--fissure-soft)'}"><div class="n" style="color:${atRisk?'var(--red)':'var(--snow)'}">${atRisk}</div><div class="l">At risk &lt;60%</div></div>
     <div class="amh-stat" style="border-color:${watch?'rgba(255,176,46,.35)':'var(--fissure-soft)'}"><div class="n" style="color:${watch?'var(--amber)':'var(--snow)'}">${watch}</div><div class="l">Watch 60–74%</div></div>
     <div class="amh-stat" style="border-color:${overdueRows.length?'rgba(255,77,94,.4)':'var(--fissure-soft)'}"><div class="n" style="color:${overdueRows.length?'var(--red)':'var(--snow)'}">${overdueRows.length}</div><div class="l">Overdue check-ins</div></div>
@@ -3441,6 +3557,35 @@ function amhHealthHTML(){
       <span style="font-size:11px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.a.agency||'(unnamed agency)')}</span>
     </span>
     <span class="badge ${r.days<0?'b-red':r.days===0?'b-orange':'b-amber'}" style="flex:none">${whenLabel(r.days)}</span>
+  </div>`;
+  /* Recurring check-in reminders — forward-looking, unlike the overdue/
+     due-soon lists below which only react after a gap opens. A 7-day dot
+     strip shows the coming week's load at a glance, and "Due today &
+     tomorrow" narrows the due-soon list to what actually needs attention
+     right now. */
+  const dueTodayTomorrowRows = dueSoonRows.filter(r=>r.days===0 || r.days===1);
+  const stripDays = Array.from({length:7},(_,i)=>{
+    const d=new Date(TODAY); d.setDate(d.getDate()+i);
+    return {date:d, count:0};
+  });
+  all.forEach(a=>amhVasFor(a.id).forEach(v=>{
+    const d=parseAnyDate(v.nextCheckin); if(!d) return;
+    const diffDays=Math.round((d-TODAY)/86400000);
+    if(diffDays>=0 && diffDays<7) stripDays[diffDays].count++;
+  }));
+  const DOW_LABELS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const stripHTML = stripDays.map((d,i)=>{
+    const dots=Array.from({length:Math.min(d.count,3)}).map(()=>'<span class="strip-dot"></span>').join('');
+    return `<div class="strip-day${i===0?' today':''}" title="${d.count} check-in${d.count===1?'':'s'}">
+      <div class="d">${DOW_LABELS[d.date.getDay()]}</div>
+      <div class="n">${d.date.getDate()}</div>
+      <div class="dots">${dots}</div>
+    </div>`;
+  }).join('');
+  const remindersPanel = `<div class="amh-panel">
+    <h4>Next 7 days</h4>
+    <div class="strip">${stripHTML}</div>
+    ${dueTodayTomorrowRows.length ? dueTodayTomorrowRows.map(alertRow).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">Nothing due today or tomorrow.</span>`}
   </div>`;
   const ALERT_CAP=25;
   const overduePanel=`<div class="amh-panel"><h4>Overdue check-ins (${overdueRows.length})</h4>${
@@ -3482,7 +3627,7 @@ function amhHealthHTML(){
   const gridPanel=`<div class="amh-panel"><h4>Account health, worst first (${sorted.length})</h4><div class="amh-health-grid">${
     sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${amHubSearch?'No accounts match your search.':'No accounts yet.'}</span>`
   }</div></div>`;
-  return searchBar + stats + `<div class="amh-2col">${overduePanel}${dueSoonPanel}</div>` + gridPanel;
+  return searchBar + stats + remindersPanel + `<div class="amh-2col">${overduePanel}${dueSoonPanel}</div>` + gridPanel;
 }
 function amhWireHealth(){
   const si=document.getElementById('amHubSearchInput');
@@ -4010,7 +4155,8 @@ function buildFilters(){
   if(tab==='agency' && segBox){
     const seg=document.createElement('div'); seg.className='amhub-seg';
     seg.innerHTML = `<button type="button" data-v="grouped" class="${agencyVaViewMode==='grouped'?'on':''}">All Details</button>`
-      + `<button type="button" data-v="flat" class="${agencyVaViewMode==='flat'?'on':''}">VA Names Only</button>`;
+      + `<button type="button" data-v="flat" class="${agencyVaViewMode==='flat'?'on':''}">VA Names Only</button>`
+      + `<button type="button" data-v="org" class="${agencyVaViewMode==='org'?'on':''}">Org Chart</button>`;
     seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
       agencyVaViewMode=b.dataset.v;
       buildFilters();
@@ -4104,6 +4250,7 @@ function parseDate(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s); if(!m
 function render(){
   updateSearchClearBtn();
   if(tab==='agency' && agencyVaViewMode==='flat'){ renderAgencyFlatVaList(); return; }
+  if(tab==='agency' && agencyVaViewMode==='org'){ renderAgencyOrgChart(); return; }
   const cols=SCHEMA[tab].cols;
   thead.innerHTML = cols.map(k=>{
     const arr = sortKey===k ? `<span class="arr">${sortDir>0?'▲':'▼'}</span>` : '';
@@ -4247,6 +4394,52 @@ function combinedVaTasks(v, agencyId){
   noteLevel.forEach(line=>{ if(!combined.includes(line)) combined.push(line); });
   return combined;
 }
+/* ============ WFH progress ring ============
+   45 working days (Mon–Fri) from Start Date, same convention as
+   TrainingDept.html's WFH Status feature (the start date itself counts as
+   working day 1 when it falls on a weekday) — ported here so the same
+   milestone is visible right in the main roster, not only in that portal. */
+function vaWfhIsWeekend(d){ const dow=d.getDay(); return dow===0 || dow===6; }
+function vaWfhAddWorkingDays(startDate, totalDays){
+  const d=new Date(startDate.getTime());
+  let count = vaWfhIsWeekend(d) ? 0 : 1;
+  while(count<totalDays){ d.setDate(d.getDate()+1); if(!vaWfhIsWeekend(d)) count++; }
+  return d;
+}
+function vaWfhWorkingDaysElapsed(start, end){
+  if(!start || !end || start>end) return 0;
+  const d=new Date(start.getTime()); let count=0;
+  while(d.getTime()<=end.getTime()){ if(!vaWfhIsWeekend(d)) count++; d.setDate(d.getDate()+1); }
+  return count;
+}
+function vaWfhFmtDate(d){ if(!d) return ''; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
+const VA_WFH_TOTAL_DAYS=45;
+function vaWfhProgress(v){
+  const start=parseAnyDate(v.startDate || v.onboardDate);
+  if(!start) return null;
+  const today=new Date(); today.setHours(0,0,0,0);
+  const elapsedRaw=vaWfhWorkingDaysElapsed(start, today);
+  const elapsed=Math.min(VA_WFH_TOTAL_DAYS, elapsedRaw);
+  const pct=Math.min(100, Math.round(elapsed/VA_WFH_TOTAL_DAYS*100));
+  const eligible=elapsedRaw>=VA_WFH_TOTAL_DAYS;
+  const eligibleDate=eligible?null:vaWfhAddWorkingDays(start, VA_WFH_TOTAL_DAYS);
+  return {elapsed, pct, eligible, eligibleDate};
+}
+function vaWfhRingHTML(v){
+  const p=vaWfhProgress(v);
+  if(!p) return '<span style="color:var(--ash-dim);font-size:11px">—</span>';
+  const color = p.eligible ? 'var(--green)' : p.pct>=50 ? 'var(--amber)' : 'var(--blue)';
+  const r=15, c=2*Math.PI*r;
+  const offset=c-(p.pct/100)*c;
+  const metaText = p.eligible ? 'WFH-eligible' : ('Eligible '+vaWfhFmtDate(p.eligibleDate));
+  return `<span class="wfh-ring-wrap" title="${esc(p.elapsed+' of '+VA_WFH_TOTAL_DAYS+' working days · '+metaText)}">
+    <svg viewBox="0 0 36 36">
+      <circle class="wfh-ring-track" cx="18" cy="18" r="${r}" fill="none" stroke-width="3.5"></circle>
+      <circle class="wfh-ring-fill" cx="18" cy="18" r="${r}" fill="none" stroke="${color}" stroke-width="3.5" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"></circle>
+    </svg>
+    <span class="wfh-ring-pct">${p.pct}%</span>
+  </span>`;
+}
 /* "VA Names Only" view for Agency Accountability: flattens every VA under
    the currently filtered/searched agencies into a simple name + agency
    list, sorted either alphabetically or in default (insertion) order. */
@@ -4272,6 +4465,7 @@ function vaRowHtml(v, agencyId, agencyName){
     <td>${tv}</td>
     <td class="mono">${startCell}</td>
     <td class="mono">${nextCheckinCell}</td>
+    <td>${vaWfhRingHTML(v)}</td>
     <td>${ret}</td>
     <td>${st}</td>
     <td>${scorecard}</td>
@@ -4300,9 +4494,9 @@ function renderAgencyFlatVaList(){
   const active=Object.values(filters).filter(Boolean).length+(search?1:0);
   $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
   const pager=document.getElementById('mainPager'); if(pager) pager.innerHTML='';
-  thead.innerHTML = `<th>VA Name</th><th>Agency</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>`;
+  thead.innerHTML = `<th>VA Name</th><th>Agency</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th title="Working days toward WFH eligibility (45 working days from Start Date)">WFH</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>`;
   if(!list.length){
-    tbody.innerHTML=`<tr><td colspan="12"><div class="empty">
+    tbody.innerHTML=`<tr><td colspan="13"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>No VAs match your filters.</div></div></td></tr>`;
     syncTopScroll();
@@ -4313,13 +4507,79 @@ function renderAgencyFlatVaList(){
   tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
   syncTopScroll();
 }
+/* "Org Chart" view for Agency Accountability: the same filtered/searched
+   agency list as the other two view modes, each drawn as a tree — Team
+   Leader/POC at the top, every one of its VAs as a leaf card underneath —
+   so the reporting shape of an account reads at a glance instead of being
+   inferred from repeated table rows. Clicking either node opens the same
+   edit drawer the table views use. */
+const ORG_CHART_VA_CAP=20;
+function orgChartInitials(name){
+  const parts=(name||'').trim().split(/\s+/).filter(Boolean);
+  if(!parts.length) return '?';
+  return (parts[0][0]+(parts[1]?parts[1][0]:'')).toUpperCase();
+}
+function orgChartCard(agency){
+  const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id && vaPassesRowFilters(v));
+  const shown=vas.slice(0,ORG_CHART_VA_CAP);
+  const vaCols = shown.length ? shown.map(v=>{
+    const retBadge = v.retention ? `<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}" style="margin-top:5px">${esc(v.retention)}</span>` : '';
+    return `<div class="org-col">
+      <div class="org-node org-node-va" data-org-va-edit="${esc(v.id)}">
+        <div class="org-va">
+          <span class="org-avatar">${esc(orgChartInitials(v.name))}</span>
+          <div style="text-align:left;min-width:0">
+            <div class="name" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:128px">${esc(v.name||'(unnamed VA)')}</div>
+            <div class="meta">${v.typeOfVa?esc(v.typeOfVa):'—'}</div>
+          </div>
+        </div>
+        ${retBadge}
+      </div>
+    </div>`;
+  }).join('') : `<div class="org-col"><div class="org-node" style="cursor:default;opacity:.6"><div class="meta">No VAs yet</div></div></div>`;
+  const overflowNote = vas.length>ORG_CHART_VA_CAP
+    ? `<div style="text-align:center;font-size:11px;color:var(--ash-dim);margin-top:10px">+ ${vas.length-ORG_CHART_VA_CAP} more — switch to All Details to see the rest.</div>` : '';
+  return `<div class="org-chart-card">
+    <div class="org-wrap">
+      <div class="org-node org-node-agency" data-org-agency-edit="${esc(agency._i)}">
+        <div class="name">${esc(agency.agency||'(unnamed agency)')}</div>
+        <div class="meta">TL: ${agency.teamLeader?esc(agency.teamLeader):'—'} &middot; POC: ${agency.poc?esc(agency.poc):'—'} &middot; ${vas.length} VA${vas.length===1?'':'s'}</div>
+      </div>
+      <div class="org-stem"></div>
+      <div class="org-row">${vaCols}</div>
+    </div>
+    ${overflowNote}
+  </div>`;
+}
+function renderAgencyOrgChart(){
+  const data=rows(); // agencies already filtered by search + the dropdown filters
+  $('#shownCount').textContent=data.length;
+  $('#totalCount').textContent=(store.vas||[]).length;
+  const active=Object.values(filters).filter(Boolean).length+(search?1:0);
+  $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
+  const pager=document.getElementById('mainPager'); if(pager) pager.innerHTML='';
+  thead.innerHTML='';
+  if(!data.length){
+    tbody.innerHTML=`<tr><td><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>No agencies match your filters.</div></div></td></tr>`;
+    syncTopScroll();
+    return;
+  }
+  tbody.innerHTML=`<tr><td style="padding:0;border:none"><div class="org-chart-list">${data.map(orgChartCard).join('')}</div></td></tr>`;
+  tbody.querySelectorAll('[data-org-agency-edit]').forEach(el=>{ el.onclick=()=>openDrawer(+el.dataset.orgAgencyEdit); });
+  tbody.querySelectorAll('[data-org-va-edit]').forEach(el=>{
+    el.onclick=()=>{ const v=(store.vas||[]).find(x=>x.id===el.dataset.orgVaEdit); if(v) openVaDrawer(v.agency_id, v.id); };
+  });
+  syncTopScroll();
+}
 function renderVaSubtable(agency){
   const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id && vaPassesRowFilters(v)).sort((a,b)=>(a.pos||0)-(b.pos||0));
-  const body = vas.length ? vas.map(v=>vaRowHtml(v, agency.id)).join('') : `<tr><td colspan="11" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
+  const body = vas.length ? vas.map(v=>vaRowHtml(v, agency.id)).join('') : `<tr><td colspan="12" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
   return `<div class="va-wrap">
     <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
     <div class="va-scroll"><table class="va-table"><thead><tr>
-      <th>VA Name</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>
+      <th>VA Name</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th title="Working days toward WFH eligibility (45 working days from Start Date)">WFH</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>
     </tr></thead><tbody>${body}</tbody></table></div>
   </div>`;
 }
@@ -5237,6 +5497,85 @@ const ACTIVITY_TYPE_BADGE={
   'va-deleted':'b-red','note-deleted':'b-ash',
   'account-updated':'b-amber','va-updated':'b-orange','note-updated':'b-general','client-updated':'b-general'
 };
+/* ============ "Time travel" restore ============
+   The activity log only carries structured prev/next for a SINGLE changed
+   field — a multi-field edit's prev/next are both left blank on purpose
+   (see logActivity call sites), with only the human-readable `detail`
+   text capturing what changed. Restoring those safely would mean parsing
+   that free text back into several fields, which is exactly the kind of
+   silent-wrong-guess risk not worth taking. So restore only ever offers
+   itself for genuinely single-field entries.
+   It also never overwrites anything on its own: `entity` is a display
+   name, not a record id, so if two records share that name (or it's been
+   renamed since), there's no reliable way to know which one the log
+   entry meant — restore refuses in that case. When it *can* find exactly
+   one matching record, it pre-fills that one field in the real edit
+   drawer with the old value and stops there; the user still has to
+   review and click Save, same as any other edit. */
+function activityParseSingleField(entry){
+  if(!entry.prev && !entry.next) return null;
+  if(entry.type==='va-retention') return {schema:'va', key:'retention'};
+  if(entry.type==='account-status') return {schema:'agency', key:'status'};
+  const byType = { 'va-updated':{schema:'va', fields:VA_SCHEMA.fields}, 'account-updated':{schema:'agency', fields:SCHEMA.agency.fields} };
+  const info=byType[entry.type]; if(!info) return null;
+  const afterDash=(entry.detail||'').split(' — ').pop();
+  const colonIdx=afterDash.indexOf(': ');
+  if(colonIdx===-1) return null;
+  const label=afterDash.slice(0,colonIdx).trim();
+  const field=info.fields.find(f=>f.label===label);
+  if(!field) return null;
+  return {schema:info.schema, key:field.k};
+}
+function activityFindRecord(entry, fieldInfo){
+  const name=(entry.entity||'').trim(); if(!name) return null;
+  if(fieldInfo.schema==='va'){
+    const matches=(store.vas||[]).filter(v=>(v.name||'').trim()===name);
+    return matches.length===1 ? matches[0] : null;
+  }
+  const matches=(store.agency||[]).filter(a=>(a.agency||'').trim()===name);
+  return matches.length===1 ? matches[0] : null;
+}
+function activityRestoreInfo(entry){
+  const fieldInfo=activityParseSingleField(entry); if(!fieldInfo) return null;
+  const rec=activityFindRecord(entry, fieldInfo); if(!rec) return null;
+  return {fieldInfo, rec};
+}
+function flashRestoreField(el){
+  const field=el.closest('.field')||el;
+  field.classList.add('restore-field-flash');
+  setTimeout(()=>field.classList.remove('restore-field-flash'), 1800);
+}
+function restoreActivityEntry(entryId){
+  const entry=(store.activity||[]).find(e=>e.id===entryId); if(!entry) return;
+  const info=activityRestoreInfo(entry); if(!info) return;
+  const {fieldInfo, rec}=info;
+  const fillField=()=>{
+    const sel=document.querySelector('#drawerBody [data-k="'+fieldInfo.key+'"]');
+    if(!sel) return;
+    if(sel.tagName==='SELECT'){
+      sel.value=entry.prev;
+      if(sel.value!==(entry.prev||'')){
+        const opt=document.createElement('option'); opt.value=entry.prev||''; opt.textContent=entry.prev||'(empty)';
+        sel.appendChild(opt); sel.value=entry.prev||'';
+      }
+      sel.dispatchEvent(new Event('change'));
+    } else {
+      sel.value=entry.prev||'';
+    }
+    sel.focus();
+    flashRestoreField(sel);
+  };
+  if(fieldInfo.schema==='va'){
+    openVaDrawer(rec.agency_id, rec.id);
+    requestAnimationFrame(fillField);
+  } else {
+    const idx=store.agency.findIndex(a=>a.id===rec.id); if(idx<0) return;
+    if(tab!=='agency') setTab('agency');
+    openDrawer(idx);
+    requestAnimationFrame(fillField);
+  }
+  toast('Field pre-filled with its earlier value — review and Save to confirm.');
+}
 function renderActivity(){
   const host=document.getElementById('activityPanel'); if(!host) return;
   const all=(store.activity||[]).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
@@ -5264,14 +5603,22 @@ function renderActivity(){
       ? `<span class="mono" style="color:var(--ash-dim)">${esc(r.prev||'—')}</span> <span style="color:var(--magma)">&rarr;</span> <span class="mono" style="color:var(--snow)">${esc(r.next||'—')}</span>`
       : '<span style="color:var(--ash-dim)">—</span>';
     const changeTitle=(r.prev||r.next) ? `${r.prev||'—'} → ${r.next||'—'}` : '';
+    let restoreCell='<span style="color:var(--ash-dim)">—</span>';
+    if(r.prev||r.next){
+      const info=activityRestoreInfo(r);
+      restoreCell = info
+        ? `<button type="button" class="btn ghost tt-restore-btn" data-restore-id="${esc(r.id)}">&#8635; Restore</button>`
+        : `<span class="tt-restore-na" title="Can't automatically find one matching record to restore — it may have been renamed, merged, or duplicated since">Can't restore</span>`;
+    }
     return `<tr>
       <td class="mono" style="white-space:nowrap">${esc(r.date||'—')}</td>
       <td>${badge}</td>
       <td class="primary">${esc(r.entity||'—')}</td>
       <td class="note" title="${esc(changeTitle)}"><div class="clip">${change}</div></td>
       <td class="note" title="${esc(r.detail||'')}"><div class="clip">${esc(r.detail||'')||'—'}</div></td>
+      <td style="white-space:nowrap">${restoreCell}</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="5"><div class="empty">
+  }).join('') : `<tr><td colspan="6"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 8v4l3 3M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg>
       <div>${all.length?'No activity matches your filters.':'No activity recorded yet. Changes you make — account status, VA retention, new notes, and more — will be timestamped and listed here automatically.'}</div></div></td></tr>`;
   host.innerHTML=`
@@ -5287,8 +5634,8 @@ function renderActivity(){
       <select class="filter" id="activityTypeFilter">${typeOpts}</select>
     </div>
     <div class="tbl-scroll">
-      <table style="min-width:820px">
-        <thead><tr><th>Date &amp; Time</th><th>Type</th><th>Item</th><th>Change</th><th>Details</th></tr></thead>
+      <table style="min-width:940px">
+        <thead><tr><th>Date &amp; Time</th><th>Type</th><th>Item</th><th>Change</th><th>Details</th><th title="Pre-fill this field back to its earlier value for review — only offered for single-field changes with one clear matching record">Restore</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
@@ -5308,6 +5655,7 @@ function renderActivity(){
   if(tf) tf.onchange=e=>{ activityTypeFilter=e.target.value; activityPage=1; renderActivity(); };
   const pv=document.getElementById('actPrev'); if(pv) pv.onclick=()=>{ if(activityPage>1){ activityPage--; renderActivity(); } };
   const nx=document.getElementById('actNext'); if(nx) nx.onclick=()=>{ if(activityPage<totalPages){ activityPage++; renderActivity(); } };
+  host.querySelectorAll('[data-restore-id]').forEach(b=>{ b.onclick=()=>restoreActivityEntry(b.dataset.restoreId); });
 }
 /* scorecard modal wiring */
 document.getElementById('scClose').onclick=closeScorecard;
@@ -5415,6 +5763,107 @@ function goToAgencyRecord(agencyId){
     setTimeout(()=>row.classList.remove('amh-row-flash'), 1800);
   });
 }
+/* ============ Command palette (Ctrl/Cmd+K) ============
+   One box to jump to any agency, VA, or a handful of common actions/tabs
+   without navigating there by hand. Built once and reused (same lazy-
+   creation pattern as ensureChartTip()), not tied to any one view. */
+function ensureCmdPalette(){
+  let el=document.getElementById('cmdPalette');
+  if(el) return el;
+  el=document.createElement('div');
+  el.id='cmdPalette';
+  el.className='cmdk-overlay';
+  el.innerHTML=`<div class="cmdk-box">
+    <div class="cmdk-input-row">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" id="cmdkInput" placeholder="Search agencies, VAs, or run a command…" autocomplete="off">
+      <kbd>Esc</kbd>
+    </div>
+    <div class="cmdk-results" id="cmdkResults"></div>
+  </div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', e=>{ if(e.target===el) closeCmdPalette(); });
+  document.getElementById('cmdkInput').addEventListener('input', e=>renderCmdPaletteResults(e.target.value));
+  return el;
+}
+function cmdPaletteGoToTab(setup){
+  return ()=>{
+    const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard';
+    setView('dashboard');
+    setup();
+  };
+}
+function cmdPaletteItems(){
+  const items=[];
+  (store.agency||[]).forEach(a=>{
+    if((a.status||'').trim()==='Cancelled') return;
+    items.push({cat:'Agencies', label:a.agency||'(unnamed agency)', hint:'Open account', action:()=>goToAgencyRecord(a.id)});
+  });
+  (store.vas||[]).forEach(v=>{
+    items.push({cat:'Virtual Assistants', label:v.name||'(unnamed VA)', hint:'Open VA record', action:()=>openVaDrawer(v.agency_id, v.id)});
+  });
+  items.push({cat:'Actions', label:'New Agency Account', hint:'Create', action:cmdPaletteGoToTab(()=>{ setTab('agency'); openDrawer(null); })});
+  items.push({cat:'Reports', label:'Account Health', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>{ setTab('agency-details'); amHubMode='health'; renderAmHub(); })});
+  items.push({cat:'Reports', label:'Data Quality', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>{ setTab('agency-details'); amHubMode='quality'; renderAmHub(); })});
+  items.push({cat:'Reports', label:'Accounts Hub', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>{ setTab('agency-details'); amHubMode='accounts'; renderAmHub(); })});
+  items.push({cat:'Reports', label:'Activity History', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>setTab('activity'))});
+  items.push({cat:'Reports', label:'Client Notes/Records', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>setTab('notes'))});
+  return items;
+}
+let _cmdkFlat=[], _cmdkSelIndex=0;
+function renderCmdPaletteResults(q){
+  const query=(q||'').toLowerCase().trim();
+  const groups={};
+  cmdPaletteItems().forEach(it=>{
+    if(query && it.label.toLowerCase().indexOf(query)===-1) return;
+    (groups[it.cat]=groups[it.cat]||[]).push(it);
+  });
+  _cmdkFlat=[];
+  const results=document.getElementById('cmdkResults');
+  const cats=Object.keys(groups);
+  if(!cats.length){ results.innerHTML=`<div class="cmdk-empty">No matches for "${esc(query)}"</div>`; return; }
+  let html='';
+  cats.forEach(cat=>{
+    html+=`<div class="cmdk-group-label">${esc(cat)}</div>`;
+    groups[cat].slice(0,8).forEach(it=>{
+      const idx=_cmdkFlat.length; _cmdkFlat.push(it);
+      html+=`<div class="cmdk-row" data-idx="${idx}"><span class="l">${esc(it.label)}</span><span class="h">${esc(it.hint)}</span></div>`;
+    });
+  });
+  results.innerHTML=html;
+  _cmdkSelIndex=0;
+  cmdPaletteHighlight();
+  results.querySelectorAll('.cmdk-row').forEach(row=>{ row.onclick=()=>cmdPalettePick(+row.dataset.idx); });
+}
+function cmdPaletteHighlight(){
+  document.querySelectorAll('#cmdkResults .cmdk-row').forEach(r=>r.classList.toggle('sel', +r.dataset.idx===_cmdkSelIndex));
+  const sel=document.querySelector('#cmdkResults .cmdk-row.sel');
+  if(sel) sel.scrollIntoView({block:'nearest'});
+}
+function cmdPalettePick(idx){
+  const it=_cmdkFlat[idx]; if(!it) return;
+  closeCmdPalette();
+  it.action();
+}
+function openCmdPalette(){
+  const el=ensureCmdPalette();
+  el.classList.add('open');
+  const input=document.getElementById('cmdkInput');
+  input.value='';
+  renderCmdPaletteResults('');
+  setTimeout(()=>input.focus(), 10);
+}
+function closeCmdPalette(){ const el=document.getElementById('cmdPalette'); if(el) el.classList.remove('open'); }
+document.getElementById('cmdkOpenBtn').addEventListener('click', openCmdPalette);
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openCmdPalette(); return; }
+  const el=document.getElementById('cmdPalette');
+  if(!el || !el.classList.contains('open')) return;
+  if(e.key==='Escape'){ closeCmdPalette(); }
+  else if(e.key==='ArrowDown'){ e.preventDefault(); _cmdkSelIndex=Math.min(_cmdkSelIndex+1, _cmdkFlat.length-1); cmdPaletteHighlight(); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); _cmdkSelIndex=Math.max(_cmdkSelIndex-1, 0); cmdPaletteHighlight(); }
+  else if(e.key==='Enter'){ e.preventDefault(); cmdPalettePick(_cmdkSelIndex); }
+});
 function urgency(days){ if(days<0) return 'ov'; if(days===0) return 'today'; if(days<=3) return 'soon'; return 'up'; }
 function whenLabel(days){ if(days<0) return Math.abs(days)+'d overdue'; if(days===0) return 'Today'; if(days===1) return 'Tomorrow'; return 'in '+days+'d'; }
 /* ============ stats ============ */
@@ -6324,6 +6773,31 @@ document.getElementById('loginTrainingRole').addEventListener('change',function(
   if(saved==='dark') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme',saved);
   if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; if(v==='dark') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',v); try{ localStorage.setItem('lava_theme',v); }catch(e){} }; }
+})();
+/* Seasonal accent — a thin skin independent of the theme picker above.
+   Only overrides --magma/--ember/--gold via inline style on <html>, which
+   always wins the cascade over any [data-theme] block, so it layers onto
+   whichever of the 17 themes is active without touching their CSS. Empty
+   value clears the inline override and the active theme's own accent
+   shows through again. */
+const SEASONAL_ACCENTS = {
+  autumn: { magma:'#C9642B', ember:'#E08A46', gold:'#D9A441' },
+  winter: { magma:'#3E8FD9', ember:'#6BB4F0', gold:'#9FD3F5' },
+  spring: { magma:'#4FAE7A', ember:'#7ED0A0', gold:'#B7E4A8' },
+};
+function applySeasonalAccent(key){
+  const root=document.documentElement.style;
+  const set=SEASONAL_ACCENTS[key];
+  if(!set){ root.removeProperty('--magma'); root.removeProperty('--ember'); root.removeProperty('--gold'); return; }
+  root.setProperty('--magma', set.magma);
+  root.setProperty('--ember', set.ember);
+  root.setProperty('--gold', set.gold);
+}
+(function(){
+  const sel=document.getElementById('accentSelect');
+  let saved=''; try{ saved=localStorage.getItem('lava_accent')||''; }catch(e){}
+  applySeasonalAccent(saved);
+  if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; applySeasonalAccent(v); try{ localStorage.setItem('lava_accent',v); }catch(e){} }; }
 })();
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
