@@ -2066,18 +2066,20 @@ const VA_SCHEMA = {
     {k:'tasks',label:'Tasks',type:'textarea'},
     {k:'startDate',label:'Start Date',type:'date'},
     {k:'nextCheckin',label:'Next Check-in Date',type:'date'},
-    /* 'Client Concern' used to be offered here — moved to Agency > Status
-       instead, since it's a relationship-level flag, not a per-VA one.
-       Left out of these opts on purpose; badgeClass.retention/RETENTION_FLAG_SET/
-       amhRetentionRank still recognize it so any VA record saved with that
-       value before the move keeps displaying and counting correctly. */
-    {k:'retention',label:'Retention',type:'select',opts:['','VA Concern','Red Flag','Resigned','Terminated','AWOL','Floating','Active','Reprofiled']},
+    /* 'Client Concern' and 'VA Concern' used to be offered here — Client
+       Concern moved to Agency > Status (a relationship-level flag, not a
+       per-VA one) and VA Concern moved to this VA's own Status field
+       below. Both left out of these opts on purpose; badgeClass.retention/
+       RETENTION_FLAG_SET/amhRetentionRank still recognize them so any VA
+       record saved with either value before the move keeps displaying and
+       counting correctly. */
+    {k:'retention',label:'Retention',type:'select',opts:['','Red Flag','Resigned','Terminated','AWOL','Floating','Active','Reprofiled']},
     {k:'retentionDate',label:'Resignation / Termination Date',type:'date'},
-    {k:'status',label:'Status',type:'select',opts:['','Email','Cancelled','Zoom','Phone call']},
+    {k:'status',label:'Status',type:'select',opts:['','Email','Cancelled','Zoom','Phone call','VA Concern']},
     {k:'notes',label:'Notes',type:'textarea'},
   ]
 };
-const vaStatusBadge = {Email:'b-blue',Zoom:'b-green','Phone call':'b-amber',Cancelled:'b-ash'};
+const vaStatusBadge = {Email:'b-blue',Zoom:'b-green','Phone call':'b-amber',Cancelled:'b-ash','VA Concern':'b-amber'};
 /* ============ Inline quick-edit (Retention / Status badges) ============
    Click a Retention/Status/Type/Check-in-Status badge, a POC/Sales Rep/
    Project Manager/Team Leader/Agency State value, or a Start Date/Next
