@@ -3349,17 +3349,34 @@ function amhWirePocFilter(id){
   if(sel) sel.onchange=()=>{ amHubPocFilter=sel.value; renderAmHubBody(); };
 }
 function amhVasFor(agencyId){ return (store.vas||[]).filter(v=>v.agency_id===agencyId); }
-/* A VA is "flagged" when its retention is one of these values. Retention moved
-   from the agency to each VA, so every flag count/sort now derives from VA data. */
+/* A VA is "flagged" when its retention is one of these values — OR when its
+   Status is "VA Concern", since that option moved out of Retention and into
+   Status but should still count the same way everywhere flagged VAs are
+   tallied (Health Score, flagged-VA counts/lists, "VAs by retention" rank).
+   Retention moved from the agency to each VA, so every flag count/sort
+   derives from VA data. isFlaggedRetention/amhRetentionRank accept either a
+   full VA record (checks both Retention and Status) or a plain retention
+   value string (for call sites — like tallying "VAs by retention" — where
+   only a retention value, not a whole VA, is in scope). */
 const RETENTION_FLAG_SET = ['Resigned','Terminated','AWOL','VA Concern','Client Concern'];
-function isFlaggedRetention(r){ return RETENTION_FLAG_SET.indexOf((r||'').trim())!==-1; }
+function isFlaggedRetention(v){
+  if(v && typeof v==='object') return RETENTION_FLAG_SET.indexOf((v.retention||'').trim())!==-1 || (v.status||'').trim()==='VA Concern';
+  return RETENTION_FLAG_SET.indexOf((v||'').trim())!==-1;
+}
 /* VAs no longer with the company — used to keep them out of the Scorecard
    report and the Agency Accountability ticker, both of which are meant to
    reflect the active roster rather than everyone who's ever had a record. */
 const RETIRED_RETENTION_SET = ['Terminated','Resigned'];
 function isRetiredRetention(r){ return RETIRED_RETENTION_SET.indexOf((r||'').trim())!==-1; }
-function amhRetentionRank(r){ r=(r||'').trim(); if(r==='Resigned'||r==='Terminated'||r==='AWOL') return 3; if(r==='VA Concern'||r==='Client Concern') return 2; return 0; }
-function amhRetentionColor(r){ return isFlaggedRetention(r)?'var(--red)':'var(--green)'; }
+function amhRetentionRank(v){
+  const obj = (v && typeof v==='object');
+  const r = (obj ? (v.retention||'') : (v||'')).trim();
+  if(r==='Resigned'||r==='Terminated'||r==='AWOL') return 3;
+  if(r==='VA Concern'||r==='Client Concern') return 2;
+  if(obj && (v.status||'').trim()==='VA Concern') return 2;
+  return 0;
+}
+function amhRetentionColor(v){ return isFlaggedRetention(v)?'var(--red)':'var(--green)'; }
 function amhAgencies(){
   return (store.agency||[]).filter(a=>(a.status||'').trim()!=='Cancelled').map(a=>{
     const vas=amhVasFor(a.id);
@@ -3367,8 +3384,8 @@ function amhAgencies(){
     const combo=vas.filter(v=>v.typeOfVa==='Combo').length;
     let nextDate=null;
     vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(d && (!nextDate || d<nextDate)) nextDate=d; });
-    const flaggedVas=vas.filter(v=>isFlaggedRetention(v.retention));
-    const rank=vas.reduce((m,v)=>Math.max(m, amhRetentionRank(v.retention)),0);
+    const flaggedVas=vas.filter(v=>isFlaggedRetention(v));
+    const rank=vas.reduce((m,v)=>Math.max(m, amhRetentionRank(v)),0);
     return {...a, vaCount:vas.length, general, combo, nextDate, rank, flaggedCount:flaggedVas.length};
   });
 }
@@ -3513,7 +3530,7 @@ function amhAccountHealth(a){
   const vas=amhVasFor(a.id);
   const showRate=amhAgencyShowRate8w((a.agency||'').trim());
   const retentionPct = vas.length
-    ? Math.round((vas.length - vas.filter(v=>isFlaggedRetention(v.retention)).length)/vas.length*100)
+    ? Math.round((vas.length - vas.filter(v=>isFlaggedRetention(v)).length)/vas.length*100)
     : null;
   const sopEligible = vas.filter(v=>sopReadyInfo(v.checkinStatus).text!=='No check-in date');
   const sopPct = sopEligible.length
@@ -5970,7 +5987,7 @@ function renderLbWidgets(){
   const statusGroups=['Active','Email','VM','Cancelled'].map(s=>({label:s, count:agencies.filter(a=>(a.status||'').trim()===s).length}));
   const noStatus=agencies.filter(a=>!(a.status||'').trim()).length;
   if(noStatus) statusGroups.push({label:'No status', count:noStatus});
-  const flagged=vas.filter(v=>isFlaggedRetention(v.retention)).length;
+  const flagged=vas.filter(v=>isFlaggedRetention(v)).length;
   let overdue=0, dueToday=0, dueSoon=0;
   vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days===0) dueToday++; else if(days<=7) dueSoon++; });
   const weeklyVas=vas.filter(v=>/^Week/.test(v.checkinStatus||''));
@@ -6101,7 +6118,7 @@ function renderStats(){
   if(tab==='agency'){
     const list=store.agency||[];
     const active=list.filter(a=>(a.status||'')==='Active').length;
-    const flagged=(store.vas||[]).filter(v=>isFlaggedRetention(v.retention)).length;
+    const flagged=(store.vas||[]).filter(v=>isFlaggedRetention(v)).length;
     const totalVas=(store.vas||[]).length;
     html=`
       <div class="stat"><div class="num">${list.length}</div><div class="lbl">Agencies</div></div>
@@ -7455,7 +7472,7 @@ function renderReports(){
   const notes=(store.notes||[]).filter(n=>agNameSet.has((n.agency||'').trim()));
   let vas=(store.vas||[]).filter(v=>agIds.has(v.agency_id));
   if(F.vaType) vas=vas.filter(v=>(v.typeOfVa||'')===F.vaType);
-  if(F.retention==='__flagged') vas=vas.filter(v=>isFlaggedRetention(v.retention));
+  if(F.retention==='__flagged') vas=vas.filter(v=>isFlaggedRetention(v));
   else if(F.retention) vas=vas.filter(v=>(v.retention||'')===F.retention);
   const vaIds=new Set(vas.map(v=>v.id));
   let cards=(store.scorecards||[]).filter(r=>vaIds.has(r.vaId));
@@ -7464,7 +7481,7 @@ function renderReports(){
   const cancelledCount=agencies.filter(a=>(a.status||'').trim()==='Cancelled').length;
   const genCount=vas.filter(v=>v.typeOfVa==='General VA').length;
   const comboCount=vas.filter(v=>v.typeOfVa==='Combo').length;
-  const flaggedVas=vas.filter(v=>isFlaggedRetention(v.retention));
+  const flaggedVas=vas.filter(v=>isFlaggedRetention(v));
   let overdue=0,dueSoon=0;
   vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; });
   const totalCards=cards.length;
@@ -7505,7 +7522,7 @@ function renderReports(){
   const maxRet=Math.max(1,...byRetention.map(e=>e[1]));
   const retBars=byRetention.length?byRetention.map(([label,count])=>{ const flg=isFlaggedRetention(label); return `<div class="amh-bar-row"><span class="amh-bar-label">${esc(label)}</span><span class="amh-bar-track"><span class="amh-bar-fill" style="width:${count/maxRet*100}%;${flg?'background:linear-gradient(90deg,var(--red),var(--orange))':''}"></span></span><span class="amh-bar-count">${count}</span></div>`; }).join(''):`<span style="color:var(--ash-dim);font-size:12.5px">No retention data yet.</span>`;
   const retPanel=`<div class="amh-panel"><h4>VAs by retention</h4>${retBars}</div>`;
-  const flaggedSorted=[...flaggedVas].sort((a,b)=>amhRetentionRank(b.retention)-amhRetentionRank(a.retention));
+  const flaggedSorted=[...flaggedVas].sort((a,b)=>amhRetentionRank(b)-amhRetentionRank(a));
   const flaggedPanel=`<div id="flaggedPanelHost"></div>`;
   const agAvg=agencies.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const rec=cards.filter(r=>av.some(v=>v.id===r.vaId)); const avg=rec.length?Math.round(rec.reduce((s,r)=>s+(r.totalPct||0),0)/rec.length):null; return {a,avg}; }).filter(x=>x.avg!=null).sort((x,y)=>y.avg-x.avg);
   const agAvgPanel = `<div id="agAvgPanelHost"></div>`;
@@ -7524,7 +7541,7 @@ function renderReports(){
   const recentPanel=`<div class="panel"><div class="tbl-meta"><span>Recent scorecard activity</span><span style="color:var(--ash-dim)">${weeklyCards} weekly · ${monthlyCards} monthly</span></div><div class="tbl-scroll"><table style="min-width:720px"><thead><tr><th>Date</th><th>VA</th><th>Agency</th><th>Type</th><th>Health</th><th>Trend</th></tr></thead><tbody>${recentRows}</tbody></table></div></div>`;
   const agRows=agencies.slice().sort((a,b)=>(a.agency||'').localeCompare(b.agency||'')).map(a=>{
     const av=vas.filter(v=>v.agency_id===a.id);
-    const fl=av.filter(v=>isFlaggedRetention(v.retention)).length;
+    const fl=av.filter(v=>isFlaggedRetention(v)).length;
     const rec=cards.filter(r=>av.some(v=>v.id===r.vaId));
     const avg=rec.length?Math.round(rec.reduce((s,r)=>s+(r.totalPct||0),0)/rec.length):null;
     let nd=null; av.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(d&&(!nd||d<nd)) nd=d; });
@@ -7829,7 +7846,7 @@ function repDetailData(kind){
     return {title:`Due within 7 days (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))};
   }
   if(kind==='flagged'){
-    const list=vas.filter(v=>isFlaggedRetention(v.retention)).sort((a,b)=>amhRetentionRank(b.retention)-amhRetentionRank(a.retention));
+    const list=vas.filter(v=>isFlaggedRetention(v)).sort((a,b)=>amhRetentionRank(b)-amhRetentionRank(a));
     return {title:`Flagged VAs (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))};
   }
   if(kind==='scored'){ const list=vas.filter(v=>vaHealth.get(v.id)); return {title:`VAs with scorecards (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))}; }
@@ -7837,7 +7854,7 @@ function repDetailData(kind){
   if(kind==='vas'){ const list=[...vas].sort((a,b)=>(a.name||'').localeCompare(b.name||'')); return {title:`Virtual Assistants (${list.length})`, html:tbl(vaCols, list.map(vaRow).join(''))}; }
   if(kind==='agencies'){
     const list=[...agencies].sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
-    const rows=list.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const fl=av.filter(v=>isFlaggedRetention(v.retention)).length; return `<tr data-rep-agency="${esc(a.id)}" style="cursor:pointer"><td class="primary">${esc(a.agency||'(unnamed)')}</td><td>${a.status?`<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>`:'—'}</td><td>${esc(a.poc||'—')}</td><td>${esc(a.salesRep||'—')}</td><td class="mono">${av.length}</td><td class="mono" style="color:${fl?'var(--red)':'var(--ash-dim)'}">${fl||'—'}</td></tr>`; }).join('');
+    const rows=list.map(a=>{ const av=vas.filter(v=>v.agency_id===a.id); const fl=av.filter(v=>isFlaggedRetention(v)).length; return `<tr data-rep-agency="${esc(a.id)}" style="cursor:pointer"><td class="primary">${esc(a.agency||'(unnamed)')}</td><td>${a.status?`<span class="badge ${badgeClass.status[a.status]||'b-ash'}">${esc(a.status)}</span>`:'—'}</td><td>${esc(a.poc||'—')}</td><td>${esc(a.salesRep||'—')}</td><td class="mono">${av.length}</td><td class="mono" style="color:${fl?'var(--red)':'var(--ash-dim)'}">${fl||'—'}</td></tr>`; }).join('');
     return {title:`Agencies (${list.length})`, html:tbl(['Agency','Status','POC','Sales Rep','VAs','Flagged'], rows)};
   }
   if(kind==='submissions'){
