@@ -3329,7 +3329,23 @@ function moveSeam(){
 }
 function renderAgencyDetails() { renderAmHub(); }
 /* ============ AM Hub ============ */
-let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='';
+let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='', amHubPocFilter='';
+/* POC filter for the Health/Data Quality "worst first" grids — pulled from
+   the same static POC list the Agency drawer's own POC field uses, minus
+   "Cancelled" (a real option there but not a POC to filter accounts by).
+   Shared across both tabs like amHubSearch already is, and reset on every
+   tab switch for the same reason. */
+const AMH_POC_OPTS = (SCHEMA.agency.fields.find(f=>f.k==='poc').opts||[]).filter(o=>o!=='Cancelled');
+function amhPocFilterSelectHTML(id){
+  return `<select class="filter" id="${id}">
+    <option value="">POC: All</option>
+    ${AMH_POC_OPTS.map(o=>`<option value="${esc(o)}"${amHubPocFilter===o?' selected':''}>POC: ${esc(o)}</option>`).join('')}
+  </select>`;
+}
+function amhWirePocFilter(id){
+  const sel=document.getElementById(id);
+  if(sel) sel.onchange=()=>{ amHubPocFilter=sel.value; renderAmHubBody(); };
+}
 function amhVasFor(agencyId){ return (store.vas||[]).filter(v=>v.agency_id===agencyId); }
 /* A VA is "flagged" when its retention is one of these values. Retention moved
    from the agency to each VA, so every flag count/sort now derives from VA data. */
@@ -3655,8 +3671,12 @@ function amhHealthHTML(){
   }</div>`;
   /* Worst-first, but "No data" accounts (not yet enough signals to score)
      sort to the end rather than mixing in with confirmed low scores —
-     an unscored account isn't known to be struggling, just untracked. */
-  const sorted=[...healthList].sort((x,y)=>{
+     an unscored account isn't known to be struggling, just untracked. The
+     POC filter narrows only this grid, not the stats/alerts above it —
+     those stay company-wide so overdue/due-soon counts don't quietly
+     change meaning depending on which POC is selected. */
+  const healthListForGrid = amHubPocFilter ? healthList.filter(x=>(x.a.poc||'')===amHubPocFilter) : healthList;
+  const sorted=[...healthListForGrid].sort((x,y)=>{
     if(x.h.score==null && y.h.score==null) return 0;
     if(x.h.score==null) return 1;
     if(y.h.score==null) return -1;
@@ -3678,8 +3698,13 @@ function amhHealthHTML(){
       ${amhCardSubtableHTML(a)}
     </div>`;
   };
-  const gridPanel=`<div class="amh-panel"><h4>Account health, worst first (${sorted.length})</h4><div class="amh-health-grid">${
-    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${amHubSearch?'No accounts match your search.':'No accounts yet.'}</span>`
+  const gridPanel=`<div class="amh-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+      <h4 style="margin:0">Account health, worst first (${sorted.length})</h4>
+      ${amhPocFilterSelectHTML('amHubHealthPocFilter')}
+    </div>
+    <div class="amh-health-grid">${
+    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${amHubSearch||amHubPocFilter?'No accounts match your filters.':'No accounts yet.'}</span>`
   }</div></div>`;
   return searchBar + stats + remindersPanel + `<div class="amh-2col">${overduePanel}${dueSoonPanel}</div>` + gridPanel;
 }
@@ -3692,6 +3717,7 @@ function amhWireHealth(){
     if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
   };
   amhWireCardExpand();
+  amhWirePocFilter('amHubHealthPocFilter');
   document.querySelectorAll('#amHubBody [data-alert-va]').forEach(el=>{
     el.onclick=()=>{
       const v=(store.vas||[]).find(x=>x.id===el.dataset.alertVa); if(!v) return;
@@ -3943,7 +3969,10 @@ function amhCompletenessHTML(){
   const vaFieldEntries=[...vaFieldCount.entries()].filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
   const agencyFieldPanel=amhBarPanel('Most commonly missing agency fields', agencyFieldEntries);
   const vaFieldPanel=amhBarPanel('Most commonly missing VA fields (count across all VAs)', vaFieldEntries);
-  const sorted=[...rows].sort((x,y)=>x.c.score-y.c.score);
+  /* The POC filter narrows only this grid, not the stats/missing-field bar
+     panels above it — those stay company-wide, same reasoning as Health. */
+  const rowsForGrid = amHubPocFilter ? rows.filter(x=>(x.a.poc||'')===amHubPocFilter) : rows;
+  const sorted=[...rowsForGrid].sort((x,y)=>x.c.score-y.c.score);
   const scoreCard=(x)=>{
     const {a,c}=x;
     const band=completenessBand(c.score);
@@ -3971,8 +4000,13 @@ function amhCompletenessHTML(){
       ${amhCardSubtableHTML(a)}
     </div>`;
   };
-  const gridPanel=`<div class="amh-panel"><h4>Account completeness, worst first (${sorted.length})</h4><div class="amh-health-grid">${
-    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${amHubSearch?'No accounts match your search.':'No accounts yet.'}</span>`
+  const gridPanel=`<div class="amh-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+      <h4 style="margin:0">Account completeness, worst first (${sorted.length})</h4>
+      ${amhPocFilterSelectHTML('amHubQualityPocFilter')}
+    </div>
+    <div class="amh-health-grid">${
+    sorted.length ? sorted.map(scoreCard).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">${amHubSearch||amHubPocFilter?'No accounts match your filters.':'No accounts yet.'}</span>`
   }</div></div>`;
   /* Duplicate detection runs against the full roster regardless of the
      search box above — a search that's narrowed the completeness grid
@@ -3990,6 +4024,7 @@ function amhWireCompleteness(){
     if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
   };
   amhWireCardExpand();
+  amhWirePocFilter('amHubQualityPocFilter');
 }
 function amhBarPanel(title, entries){
   const max=Math.max(1,...entries.map(e=>e[1]));
@@ -4122,7 +4157,7 @@ function renderAmHub(){
   document.querySelectorAll('#amHubNav .amhub-tab').forEach(b=>b.classList.toggle('active', b.dataset.am===amHubMode));
   renderAmHubBody();
 }
-document.getElementById('amHubNav').querySelectorAll('.amhub-tab').forEach(b=>b.onclick=()=>{ amHubMode=b.dataset.am; amHubSearch=''; renderAmHub(); });
+document.getElementById('amHubNav').querySelectorAll('.amhub-tab').forEach(b=>b.onclick=()=>{ amHubMode=b.dataset.am; amHubSearch=''; amHubPocFilter=''; renderAmHub(); });
 function distinct(key){
   const s=new Set();
   store[tab].forEach(r=>{ const v=(r[key]||'').trim(); if(v) s.add(v); });
