@@ -2150,6 +2150,11 @@
         idxAgencies = ar.data || [];
         idxVAs = vr.data || [];
       }catch(e){ console.warn('Could not load the agency/VA roster from index.html:', e); }
+      // Team Leader filters are roster-derived (idxTeamLeaderNames()) — repaint
+      // them as soon as the roster actually arrives, rather than waiting for
+      // some unrelated render to happen to touch them first.
+      refreshVAFilters();
+      refreshTraineeFilters();
       // if Add Training VA is open, refresh its dropdowns without losing the current picks
       const trBd=document.getElementById('trBackdrop');
       if(trBd && trBd.classList.contains('show')){
@@ -2181,6 +2186,14 @@
     function idxTeamLeaderForAgency(agencyName){
       const ag=idxAgencyByName(agencyName);
       return (ag && ag.teamLeader) ? String(ag.teamLeader).trim() : '';
+    }
+    /* Every distinct Team Leader actually assigned to an agency in the real
+       roster (account-director side, via idxAgencies) — the single source
+       of truth for every Team Leader filter/select in this file, instead
+       of each one keeping its own separately-typed, easily-stale list. */
+    function idxTeamLeaderNames(){
+      return [...new Set((idxAgencies||[]).map(a=>(a && a.teamLeader ? String(a.teamLeader).trim() : '')).filter(Boolean))]
+        .sort((a,b)=>a.localeCompare(b));
     }
 
     /* ===================================================================
@@ -5271,7 +5284,10 @@ Hint: ${error.hint}` : ''}`);
        team member on any device shows up for everyone. Seeded once from
        the embedded #va-seed the first time a browser has no local copy.
        ============================================================ */
-    let teamLeaders = tomsLoad('toms_tls_v1', ['Rj','Ed','Martin','Rez']);
+    /* Team Leader options for every filter/select below now come straight
+       from idxTeamLeaderNames() (the real account-director roster) — see
+       that function for why. The old hardcoded/localStorage-only list this
+       used to be is gone; nothing else in this file wrote to it either. */
     const VAS_TABLE = 'training_vas';
     let vas = [];
     function buildSeedVAs(){
@@ -5366,11 +5382,11 @@ Hint: ${error.hint}` : ''}`);
     }
     function refreshVAFormSelects(){
       fillVASelect(document.getElementById('vaTrainer'), ['Unassigned', ...trainerList().map(t=>t.name)]);
-      fillVASelect(document.getElementById('vaTL'), ['', ...teamLeaders]);
+      fillVASelect(document.getElementById('vaTL'), ['', ...idxTeamLeaderNames()]);
     }
     function refreshVAFilters(){
       fillVASelect(document.getElementById('vaTrainerFilter'), ['Unassigned', ...trainerList().map(t=>t.name)], 'All Trainers');
-      fillVASelect(document.getElementById('vaTLFilter'), teamLeaders, 'All Team Leaders');
+      fillVASelect(document.getElementById('vaTLFilter'), idxTeamLeaderNames(), 'All Team Leaders');
       fillVASelect(document.getElementById('vaStatusFilter'), ['Active','Training','Deployed','Inactive'], 'All Status');
       fillVASelect(document.getElementById('vaAgencyFilter'), vaAgencies(), 'All Agencies');
     }
@@ -5618,7 +5634,7 @@ Hint: ${error.hint}` : ''}`);
 
       // populate selects
       fillVASelect(document.getElementById('vpTrainer'), ['Unassigned', ...trainerList().map(t=>t.name)]);
-      fillVASelect(document.getElementById('vpTL'), ['', ...teamLeaders]);
+      fillVASelect(document.getElementById('vpTL'), ['', ...idxTeamLeaderNames()]);
       fillVASelect(document.getElementById('vpStatus'), ['Active','Training','Deployed','Inactive']);
       fillVASelect(document.getElementById('vpTStatus'), ['Onboarding','In Training','Working','Graduated','Deployed','Inactive']);
       document.getElementById('vpTrainer').value = v.trainer||'Unassigned';
@@ -5809,7 +5825,7 @@ Hint: ${error.hint}` : ''}`);
 
     function refreshTraineeFormSelects(){
       fillVASelect(document.getElementById('trTrainer'), ['Unassigned', ...trainerList().map(t=>t.name)]);
-      fillVASelect(document.getElementById('trTL'), ['', ...teamLeaders]);
+      fillVASelect(document.getElementById('trTL'), ['', ...idxTeamLeaderNames()]);
       fillVASelect(document.getElementById('tvStatus'), TR_STATUSES);
       const agSel=document.getElementById('trAgency');
       if(agSel){
@@ -5858,7 +5874,7 @@ Hint: ${error.hint}` : ''}`);
       fillVASelect(document.getElementById('trTrainerFilter'), ['Unassigned', ...trainerList().map(t=>t.name)], 'All Trainers');
       fillVASelect(document.getElementById('trBatchFilter'), trBatches(), 'All Batches');
       fillVASelect(document.getElementById('trAgencyFilter'), trAgencies(), 'All Agencies');
-      fillVASelect(document.getElementById('trTLFilter'), teamLeaders, 'All Team Leaders');
+      fillVASelect(document.getElementById('trTLFilter'), idxTeamLeaderNames(), 'All Team Leaders');
       fillVASelect(document.getElementById('trStatusFilter'), TR_STATUSES, 'All Status');
     }
     function filteredTrainees(){
@@ -6108,7 +6124,7 @@ Hint: ${error.hint}` : ''}`);
         </div>`;
 
       fillVASelect(document.getElementById('tpTrainer'), ['Unassigned', ...trainerList().map(x=>x.name)]);
-      fillVASelect(document.getElementById('tpTL'), ['', ...teamLeaders]);
+      fillVASelect(document.getElementById('tpTL'), ['', ...idxTeamLeaderNames()]);
       fillVASelect(document.getElementById('tpStatus'), TR_STATUSES);
       document.getElementById('tpTrainer').value=t.trainer||'Unassigned';
       document.getElementById('tpTL').value=t.teamLeader||'';
