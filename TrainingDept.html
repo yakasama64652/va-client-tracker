@@ -1970,6 +1970,14 @@
         <div><label class="label">Email</label><input class="input" id="trEmail" type="email" placeholder="name@email.com" /></div>
         <div><label class="label">Contact Number</label><input class="input" id="trPhone" placeholder="Contact number" /></div>
         <div><label class="label">Status</label><select class="select" id="tvStatus"></select></div>
+        <div class="full" id="phoneTrainingFields" style="display:none">
+          <div class="form-subhead">Phone Training Details</div>
+          <div class="mod-grid">
+            <div><label class="label">Phone Training Type</label><select class="select" id="tvPhoneType"></select></div>
+            <div><label class="label">Duration</label><select class="select" id="tvPhoneDuration"></select></div>
+            <div><label class="label">Who Requested?</label><select class="select" id="tvPhoneRequestedBy"></select></div>
+          </div>
+        </div>
         <div class="full form-subhead">General Notes</div>
         <div class="full"><label class="label">Notes</label><textarea class="textarea" id="trNotes" placeholder="Any general notes..."></textarea></div>
       </div>
@@ -5713,7 +5721,15 @@ Hint: ${error.hint}` : ''}`);
        Starts EMPTY; trainers add their own trainees. No seeding, no
        link to the Virtual Assistants directory. Local only.
        ============================================================ */
-    const TR_STATUSES = ['Onboarding','In Training','Needs Coaching','Ready for Final Exam','Graduated'];
+    const TR_STATUSES = ['Onboarding','In Training','Needs Coaching','Ready for Final Exam','Graduated','Training Complete','Training Complete (For Phone)','Phone Training'];
+    const PHONE_TRAINING_TYPES = ['Cold Calling','Pure CSR VA','Receptionist','CSR (Support Tasks)'];
+    const PHONE_TRAINING_DURATIONS = ['3 Days','1 Week','2 Weeks','3 Weeks','1 Month'];
+    const PHONE_TRAINING_REQUESTERS = ['Client','Team Leader','Director','Manager'];
+    function updatePhoneTrainingFieldsVisibility(){
+      const wrap=document.getElementById('phoneTrainingFields');
+      const st=document.getElementById('tvStatus');
+      if(wrap && st) wrap.style.display = st.value==='Phone Training' ? '' : 'none';
+    }
     const MOD_STATES = ['Not Started','In Progress','Completed'];
     const CURRICULUM = [
       'Orientation',
@@ -5805,7 +5821,11 @@ Hint: ${error.hint}` : ''}`);
     }
     function trStatus(t){ return t.status || 'Onboarding'; }
     function trStatusClass(st){
-      return st==='Graduated'?'vst-active':st==='Needs Coaching'?'vst-inactive':st==='Ready for Final Exam'?'vst-ready':st==='In Training'?'vst-training':'vst-onboard';
+      return (st==='Graduated'||st==='Training Complete'||st==='Training Complete (For Phone)')?'vst-active'
+        :st==='Needs Coaching'?'vst-inactive'
+        :st==='Ready for Final Exam'?'vst-ready'
+        :(st==='In Training'||st==='Phone Training')?'vst-training'
+        :'vst-onboard';
     }
     function modPillClass(state){ return state==='Completed'?'vst-active':state==='In Progress'?'vst-training':'vst-onboard'; }
     function trDay(t){
@@ -5827,6 +5847,11 @@ Hint: ${error.hint}` : ''}`);
       fillVASelect(document.getElementById('trTrainer'), ['Unassigned', ...trainerList().map(t=>t.name)]);
       fillVASelect(document.getElementById('trTL'), ['', ...idxTeamLeaderNames()]);
       fillVASelect(document.getElementById('tvStatus'), TR_STATUSES);
+      fillVASelect(document.getElementById('tvPhoneType'), PHONE_TRAINING_TYPES);
+      fillVASelect(document.getElementById('tvPhoneDuration'), PHONE_TRAINING_DURATIONS);
+      fillVASelect(document.getElementById('tvPhoneRequestedBy'), PHONE_TRAINING_REQUESTERS);
+      const stSel=document.getElementById('tvStatus');
+      if(stSel) stSel.onchange=()=>updatePhoneTrainingFieldsVisibility();
       const agSel=document.getElementById('trAgency');
       if(agSel){
         const prev=agSel.value;
@@ -5976,6 +6001,7 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('trStart').value=todayISO();
       document.getElementById('trGrad').value='';
       const s=document.getElementById('tvStatus'); if(s) s.value='Onboarding';
+      updatePhoneTrainingFieldsVisibility();
       const p=document.getElementById('trPhotoPreview'); if(p){ p.style.backgroundImage=''; p.textContent='+'; }
       document.getElementById('trBackdrop').classList.add('show');
     }
@@ -6000,6 +6026,8 @@ Hint: ${error.hint}` : ''}`);
       loadIdxRoster();
       setTraineeTL(t.teamLeader||'');
       const s=document.getElementById('tvStatus'); if(s) s.value=t.status||'Onboarding';
+      set('tvPhoneType', t.phoneTrainingType); set('tvPhoneDuration', t.phoneTrainingDuration); set('tvPhoneRequestedBy', t.phoneTrainingRequestedBy);
+      updatePhoneTrainingFieldsVisibility();
       const p=document.getElementById('trPhotoPreview'); if(p){ if(t.photo){ p.style.backgroundImage=`url('${t.photo}')`; p.textContent=''; } else { p.style.backgroundImage=''; p.textContent=esc(initials(t.name)); } }
       document.getElementById('trBackdrop').classList.add('show');
       document.getElementById('trProfileBackdrop').classList.remove('show');
@@ -6010,9 +6038,14 @@ Hint: ${error.hint}` : ''}`);
       const name=(vaSel && vaSel.value) ? vaSel.value.trim() : '';
       if(!name){ alert('Please select an Agency, then choose the VA from the list.'); return; }
       const g=id=>document.getElementById(id).value.trim();
+      const status=(document.getElementById('tvStatus').value||'Onboarding');
+      const isPhoneTraining=status==='Phone Training';
       const data={ name, agency:g('trAgency'), trainer:document.getElementById('trTrainer').value, teamLeader:document.getElementById('trTL').value,
         batch:g('trBatch'), startDate:document.getElementById('trStart').value, expectedGraduation:document.getElementById('trGrad').value,
-        email:g('trEmail'), phone:g('trPhone'), notes:g('trNotes'), status:(document.getElementById('tvStatus').value||'Onboarding'), photo:trPhotoData||'' };
+        email:g('trEmail'), phone:g('trPhone'), notes:g('trNotes'), status, photo:trPhotoData||'',
+        phoneTrainingType: isPhoneTraining ? g('tvPhoneType') : '',
+        phoneTrainingDuration: isPhoneTraining ? g('tvPhoneDuration') : '',
+        phoneTrainingRequestedBy: isPhoneTraining ? g('tvPhoneRequestedBy') : '' };
       if(editingTraineeId){
         const t=trainees.find(x=>x.id===editingTraineeId); Object.assign(t,data);
         t.timeline.unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
