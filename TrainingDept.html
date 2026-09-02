@@ -1976,6 +1976,7 @@
             <div><label class="label">Phone Training Type</label><select class="select" id="tvPhoneType"></select></div>
             <div><label class="label">Duration</label><select class="select" id="tvPhoneDuration"></select></div>
             <div><label class="label">Who Requested?</label><select class="select" id="tvPhoneRequestedBy"></select></div>
+            <div><label class="label">Topics</label><select class="select" id="tvPhoneTopics"></select></div>
           </div>
         </div>
         <div class="full form-subhead">General Notes</div>
@@ -5731,6 +5732,27 @@ Hint: ${error.hint}` : ''}`);
     const PHONE_TRAINING_TYPES = ['Cold Calling','Pure CSR VA','Receptionist','CSR (Support Tasks)'];
     const PHONE_TRAINING_DURATIONS = ['3 Days','1 Week','2 Weeks','3 Weeks','1 Month'];
     const PHONE_TRAINING_REQUESTERS = ['Client','Team Leader','Director','Manager'];
+    const PHONE_TRAINING_TOPICS = [
+      'Topic: Introduction to VA Phone Support',
+      'Topic: First Impressions Matter + Developing a Professional Attitude',
+      'Topic: Confidence & Overcoming Call Anxiety + Understanding Customer Types',
+      'Topic: Soft Skills 101',
+      'Topic: Active Listening, Respond Appropriately + Paraphrasing & Clarifying',
+      'Topic: Politeness & Transitions + Parts of a Call',
+      'Topic: Asking the Right Questions + Avoiding Negative Behaviors',
+      'Topic: Building Rapport + Building Long-Term Habits',
+      'Topic: Phone Core Behavior/Phone Etiquette',
+      'Topic: Call Transfers & Hold Etiquette + Multitasking Effectively',
+      'Topic: Time Management in Calls + Note-Taking & Documentation',
+      'Topic: Identifying & Managing VIP Calls',
+      'Topic: Call Handling Efficiency & Average Handling Time (AHT)',
+      'Topic: Upselling, Sales Identification & Call Transition Skills',
+      'Topic: Cold Calling Foundations & Communication Skills',
+      'Topic: Handling Transfer Refusal',
+      'Topic: Basic English & Sentence Construction',
+      'Topic: Pronunciation Fundamentals',
+      'Topic: Enunciation & Speaking Clearly'
+    ];
     function updatePhoneTrainingFieldsVisibility(){
       const wrap=document.getElementById('phoneTrainingFields');
       const st=document.getElementById('tvStatus');
@@ -5864,6 +5886,7 @@ Hint: ${error.hint}` : ''}`);
       fillVASelect(document.getElementById('tvPhoneType'), PHONE_TRAINING_TYPES);
       fillVASelect(document.getElementById('tvPhoneDuration'), PHONE_TRAINING_DURATIONS);
       fillVASelect(document.getElementById('tvPhoneRequestedBy'), PHONE_TRAINING_REQUESTERS);
+      fillVASelect(document.getElementById('tvPhoneTopics'), PHONE_TRAINING_TOPICS);
       const stSel=document.getElementById('tvStatus');
       if(stSel) stSel.onchange=()=>updatePhoneTrainingFieldsVisibility();
       const agSel=document.getElementById('trAgency');
@@ -6040,7 +6063,7 @@ Hint: ${error.hint}` : ''}`);
       loadIdxRoster();
       setTraineeTL(t.teamLeader||'');
       const s=document.getElementById('tvStatus'); if(s) s.value=t.status||'Onboarding';
-      set('tvPhoneType', t.phoneTrainingType); set('tvPhoneDuration', t.phoneTrainingDuration); set('tvPhoneRequestedBy', t.phoneTrainingRequestedBy);
+      set('tvPhoneType', t.phoneTrainingType); set('tvPhoneDuration', t.phoneTrainingDuration); set('tvPhoneRequestedBy', t.phoneTrainingRequestedBy); set('tvPhoneTopics', t.phoneTrainingTopics);
       updatePhoneTrainingFieldsVisibility();
       const p=document.getElementById('trPhotoPreview'); if(p){ if(t.photo){ p.style.backgroundImage=`url('${t.photo}')`; p.textContent=''; } else { p.style.backgroundImage=''; p.textContent=esc(initials(t.name)); } }
       document.getElementById('trBackdrop').classList.add('show');
@@ -6059,7 +6082,8 @@ Hint: ${error.hint}` : ''}`);
         email:g('trEmail'), phone:g('trPhone'), notes:g('trNotes'), status, photo:trPhotoData||'',
         phoneTrainingType: isPhoneTraining ? g('tvPhoneType') : '',
         phoneTrainingDuration: isPhoneTraining ? g('tvPhoneDuration') : '',
-        phoneTrainingRequestedBy: isPhoneTraining ? g('tvPhoneRequestedBy') : '' };
+        phoneTrainingRequestedBy: isPhoneTraining ? g('tvPhoneRequestedBy') : '',
+        phoneTrainingTopics: isPhoneTraining ? g('tvPhoneTopics') : '' };
       let t;
       if(editingTraineeId){
         t=trainees.find(x=>x.id===editingTraineeId); Object.assign(t,data);
