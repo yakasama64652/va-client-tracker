@@ -4934,7 +4934,7 @@ Hint: ${error.hint}` : ''}`);
       const v = vas.find(x=>x.id===id); if(!v) return;
       if(!canManageVA(v)){ alert('You can only remove VAs you created.'); return; }
       if(!confirm(`Remove VA ${v.name}? This cannot be undone.`)) return;
-      vas = vas.filter(x=>x.id!==id); vaSave(); persistDeleteRow(VAS_TABLE, id);
+      vas = vas.filter(x=>x.id!==id); tomsSave('toms_vas_v1', vas); persistDeleteRow(VAS_TABLE, id);
       logActivity(`${currentUser} removed VA ${v.name}`, '\uD83D\uDDD1\uFE0F');
       document.getElementById('vaProfileBackdrop').classList.remove('show');
       refreshVAAll();
@@ -4943,7 +4943,7 @@ Hint: ${error.hint}` : ''}`);
       const t = trainees.find(x=>x.id===id); if(!t) return;
       if(!canManageTrainee(t)){ alert('You can only remove trainees you created.'); return; }
       if(!confirm(`Remove trainee ${t.name}? This cannot be undone.`)) return;
-      trainees = trainees.filter(x=>x.id!==id); trSave(); persistDeleteRow(TRAINEES_TABLE, id);
+      trainees = trainees.filter(x=>x.id!==id); tomsSave('toms_trainees_v1', trainees); persistDeleteRow(TRAINEES_TABLE, id);
       logActivity(`${currentUser} removed trainee ${t.name}`, '\uD83D\uDDD1\uFE0F');
       document.getElementById('trProfileBackdrop').classList.remove('show');
       refreshTrainingAll();
@@ -5356,11 +5356,16 @@ Hint: ${error.hint}` : ''}`);
     let vaRenderLimit = 60;
     let vaScopeInit = false;
 
-    async function vaSave(){
+    /* Same reasoning as trSave() above: scope each save to the VA(s) that
+       actually changed instead of re-upserting the whole `vas` array, so a
+       stale tab/device can't silently overwrite someone else's more recent
+       change. Omit the argument only for genuine bulk syncs. */
+    async function vaSave(target){
       tomsSave('toms_vas_v1', vas);
       if(!supabaseHealthy) return;
+      const rows = (target ? [].concat(target) : vas).map(blobFromUi);
       try {
-        const { error } = await supabase.from(VAS_TABLE).upsert(vas.map(blobFromUi), { onConflict:'id' });
+        const { error } = await supabase.from(VAS_TABLE).upsert(rows, { onConflict:'id' });
         if(error) throw error;
       } catch(err){ handleBackendFailure('Save VAs', err); }
     }
@@ -5527,14 +5532,15 @@ Hint: ${error.hint}` : ''}`);
         agency:g('vaAgency'), email:g('vaEmail'), phone:g('vaPhone'), startDate:document.getElementById('vaStart').value,
         shift:g('vaShift'), notes:g('vaNotes'), photo:vaPhotoData||''
       };
+      let v;
       if(editingVAId){
-        const v = vas.find(x=>x.id===editingVAId); const oldTrainer = v.trainer;
+        v = vas.find(x=>x.id===editingVAId); const oldTrainer = v.trainer;
         Object.assign(v, data);
         v.timeline.unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
         if(oldTrainer!==v.trainer) logActivity(`${currentUser} assigned trainer ${v.trainer} to ${v.name}`, '\uD83D\uDC64');
         else logActivity(`${currentUser} updated VA ${v.name}`, '\u270F\uFE0F');
       } else {
-        const v = {
+        v = {
           id:'va'+Date.now(), ...data, status:'Training', trainingStatus:'Onboarding', remarks:'',
           courseProgress:0, attendanceRate:0, quizAverage:0, mockCallScore:0, finalAssessmentScore:0,
           currentCourse:'Insurance 101', completedCourses:[], certificates:[], coachingNotes:[], attendance:[],
@@ -5544,7 +5550,7 @@ Hint: ${error.hint}` : ''}`);
         vas.unshift(v);
         logActivity(`${currentUser} onboarded new VA ${v.name}`, '\uD83C\uDD95');
       }
-      vaSave(); closeVAModal(); vaScopeInit = true; renderVADirectory(); renderVAWidgets('vaWidgets'); renderVAWidgets('dashVAWidgets');
+      vaSave(v); closeVAModal(); vaScopeInit = true; renderVADirectory(); renderVAWidgets('vaWidgets'); renderVAWidgets('dashVAWidgets');
     }
 
     /* ---------- profile ---------- */
@@ -5651,13 +5657,13 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('vpTStatus').value = v.trainingStatus||'In Training';
 
       // wire inline editors
-      document.getElementById('vpTrainer').addEventListener('change', e=>{ v.trainer=e.target.value; vaLog(v,`${currentUser} assigned trainer ${v.trainer} to ${v.name}`,'\uD83D\uDC64'); vaSave(); refreshVAAll(); });
-      document.getElementById('vpTL').addEventListener('change', e=>{ v.teamLeader=e.target.value; vaSave(); refreshVAAll(); });
-      document.getElementById('vpStatus').addEventListener('change', e=>{ v.status=e.target.value; vaLog(v,`${currentUser} set ${v.name} status to ${v.status}`, v.status==='Deployed'?'\uD83D\uDE80':'\uD83D\uDD04'); vaSave(); refreshVAAll(); openVAProfile(v.id); });
-      document.getElementById('vpTStatus').addEventListener('change', e=>{ v.trainingStatus=e.target.value; vaSave(); refreshVAAll(); });
+      document.getElementById('vpTrainer').addEventListener('change', e=>{ v.trainer=e.target.value; vaLog(v,`${currentUser} assigned trainer ${v.trainer} to ${v.name}`,'\uD83D\uDC64'); vaSave(v); refreshVAAll(); });
+      document.getElementById('vpTL').addEventListener('change', e=>{ v.teamLeader=e.target.value; vaSave(v); refreshVAAll(); });
+      document.getElementById('vpStatus').addEventListener('change', e=>{ v.status=e.target.value; vaLog(v,`${currentUser} set ${v.name} status to ${v.status}`, v.status==='Deployed'?'\uD83D\uDE80':'\uD83D\uDD04'); vaSave(v); refreshVAAll(); openVAProfile(v.id); });
+      document.getElementById('vpTStatus').addEventListener('change', e=>{ v.trainingStatus=e.target.value; vaSave(v); refreshVAAll(); });
       body.querySelectorAll('input[data-metric]').forEach(inp=>{
         inp.addEventListener('input', ()=>{ const k=inp.dataset.metric; body.querySelector(`[data-mval="${k}"]`).textContent=inp.value+'%'; });
-        inp.addEventListener('change', ()=>{ const k=inp.dataset.metric; v[k]=Number(inp.value)||0; vaSave();
+        inp.addEventListener('change', ()=>{ const k=inp.dataset.metric; v[k]=Number(inp.value)||0; vaSave(v);
           if(k==='finalAssessmentScore') vaLog(v,`${currentUser} recorded ${v.name}'s final assessment (${v[k]}%)`,'\uD83D\uDCCA');
           refreshVAAll(); });
       });
@@ -5666,23 +5672,23 @@ Hint: ${error.hint}` : ''}`);
         v.attendance = (v.attendance||[]).filter(a=>a.date!==date); v.attendance.push({date,status});
         const present=v.attendance.filter(a=>a.status==='Present').length;
         v.attendanceRate = Math.round(present/v.attendance.length*100);
-        vaLog(v,`${currentUser} marked ${v.name} ${status} today`,'\uD83D\uDCC5'); vaSave(); openVAProfile(v.id); refreshVAAll();
+        vaLog(v,`${currentUser} marked ${v.name} ${status} today`,'\uD83D\uDCC5'); vaSave(v); openVAProfile(v.id); refreshVAAll();
       }));
       document.getElementById('vpAddNote').addEventListener('click', ()=>{
         const t=document.getElementById('vpNoteInput').value.trim(); if(!t) return;
         v.coachingNotes.unshift({ by:currentUser, at:new Date().toISOString(), text:t });
-        vaLog(v,`${currentUser} added a coaching note for ${v.name}`,'\uD83D\uDCDD'); vaSave(); openVAProfile(v.id);
+        vaLog(v,`${currentUser} added a coaching note for ${v.name}`,'\uD83D\uDCDD'); vaSave(v); openVAProfile(v.id);
       });
       document.getElementById('vpAddCert').addEventListener('click', ()=>{
         const n=document.getElementById('vpCertInput').value.trim(); if(!n) return;
         v.certificates.unshift({ name:n, at:new Date().toISOString() });
-        vaLog(v,`${currentUser} issued certificate "${n}" to ${v.name}`,'\uD83C\uDFC5'); vaSave(); openVAProfile(v.id);
+        vaLog(v,`${currentUser} issued certificate "${n}" to ${v.name}`,'\uD83C\uDFC5'); vaSave(v); openVAProfile(v.id);
       });
       document.getElementById('vpAddCourse').addEventListener('click', ()=>{
         const c=document.getElementById('vpCourseInput').value.trim(); if(!c) return;
         v.completedCourses.unshift(c);
         v.courseProgress = Math.min(100, (v.courseProgress||0)+5);
-        vaLog(v,`${v.name} completed ${c}`,'\u2705'); vaSave(); openVAProfile(v.id); refreshVAAll();
+        vaLog(v,`${v.name} completed ${c}`,'\u2705'); vaSave(v); openVAProfile(v.id); refreshVAAll();
       });
 
       document.getElementById('vaProfileBackdrop').classList.add('show');
@@ -5795,11 +5801,19 @@ Hint: ${error.hint}` : ''}`);
     let trRenderLimit = 60;
     let trScopeInit = false;
 
-    async function trSave(){
+    /* Saves to Supabase are scoped to just the trainee(s) that actually
+       changed (pass the record, or an array of records) rather than the
+       whole in-memory `trainees` list. Upserting everyone on every edit
+       meant any other open tab/device — still holding an older snapshot —
+       would silently overwrite other people's more recent changes (e.g. a
+       graduation) with its own stale copy the next time IT saved anything.
+       Omit the argument only for genuine bulk syncs. */
+    async function trSave(target){
       tomsSave('toms_trainees_v1', trainees);
       if(!supabaseHealthy) return;
+      const rows = (target ? [].concat(target) : trainees).map(blobFromUi);
       try {
-        const { error } = await supabase.from(TRAINEES_TABLE).upsert(trainees.map(blobFromUi), { onConflict:'id' });
+        const { error } = await supabase.from(TRAINEES_TABLE).upsert(rows, { onConflict:'id' });
         if(error) throw error;
       } catch(err){ handleBackendFailure('Save trainees', err); }
     }
@@ -6046,18 +6060,19 @@ Hint: ${error.hint}` : ''}`);
         phoneTrainingType: isPhoneTraining ? g('tvPhoneType') : '',
         phoneTrainingDuration: isPhoneTraining ? g('tvPhoneDuration') : '',
         phoneTrainingRequestedBy: isPhoneTraining ? g('tvPhoneRequestedBy') : '' };
+      let t;
       if(editingTraineeId){
-        const t=trainees.find(x=>x.id===editingTraineeId); Object.assign(t,data);
+        t=trainees.find(x=>x.id===editingTraineeId); Object.assign(t,data);
         t.timeline.unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
         logActivity(`${currentUser} updated trainee ${t.name}`, '\u270F\uFE0F');
       } else {
-        const t={ id:'tr'+Date.now(), ...data,
+        t={ id:'tr'+Date.now(), ...data,
           stages:newStages(), coachingNotes:[], attendance:[], completions:[], graduatedAt:'', owner:currentUser,
           timeline:[{at:new Date().toISOString(), text:`Enrolled in training by ${currentUser}`}], createdAt:new Date().toISOString() };
         trainees.unshift(t);
         logActivity(`${currentUser} added trainee ${t.name}`, '\uD83C\uDF93');
       }
-      trSave(); closeTraineeModal(); refreshTrainingAll();
+      trSave(t); closeTraineeModal(); refreshTrainingAll();
     }
 
     function trLog(t, text, icon){ t.timeline.unshift({ at:new Date().toISOString(), text }); logActivity(text, icon||'\u2022'); }
@@ -6164,13 +6179,13 @@ Hint: ${error.hint}` : ''}`);
       document.getElementById('tpStatus').value=st;
 
       if(!isGrad(t)){
-        document.getElementById('tpTrainer').addEventListener('change',e=>{ t.trainer=e.target.value; trLog(t,`${currentUser} assigned trainer ${t.trainer} to ${t.name}`,'\uD83D\uDC64'); trSave(); refreshTrainingAll(); });
-        document.getElementById('tpTL').addEventListener('change',e=>{ t.teamLeader=e.target.value; trSave(); refreshTrainingAll(); });
+        document.getElementById('tpTrainer').addEventListener('change',e=>{ t.trainer=e.target.value; trLog(t,`${currentUser} assigned trainer ${t.trainer} to ${t.name}`,'\uD83D\uDC64'); trSave(t); refreshTrainingAll(); });
+        document.getElementById('tpTL').addEventListener('change',e=>{ t.teamLeader=e.target.value; trSave(t); refreshTrainingAll(); });
         document.getElementById('tpStatus').addEventListener('change',e=>{
           t.status=e.target.value;
           if(t.status==='Graduated'){ t.graduatedAt=todayISO(); const g=t.stages[t.stages.length-1]; g.state='Completed'; g.completedDate=todayISO(); }
           trLog(t,`${currentUser} set ${t.name} status to ${t.status}`, t.status==='Graduated'?'\uD83C\uDF93':'\uD83D\uDD04');
-          trSave(); openTraineeProfile(t.id); refreshTrainingAll();
+          trSave(t); openTraineeProfile(t.id); refreshTrainingAll();
         });
         // module fields — auto-save
         body.querySelectorAll('.mod-f').forEach(el=>{
@@ -6182,10 +6197,10 @@ Hint: ${error.hint}` : ''}`);
               const pill=document.getElementById('mstate-'+i);
               if(pill){ pill.textContent=el.value; pill.className='vst '+modPillClass(el.value); }
               if(el.value==='Completed' && prev!=='Completed'){ (t.completions=t.completions||[]).push({stage:t.stages[i].name, at:new Date().toISOString()}); trLog(t,`${t.name} completed ${t.stages[i].name}`,'\u2705'); }
-              trSave(); trUpdateProgUI(t); refreshTrainingAll();
+              trSave(t); trUpdateProgUI(t); refreshTrainingAll();
             } else {
               t.stages[i][f] = (f==='score') ? el.value.replace(/[^0-9.]/g,'') : el.value;
-              trSave(); if(f==='score') trUpdateProgUI(t);
+              trSave(t); if(f==='score') trUpdateProgUI(t);
             }
           });
         });
@@ -6194,12 +6209,12 @@ Hint: ${error.hint}` : ''}`);
       body.querySelectorAll('[data-att]').forEach(btn=>btn.addEventListener('click',()=>{
         const status=btn.dataset.att, date=todayISO();
         t.attendance=(t.attendance||[]).filter(a=>a.date!==date); t.attendance.push({date,status});
-        trLog(t,`${currentUser} marked ${t.name} ${status} today`,'\uD83D\uDCC5'); trSave(); openTraineeProfile(t.id); refreshTrainingAll();
+        trLog(t,`${currentUser} marked ${t.name} ${status} today`,'\uD83D\uDCC5'); trSave(t); openTraineeProfile(t.id); refreshTrainingAll();
       }));
       document.getElementById('tpAddNote').addEventListener('click',()=>{
         const v=document.getElementById('tpNoteInput').value.trim(); if(!v) return;
         t.coachingNotes.unshift({ by:currentUser, at:new Date().toISOString(), text:v });
-        trLog(t,`${currentUser} added a coaching note for ${t.name}`,'\uD83D\uDCDD'); trSave(); openTraineeProfile(t.id);
+        trLog(t,`${currentUser} added a coaching note for ${t.name}`,'\uD83D\uDCDD'); trSave(t); openTraineeProfile(t.id);
       });
 
       document.getElementById('trProfileBackdrop').classList.add('show');
@@ -6213,7 +6228,7 @@ Hint: ${error.hint}` : ''}`);
       t.status='Graduated'; t.graduatedAt=todayISO();
       const grad=t.stages[t.stages.length-1]; grad.state='Completed'; grad.completedDate=todayISO();
       trLog(t, `${currentUser} graduated ${t.name}`, '\uD83C\uDF93');
-      trSave(); openTraineeProfile(t.id); refreshTrainingAll();
+      trSave(t); openTraineeProfile(t.id); refreshTrainingAll();
     };
 
     function refreshTrainingAll(){ renderTraineeDirectory(); renderTraineeWidgets(); }
