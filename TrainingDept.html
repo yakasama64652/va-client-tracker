@@ -5536,7 +5536,7 @@ Hint: ${error.hint}` : ''}`);
       if(editingVAId){
         v = vas.find(x=>x.id===editingVAId); const oldTrainer = v.trainer;
         Object.assign(v, data);
-        v.timeline.unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
+        (v.timeline=v.timeline||[]).unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
         if(oldTrainer!==v.trainer) logActivity(`${currentUser} assigned trainer ${v.trainer} to ${v.name}`, '\uD83D\uDC64');
         else logActivity(`${currentUser} updated VA ${v.name}`, '\u270F\uFE0F');
       } else {
@@ -5555,7 +5555,7 @@ Hint: ${error.hint}` : ''}`);
 
     /* ---------- profile ---------- */
     function vaLog(v, text, icon){
-      v.timeline.unshift({ at:new Date().toISOString(), text });
+      (v.timeline=v.timeline||[]).unshift({ at:new Date().toISOString(), text });
       logActivity(text, icon||'\u2022');
     }
     function openVAProfile(id){
@@ -5676,17 +5676,17 @@ Hint: ${error.hint}` : ''}`);
       }));
       document.getElementById('vpAddNote').addEventListener('click', ()=>{
         const t=document.getElementById('vpNoteInput').value.trim(); if(!t) return;
-        v.coachingNotes.unshift({ by:currentUser, at:new Date().toISOString(), text:t });
+        (v.coachingNotes=v.coachingNotes||[]).unshift({ by:currentUser, at:new Date().toISOString(), text:t });
         vaLog(v,`${currentUser} added a coaching note for ${v.name}`,'\uD83D\uDCDD'); vaSave(v); openVAProfile(v.id);
       });
       document.getElementById('vpAddCert').addEventListener('click', ()=>{
         const n=document.getElementById('vpCertInput').value.trim(); if(!n) return;
-        v.certificates.unshift({ name:n, at:new Date().toISOString() });
+        (v.certificates=v.certificates||[]).unshift({ name:n, at:new Date().toISOString() });
         vaLog(v,`${currentUser} issued certificate "${n}" to ${v.name}`,'\uD83C\uDFC5'); vaSave(v); openVAProfile(v.id);
       });
       document.getElementById('vpAddCourse').addEventListener('click', ()=>{
         const c=document.getElementById('vpCourseInput').value.trim(); if(!c) return;
-        v.completedCourses.unshift(c);
+        (v.completedCourses=v.completedCourses||[]).unshift(c);
         v.courseProgress = Math.min(100, (v.courseProgress||0)+5);
         vaLog(v,`${v.name} completed ${c}`,'\u2705'); vaSave(v); openVAProfile(v.id); refreshVAAll();
       });
@@ -6063,7 +6063,7 @@ Hint: ${error.hint}` : ''}`);
       let t;
       if(editingTraineeId){
         t=trainees.find(x=>x.id===editingTraineeId); Object.assign(t,data);
-        t.timeline.unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
+        (t.timeline=t.timeline||[]).unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
         logActivity(`${currentUser} updated trainee ${t.name}`, '\u270F\uFE0F');
       } else {
         t={ id:'tr'+Date.now(), ...data,
@@ -6075,7 +6075,12 @@ Hint: ${error.hint}` : ''}`);
       trSave(t); closeTraineeModal(); refreshTrainingAll();
     }
 
-    function trLog(t, text, icon){ t.timeline.unshift({ at:new Date().toISOString(), text }); logActivity(text, icon||'\u2022'); }
+    /* Defensive: older/legacy trainee records can be missing `timeline`
+       (or other array fields) entirely. Throwing here \u2014 t.timeline was
+       undefined \u2014 used to silently abort the whole caller BEFORE it ever
+       reached trSave(), so the edit (e.g. graduating someone) looked like
+       it worked locally but never actually saved. */
+    function trLog(t, text, icon){ (t.timeline=t.timeline||[]).unshift({ at:new Date().toISOString(), text }); logActivity(text, icon||'\u2022'); }
 
     function trUpdateProgUI(t){
       const pct=trOverall(t), avg=trAvgScore(t);
@@ -6183,7 +6188,7 @@ Hint: ${error.hint}` : ''}`);
         document.getElementById('tpTL').addEventListener('change',e=>{ t.teamLeader=e.target.value; trSave(t); refreshTrainingAll(); });
         document.getElementById('tpStatus').addEventListener('change',e=>{
           t.status=e.target.value;
-          if(t.status==='Graduated'){ t.graduatedAt=todayISO(); const g=t.stages[t.stages.length-1]; g.state='Completed'; g.completedDate=todayISO(); }
+          if(t.status==='Graduated'){ t.graduatedAt=todayISO(); const g=(t.stages||[])[t.stages.length-1]; if(g){ g.state='Completed'; g.completedDate=todayISO(); } }
           trLog(t,`${currentUser} set ${t.name} status to ${t.status}`, t.status==='Graduated'?'\uD83C\uDF93':'\uD83D\uDD04');
           trSave(t); openTraineeProfile(t.id); refreshTrainingAll();
         });
@@ -6213,7 +6218,7 @@ Hint: ${error.hint}` : ''}`);
       }));
       document.getElementById('tpAddNote').addEventListener('click',()=>{
         const v=document.getElementById('tpNoteInput').value.trim(); if(!v) return;
-        t.coachingNotes.unshift({ by:currentUser, at:new Date().toISOString(), text:v });
+        (t.coachingNotes=t.coachingNotes||[]).unshift({ by:currentUser, at:new Date().toISOString(), text:v });
         trLog(t,`${currentUser} added a coaching note for ${t.name}`,'\uD83D\uDCDD'); trSave(t); openTraineeProfile(t.id);
       });
 
@@ -6226,7 +6231,7 @@ Hint: ${error.hint}` : ''}`);
       if(!trAllCoreDone(t)){ alert('Complete all modules before graduating this trainee.'); return; }
       if(!confirm(`Graduate ${t.name}? All training modules will be locked as read-only. Scores and feedback are preserved.`)) return;
       t.status='Graduated'; t.graduatedAt=todayISO();
-      const grad=t.stages[t.stages.length-1]; grad.state='Completed'; grad.completedDate=todayISO();
+      const grad=(t.stages||[])[t.stages.length-1]; if(grad){ grad.state='Completed'; grad.completedDate=todayISO(); }
       trLog(t, `${currentUser} graduated ${t.name}`, '\uD83C\uDF93');
       trSave(t); openTraineeProfile(t.id); refreshTrainingAll();
     };
