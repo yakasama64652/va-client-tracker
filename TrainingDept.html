@@ -5849,6 +5849,15 @@ Hint: ${error.hint}` : ''}`);
     // One-time cleanup: clear any trainees that were auto-seeded by earlier versions.
     // Runs once per browser; trainees added by trainers afterward are never touched.
     const TRAINEES_TABLE = 'training_trainees';
+    /* A handful of trainee records carry a multi-megabyte embedded photo
+       (a full uncompressed upload rather than a small thumbnail), which
+       made loading the whole list at once time out once enough of them
+       piled up. This view is the exact same rows minus just the `photo`
+       key, so the directory loads fast regardless of how large anyone's
+       photo is — the real photo is fetched on demand (see
+       ensureTraineePhoto) only when a specific trainee's profile or edit
+       form actually needs it. Nothing in the underlying table changes. */
+    const TRAINEES_LIST_VIEW = 'training_trainees_list';
     let trainees = [];   // synced to Supabase — EMPTY by default, no seeded data
     function localLoadTrainees(){
       if(!localStorage.getItem('toms_trainees_reset_v1')){
@@ -5857,10 +5866,26 @@ Hint: ${error.hint}` : ''}`);
       }
       trainees = tomsLoad('toms_trainees_v1', []);
     }
+    /* Resolves t.photo on demand for a trainee loaded from the stripped
+       list view. Safe to call repeatedly — resolves once and caches on
+       the record. Must be awaited before anything that could re-save the
+       trainee (e.g. editTrainee), since an unresolved empty t.photo would
+       otherwise get written back as a real deletion of the existing photo. */
+    async function ensureTraineePhoto(t){
+      if(t._photoChecked) return t.photo||'';
+      if(!SUPABASE_ENABLED || !supabase){ t._photoChecked = true; return t.photo||''; }
+      try{
+        const { data, error } = await supabase.from(TRAINEES_TABLE).select('data').eq('id', t.id).single();
+        if(error) throw error;
+        t.photo = (data && data.data && data.data.photo) || '';
+      }catch(e){ console.warn('Could not load trainee photo', e); }
+      t._photoChecked = true;
+      return t.photo||'';
+    }
     async function loadTrainees(){
       if(!SUPABASE_ENABLED){ localLoadTrainees(); return; }
       try {
-        const { data, error } = await supabase.from(TRAINEES_TABLE).select('*');
+        const { data, error } = await supabase.from(TRAINEES_LIST_VIEW).select('*');
         if(error) throw error;
         if((data||[]).length === 0){
           localLoadTrainees();
@@ -6105,8 +6130,9 @@ Hint: ${error.hint}` : ''}`);
       const p=document.getElementById('trPhotoPreview'); if(p){ p.style.backgroundImage=''; p.textContent='+'; }
       document.getElementById('trBackdrop').classList.add('show');
     }
-    window.editTrainee=function(id){
+    window.editTrainee=async function(id){
       const t=trainees.find(x=>x.id===id); if(!t) return;
+      await ensureTraineePhoto(t);
       editingTraineeId=id; trPhotoData=t.photo||'';
       document.getElementById('trModalTitle').textContent='Edit Trainee';
       refreshTraineeFormSelects();
@@ -6310,6 +6336,18 @@ Hint: ${error.hint}` : ''}`);
       });
 
       document.getElementById('trProfileBackdrop').classList.add('show');
+
+      // Photo is fetched separately (see ensureTraineePhoto) so opening a
+      // profile never has to wait on it — swap it in once it arrives, only
+      // if this same trainee's profile is still the one showing.
+      if(!t._photoChecked){
+        ensureTraineePhoto(t).then(photo=>{
+          if(document.getElementById('tpName') && document.getElementById('tpName').textContent===t.name && photo){
+            const av=document.getElementById('tpAvatar');
+            if(av){ av.setAttribute('style', `background-image:url('${photo}')`); av.textContent=''; }
+          }
+        });
+      }
     }
 
     window.graduateTrainee=function(id){
