@@ -5284,6 +5284,45 @@ Hint: ${error.hint}` : ''}`);
         return c && c >= wk;
       }).length;
     }
+    /* Batch/cohort completion velocity — purely computed from data every
+       trainee already carries (createdAt, graduatedAt, batch); no new
+       storage needed, unlike the account-director side's health trend. */
+    function batchPerformanceRows(){
+      const map={};
+      trainees.forEach(t=>{
+        const b=(t.batch||'').trim() || 'No batch';
+        if(!map[b]) map[b]={ batch:b, total:0, graduated:0, totalDays:0 };
+        map[b].total++;
+        if(t.status==='Graduated' && t.graduatedAt && t.createdAt){
+          const start=new Date(t.createdAt).getTime(), end=new Date(t.graduatedAt).getTime();
+          if(!isNaN(start) && !isNaN(end) && end>=start){
+            map[b].graduated++;
+            map[b].totalDays += Math.round((end-start)/86400000);
+          }
+        }
+      });
+      return Object.values(map).map(b=>({
+        batch:b.batch, total:b.total, graduated:b.graduated,
+        avgDays: b.graduated ? Math.round(b.totalDays/b.graduated) : null
+      })).sort((a,b)=> (b.avgDays!=null?1:0)-(a.avgDays!=null?1:0) || (a.avgDays||0)-(b.avgDays||0) || a.batch.localeCompare(b.batch));
+    }
+    function batchPerformancePanelHTML(){
+      const rows=batchPerformanceRows();
+      if(!rows.length) return `<div class="report-block"><div class="section-head"><h2>Batch Performance — Time to Graduate</h2></div><span style="font-size:12.5px;color:var(--soft)">No trainees yet.</span></div>`;
+      const maxDays=Math.max(1, ...rows.map(r=>r.avgDays||0));
+      const rowsHtml=rows.map(r=>`<tr>
+        <td><b>${esc(r.batch)}</b></td>
+        <td>${r.total}</td>
+        <td>${r.graduated}</td>
+        <td>${r.avgDays!=null
+          ? `<div style="display:flex;align-items:center;gap:8px"><div class="pbar" style="flex:1;min-width:60px"><i style="width:${Math.round(r.avgDays/maxDays*100)}%"></i></div><span style="white-space:nowrap;color:var(--soft)">${r.avgDays}d avg</span></div>`
+          : '<span style="color:var(--soft)">— none graduated yet</span>'}</td>
+      </tr>`).join('');
+      return `<div class="report-block">
+        <div class="section-head"><h2>Batch Performance — Time to Graduate</h2></div>
+        <table class="rtable"><thead><tr><th>Batch</th><th>Total Trainees</th><th>Graduated</th><th>Avg Days to Graduate</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+      </div>`;
+    }
     function renderReports(){
       const box = document.getElementById('reportBody'); if(!box) return;
       const pending = tasks.filter(t=>t.status!=='Done').length;
@@ -5317,7 +5356,8 @@ Hint: ${error.hint}` : ''}`);
         <div class="report-block">
           <div class="section-head"><h2>Workload Summary</h2></div>
           <table class="rtable"><thead><tr><th>Trainer</th><th>Active Tasks</th><th>Active Projects</th><th>Status</th></tr></thead><tbody>${workload}</tbody></table>
-        </div>`;
+        </div>
+        ${batchPerformancePanelHTML()}`;
     }
 
     function buildReportRows(){
