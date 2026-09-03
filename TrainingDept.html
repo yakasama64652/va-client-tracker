@@ -1249,6 +1249,8 @@
     .wah-badge.done{border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.1);color:#5fd68a}
     .vc-overdue{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#ff8a6a;
       background:rgba(255,59,0,.08);border:1px solid rgba(255,59,0,.25);border-radius:8px;padding:5px 9px;margin-bottom:8px;cursor:default}
+    .vc-terminated{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#ff6a6a;
+      background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.35);border-radius:8px;padding:5px 9px;margin-bottom:8px;cursor:default}
     .vc-prog{margin-top:4px}
     .vc-prog .p-head{display:flex;justify-content:space-between;font-size:11px;color:var(--soft);margin-bottom:4px}
     .va-more{text-align:center;padding:16px;color:var(--soft);font-size:12.5px}
@@ -2217,7 +2219,7 @@
       try{
         const [ar, vr] = await Promise.all([
           idxSupabase.from(IDX_TABLES.agency).select('id,agency,teamLeader,poc'),
-          idxSupabase.from(IDX_TABLES.vas).select('id,name,agency_id,email,startDate,checkinStatus,typeOfVa')
+          idxSupabase.from(IDX_TABLES.vas).select('id,name,agency_id,email,startDate,checkinStatus,typeOfVa,retention')
         ]);
         if(ar.error) throw ar.error;
         if(vr.error) throw vr.error;
@@ -2229,6 +2231,12 @@
       // some unrelated render to happen to touch them first.
       refreshVAFilters();
       refreshTraineeFilters();
+      // Card content also depends on this roster now (the Terminated badge
+      // below), and cards render on whatever page-load happens to win the
+      // race against this fetch — repaint the grids too so the badge isn't
+      // missing until some unrelated action happens to re-render them.
+      renderVADirectory();
+      renderTraineeDirectory();
       // if Add Training VA is open, refresh its dropdowns without losing the current picks
       const trBd=document.getElementById('trBackdrop');
       if(trBd && trBd.classList.contains('show')){
@@ -2256,6 +2264,16 @@
       const ag=idxAgencyByName(agencyName); if(!ag) return null;
       const nm=(vaName||'').trim();
       return (idxVAs||[]).find(v=>v && v.agency_id===ag.id && (v.name||'').trim()===nm) || null;
+    }
+    /* Cross-references a VA/trainee card against the account-director
+       roster (index.html's own agency_vas) purely for display — never
+       written back. Matched by agency + name, same as every other idx*
+       lookup above, so it only flags a match against the SAME VA on the
+       SAME account, not just anyone sharing a name. */
+    function idxVaTerminatedBadgeHTML(agencyName, vaName){
+      const rec=idxVAByAgencyAndName(agencyName, vaName);
+      if(!rec || (rec.retention||'').trim()!=='Terminated') return '';
+      return `<div class="vc-terminated" title="Marked Terminated in the account-director (index.html) roster">🚫 Terminated — Account Director records</div>`;
     }
     function idxTeamLeaderForAgency(agencyName){
       const ag=idxAgencyByName(agencyName);
@@ -5502,6 +5520,7 @@ Hint: ${error.hint}` : ''}`);
             </div>
             <span class="vst ${vaStatusClass(v.status)}">${esc(v.status)}</span>
           </div>
+          ${idxVaTerminatedBadgeHTML(v.agency, v.name)}
           <div class="vc-meta">
             <div class="vm-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Trainer: ${esc(v.trainer||'Unassigned')}</div>
             <div class="vm-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg> TL: ${esc(v.teamLeader||'—')}</div>
@@ -6099,6 +6118,7 @@ Hint: ${error.hint}` : ''}`);
             </div>
             <span class="vst ${trStatusClass(st)}">${esc(st)}</span>
           </div>
+          ${idxVaTerminatedBadgeHTML(t.agency, t.name)}
           ${overdue.overdue ? `<div class="vc-overdue" title="${esc(overdue.reasons.join(' · '))}">⚠ ${esc(overdue.reasons[0])}${overdue.reasons.length>1?` (+${overdue.reasons.length-1} more)`:''}</div>` : ''}
           <div class="vc-meta">
             <div class="vm-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Trainer: ${esc(t.trainer||'Unassigned')} · TL: ${esc(t.teamLeader||'—')}</div>
