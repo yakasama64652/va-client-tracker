@@ -2473,7 +2473,7 @@ function changeSummary(changes){
 /* ============ Supabase cloud sync ============ */
 const SUPABASE_URL      = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
-const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas', notes:'client_notes', scorecards:'scorecards', activity:'activity_log' };
+const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas', notes:'client_notes', scorecards:'scorecards', activity:'activity_log', healthTrend:'agency_health_snapshots' };
 function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.random().toString(36).slice(2)+Date.now().toString(36); } }
 /* Every INSERT/UPDATE/DELETE/UPSERT the app makes goes through /api/write
    instead of straight to Supabase — reads still use the real `supa` client
@@ -3244,6 +3244,8 @@ async function boot(onProgress){
     ensureSupa();
     await reloadAll(!localStorage.getItem(SEED_FLAG), onProgress);
     CLOUD = true;
+    await loadHealthSnapshots();
+    ensureTodaySnapshot();
     if(!localStorage.getItem(MIGRATION_FLAG)){
       await migrateScorecardsToCloud();
       localStorage.setItem(MIGRATION_FLAG,'1');
@@ -3589,6 +3591,69 @@ function amhAccountHealth(a){
   }
   const band = score==null ? {label:'No data', cls:'b-ash'} : vaScBandFor(score);
   return {score, band, parts};
+}
+/* ============ Agency health trend (daily company-wide snapshot) ============
+   Health score and retention are only ever computed live, right now —
+   nothing about them was stored historically, so there was no way to show
+   a real trend line for either. This adds ONE new, purely additive table
+   (agency_health_snapshots) that captures a single company-wide row once
+   per calendar day; nothing existing is read differently or replaced —
+   every other report/chart on this page is untouched. */
+let healthSnapshots = [];
+function todayDateKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+async function loadHealthSnapshots(){
+  if(!(CLOUD && supa)) return;
+  try{
+    const { data, error } = await supa.from(TABLES.healthTrend).select('*').order('snapshot_date', { ascending:true }).limit(180);
+    if(error) throw error;
+    healthSnapshots = data || [];
+  }catch(e){ console.warn('Could not load agency health trend history', e); }
+}
+function computeCompanyHealthSnapshot(){
+  const all = amhAgencies(); // full roster, unfiltered — a snapshot must mean the same thing every day
+  const healthList = all.map(a=>({a, h:amhAccountHealth(a)}));
+  const scored = healthList.filter(x=>x.h.score!=null);
+  const avgScore = scored.length ? Math.round(scored.reduce((s,x)=>s+x.h.score,0)/scored.length) : null;
+  const atRisk = scored.filter(x=>x.h.score<60).length;
+  const watch = scored.filter(x=>x.h.score>=60 && x.h.score<75).length;
+  const allVas = store.vas||[];
+  return {
+    snapshot_date: todayDateKey(),
+    avg_health_score: avgScore,
+    at_risk_count: atRisk,
+    watch_count: watch,
+    flagged_va_count: allVas.filter(v=>isFlaggedRetention(v)).length,
+    total_va_count: allVas.length,
+    total_agency_count: all.length
+  };
+}
+async function ensureTodaySnapshot(){
+  if(!(CLOUD && supa)) return;
+  const today = todayDateKey();
+  if(healthSnapshots.some(s=>s.snapshot_date===today)) return; // already captured today
+  const row = computeCompanyHealthSnapshot();
+  try{
+    await dbFrom(TABLES.healthTrend).upsert(row, { onConflict:'snapshot_date' });
+    const idx = healthSnapshots.findIndex(s=>s.snapshot_date===today);
+    if(idx>=0) healthSnapshots[idx]=row; else healthSnapshots.push(row);
+  }catch(e){ console.warn('Could not save today\'s health snapshot', e); }
+}
+function healthTrendPanelHTML(){
+  const rows = healthSnapshots.filter(s=>s.avg_health_score!=null);
+  if(rows.length<2){
+    return `<div class="amh-panel rkc-card">
+      <h4 style="margin:0 0 10px">Agency health score — daily trend</h4>
+      <span style="color:var(--ash-dim);font-size:12.5px">Starting to track from today — check back after a few days to see the trend line build up.</span>
+    </div>`;
+  }
+  const labels = rows.map(s=>{ const d=new Date(s.snapshot_date+'T00:00:00'); return (d.getMonth()+1)+'/'+d.getDate(); });
+  const series = [{ name:'Avg health score', color:RKC_TEAL, values:rows.map(s=>s.avg_health_score) }];
+  return `<div class="amh-panel rkc-card">
+    <h4 style="margin:0 0 10px">Agency health score — daily trend</h4>
+    ${repKpiRow(series, 'last')}
+    ${repLineChartSVG(labels, series, 'healthTrend')}
+    <div style="margin-top:10px;font-size:11.5px;color:#8894ad;line-height:1.6">One company-wide average per day, captured automatically the first time anyone opens Reports that day. Starts from ${esc(rows[0].snapshot_date)} — no history exists from before tracking began.</div>
+  </div>`;
 }
 /* Shared by the Health and Data Quality card grids: clicking a card's name
    expands its VA subtable right there (reusing the exact same
@@ -7494,6 +7559,7 @@ function renderFlaggedPanel(){
 }
 function renderReports(){
   const host=document.getElementById('reportsView'); if(!host) return;
+  ensureTodaySnapshot(); // cheap no-op once today's already captured; catches a day rollover during a long session
   repAgencyPage=1; repFlaggedPage=1;
   const F=repFilters;
   let agencies=(store.agency||[]);
@@ -7600,7 +7666,9 @@ function renderReports(){
     sec('Trends','Accounts and VA retention, month over month',
       `<div class="rep-grid2">${repAcctChartPanel(agencies)}${repVAChartPanel(vas)}</div>
        <h4 class="rep-h2">Client Show Rate</h4>
-       <div class="rep-grid2">${repShowRateChartPanel('showWeekly','Weekly Check-in (Week 1–6)','From Client Notes/Records logged as a Week 1–6 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^week\s/i, repShowWeeklyYear, y=>repShowWeeklyYear=y, repShowWeeklyAM)}${repShowRateChartPanel('showMonthly','Monthly Check-in (Month 3–12)','From Client Notes/Records logged as a Month 3–12 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^month\s/i, repShowMonthlyYear, y=>repShowMonthlyYear=y, repShowMonthlyAM)}</div>`);
+       <div class="rep-grid2">${repShowRateChartPanel('showWeekly','Weekly Check-in (Week 1–6)','From Client Notes/Records logged as a Week 1–6 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^week\s/i, repShowWeeklyYear, y=>repShowWeeklyYear=y, repShowWeeklyAM)}${repShowRateChartPanel('showMonthly','Monthly Check-in (Month 3–12)','From Client Notes/Records logged as a Month 3–12 check-in, grouped by the note’s date. Skip and Rescheduled are excluded.', notes, /^month\s/i, repShowMonthlyYear, y=>repShowMonthlyYear=y, repShowMonthlyAM)}</div>
+       <h4 class="rep-h2">Agency Health Score</h4>
+       <div class="rep-grid2">${healthTrendPanelHTML()}</div>`);
 
   animateRepKpiCounters(host);
   host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>goToAgencyRecord(el.dataset.repAgency));

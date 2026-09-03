@@ -23,7 +23,7 @@ const WRITER_ROLE = 'account-directors';
 // unrelated table.
 const ALLOWED_TABLES = new Set([
   'client_check_ins', 'agency_accountability', 'agency_vas', 'client_notes',
-  'scorecards', 'activity_log', 'sops', 'agency_carriers'
+  'scorecards', 'activity_log', 'sops', 'agency_carriers', 'agency_health_snapshots'
 ]);
 
 module.exports = async function handler(req, res) {
