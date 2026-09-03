@@ -1247,6 +1247,8 @@
     .vc-chip b{color:var(--gold);font-weight:600}
     .wah-badge{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid rgba(59,130,246,.3);background:rgba(59,130,246,.1);color:#7cb0ff}
     .wah-badge.done{border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.1);color:#5fd68a}
+    .vc-overdue{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#ff8a6a;
+      background:rgba(255,59,0,.08);border:1px solid rgba(255,59,0,.25);border-radius:8px;padding:5px 9px;margin-bottom:8px;cursor:default}
     .vc-prog{margin-top:4px}
     .vc-prog .p-head{display:flex;justify-content:space-between;font-size:11px;color:var(--soft);margin-bottom:4px}
     .va-more{text-align:center;padding:16px;color:var(--soft);font-size:12.5px}
@@ -5952,6 +5954,44 @@ Hint: ${error.hint}` : ''}`);
         :'vst-onboard';
     }
     function modPillClass(state){ return state==='Completed'?'vst-active':state==='In Progress'?'vst-training':'vst-onboard'; }
+
+    /* Overdue / SLA flags — two checks, no separate audit table needed:
+       1) No trainer activity (assignments, status/module changes, notes,
+          attendance — everything already goes through trLog into
+          t.timeline) in TRAINEE_INACTIVITY_DAYS. Skipped for trainees
+          already in an end state (Graduated / Training Complete variants),
+          since no ongoing engagement is expected there.
+       2) A trainee still sitting in Phone Training past the Duration
+          picked when they entered it, tracked from phoneTrainingStartedAt
+          (stamped automatically the moment status becomes Phone Training —
+          see saveTrainee() and the tpStatus handler). Silently skipped if
+          either piece is missing (e.g. set via a path that predates this). */
+    const PHONE_TRAINING_DURATION_DAYS = { '3 Days':3, '1 Week':7, '2 Weeks':14, '3 Weeks':21, '1 Month':30 };
+    const TRAINEE_INACTIVITY_DAYS = 14;
+    function traineeDaysSinceActivity(t){
+      const times=(t.timeline||[]).map(x=>new Date(x.at).getTime()).filter(n=>!isNaN(n));
+      if(t.createdAt){ const c=new Date(t.createdAt).getTime(); if(!isNaN(c)) times.push(c); }
+      if(!times.length) return null;
+      return Math.floor((Date.now()-Math.max(...times))/86400000);
+    }
+    function traineeOverdueInfo(t){
+      const reasons=[]; const st=trStatus(t);
+      const isEndState = st==='Graduated' || st==='Training Complete' || st==='Training Complete (For Phone)';
+      if(!isEndState){
+        const days=traineeDaysSinceActivity(t);
+        if(days!=null && days>=TRAINEE_INACTIVITY_DAYS) reasons.push(`No trainer activity in ${days} day${days===1?'':'s'}`);
+      }
+      if(st==='Phone Training' && t.phoneTrainingStartedAt && t.phoneTrainingDuration){
+        const targetDays=PHONE_TRAINING_DURATION_DAYS[t.phoneTrainingDuration];
+        const started=new Date(t.phoneTrainingStartedAt).getTime();
+        if(targetDays && !isNaN(started)){
+          const daysIn=Math.floor((Date.now()-started)/86400000);
+          const over=daysIn-targetDays;
+          if(over>0) reasons.push(`Phone Training ${over} day${over===1?'':'s'} past its ${t.phoneTrainingDuration} target`);
+        }
+      }
+      return { overdue: reasons.length>0, reasons };
+    }
     function trDay(t){
       if(!t.startDate) return 0;
       const d=new Date(t.startDate+'T00:00:00'); if(isNaN(d)) return 0;
@@ -6048,6 +6088,7 @@ Hint: ${error.hint}` : ''}`);
     function traineeCardHtml(t){
       const st=trStatus(t); const pct=trOverall(t); const att=trAttRate(t); const avg=trAvgScore(t);
       const av=t.photo?`style="background-image:url('${t.photo}')"`:''; const avTxt=t.photo?'':esc(initials(t.name));
+      const overdue=traineeOverdueInfo(t);
       return `
         <div class="va-card" data-id="${t.id}">
           <div class="vc-top">
@@ -6058,6 +6099,7 @@ Hint: ${error.hint}` : ''}`);
             </div>
             <span class="vst ${trStatusClass(st)}">${esc(st)}</span>
           </div>
+          ${overdue.overdue ? `<div class="vc-overdue" title="${esc(overdue.reasons.join(' · '))}">⚠ ${esc(overdue.reasons[0])}${overdue.reasons.length>1?` (+${overdue.reasons.length-1} more)`:''}</div>` : ''}
           <div class="vc-meta">
             <div class="vm-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Trainer: ${esc(t.trainer||'Unassigned')} · TL: ${esc(t.teamLeader||'—')}</div>
             <div class="vm-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10 12 5 2 10l10 5 10-5Z"/></svg> ${esc(t.batch||'No batch')} · <span class="tr-day">Day ${trDay(t)}</span></div>
@@ -6112,7 +6154,8 @@ Hint: ${error.hint}` : ''}`);
       const coaching=src.filter(t=>trStatus(t)==='Needs Coaching').length;
       const completedToday=src.filter(t=>(t.completions||[]).some(c=>c.at.slice(0,10)===today)).length;
       const attToday=src.filter(t=>(t.attendance||[]).some(a=>a.date===today && (a.status==='Present'||a.status==='Late'))).length;
-      const cards=[['Total Trainees',total,false],['Currently Training',training,false],['Graduating This Week',gradWeek,false],['Needs Coaching',coaching,coaching>0],['Completed Today',completedToday,false],['Attendance Today',attToday,false]];
+      const overdue=src.filter(t=>traineeOverdueInfo(t).overdue).length;
+      const cards=[['Total Trainees',total,false],['Currently Training',training,false],['Graduating This Week',gradWeek,false],['Needs Coaching',coaching,coaching>0],['Overdue',overdue,overdue>0],['Completed Today',completedToday,false],['Attendance Today',attToday,false]];
       box.innerHTML=cards.map(c=>`<div class="va-widget ${c[2]?'warn':''}"><div class="w-val">${c[1]}</div><div class="w-lab">${c[0]}</div></div>`).join('');
     }
 
@@ -6175,12 +6218,17 @@ Hint: ${error.hint}` : ''}`);
         phoneTrainingTopics: isPhoneTraining ? g('tvPhoneTopics') : '' };
       let t;
       if(editingTraineeId){
-        t=trainees.find(x=>x.id===editingTraineeId); Object.assign(t,data);
+        t=trainees.find(x=>x.id===editingTraineeId);
+        const wasPhoneTraining=t.status==='Phone Training';
+        Object.assign(t,data);
+        if(isPhoneTraining && !wasPhoneTraining) t.phoneTrainingStartedAt=new Date().toISOString();
+        else if(!isPhoneTraining) t.phoneTrainingStartedAt='';
         (t.timeline=t.timeline||[]).unshift({ at:new Date().toISOString(), text:`Profile updated by ${currentUser}` });
         logActivity(`${currentUser} updated trainee ${t.name}`, '\u270F\uFE0F');
       } else {
         t={ id:'tr'+Date.now(), ...data,
           stages:newStages(), coachingNotes:[], attendance:[], completions:[], graduatedAt:'', owner:currentUser,
+          phoneTrainingStartedAt: isPhoneTraining ? new Date().toISOString() : '',
           timeline:[{at:new Date().toISOString(), text:`Enrolled in training by ${currentUser}`}], createdAt:new Date().toISOString() };
         trainees.unshift(t);
         logActivity(`${currentUser} added trainee ${t.name}`, '\uD83C\uDF93');
@@ -6300,8 +6348,11 @@ Hint: ${error.hint}` : ''}`);
         document.getElementById('tpTrainer').addEventListener('change',e=>{ t.trainer=e.target.value; trLog(t,`${currentUser} assigned trainer ${t.trainer} to ${t.name}`,'\uD83D\uDC64'); trSave(t); refreshTrainingAll(); });
         document.getElementById('tpTL').addEventListener('change',e=>{ t.teamLeader=e.target.value; trSave(t); refreshTrainingAll(); });
         document.getElementById('tpStatus').addEventListener('change',e=>{
+          const wasPhoneTraining=t.status==='Phone Training';
           t.status=e.target.value;
           if(t.status==='Graduated'){ t.graduatedAt=todayISO(); const g=(t.stages||[])[t.stages.length-1]; if(g){ g.state='Completed'; g.completedDate=todayISO(); } }
+          if(t.status==='Phone Training' && !wasPhoneTraining) t.phoneTrainingStartedAt=new Date().toISOString();
+          else if(t.status!=='Phone Training') t.phoneTrainingStartedAt='';
           trLog(t,`${currentUser} set ${t.name} status to ${t.status}`, t.status==='Graduated'?'\uD83C\uDF93':'\uD83D\uDD04');
           trSave(t); openTraineeProfile(t.id); refreshTrainingAll();
         });
