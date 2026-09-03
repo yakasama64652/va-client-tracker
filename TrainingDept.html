@@ -2122,6 +2122,69 @@
       }
     }
 
+    /* Every INSERT/UPDATE/DELETE/UPSERT this app makes to its own tables
+       (training_trainees, training_vas, training_calendars, sops, etc.)
+       goes through /api/training-write instead of straight to Supabase —
+       reads still use the real `supabase` client directly (untouched, so
+       loading data and Realtime subscriptions keep working), but writes
+       now require the Google-verified Training Manager/Team session token
+       already minted at login, re-verified server-side with a private key
+       on every single write. The old standalone Manager/Team *password*
+       login (no Google token) can still open the app to look around, but
+       can no longer save — there's no token for it to send.
+       trainingDbFrom() mimics just enough of the real supabase-js chain
+       (.insert/.insert().select()/.insert().select().single()/.update().eq/
+       .upsert/.upsert().select().single()/.delete().eq/.delete().not) that
+       existing call sites barely change. Throws on any failure instead of
+       resolving to {error}, matching every call site's existing try/catch. */
+    function trainingCredentialHash(){
+      try{
+        if(session && session.role==='manager') return localStorage.getItem('lava_auth_training-manager')||'';
+        if(session && session.role==='trainer') return localStorage.getItem('lava_auth_training-team')||'';
+      }catch(e){}
+      return '';
+    }
+    // Shown at most once per page load — the person can still see everything
+    // (reads are unaffected), but nothing they change will actually save
+    // until they sign in properly, so this needs to be loud rather than a
+    // console.warn no one will ever see.
+    let _trainingAuthWarningShown = false;
+    async function trainingDbRequest(table, op, opts){
+      const credentialHash = trainingCredentialHash();
+      const r = await fetch('/api/training-write', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ credentialHash, table, op, ...opts })
+      });
+      const data = await r.json().catch(()=>({}));
+      if(!r.ok || data.error){
+        if(r.status===403 && !_trainingAuthWarningShown){
+          _trainingAuthWarningShown = true;
+          try{ toast('Not signed in — changes are not being saved. Please sign in from the main portal.'); }catch(e){}
+        }
+        throw new Error((data && data.error && (data.error.message||JSON.stringify(data.error))) || ('HTTP '+r.status));
+      }
+      return { data: data.data!=null?data.data:null, error: null };
+    }
+    function trainingChainable(promise){
+      promise.select = function(){
+        const p2 = promise.then(r=>r);
+        p2.single = function(){ return promise.then(r=>({ data:(Array.isArray(r.data)&&r.data.length)?r.data[0]:(r.data||null), error:null })); };
+        return p2;
+      };
+      return promise;
+    }
+    function trainingDbFrom(table){
+      return {
+        insert(payload){ return trainingChainable(trainingDbRequest(table,'insert',{payload})); },
+        upsert(payload, opts){ return trainingChainable(trainingDbRequest(table,'upsert',{payload, onConflict:(opts&&opts.onConflict)||undefined})); },
+        update(payload){ return { eq(col,val){ return trainingDbRequest(table,'update',{payload, match:{col,val}}); } }; },
+        delete(){ return {
+          eq(col,val){ return trainingDbRequest(table,'delete',{match:{col,val}}); },
+          not(col,op,val){ return trainingDbRequest(table,'delete',{matchNot:{col,op,val}}); }
+        }; }
+      };
+    }
+
     /* Generic JSONB-blob mapping shared by every "whole record as one JSON
        column" table below (VAs, Trainees, Events, Notes) — each of those
        records has a different, sometimes deeply nested shape (stages,
@@ -2133,7 +2196,7 @@
     async function persistDeleteRow(table, id){
       if(!supabaseHealthy) return;
       try {
-        const { error } = await supabase.from(table).delete().eq('id', String(id));
+        const { error } = await trainingDbFrom(table).delete().eq('id', String(id));
         if(error) throw error;
       } catch(err){ handleBackendFailure('Delete row from ' + table, err); }
     }
@@ -2238,11 +2301,11 @@
       try{
         const existing = wfhOverrideRowFor(vaId);
         if(existing){
-          const { error } = await supabase.from(WFH_TABLE).update(patch).eq('id', existing.id);
+          const { error } = await trainingDbFrom(WFH_TABLE).update(patch).eq('id', existing.id);
           if(error) throw error;
           Object.assign(existing, patch);
         } else {
-          const { data, error } = await supabase.from(WFH_TABLE).insert({ va_id: String(vaId), ...patch }).select().single();
+          const { data, error } = await trainingDbFrom(WFH_TABLE).insert({ va_id: String(vaId), ...patch }).select().single();
           if(error) throw error;
           wfhOverrides.push(data);
         }
@@ -2517,7 +2580,7 @@
       const r = sopRowsData.find(x=>x && String(x.va_id)===String(vaId));
       if(!r) return;
       try{
-        const { data, error } = await supabase.from(SOP_TABLE)
+        const { data, error } = await trainingDbFrom(SOP_TABLE)
           .upsert({ va_id:String(vaId), link:r.link||'[]', status:r.status||'', training:r.training||'', priority:r.priority||'', notes:r.notes||'' }, { onConflict:'va_id' })
           .select().single();
         if(error) throw error;
@@ -2781,7 +2844,7 @@
     }
     async function persistTc(id, patch){
       if(!SUPABASE_ENABLED || !supabase) return;
-      try{ const { error } = await supabase.from(TC_TABLE).update(patch).eq('id', id); if(error) throw error; }
+      try{ const { error } = await trainingDbFrom(TC_TABLE).update(patch).eq('id', id); if(error) throw error; }
       catch(e){ console.warn('Training calendar save failed', e); }
     }
     function persistTcDebounced(id, patch){
@@ -2796,7 +2859,7 @@
         tomsSave(TC_LOCAL_KEY, tcCalendars);
         return row;
       }
-      const { data, error } = await supabase.from(TC_TABLE).insert(defaults).select().single();
+      const { data, error } = await trainingDbFrom(TC_TABLE).insert(defaults).select().single();
       if(error) throw error;
       tcCalendars.push(data);
       return data;
@@ -2805,7 +2868,7 @@
       tcCalendars = tcCalendars.filter(r=>String(r.id)!==String(id));
       tomsSave(TC_LOCAL_KEY, tcCalendars);
       if(!SUPABASE_ENABLED || !supabase) return;
-      try{ const { error } = await supabase.from(TC_TABLE).delete().eq('id', id); if(error) throw error; }
+      try{ const { error } = await trainingDbFrom(TC_TABLE).delete().eq('id', id); if(error) throw error; }
       catch(e){ console.warn('Training calendar delete failed', e); }
     }
     function tcRowToView(row){
@@ -3064,7 +3127,7 @@
       for(let attempt=0; attempt<5; attempt++){
         const code = tcGenShortCode();
         try{
-          const { error } = await supabase.from(TC_TABLE).update({ short_code: code }).eq('id', row.id);
+          const { error } = await trainingDbFrom(TC_TABLE).update({ short_code: code }).eq('id', row.id);
           if(error) throw error;
           row.short_code = code;
           return code;
@@ -3542,7 +3605,7 @@
           if(Array.isArray(localRaw) && localRaw.length){
             try {
               const rows = localRaw.map(ensureTaskMeta).map(uiToDb);
-              const { data: inserted, error: insErr } = await supabase.from(TABLE_NAME).insert(rows).select();
+              const { data: inserted, error: insErr } = await trainingDbFrom(TABLE_NAME).insert(rows).select();
               if(insErr) throw insErr;
               tasks = (inserted || []).map(dbToUi);
             } catch(migrateErr){
@@ -4209,7 +4272,7 @@ Hint: ${error.hint}` : ''}`);
           if(Array.isArray(activityLog) && activityLog.length){
             try {
               const rows = activityLog.map(blobFromUi);
-              const { data: inserted, error: insErr } = await supabase.from(ACTIVITY_TABLE).insert(rows).select();
+              const { data: inserted, error: insErr } = await trainingDbFrom(ACTIVITY_TABLE).insert(rows).select();
               if(insErr) throw insErr;
               activityLog = sortActivity((inserted||[]).map(blobToUi));
             } catch(migrateErr){ console.warn('Could not migrate local activity to Supabase; keeping it local for now.', migrateErr); }
@@ -4254,7 +4317,7 @@ Hint: ${error.hint}` : ''}`);
           if(Array.isArray(teamNotes) && teamNotes.length){
             try {
               const rows = teamNotes.map(blobFromUi);
-              const { data: inserted, error: insErr } = await supabase.from(NOTES_TABLE).insert(rows).select();
+              const { data: inserted, error: insErr } = await trainingDbFrom(NOTES_TABLE).insert(rows).select();
               if(insErr) throw insErr;
               teamNotes = (inserted||[]).map(blobToUi);
             } catch(migrateErr){ console.warn('Could not migrate local notes to Supabase; keeping them local for now.', migrateErr); }
@@ -4272,7 +4335,7 @@ Hint: ${error.hint}` : ''}`);
       tomsSave('toms_teamnotes_v1', teamNotes);
       if(!supabaseHealthy) return;
       try {
-        const { error } = await supabase.from(NOTES_TABLE).upsert(teamNotes.map(blobFromUi), { onConflict:'id' });
+        const { error } = await trainingDbFrom(NOTES_TABLE).upsert(teamNotes.map(blobFromUi), { onConflict:'id' });
         if(error) throw error;
       } catch(err){ handleBackendFailure('Save notes', err); }
     }
@@ -4295,7 +4358,7 @@ Hint: ${error.hint}` : ''}`);
       renderActivity();
       renderNotifBell();
       if(SUPABASE_ENABLED && supabase){
-        try{ await supabase.from(ACTIVITY_TABLE).insert(blobFromUi(entry)); }catch(e){ console.warn('Activity cloud sync failed \u2014 kept locally.', e); }
+        try{ await trainingDbFrom(ACTIVITY_TABLE).insert(blobFromUi(entry)); }catch(e){ console.warn('Activity cloud sync failed \u2014 kept locally.', e); }
       }
     }
     function renderActivity(){
@@ -4337,7 +4400,7 @@ Hint: ${error.hint}` : ''}`);
           if(Array.isArray(events) && events.length){
             try {
               const rows = events.map(blobFromUi);
-              const { data: inserted, error: insErr } = await supabase.from(EVENTS_TABLE).insert(rows).select();
+              const { data: inserted, error: insErr } = await trainingDbFrom(EVENTS_TABLE).insert(rows).select();
               if(insErr) throw insErr;
               events = (inserted||[]).map(blobToUi);
             } catch(migrateErr){ console.warn('Could not migrate local events to Supabase; keeping them local for now.', migrateErr); }
@@ -4355,7 +4418,7 @@ Hint: ${error.hint}` : ''}`);
       tomsSave('toms_events_v1', events);
       if(!supabaseHealthy) return;
       try {
-        const { error } = await supabase.from(EVENTS_TABLE).upsert(events.map(blobFromUi), { onConflict:'id' });
+        const { error } = await trainingDbFrom(EVENTS_TABLE).upsert(events.map(blobFromUi), { onConflict:'id' });
         if(error) throw error;
       } catch(err){ handleBackendFailure('Save events', err); }
     }
@@ -4375,7 +4438,7 @@ Hint: ${error.hint}` : ''}`);
         if((data||[]).length === 0){
           /* One-time migration: push this browser's current local roster up
              to the cloud so it becomes the shared source of truth. */
-          const { data: inserted, error: insErr } = await supabase.from(TRAINERS_TABLE).insert(trainers.map(trainerToDb)).select();
+          const { data: inserted, error: insErr } = await trainingDbFrom(TRAINERS_TABLE).insert(trainers.map(trainerToDb)).select();
           if(insErr) throw insErr;
           trainers = (inserted||[]).map(dbToTrainer);
         } else {
@@ -4390,7 +4453,7 @@ Hint: ${error.hint}` : ''}`);
     async function persistNewTrainer(rec){
       trainers.push(rec);
       if(trainersHealthy){
-        try{ await supabase.from(TRAINERS_TABLE).insert(trainerToDb(rec)); }
+        try{ await trainingDbFrom(TRAINERS_TABLE).insert(trainerToDb(rec)); }
         catch(e){ console.warn('Trainer cloud sync unavailable — saved locally.', e); trainersHealthy = false; }
       }
       tomsSave('toms_trainers_v1', trainers);
@@ -4398,7 +4461,7 @@ Hint: ${error.hint}` : ''}`);
     async function persistDeleteTrainer(id){
       trainers = trainers.filter(t=>t.id!==id);
       if(trainersHealthy){
-        try{ await supabase.from(TRAINERS_TABLE).delete().eq('id', String(id)); }
+        try{ await trainingDbFrom(TRAINERS_TABLE).delete().eq('id', String(id)); }
         catch(e){ console.warn('Trainer cloud sync unavailable — removed locally.', e); trainersHealthy = false; }
       }
       tomsSave('toms_trainers_v1', trainers);
@@ -5338,7 +5401,7 @@ Hint: ${error.hint}` : ''}`);
           if(Array.isArray(vas) && vas.length){
             try {
               const rows = vas.map(blobFromUi);
-              const { data: inserted, error: insErr } = await supabase.from(VAS_TABLE).insert(rows).select();
+              const { data: inserted, error: insErr } = await trainingDbFrom(VAS_TABLE).insert(rows).select();
               if(insErr) throw insErr;
               vas = (inserted||[]).map(blobToUi);
             } catch(migrateErr){ console.warn('Could not migrate local VAs to Supabase; keeping them local for now.', migrateErr); }
@@ -5366,7 +5429,7 @@ Hint: ${error.hint}` : ''}`);
       if(!supabaseHealthy) return;
       const rows = (target ? [].concat(target) : vas).map(blobFromUi);
       try {
-        const { error } = await supabase.from(VAS_TABLE).upsert(rows, { onConflict:'id' });
+        const { error } = await trainingDbFrom(VAS_TABLE).upsert(rows, { onConflict:'id' });
         if(error) throw error;
       } catch(err){ handleBackendFailure('Save VAs', err); }
     }
@@ -5804,7 +5867,7 @@ Hint: ${error.hint}` : ''}`);
           if(Array.isArray(trainees) && trainees.length){
             try {
               const rows = trainees.map(blobFromUi);
-              const { data: inserted, error: insErr } = await supabase.from(TRAINEES_TABLE).insert(rows).select();
+              const { data: inserted, error: insErr } = await trainingDbFrom(TRAINEES_TABLE).insert(rows).select();
               if(insErr) throw insErr;
               trainees = (inserted||[]).map(blobToUi);
             } catch(migrateErr){ console.warn('Could not migrate local trainees to Supabase; keeping them local for now.', migrateErr); }
@@ -5835,7 +5898,7 @@ Hint: ${error.hint}` : ''}`);
       if(!supabaseHealthy) return;
       const rows = (target ? [].concat(target) : trainees).map(blobFromUi);
       try {
-        const { error } = await supabase.from(TRAINEES_TABLE).upsert(rows, { onConflict:'id' });
+        const { error } = await trainingDbFrom(TRAINEES_TABLE).upsert(rows, { onConflict:'id' });
         if(error) throw error;
       } catch(err){ handleBackendFailure('Save trainees', err); }
     }
