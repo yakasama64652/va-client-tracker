@@ -1757,7 +1757,7 @@
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-hidden="true">
   <div class="drawer-head">
-    <div><div class="sub" id="drawerSub">New</div><h2 id="drawerTitle">Record</h2></div>
+    <div><div class="sub" id="drawerSub">New</div><h2 id="drawerTitle">Record</h2><div class="sub" id="drawerLastViewed" style="margin-top:2px"></div></div>
     <button class="icon-btn" id="drawerClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
   </div>
   <div class="drawer-body" id="drawerBody"></div>
@@ -2425,6 +2425,36 @@ function logActivity(e){
   const ca=document.getElementById('cnt-activity'); if(ca) ca.textContent=(store.activity||[]).length;
   if(tab==='activity') renderActivity();
 }
+/* "Last viewed by" — a separate, quiet per-record signal (who most recently
+   opened this specific account/VA), NOT written into Activity History.
+   Activity History is an edit trail people scan to find real changes or
+   restore one; folding every view into that same feed would drown it in
+   low-signal "so-and-so looked at this" entries. So this only ever shows
+   on the record's own drawer, and never calls logActivity(). */
+function viewerDisplayName(email){
+  const local=(email||'').split('@')[0];
+  return local ? local.charAt(0).toUpperCase()+local.slice(1) : 'Someone';
+}
+function fmtNowStamp(){
+  const now=new Date(), z=n=>('0'+n).slice(-2);
+  return z(now.getMonth()+1)+'/'+z(now.getDate())+'/'+now.getFullYear()+' '+z(now.getHours())+':'+z(now.getMinutes());
+}
+function updateLastViewedDisplay(rec){
+  const el=document.getElementById('drawerLastViewed'); if(!el) return;
+  el.textContent = (rec && rec.lastViewedBy && rec.lastViewedAt)
+    ? `Last viewed by ${viewerDisplayName(rec.lastViewedBy)} — ${rec.lastViewedAt}`
+    : '';
+}
+function recordLastViewed(tabKey, rec){
+  if(!rec || !rec.id || !myEmail) return;
+  updateLastViewedDisplay(rec); // show who viewed it before overwriting with this view
+  const stamp=fmtNowStamp(), prevBy=rec.lastViewedBy, prevAt=rec.lastViewedAt;
+  rec.lastViewedBy=myEmail; rec.lastViewedAt=stamp;
+  if(CLOUD && supa){
+    dbFrom(TABLES[tabKey]).update({lastViewedBy:myEmail, lastViewedAt:stamp}).eq('id',rec.id)
+      .catch(e=>{ console.warn('Could not record last-viewed', e); rec.lastViewedBy=prevBy; rec.lastViewedAt=prevAt; });
+  }
+}
 /* Compare two records across a set of schema fields and return the fields that
    actually changed, each with its label and old/new value. Used so that ANY
    edit — not just status/retention — gets recorded in Activity History. */
@@ -2851,6 +2881,7 @@ function ensureSupa(){
 }
 /* ============ login gate (shared team passcode) ============ */
 const AUTH_FLAG    = 'lava_auth_ok';
+let myEmail = ''; // the verified Google email of whoever is currently logged in — used to attribute "last viewed by"
 /* dbId maps a portal choice to its app_access row; the actual passcode
    hashes now live only in Supabase and inside /api/login's server-side
    check (see verifyPasscode) — never shipped to the browser.
@@ -2990,7 +3021,7 @@ async function onGoogleCredential(response){
     }
     const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential }) });
     const data = await r.json().catch(()=>({}));
-    if(data && data.ok){ try{ localStorage.setItem(AUTH_FLAG, data.token); }catch(e){} enterApp(); }
+    if(data && data.ok){ myEmail = data.email||''; try{ localStorage.setItem(AUTH_FLAG, data.token); }catch(e){} enterApp(); }
     else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
   }catch(e){ console.error(e); showLoginError('Could not verify sign-in right now.'); }
   finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
@@ -3064,7 +3095,7 @@ async function authInit(){
   try{
     const r = await fetch('/api/verify-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: saved }) });
     const data = await r.json().catch(()=>({}));
-    if(data && data.ok) enterApp();
+    if(data && data.ok){ myEmail = data.email||''; enterApp(); }
     else { try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} showLogin(); }
   }catch(e){ console.error('session check failed', e); showLogin(); }
 }
@@ -6258,6 +6289,8 @@ function openDrawer(index, prefill){
   drawerMode='record';
   editIndex = (index==null?null:index);
   const rec = editIndex==null ? (prefill||{}) : store[tab][editIndex];
+  if(tab==='agency' && editIndex!=null) recordLastViewed('agency', rec);
+  else { const lv=document.getElementById('drawerLastViewed'); if(lv) lv.textContent=''; }
   document.getElementById('drawerSub').textContent = editIndex==null?'New':'Edit';
   document.getElementById('drawerTitle').textContent = SCHEMA[tab].label;
   document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>{
@@ -6367,6 +6400,8 @@ function openVaDrawer(agencyId, vaId){
   drawerMode='va'; vaAgencyId=agencyId; vaEditId=vaId||null;
   const va = vaId ? (store.vas||[]).find(v=>v.id===vaId) : {};
   const ag = agencyById(agencyId);
+  if(vaId && va) recordLastViewed('vas', va);
+  else { const lv=document.getElementById('drawerLastViewed'); if(lv) lv.textContent=''; }
   document.getElementById('drawerSub').textContent = vaId?'Edit VA':'New VA';
   document.getElementById('drawerTitle').textContent = (ag?ag.agency+' · ':'')+'Virtual Assistant';
   document.getElementById('drawerBody').innerHTML = VA_SCHEMA.fields.map(f=>`
