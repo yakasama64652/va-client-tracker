@@ -5164,10 +5164,37 @@ const SC_VATYPE_OPTIONS = ['General VA','Combo'];
    error, "Unable to resolve lookup value ... NotFound"). Maintaining a
    name->EntryId map would mean re-syncing it by hand every time an agency
    is added/removed in Cognito, for one field, so the user just picks the
-   Agency from the dropdown after the form opens. */
+   Agency from the dropdown after the form opens.
+   The Agency/VA/AM Evaluation scoring questions live inside three Cognito
+   Sections — confirmed via the score fields' own formulas
+   (Form.AgencyQuestions.AgencyQScore, Form.VAQuestions.VAQScore,
+   Form.AccountManager.AMQScore) rather than guessed — so their answers
+   must nest under those section names in the entry JSON. Each question's
+   internal Name (AgencyQ1-5, VAQ1-7, AMQ1-7) was confirmed field-by-field
+   in the Form Designer, not derived from its label. A couple of Cognito's
+   "Explain" follow-up textboxes have no equivalent field in this app's
+   form, so they're simply left for the user to fill in manually.
+   "What tasks is the VA working on" (WhatTasksIsTheVAWorkingOnPleaseSelect)
+   and "Additional Training needed for the VA?" (AdditionalTrainingNeededForTheVA)
+   are deliberately NOT sent: both are ordinary, unconditional, correctly-
+   named top-level fields (confirmed: no "Show This Field" gate, no default-
+   value formula), yet live testing against the real Cognito form showed
+   neither ever takes a prefilled value — no console error, they just quietly
+   don't apply, tried with several value formats (choice text, CSV string,
+   numeric assigned value). Root cause is on Cognito's side and outside
+   what's diagnosable from here, so the user just fills these two in
+   manually, same as Agency. */
 const SC_COGNITO_WEEKLY_URL = 'https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardFirst6weekCheckins';
 const SC_COGNITO_CHECKEDIN_MAP = { Alicia:'Alicia Almanza', Karla:'Karla Jardeloza', Niccole:'Niccole Peeler' };
 const SC_COGNITO_TL_MAP = { RJ:'TL RJ', Ed:'TL Ed', Martin:'TL Martin', Rez:'TL Rez', Vince:'TL Vince' };
+const SC_COGNITO_TREND_MAP = { growth:'Growth', stability:'Stability', risk:'Risk' };
+function scCognitoYesNo(name){
+  const el=document.querySelector(`input[name="${name}"]:checked`);
+  if(!el) return null;
+  if(el.value==='yes') return 'Yes';
+  if(el.value==='no') return 'No';
+  return null;
+}
 function scOpenCognitoAutofill(){
   const g=id=>{ const el=document.getElementById(id); return el?el.value.trim():''; };
   const agencyName=g('scAgency');
@@ -5183,6 +5210,31 @@ function scOpenCognitoAutofill(){
   if(SC_COGNITO_CHECKEDIN_MAP[checkedInBy]) entry.CheckedInBy=SC_COGNITO_CHECKEDIN_MAP[checkedInBy];
   const tl=ag?(ag.teamLeader||'').trim():'';
   if(SC_COGNITO_TL_MAP[tl]) entry.TeamlLeaderAssigned=SC_COGNITO_TL_MAP[tl];
+
+  const agencyQuestions={};
+  [['AgencyQ1','agency_feedback'],['AgencyQ2','agency_training_calls'],['AgencyQ3','agency_tasks_given'],
+   ['AgencyQ4','agency_access'],['AgencyQ5','agency_intro']].forEach(([key,name])=>{
+    const v=scCognitoYesNo(name); if(v) agencyQuestions[key]=v;
+  });
+  if(Object.keys(agencyQuestions).length) entry.AgencyQuestions=agencyQuestions;
+
+  const vaQuestions={};
+  [['VAQ1','va_anticipating'],['VAQ2','va_present'],['VAQ3','va_documenting'],
+   ['VAQ4','va_weak_areas'],['VAQ7','va_overdue_10']].forEach(([key,name])=>{
+    const v=scCognitoYesNo(name); if(v) vaQuestions[key]=v;
+  });
+  const tasksAssigned=g('scTasksAssigned'); if(tasksAssigned!=='') vaQuestions.VAQ5=tasksAssigned;
+  const tasksOverdue=g('scTasksOverdue'); if(tasksOverdue!=='') vaQuestions.VAQ6=tasksOverdue;
+  if(Object.keys(vaQuestions).length) entry.VAQuestions=vaQuestions;
+
+  const accountManager={};
+  [['AMQ1','am_right_people'],['AMQ2','am_comfortable'],['AMQ4','am_aligned'],['AMQ5','am_outside_work'],
+   ['AMQ6','am_concerns_va'],['AMQ7','am_concerns_build']].forEach(([key,name])=>{
+    const v=scCognitoYesNo(name); if(v) accountManager[key]=v;
+  });
+  const trending=g('scTrending'); if(SC_COGNITO_TREND_MAP[trending]) accountManager.AMQ3=SC_COGNITO_TREND_MAP[trending];
+  if(Object.keys(accountManager).length) entry.AccountManager=accountManager;
+
   window.open(SC_COGNITO_WEEKLY_URL+'?entry='+encodeURIComponent(JSON.stringify(entry)), '_blank');
 }
 let scType=null, scVaId=null, scAgencyId=null, scEditId=null;
@@ -5297,7 +5349,7 @@ function scWeeklyFormHTML(va, agency){
   </div>
   <div class="sc-actions">
     <button type="button" class="btn primary" id="scSubmitBtn">Submit</button>
-    <button type="button" class="btn ghost" id="scCognitoBtn" title="Opens the real Cognito Forms scorecard in a new tab, pre-filled with the info above (just pick Agency from its dropdown — Cognito doesn't allow that one field to be pre-filled)">Autofill Cognito</button>
+    <button type="button" class="btn ghost" id="scCognitoBtn" title="Opens the real Cognito Forms scorecard in a new tab, pre-filled with the info above — just pick Agency, the tasks checklist, and Additional Training needed (Cognito doesn't allow those 3 fields to be pre-filled)">Autofill Cognito</button>
     <button type="button" class="btn ghost" id="scSaveBtn">Recalculate</button>
   </div>`;
 }
