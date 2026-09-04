@@ -2509,6 +2509,12 @@ function dbFrom(table){
     }; }
   };
 }
+/* Calls a specific, allowlisted Postgres function (see ALLOWED_RPC in
+   api/write.js) instead of a plain table op — used where a single user
+   action needs to touch more than one table atomically (one DB transaction,
+   not a loop of separate requests that could succeed partway and leave
+   things half-changed). */
+function dbRpc(fn, args){ return dbRequest(null,'rpc',{fn,args}); }
 /* ============ Gmail compose (send-as-you) ============ */
 /* Lets the floating "New Message" panel actually send mail via the Gmail
    API, authorized as whichever Google account the user signs into when
@@ -4001,16 +4007,19 @@ async function mergeDuplicateAgencies(sig){
     }
   });
   if(CLOUD && supa){
+    /* One Postgres transaction (see merge_agencies in Supabase) instead of a
+       loop of separate requests — a failure partway through used to leave
+       some duplicates fully merged and others half-merged (VAs reassigned
+       but the duplicate row never deleted), which would silently reappear
+       as a "ghost" duplicate on the next reload. Now it's all-or-nothing. */
     try{
-      await dbFrom(TABLES.agency).update(fieldsOnly('agency',keep)).eq('id',keep.id);
-      for(const other of others){
-        await dbFrom(TABLES.vas).update({agency_id:keep.id}).eq('agency_id',other.id);
-        const otherName=(other.agency||'').trim();
-        if(otherName && otherName!==(keep.agency||'').trim()){
-          await dbFrom(TABLES.notes).update({agency:keep.agency||''}).eq('agency',otherName);
-        }
-        await dbFrom(TABLES.agency).delete().eq('id',other.id);
-      }
+      await dbRpc('merge_agencies', {
+        p_keep_id: keep.id,
+        p_keep_fields: fieldsOnly('agency',keep),
+        p_keep_name: keep.agency||'',
+        p_other_ids: others.map(o=>o.id),
+        p_other_names: others.map(o=>(o.agency||'').trim())
+      });
     }catch(e){ console.error(e); toast('Merged locally — cloud sync failed'); save(); }
   }
   others.forEach(o=>{ const idx=store.agency.findIndex(a=>a.id===o.id); if(idx>=0) store.agency.splice(idx,1); });

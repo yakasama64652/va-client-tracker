@@ -26,6 +26,12 @@ const ALLOWED_TABLES = new Set([
   'scorecards', 'activity_log', 'sops', 'agency_carriers', 'agency_health_snapshots'
 ]);
 
+// Postgres functions this endpoint may invoke via PostgREST's /rpc/ route —
+// an allowlist, same reasoning as ALLOWED_TABLES: a valid credential still
+// can't be used to call some arbitrary function. Add to this only for a
+// function that's been reviewed and created in Supabase's SQL editor.
+const ALLOWED_RPC = new Set(['merge_agencies']);
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -38,11 +44,15 @@ module.exports = async function handler(req, res) {
   }
 
   const body = req.body || {};
-  const { role, credentialHash, table, op, payload, match, matchNot, onConflict } = body;
+  const { role, credentialHash, table, op, payload, match, matchNot, onConflict, fn, args } = body;
 
   if (role !== WRITER_ROLE) { res.status(403).json({ error: 'This role cannot write.' }); return; }
-  if (!ALLOWED_TABLES.has(table)) { res.status(400).json({ error: 'Unknown table.' }); return; }
-  if (!['insert', 'update', 'delete', 'upsert'].includes(op)) { res.status(400).json({ error: 'Unknown operation.' }); return; }
+  if (op === 'rpc') {
+    if (!ALLOWED_RPC.has(fn)) { res.status(400).json({ error: 'Unknown function.' }); return; }
+  } else {
+    if (!ALLOWED_TABLES.has(table)) { res.status(400).json({ error: 'Unknown table.' }); return; }
+    if (!['insert', 'update', 'delete', 'upsert'].includes(op)) { res.status(400).json({ error: 'Unknown operation.' }); return; }
+  }
 
   const email = verifyToken(credentialHash);
   if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }
@@ -58,7 +68,11 @@ module.exports = async function handler(req, res) {
     let method = 'POST';
     let body2 = payload;
 
-    if (op === 'insert') {
+    if (op === 'rpc') {
+      url = `${SUPABASE_URL}/rest/v1/rpc/${fn}`;
+      method = 'POST';
+      body2 = args || {};
+    } else if (op === 'insert') {
       method = 'POST';
     } else if (op === 'upsert') {
       method = 'POST';
