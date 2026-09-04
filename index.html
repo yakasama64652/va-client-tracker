@@ -5237,6 +5237,59 @@ function scOpenCognitoAutofill(){
 
   window.open(SC_COGNITO_WEEKLY_URL+'?entry='+encodeURIComponent(JSON.stringify(entry)), '_blank');
 }
+/* "Autofill Cognito" for the Monthly scorecard (https://www.cognitoforms.com/support/65/data-integration/prefilling-a-form).
+   Confirmed field-by-field in the Monthly form's own Form Designer — none of
+   these names were assumed from the Weekly form, since Cognito's naming
+   isn't guaranteed consistent between forms (e.g. Team Leader's key here is
+   the clean "TeamLeaderAssigned", not Weekly's "TeamlLeaderAssigned" typo,
+   and the "Vince" Team Leader choice is written "TL Vincent" here, not
+   "TL Vince"). VAEmail/Date/AgencyEmail/CheckedInBy/VAType were confirmed to
+   reuse the exact same names as Weekly via live testing, not assumed.
+   AgencyQ1-5 and AMQ1/AMQ3/AMQ4/AMQ5 must nest under "AgencyQuestions" and
+   "AccountManager" respectively — confirmed by testing both nested and flat
+   structures live and comparing results, the same section-nesting rule as
+   Weekly. Per the user's request, Pre-work and Cross-sell Opportunity are
+   deliberately left out of the prefill (manual, as before this feature
+   existed). Agency stays manual for the same Lookup-field reason as Weekly.
+   The tasks checklist and "Additional Training needed" are left out too:
+   Weekly's identically-named/typed fields were confirmed to silently reject
+   any prefilled value with no error, and this form's fields are the same
+   type, so there's no reason to expect different behavior here. */
+const SC_COGNITO_MONTHLY_URL = 'https://www.cognitoforms.com/Wwwlavaautomationcom/VAScoreCardMonthlyCheckins';
+const SC_COGNITO_MONTHLY_TL_MAP = { RJ:'TL RJ', Ed:'TL Ed', Martin:'TL Martin', Rez:'TL Rez', Vince:'TL Vincent' };
+function scOpenCognitoMonthlyAutofill(){
+  const g=id=>{ const el=document.getElementById(id); return el?el.value.trim():''; };
+  const agencyName=g('scAgency');
+  const ag=(store.agency||[]).find(a=>(a.agency||'')===agencyName);
+  const entry={
+    VAName:{ First:g('scFirstName'), Last:g('scLastName') },
+    VAEmail:g('scVaEmail'),
+    Date:g('scDate'),
+    AgencyEmail:g('scAgencyEmail'),
+    VAType:g('scVaType')
+  };
+  const checkedInBy=g('scCheckedInBy');
+  if(SC_COGNITO_CHECKEDIN_MAP[checkedInBy]) entry.CheckedInBy=SC_COGNITO_CHECKEDIN_MAP[checkedInBy];
+  const tl=ag?(ag.teamLeader||'').trim():'';
+  if(SC_COGNITO_MONTHLY_TL_MAP[tl]) entry.TeamLeaderAssigned=SC_COGNITO_MONTHLY_TL_MAP[tl];
+
+  const agencyQuestions={};
+  [['AgencyQ1','agency_timely'],['AgencyQ2','agency_trust'],['AgencyQ3','agency_unclear'],
+   ['AgencyQ4','agency_supported'],['AgencyQ5','agency_processes']].forEach(([key,name])=>{
+    const v=scCognitoYesNo(name); if(v) agencyQuestions[key]=v;
+  });
+  if(Object.keys(agencyQuestions).length) entry.AgencyQuestions=agencyQuestions;
+
+  const accountManager={};
+  [['AMQ1','am_right_people'],['AMQ3','am_outside_work'],['AMQ4','am_concerns_va'],
+   ['AMQ5','am_concerns_build']].forEach(([key,name])=>{
+    const v=scCognitoYesNo(name); if(v) accountManager[key]=v;
+  });
+  const trending=g('scTrending'); if(SC_COGNITO_TREND_MAP[trending]) accountManager.AMQ2=SC_COGNITO_TREND_MAP[trending];
+  if(Object.keys(accountManager).length) entry.AccountManager=accountManager;
+
+  window.open(SC_COGNITO_MONTHLY_URL+'?entry='+encodeURIComponent(JSON.stringify(entry)), '_blank');
+}
 let scType=null, scVaId=null, scAgencyId=null, scEditId=null;
 function scTodayISO(){ const d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function scSplitName(full){
@@ -5415,6 +5468,7 @@ function scMonthlyFormHTML(va, agency){
   ${scYesNo('cross_sell','Do you see any opportunities in this account?',{}).replace('<span class="sc-req">*</span>','').replace(' required','')}
   <div class="sc-actions">
     <button type="button" class="btn primary" id="scSubmitBtn">Submit</button>
+    <button type="button" class="btn ghost" id="scCognitoBtn" title="Opens the real Cognito Forms scorecard in a new tab, pre-filled with the info above — Pre-work and Cross-sell Opportunity are intentionally skipped, Agency needs a quick manual pick, and the tasks checklist plus Additional Training needed also require manual entry (Cognito doesn't allow those to be pre-filled)">Autofill Cognito</button>
     <button type="button" class="btn ghost" id="scSaveBtn">Recalculate</button>
   </div>`;
 }
@@ -5535,7 +5589,7 @@ function openScorecard(type, vaId, agencyId){
   body.querySelectorAll('input,select,textarea').forEach(el=>{ el.addEventListener('change', scCalculate); });
   const submitBtn=document.getElementById('scSubmitBtn'); if(submitBtn) submitBtn.onclick=scSubmit;
   const saveBtn=document.getElementById('scSaveBtn'); if(saveBtn) saveBtn.onclick=scCalculate;
-  const cogBtn=document.getElementById('scCognitoBtn'); if(cogBtn) cogBtn.onclick=scOpenCognitoAutofill;
+  const cogBtn=document.getElementById('scCognitoBtn'); if(cogBtn) cogBtn.onclick=(type==='weekly'?scOpenCognitoAutofill:scOpenCognitoMonthlyAutofill);
   scCalculate();
   const ov=document.getElementById('scOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
   body.scrollTop=0;
