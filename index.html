@@ -8288,6 +8288,9 @@ function sopReadyInfo(checkinStatus){
 const sopRetentionBadge = { Terminated:'b-red', Resigned:'b-red', Floating:'b-amber', Active:'b-green' };
 let sopData = loadSops();
 let sopSearch='', sopStatusFilter='', sopTrainingFilter='', sopPriorityFilter='', sopReadyFilter='';
+// Toggled by clicking the "SOP Link" column header — shows only VAs that
+// already have at least one SOP link filled in.
+let sopHasLinkFilter=false;
 let _sopCloudLoaded=false;
 const _sopSaveTimers = {};
 function loadSops(){ try{ const o=JSON.parse(localStorage.getItem(SOPKEY)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
@@ -8393,6 +8396,7 @@ function sopRows(){
   if(sopTrainingFilter) list=list.filter(x=>(x.sop.training||'')===sopTrainingFilter);
   if(sopPriorityFilter) list=list.filter(x=>(x.sop.priority||'')===sopPriorityFilter);
   if(sopReadyFilter) list=list.filter(x=>sopReadyInfo(x.v.checkinStatus).text===sopReadyFilter);
+  if(sopHasLinkFilter) list=list.filter(x=>(x.sop.links||[]).some(u=>u&&u.trim()));
   list.sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||''));
   return list;
 }
@@ -8492,14 +8496,14 @@ function renderSop(){
   host.innerHTML = statsRow + toolbar + `
     <div class="panel">
       <div class="tbl-meta">
-        <span>Showing <b>${list.length}</b> of <b>${total}</b> VAs</span>
+        <span>Showing <b>${list.length}</b> of <b>${total}</b> VAs${sopHasLinkFilter?' <span style="color:var(--magma)">(with SOP link only)</span>':''}</span>
         <span style="color:var(--ash-dim)">SOP links, status, training &amp; notes save automatically</span>
       </div>
       <div class="tbl-scroll-top" id="sopScrollTop"><div class="tbl-scroll-top-inner" id="sopScrollTopInner"></div></div>
       <div class="tbl-scroll" id="sopScrollBody">
         <table style="min-width:1180px">
           <thead><tr>
-            <th>VA Name</th><th>Agency</th><th>VA Email</th><th>SOP Link</th><th>Status</th><th>Training Session</th><th>Priority Level</th><th>SOP Ready</th><th>Notes</th>
+            <th>VA Name</th><th>Agency</th><th>VA Email</th><th id="sopLinkHeader" title="Click to show only VAs that already have an SOP link pasted in — click again to show everyone"${sopHasLinkFilter?' style="background:var(--magma);color:#fff"':''}>SOP Link${sopHasLinkFilter?' <span class="arr">&#9660;</span>':''}</th><th>Status</th><th>Training Session</th><th>Priority Level</th><th>SOP Ready</th><th>Notes</th>
           </tr></thead>
           <tbody>${bodyRows}</tbody>
         </table>
@@ -8536,6 +8540,8 @@ function renderSop(){
   if(pf) pf.onchange=e=>{ sopPriorityFilter=e.target.value; renderSop(); };
   const rf=document.getElementById('sopReadyFilter');
   if(rf) rf.onchange=e=>{ sopReadyFilter=e.target.value; renderSop(); };
+  const slh=document.getElementById('sopLinkHeader');
+  if(slh) slh.onclick=()=>{ sopHasLinkFilter=!sopHasLinkFilter; renderSop(); };
   /* row wiring — inputs save as you type (no re-render, so focus is kept) */
   host.querySelectorAll('[data-sop-link]').forEach(inp=>{
     inp.oninput=()=>{
