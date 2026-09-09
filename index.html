@@ -3195,7 +3195,12 @@ function refreshUI(){
   else if (tab === 'activity') { renderActivity(); }
   else { buildFilters(); renderStats(); render(); if(tab==='agency'){ renderLbWidgets(); renderAgencyTicker(); } }
   if(typeof appView!=='undefined' && appView==='reports'){
+    // Must branch on all three Reports sub-views, not just Accounts Hub vs.
+    // "everything else" — a live update used to always re-render Overview
+    // here regardless of which sub-view was actually on screen, silently
+    // swapping the Scorecard Report out for Overview mid-read.
     if(typeof reportsSubView!=='undefined' && reportsSubView==='accounts') renderAmHub();
+    else if(typeof reportsSubView!=='undefined' && reportsSubView==='scorecard') renderScorecardReportPage();
     else renderReports();
   }
   if(typeof appView!=='undefined' && appView==='sop') renderSop();
@@ -7343,7 +7348,12 @@ function exportCsv(){
     download('lava-activity-'+stamp()+'.csv', head+'\n'+body, 'text/csv'); toast('Activity history exported'); return;
   }
   if(tab==='va-scorecard'){ toast('Switch to a table tab to export CSV'); return; }
-  if(typeof appView!=='undefined' && appView==='reports' && typeof reportsSubView!=='undefined' && reportsSubView==='accounts'){ toast('Switch to a table tab to export CSV'); return; }
+  // `tab` only reflects the last-active Main Dashboard tab — once you've
+  // switched to Reports (any sub-view: Overview, Scorecard, or Accounts
+  // Hub) or SOP, it's stale and doesn't correspond to anything on screen,
+  // so exporting by it would silently download unrelated data instead of
+  // what you're actually looking at.
+  if(typeof appView!=='undefined' && appView!=='dashboard'){ toast('Switch to a table tab to export CSV'); return; }
   const cols=SCHEMA[tab].cols;
   const head=cols.map(k=>csvCell(colLabel(tab,k))).join(',');
   const body=rows().map(r=>cols.map(k=>csvCell(r[k])).join(',')).join('\n');
