@@ -1797,6 +1797,18 @@
   </div>
 </div>
 <div id="scSinglePrint" style="display:none;width:800px;background:#fff"></div>
+<div class="sc-overlay" id="vaProfileOverlay" aria-hidden="true">
+  <div class="sc-panel" style="width:min(860px,100%)">
+    <div class="sc-head">
+      <div>
+        <div class="sc-sub">VA Profile</div>
+        <h2 id="vaProfTitle">—</h2>
+      </div>
+      <button class="icon-btn" id="vaProfClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body" id="vaProfBody"></div>
+  </div>
+</div>
 <div class="sc-overlay" id="carrierOverlay" aria-hidden="true">
   <div class="sc-panel">
     <div class="sc-head">
@@ -4681,7 +4693,7 @@ function vaRowHtml(v, agencyId, agencyName){
   const scorecard=`<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Monthly</button></span>`;
   const agencyCell = agencyName!=null ? `<td>${esc(agencyName)}</td>` : '';
   return `<tr class="${hit?'va-hit':''}">
-    <td class="primary va-name-hover" data-tip-title="${esc(v.name||'(unnamed VA)')+' — Tasks'}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'—')}</td>
+    <td class="primary va-name-hover" data-va-profile="${esc(v.id)}" style="cursor:pointer" data-tip-title="${esc(v.name||'(unnamed VA)')+' — Tasks'}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'—')}</td>
     ${agencyCell}
     <td>${em}</td>
     <td>${cs}</td>
@@ -5623,6 +5635,165 @@ function closeScorecard(){
   ov.classList.remove('paired');
   scType=null; scVaId=null; scAgencyId=null; scEditId=null;
 }
+/* ============ VA Profile overlay ============
+   One read-focused view consolidating what's otherwise scattered across
+   Agency Accountability, the VA Scorecard tab, the SOP tracker, and
+   Reports - identity/status, check-in status, scorecard history,
+   SOP/training, agency context, and notes/activity. Opens on top of
+   whatever view you're in (same overlay pattern as the scorecard modal)
+   and closes back to exactly where you were - no navigation lost. */
+let vaProfileId=null;
+function openVaProfile(vaId){
+  vaProfileId=vaId;
+  renderVaProfile();
+  const ov=document.getElementById('vaProfileOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  const b=document.getElementById('vaProfBody'); if(b) b.scrollTop=0;
+}
+function closeVaProfile(){
+  const ov=document.getElementById('vaProfileOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  vaProfileId=null;
+}
+function renderVaProfile(){
+  const va=(store.vas||[]).find(v=>v.id===vaProfileId);
+  if(!va){ closeVaProfile(); return; }
+  const agency=agencyById(va.agency_id);
+  const titleEl=document.getElementById('vaProfTitle'); if(titleEl) titleEl.textContent=va.name||'(unnamed VA)';
+
+  const recs=(store.scorecards||[]).filter(r=>r.vaId===va.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const health=healthFromRecs(recs);
+  const sop=sopFor(va.id);
+  const sopReady=sopReadyInfo(va.checkinStatus);
+  const agencyName=agency?(agency.agency||''):'';
+  /* Notes/activity match by name string (the existing app-wide convention
+     for these two tables - they don't carry a vaId), so a VA rename will
+     silently break history continuity here just like it does elsewhere. */
+  const vaNotes=(store.notes||[]).filter(n=>(n.va||'')===(va.name||'') && (n.agency||'')===agencyName).sort((a,b)=>{
+    const da=parseAnyDate(a.date), db=parseAnyDate(b.date);
+    return (db?db.getTime():0)-(da?da.getTime():0);
+  });
+  /* Only va-added/va-updated/va-deleted activity entries reliably tag the
+     VA's name in `entity` - note-related activity prefers the agency name
+     instead, and scorecard submissions aren't logged to the activity feed
+     at all, so this section is necessarily partial. */
+  const vaActivity=(store.activity||[]).filter(a=>['va-added','va-updated','va-deleted'].includes(a.type) && a.entity===(va.name||'')).slice(0,10);
+
+  const nextCheckinDate=parseAnyDate(va.nextCheckin);
+  let checkinBadge='<span style="color:var(--ash-dim)">No next check-in on file</span>';
+  if(nextCheckinDate){
+    const days=Math.round((nextCheckinDate.getTime()-TODAY)/86400000);
+    const u=urgency(days);
+    const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash';
+    checkinBadge=`<span class="badge ${cls}">${esc(whenLabel(days))}</span>`;
+  }
+
+  const headerHtml=`<div class="amh-panel" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px">
+      <div style="display:flex;gap:14px;align-items:center">
+        ${vaWfhRingHTML(va)}
+        <div>
+          <div style="font-family:var(--display);font-size:19px;font-weight:700;color:var(--snow)">${esc(va.name||'(unnamed VA)')}</div>
+          <div style="color:var(--ash-dim);font-size:12.5px;margin-top:2px">${va.email?esc(va.email):'No email on file'}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+            ${va.typeOfVa?`<span class="badge ${va.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(va.typeOfVa)}</span>`:''}
+            ${va.checkinStatus?`<span class="va-tag">${esc(va.checkinStatus)}</span>`:''}
+            ${va.retention?`<span class="badge ${badgeClass.retention[va.retention]||'b-ash'}">${esc(va.retention)}</span>`:''}
+          </div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim)">Current health</div>
+        ${health ? `<div class="badge ${health.cls}" style="font-size:14px;padding:6px 14px;margin-top:6px;display:inline-block">${esc(health.band)} · ${health.pct}%</div>` : `<div style="color:var(--ash-dim);margin-top:6px;font-size:12.5px">No scorecard yet</div>`}
+      </div>
+    </div>
+  </div>`;
+
+  const checkinHtml=`<div class="amh-panel" style="margin-bottom:14px">
+    <h4>Check-in status</h4>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;font-size:13px">
+      <div><div style="color:var(--ash-dim);font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px">Status</div>${va.checkinStatus?esc(va.checkinStatus):'<span style="color:var(--ash-dim)">—</span>'}</div>
+      <div><div style="color:var(--ash-dim);font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px">Next check-in</div>${va.nextCheckin?esc(va.nextCheckin)+' '+checkinBadge:checkinBadge}</div>
+      <div><div style="color:var(--ash-dim);font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px">Start date</div>${va.startDate?esc(va.startDate):'<span style="color:var(--ash-dim)">—</span>'}</div>
+    </div>
+  </div>`;
+
+  const scRows=recs.slice(0,6).map(r=>{
+    const band=vaScBandFor(r.totalPct);
+    const barColor=band.cls==='b-green'?'var(--green)':band.cls==='b-general'?'var(--blue)':band.cls==='b-amber'?'var(--amber)':'var(--red)';
+    return `<div class="lead-row" style="cursor:default;border-left:3px solid ${barColor}">
+      <span class="lead-main">
+        <div class="lead-name">${r.type==='weekly'?'Weekly':'Monthly'} · ${esc(r.date||'—')}</div>
+        <div class="lead-agency">${esc(band.label)} · ${r.totalPct}%</div>
+      </span>
+      <button type="button" class="icon-btn" data-vap-sc-edit="${esc(r.id)}" title="Edit this scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+      <button type="button" class="icon-btn" data-vap-sc-print="${esc(r.id)}" title="Download as PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button>
+    </div>`;
+  }).join('') || `<span style="color:var(--ash-dim);font-size:12.5px">No scorecards yet.</span>`;
+  const scHtml=`<div class="amh-panel" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <h4 style="margin:0">Scorecard history${recs.length>6?` (showing latest 6 of ${recs.length})`:''}</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn ghost" id="vapNewWeekly">+ Weekly</button>
+        <button type="button" class="btn ghost" id="vapNewMonthly">+ Monthly</button>
+        ${recs.length ? `<button type="button" class="btn ghost" id="vapFullHistory">View full history</button>` : ''}
+      </div>
+    </div>
+    ${scRows}
+  </div>`;
+
+  const sopLinks=(sop.links||[]).filter(u=>u&&u.trim());
+  const sopHtml=`<div class="amh-panel" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <h4 style="margin:0">SOP &amp; training</h4>
+      <button type="button" class="btn ghost" id="vapOpenSop">Manage in SOP tracker</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      ${sop.status?`<span class="badge ${sopStatusBadge[sop.status]||'b-ash'}">${esc(sop.status)}</span>`:''}
+      ${sop.priority?`<span class="badge ${sopPriorityBadge[sop.priority]||'b-ash'}">${esc(sop.priority)} priority</span>`:''}
+      ${sop.training?`<span class="va-tag">${esc(sop.training)}</span>`:''}
+      <span class="badge ${sopReady.cls}">SOP ready: ${esc(sopReady.text)}</span>
+    </div>
+    ${sopLinks.length ? sopLinks.map(u=>`<div style="margin-bottom:4px"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;word-break:break-all">${esc(u)}</a></div>`).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No SOP link on file.</span>`}
+  </div>`;
+
+  const agencyHtml=`<div class="amh-panel" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <h4 style="margin:0 0 6px">Agency</h4>
+        ${agency ? `<div style="font-size:13px;color:var(--snow);font-weight:600">${esc(agency.agency||'(unnamed agency)')}</div>
+          <div style="font-size:12px;color:var(--ash-dim);margin-top:2px">${agency.teamLeader?'Team Leader: '+esc(agency.teamLeader):''}${agency.teamLeader&&agency.poc?' · ':''}${agency.poc?'POC: '+esc(agency.poc):''}</div>`
+          : `<span style="color:var(--ash-dim);font-size:12.5px">No agency on file.</span>`}
+      </div>
+      ${agency ? `<button type="button" class="btn ghost" id="vapOpenAgency">Open agency record</button>` : ''}
+    </div>
+  </div>`;
+
+  const notesRows=vaNotes.slice(0,5).map(n=>`<div class="lead-row" style="cursor:default">
+    <span class="lead-main">
+      <div class="lead-name">${n.checkinType?esc(n.checkinType):'Note'}${n.status?` · ${esc(n.status)}`:''}</div>
+      <div class="lead-agency">${esc((n.notes||'').slice(0,90))}${(n.notes||'').length>90?'…':''}</div>
+    </span>
+    <span style="font-family:var(--mono);font-size:11px;color:var(--ash-dim);flex:none">${esc(n.date||'')}</span>
+  </div>`).join('') || `<span style="color:var(--ash-dim);font-size:12.5px">No notes logged for this VA yet.</span>`;
+  const activityRows=vaActivity.map(a=>`<div style="padding:7px 0;border-bottom:1px solid var(--fissure-soft);font-size:12px">
+    <span style="color:var(--ash-dim);font-family:var(--mono)">${esc(a.date||'')}</span> — ${esc(a.detail||'')}
+  </div>`).join('');
+  const notesHtml=`<div class="amh-panel">
+    <h4>Notes &amp; activity</h4>
+    ${notesRows}
+    ${activityRows ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--fissure-soft)">${activityRows}</div>` : ''}
+  </div>`;
+
+  const bodyEl=document.getElementById('vaProfBody');
+  bodyEl.innerHTML = headerHtml+checkinHtml+scHtml+sopHtml+agencyHtml+notesHtml;
+
+  bodyEl.querySelectorAll('[data-vap-sc-edit]').forEach(b=>b.onclick=()=>{ closeVaProfile(); openScorecardEdit(b.dataset.vapScEdit); });
+  bodyEl.querySelectorAll('[data-vap-sc-print]').forEach(b=>b.onclick=()=>downloadScorecardPdf(b.dataset.vapScPrint));
+  const nw=document.getElementById('vapNewWeekly'); if(nw) nw.onclick=()=>{ closeVaProfile(); openScorecard('weekly', va.id, va.agency_id); };
+  const nm=document.getElementById('vapNewMonthly'); if(nm) nm.onclick=()=>{ closeVaProfile(); openScorecard('monthly', va.id, va.agency_id); };
+  const fh=document.getElementById('vapFullHistory'); if(fh) fh.onclick=()=>{ closeVaProfile(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(va.id); };
+  const os=document.getElementById('vapOpenSop'); if(os) os.onclick=()=>{ closeVaProfile(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='sop'; setView('sop'); requestAnimationFrame(()=>{ const si=document.getElementById('sopSearchInput'); if(si){ si.value=va.name||''; sopSearch=va.name||''; renderSop(); } }); };
+  const oa=document.getElementById('vapOpenAgency'); if(oa) oa.onclick=()=>{ closeVaProfile(); goToAgencyRecord(va.agency_id); };
+}
 /* Renders one saved scorecard back into the shape of the original fill-in
    form for printing. Scorecards saved after formDetails capture went live
    show every section/question/answer in order; older records only have the
@@ -6036,9 +6207,18 @@ function renderActivity(){
 document.getElementById('scClose').onclick=closeScorecard;
 document.getElementById('scAddNoteBtn').onclick=openQuickNoteFromScorecard;
 document.getElementById('scOverlay').addEventListener('click', e=>{ if(e.target.id==='scOverlay') closeScorecard(); });
+document.getElementById('vaProfClose').onclick=closeVaProfile;
+document.getElementById('vaProfileOverlay').addEventListener('click', e=>{ if(e.target.id==='vaProfileOverlay') closeVaProfile(); });
 document.addEventListener('click', e=>{
   const t=e.target.closest('.sc-trigger'); if(!t) return;
   openScorecard(t.dataset.scType, t.dataset.scVa, t.dataset.scAgency);
+});
+/* Delegated (not re-wired per render) since VA names render on tables that
+   redraw on every filter/sort/page change — Agency Accountability and the
+   SOP tracker both use this same data-va-profile attribute. */
+document.addEventListener('click', e=>{
+  const t=e.target.closest('[data-va-profile]'); if(!t) return;
+  openVaProfile(t.dataset.vaProfile);
 });
 document.getElementById('scNewWeeklyBtn').onclick=()=>{ if(vaScFilters.cascVaId){ const va=(store.vas||[]).find(v=>v.id===vaScFilters.cascVaId); openScorecard('weekly', vaScFilters.cascVaId, va?va.agency_id:null); } };
 document.getElementById('scNewMonthlyBtn').onclick=()=>{ if(vaScFilters.cascVaId){ const va=(store.vas||[]).find(v=>v.id===vaScFilters.cascVaId); openScorecard('monthly', vaScFilters.cascVaId, va?va.agency_id:null); } };
@@ -7097,7 +7277,7 @@ document.getElementById('resetBtn').onclick=e=>{
   });
 };
 document.getElementById('signOutBtn').onclick=signOut;
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); toggleFiltersPanel(false); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); toggleFiltersPanel(false); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const vpo=document.getElementById('vaProfileOverlay'); if(vpo&&vpo.classList.contains('open')) closeVaProfile(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); } });
 document.addEventListener('click',e=>{ if(_confirmEl && !_confirmEl.contains(e.target)) removeConfirm(); }, true);
 document.getElementById('bellFab').onclick=openSidebar;
 document.getElementById('sideScrim').onclick=closeSidebar;
@@ -7947,7 +8127,14 @@ function renderReports(){
 
   animateRepKpiCounters(host);
   host.querySelectorAll('[data-rep-agency]').forEach(el=>el.onclick=()=>goToAgencyRecord(el.dataset.repAgency));
-  host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>{ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(el.dataset.repVa); });
+  /* Only "Top performers"/"Needs attention" land in this particular
+     querySelectorAll sweep (Flagged VAs, Recent activity, and the
+     Submissions modal each render into their own separate host and wire
+     [data-rep-va] independently — see their own renderX() functions) so
+     this is scoped to exactly those two panels, matching the request to
+     open the full profile from here instead of jumping straight to the
+     VA Scorecard tab. */
+  host.querySelectorAll('[data-rep-va]').forEach(el=>el.onclick=()=>openVaProfile(el.dataset.repVa));
   host.querySelectorAll('.rep-kpi[data-rep-detail]').forEach(el=>el.onclick=()=>openRepDetail(el.dataset.repDetail));
   host.querySelectorAll('.rep-sublink[data-rep-detail]').forEach(el=>el.onclick=(e)=>{ e.stopPropagation(); openRepDetail(el.dataset.repDetail); });
   host.querySelectorAll('[data-rep-filter]').forEach(sel=>sel.onchange=()=>{ repFilters[sel.dataset.repFilter]=sel.value; renderReports(); });
@@ -8540,7 +8727,7 @@ function renderSop(){
       'Check-in Status: '+(v.checkinStatus||'no status')
     ]);
     return `<tr>
-      <td class="primary va-name-hover" data-tip-title="${esc(v.name||'(unnamed VA)')}" data-tip-items="${esc(vaTipItems)}">${esc(v.name||'(unnamed VA)')}${retentionBadge}</td>
+      <td class="primary va-name-hover" data-va-profile="${esc(v.id)}" style="cursor:pointer" data-tip-title="${esc(v.name||'(unnamed VA)')}" data-tip-items="${esc(vaTipItems)}">${esc(v.name||'(unnamed VA)')}${retentionBadge}</td>
       <td>${esc(ag?ag.agency||'—':'—')||'—'}</td>
       <td>${v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>'}</td>
       <td class="sop-link-cell">
