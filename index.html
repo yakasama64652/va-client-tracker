@@ -5751,8 +5751,9 @@ function renderVaProfile(){
       ${sop.priority?`<span class="badge ${sopPriorityBadge[sop.priority]||'b-ash'}">${esc(sop.priority)} priority</span>`:''}
       ${sop.training?`<span class="va-tag">${esc(sop.training)}</span>`:''}
       <span class="badge ${sopReady.cls}">SOP ready: ${esc(sopReady.text)}</span>
-      ${(()=>{ const cc=sopContentCheckBadge(sop.contentCheck); return cc?`<span class="badge ${cc.cls}" title="Checked in the SOP tracker — click 'Manage in SOP tracker' to re-check">${cc.text}</span>`:''; })()}
+      ${(()=>{ const cc=sopContentCheckBadge(sop.contentCheck); return cc?`<button type="button" class="badge ${cc.cls}" id="vapSopDetailToggle" style="cursor:pointer;border:none">${cc.text} <span style="opacity:.7">▾</span></button>`:''; })()}
     </div>
+    ${sop.contentCheck ? `<div id="vapSopDetail" style="display:none">${sopContentCheckDetailHTML(sop.contentCheck)}</div>` : ''}
     ${sopLinks.length ? sopLinks.map(u=>`<div style="margin-bottom:4px"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;word-break:break-all">${esc(u)}</a></div>`).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No SOP link on file.</span>`}
   </div>`;
 
@@ -5793,6 +5794,7 @@ function renderVaProfile(){
   const nm=document.getElementById('vapNewMonthly'); if(nm) nm.onclick=()=>{ closeVaProfile(); openScorecard('monthly', va.id, va.agency_id); };
   const fh=document.getElementById('vapFullHistory'); if(fh) fh.onclick=()=>{ closeVaProfile(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToVaScorecard(va.id); };
   const os=document.getElementById('vapOpenSop'); if(os) os.onclick=()=>{ closeVaProfile(); const vs=document.getElementById('viewSelect'); if(vs) vs.value='sop'; setView('sop'); requestAnimationFrame(()=>{ const si=document.getElementById('sopSearchInput'); if(si){ si.value=va.name||''; sopSearch=va.name||''; renderSop(); } }); };
+  const vsdt=document.getElementById('vapSopDetailToggle'); if(vsdt) vsdt.onclick=()=>{ const d=document.getElementById('vapSopDetail'); if(d) d.style.display = (d.style.display==='none') ? 'block' : 'none'; };
   const oa=document.getElementById('vapOpenAgency'); if(oa) oa.onclick=()=>{ closeVaProfile(); goToAgencyRecord(va.agency_id); };
 }
 /* Renders one saved scorecard back into the shape of the original fill-in
@@ -8651,6 +8653,31 @@ function sopContentCheckBadge(cc){
   if(cc.verdict==='thin') return {text:'Content thin', cls:'b-amber'};
   return {text:'Content empty', cls:'b-red'};
 }
+/* Expandable breakdown behind a "Content thin/OK/empty" badge — the exact
+   numbers each check measured against its threshold, not just the pass/
+   fail label, so a manager can see precisely why a doc landed where it
+   did. Shared between the SOP tracker and the VA Profile overlay. */
+function sopContentCheckDetailHTML(cc){
+  if(!cc) return '';
+  const t=cc.thresholds||{minWordsEmpty:50, minWordsComplete:300, minStepMarkers:3};
+  const checkedStr=cc.checkedAt ? new Date(cc.checkedAt).toLocaleString() : 'Unknown time';
+  const wordsOk=cc.wordCount>=t.minWordsComplete;
+  const stepsOk=!!cc.hasSteps;
+  return `<div style="margin-top:8px;padding:10px 12px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);background:var(--basalt-2);font-size:12px;max-width:420px">
+    <div style="color:var(--ash-dim);font-size:11px;margin-bottom:8px">Checked ${esc(checkedStr)}</div>
+    <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0">
+      <span>Word count</span>
+      <span style="font-family:var(--mono);color:${wordsOk?'var(--green)':'var(--amber)'}">${cc.wordCount} <span style="color:var(--ash-dim)">/ ${t.minWordsComplete}+ expected</span></span>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--fissure-soft)">
+      <span>Step-by-step structure</span>
+      <span style="font-family:var(--mono);color:${stepsOk?'var(--green)':'var(--amber)'}">${cc.stepMarkers!=null?cc.stepMarkers:'—'} marker${cc.stepMarkers===1?'':'s'} <span style="color:var(--ash-dim)">/ ${t.minStepMarkers}+ expected</span></span>
+    </div>
+    <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--fissure-soft)">
+      ${(cc.gaps||[]).map(g=>`<div style="display:flex;gap:6px;padding:2px 0;color:var(--ash)"><span style="color:var(--ash-dim)">•</span><span>${esc(g)}</span></div>`).join('')}
+    </div>
+  </div>`;
+}
 /* Rule-based-only completeness check (see api/check-sop.js) — fetches the
    linked doc server-side and scores structure, not quality. Runs on
    demand per VA rather than automatically for everyone, since it's a
@@ -8668,7 +8695,7 @@ async function runSopContentCheck(vaId, link){
       if(btn){ btn.disabled=false; btn.textContent='Check content'; }
       return;
     }
-    sopSet(vaId, { contentCheck:{ verdict:data.verdict, wordCount:data.wordCount, hasSteps:data.hasSteps, gaps:data.gaps, checkedAt:data.checkedAt } });
+    sopSet(vaId, { contentCheck:{ verdict:data.verdict, wordCount:data.wordCount, hasSteps:data.hasSteps, stepMarkers:data.stepMarkers, thresholds:data.thresholds, gaps:data.gaps, checkedAt:data.checkedAt } });
     renderSop();
   }catch(e){
     toast('Could not reach the content-check service.');
@@ -8751,9 +8778,12 @@ function renderSop(){
     const firstLink=(s.links||[]).find(u=>u&&u.trim())||'';
     const ccBadge=sopContentCheckBadge(s.contentCheck);
     const ccTitle = s.contentCheck ? esc((s.contentCheck.gaps||[]).join(' · ')) : '';
-    const contentCheckHtml = firstLink ? `<div style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-      <button type="button" class="btn ghost sop-check-btn" data-sop-check="${esc(v.id)}" style="font-size:11px;padding:5px 10px" onmousedown="event.preventDefault()">${s.contentCheck?'Re-check content':'Check content'}</button>
-      ${ccBadge?`<span class="badge ${ccBadge.cls}" style="cursor:help" title="${ccTitle}">${ccBadge.text}</span>`:''}
+    const contentCheckHtml = firstLink ? `<div style="margin-top:8px">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn ghost sop-check-btn" data-sop-check="${esc(v.id)}" style="font-size:11px;padding:5px 10px" onmousedown="event.preventDefault()">${s.contentCheck?'Re-check content':'Check content'}</button>
+        ${ccBadge?`<button type="button" class="badge ${ccBadge.cls}" data-sop-detail-toggle="${esc(v.id)}" style="cursor:pointer;border:none" title="${ccTitle}">${ccBadge.text} <span style="opacity:.7">▾</span></button>`:''}
+      </div>
+      ${ccBadge?`<div id="sopDetail-${esc(v.id)}" style="display:none">${sopContentCheckDetailHTML(s.contentCheck)}</div>`:''}
     </div>` : '';
     const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
     const retentionBadge = sopRetentionBadge[v.retention] ? `<div style="margin-top:6px;"><span class="badge ${sopRetentionBadge[v.retention]}">${esc(v.retention)}</span></div>` : '';
@@ -8873,6 +8903,12 @@ function renderSop(){
       const vaId=btn.dataset.sopCheck;
       const link=(sopFor(vaId).links||[]).find(u=>u&&u.trim());
       if(link) runSopContentCheck(vaId, link);
+    };
+  });
+  host.querySelectorAll('[data-sop-detail-toggle]').forEach(btn=>{
+    btn.onclick=()=>{
+      const d=document.getElementById('sopDetail-'+btn.dataset.sopDetailToggle);
+      if(d) d.style.display = (d.style.display==='none') ? 'block' : 'none';
     };
   });
   host.querySelectorAll('[data-sop-link-remove]').forEach(btn=>{

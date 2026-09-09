@@ -59,18 +59,31 @@ module.exports = async function handler(req, res) {
     const wordCount = text ? text.split(/\s+/).filter(Boolean).length : 0;
     // Three or more numbered markers ("1.", "2)", "Step 3") is a reasonable
     // signal of real sequential steps rather than one stray number.
-    const stepMarkers = (text.match(/(?:^|[\s.])(?:step\s*\d+|\d{1,2}[.)])\s/gi) || []).length;
-    const hasSteps = stepMarkers >= 3;
+    const stepMarkerRegex = /(?:^|[\s.])(?:step\s*\d+|\d{1,2}[.)])\s/gi;
+    const stepMarkers = (text.match(stepMarkerRegex) || []).length;
+    const STEP_MARKER_MIN = 3;
+    const hasSteps = stepMarkers >= STEP_MARKER_MIN;
 
+    // Each gap explains what was measured, the number found, and the
+    // threshold it was measured against — not just a pass/fail label —
+    // so a manager can see exactly why a doc landed on a given verdict.
     const gaps = [];
-    if (wordCount < MIN_WORDS_EMPTY) gaps.push('Document is nearly empty (' + wordCount + ' words).');
-    else if (wordCount < MIN_WORDS_COMPLETE) gaps.push('Fairly short (' + wordCount + ' words) — may be missing real detail.');
-    if (!hasSteps) gaps.push('No numbered step-by-step structure detected.');
+    if (wordCount < MIN_WORDS_EMPTY) {
+      gaps.push(`Document is nearly empty — only ${wordCount} word${wordCount===1?'':'s'} found (docs under ${MIN_WORDS_EMPTY} are treated as empty).`);
+    } else if (wordCount < MIN_WORDS_COMPLETE) {
+      gaps.push(`Fairly short — ${wordCount} words found, ${MIN_WORDS_COMPLETE}+ expected for a thorough SOP.`);
+    }
+    if (!hasSteps) {
+      gaps.push(`No real step-by-step structure detected — found ${stepMarkers} numbered marker${stepMarkers===1?'':'s'} (like "1." or "Step 2"), ${STEP_MARKER_MIN}+ expected for a real sequence.`);
+    }
     gaps.push('Screenshots/images are not checked automatically — review that part yourself.');
 
     const verdict = wordCount < MIN_WORDS_EMPTY ? 'empty' : (wordCount < MIN_WORDS_COMPLETE || !hasSteps) ? 'thin' : 'complete';
 
-    res.status(200).json({ ok: true, wordCount, hasSteps, verdict, gaps, checkedAt: Date.now() });
+    res.status(200).json({
+      ok: true, wordCount, hasSteps, stepMarkers, verdict, gaps, checkedAt: Date.now(),
+      thresholds: { minWordsEmpty: MIN_WORDS_EMPTY, minWordsComplete: MIN_WORDS_COMPLETE, minStepMarkers: STEP_MARKER_MIN }
+    });
   } catch (e) {
     console.error('check-sop failed', e);
     res.status(200).json({ ok: false, error: 'Could not reach that document right now.' });
