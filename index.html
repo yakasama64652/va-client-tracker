@@ -1596,7 +1596,6 @@
       <div class="tabs" id="tabs">
         <button class="tab active" data-tab="agency"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
         <button class="tab" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>Client Notes/Records</span><span class="count" id="cnt-notes">0</span></button>
-        <button class="tab" data-tab="agency-details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Account/VA Reports</span></button>
         <button class="tab" data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Activity History</span><span class="count" id="cnt-activity">0</span></button>
         <div class="seam" id="seam"></div>
       </div>
@@ -1609,6 +1608,7 @@
       <div class="reports-subnav" id="reportsSubnav" style="display:none">
         <button type="button" data-repsub="overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Overview</span></button>
         <button type="button" data-repsub="scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Scorecard</span></button>
+        <button type="button" data-repsub="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Accounts Hub</span></button>
       </div>
       <div class="lb-widgets" id="lbWidgets"></div>
     </aside>
@@ -1698,6 +1698,11 @@
     </div>
     <div id="mainPager"></div>
   </div>
+  <!-- Lives inside the top-level "Reports" view now (Reports sidebar ->
+       "Accounts Hub"), not on a Main Dashboard tab — shown/hidden by
+       renderReportsArea()/setView(), not by setTab(). Left in place here
+       physically (still a sibling .panel inside .lb-main) since its
+       visibility is just a display:block/none toggle either way. -->
   <div class="panel" id="agencyDetailsPanel" style="display:none; padding:24px 20px; min-height: 400px;">
     <div class="amhub" id="amHub" style="margin-top:0;padding-top:0;border-top:none;">
       <div class="amhub-nav" id="amHubNav">
@@ -1705,7 +1710,7 @@
         <button class="amhub-tab" data-am="dashboard">Dashboard</button>
         <button class="amhub-tab" data-am="health">Health</button>
         <button class="amhub-tab" data-am="quality">Data Quality</button>
-        <button class="amhub-tab" data-am="reports">Reports</button>
+        <button class="amhub-tab" data-am="reports">Team Reports</button>
         <button class="amhub-tab" data-am="cancelled">Cancelled</button>
       </div>
       <div id="amHubBody"></div>
@@ -3151,11 +3156,13 @@ function refreshUI(){
   $('#cnt-agency').textContent=store.agency.length;
   const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length;
   const ca=document.getElementById('cnt-activity'); if(ca) ca.textContent=(store.activity||[]).length;
-  if (tab === 'agency-details') { renderAgencyDetails(); }
-  else if (tab === 'va-scorecard') { renderVaScorecard(); }
+  if (tab === 'va-scorecard') { renderVaScorecard(); }
   else if (tab === 'activity') { renderActivity(); }
   else { buildFilters(); renderStats(); render(); if(tab==='agency'){ renderLbWidgets(); renderAgencyTicker(); } }
-  if(typeof appView!=='undefined' && appView==='reports') renderReports();
+  if(typeof appView!=='undefined' && appView==='reports'){
+    if(typeof reportsSubView!=='undefined' && reportsSubView==='accounts') renderAmHub();
+    else renderReports();
+  }
   if(typeof appView!=='undefined' && appView==='sop') renderSop();
   renderAlerts();
 }
@@ -3269,7 +3276,7 @@ const LB_TAB_TITLES = {
   agency: ['Agency Accountability', 'Team Performance'],
   notes: ['Client Notes/Records', 'Check-ins &amp; Meetings'],
   activity: ['Activity History', 'Audit Trail'],
-  'agency-details': ['Account/VA Reports', 'Accounts Hub'],
+  'accounts-hub': ['Accounts Hub', 'Account Health & Data Quality'],
   'va-scorecard': ['VA Scorecard', 'Performance History'],
   reports: ['Reports', 'Company Performance'],
   'scorecard-report': ['Scorecard', 'VA Performance Overview'],
@@ -3339,14 +3346,16 @@ function setTab(t){
   toggleFiltersPanel(false);
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
   moveSeam();
-  const isAd = (t === 'agency-details');
   const isVaSc = (t === 'va-scorecard');
   const isActivity = (t === 'activity');
-  const hideMain = (isAd||isVaSc||isActivity);
+  const hideMain = (isVaSc||isActivity);
   document.getElementById('mainToolbar').style.display = hideMain ? 'none' : 'flex';
   document.getElementById('stats').style.display = (hideMain || t==='agency') ? 'none' : 'flex';
   document.getElementById('mainPanel').style.display = hideMain ? 'none' : 'block';
-  document.getElementById('agencyDetailsPanel').style.display = isAd ? 'block' : 'none';
+  // Accounts Hub now lives under the top-level "Reports" view, not a Main
+  // Dashboard tab, but always force it closed here so switching to any
+  // Main Dashboard tab reliably hides it regardless of how it was opened.
+  const _adp=document.getElementById('agencyDetailsPanel'); if(_adp) _adp.style.display='none';
   document.getElementById('vaScorecardPanel').style.display = isVaSc ? 'block' : 'none';
   const _ap=document.getElementById('activityPanel'); if(_ap) _ap.style.display = isActivity ? 'block' : 'none';
   renderLbPageTitle(t);
@@ -3354,8 +3363,7 @@ function setTab(t){
   const _lbw=document.getElementById('lbWidgets'); if(_lbw) _lbw.style.display = showWidgets ? 'grid' : 'none';
   const _lbc=document.getElementById('lbChartCard'); if(_lbc) _lbc.style.display = showWidgets ? 'block' : 'none';
   if(showWidgets) renderLbWidgets();
-  if (isAd) { renderAgencyDetails(); }
-  else if (isVaSc) { buildVaScFilters(); renderVaScorecard(); }
+  if (isVaSc) { buildVaScFilters(); renderVaScorecard(); }
   else if (isActivity) { renderActivity(); }
   else {
     $('#search').value='';
@@ -3368,7 +3376,6 @@ function moveSeam(){
   const seam=$('#seam');
   if(el && seam) { seam.style.left=el.offsetLeft+'px'; seam.style.width=el.offsetWidth+'px'; }
 }
-function renderAgencyDetails() { renderAmHub(); }
 /* ============ AM Hub ============ */
 let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='', amHubPocFilter='';
 /* POC filter for the Health/Data Quality "worst first" grids — pulled from
@@ -6153,6 +6160,19 @@ function cmdPaletteGoToTab(setup){
     setup();
   };
 }
+// Accounts Hub now lives inside the top-level "Reports" view (sidebar ->
+// "Accounts Hub") rather than on a Main Dashboard tab — see setTab/setView.
+function cmdPaletteGoToAccountsHub(mode){
+  return ()=>{
+    const vs=document.getElementById('viewSelect'); if(vs) vs.value='reports';
+    setView('reports');
+    reportsSubView='accounts';
+    amHubMode=mode;
+    updateReportsSubnav();
+    renderLbPageTitle('accounts-hub');
+    renderReportsArea();
+  };
+}
 function cmdPaletteItems(){
   const items=[];
   (store.agency||[]).forEach(a=>{
@@ -6163,9 +6183,9 @@ function cmdPaletteItems(){
     items.push({cat:'Virtual Assistants', label:v.name||'(unnamed VA)', hint:'Open VA record', action:()=>openVaDrawer(v.agency_id, v.id)});
   });
   items.push({cat:'Actions', label:'New Agency Account', hint:'Create', action:cmdPaletteGoToTab(()=>{ setTab('agency'); openDrawer(null); })});
-  items.push({cat:'Reports', label:'Account Health', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>{ setTab('agency-details'); amHubMode='health'; renderAmHub(); })});
-  items.push({cat:'Reports', label:'Data Quality', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>{ setTab('agency-details'); amHubMode='quality'; renderAmHub(); })});
-  items.push({cat:'Reports', label:'Accounts Hub', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>{ setTab('agency-details'); amHubMode='accounts'; renderAmHub(); })});
+  items.push({cat:'Reports', label:'Account Health', hint:'Jump to tab', action:cmdPaletteGoToAccountsHub('health')});
+  items.push({cat:'Reports', label:'Data Quality', hint:'Jump to tab', action:cmdPaletteGoToAccountsHub('quality')});
+  items.push({cat:'Reports', label:'Accounts Hub', hint:'Jump to tab', action:cmdPaletteGoToAccountsHub('accounts')});
   items.push({cat:'Reports', label:'Activity History', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>setTab('activity'))});
   items.push({cat:'Reports', label:'Client Notes/Records', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>setTab('notes'))});
   return items;
@@ -6996,7 +7016,8 @@ function exportCsv(){
     const body=(store.activity||[]).slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).map(r=>[r.date,(ACTIVITY_TYPE_LABELS[r.type]||r.type),r.entity,r.prev,r.next,r.detail].map(csvCell).join(',')).join('\n');
     download('lava-activity-'+stamp()+'.csv', head+'\n'+body, 'text/csv'); toast('Activity history exported'); return;
   }
-  if(tab==='agency-details'||tab==='va-scorecard'){ toast('Switch to a table tab to export CSV'); return; }
+  if(tab==='va-scorecard'){ toast('Switch to a table tab to export CSV'); return; }
+  if(typeof appView!=='undefined' && appView==='reports' && typeof reportsSubView!=='undefined' && reportsSubView==='accounts'){ toast('Switch to a table tab to export CSV'); return; }
   const cols=SCHEMA[tab].cols;
   const head=cols.map(k=>csvCell(colLabel(tab,k))).join(',');
   const body=rows().map(r=>cols.map(k=>csvCell(r[k])).join(',')).join('\n');
@@ -7165,13 +7186,26 @@ function applySeasonalAccent(key){
 })();
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
-let reportsSubView='overview'; // 'overview' | 'scorecard' — only meaningful while appView==='reports'
+let reportsSubView='overview'; // 'overview' | 'scorecard' | 'accounts' — only meaningful while appView==='reports'
 function updateReportsSubnav(){
   document.querySelectorAll('#reportsSubnav button').forEach(b=>b.classList.toggle('active', b.dataset.repsub===reportsSubView));
 }
 function renderReportsArea(){
-  if(reportsSubView==='scorecard') renderScorecardReportPage();
-  else renderReports();
+  const rv=document.getElementById('reportsView');
+  const ad=document.getElementById('agencyDetailsPanel');
+  if(reportsSubView==='accounts'){
+    // Accounts Hub renders into its own #agencyDetailsPanel container, not
+    // #reportsView, so swap which of the two is visible instead of trying
+    // to render it through renderReports()/renderScorecardReportPage().
+    if(rv) rv.style.display='none';
+    if(ad) ad.style.display='block';
+    renderAmHub();
+  } else {
+    if(ad) ad.style.display='none';
+    if(rv) rv.style.display='block';
+    if(reportsSubView==='scorecard') renderScorecardReportPage();
+    else renderReports();
+  }
 }
 function setView(v){
   appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : 'dashboard';
@@ -8214,7 +8248,7 @@ document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=(
   reportsSubView=b.dataset.repsub;
   scrDetailVaId=null;
   updateReportsSubnav();
-  renderLbPageTitle(reportsSubView==='scorecard' ? 'scorecard-report' : 'reports');
+  renderLbPageTitle(reportsSubView==='scorecard' ? 'scorecard-report' : reportsSubView==='accounts' ? 'accounts-hub' : 'reports');
   renderReportsArea();
 });
 /* ===================== SOP view ===================== */
