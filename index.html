@@ -5751,6 +5751,7 @@ function renderVaProfile(){
       ${sop.priority?`<span class="badge ${sopPriorityBadge[sop.priority]||'b-ash'}">${esc(sop.priority)} priority</span>`:''}
       ${sop.training?`<span class="va-tag">${esc(sop.training)}</span>`:''}
       <span class="badge ${sopReady.cls}">SOP ready: ${esc(sopReady.text)}</span>
+      ${(()=>{ const cc=sopContentCheckBadge(sop.contentCheck); return cc?`<span class="badge ${cc.cls}" title="Checked in the SOP tracker — click 'Manage in SOP tracker' to re-check">${cc.text}</span>`:''; })()}
     </div>
     ${sopLinks.length ? sopLinks.map(u=>`<div style="margin-bottom:4px"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;word-break:break-all">${esc(u)}</a></div>`).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No SOP link on file.</span>`}
   </div>`;
@@ -8577,7 +8578,7 @@ function parseSopLinks(raw){
 function sopFor(vaId){
   const r=sopData[vaId]||{};
   const links = Array.isArray(r.links) ? r.links.slice() : parseSopLinks(r.link);
-  return {links, status:r.status||'', training:r.training||'', priority:r.priority||'', notes:r.notes||''};
+  return {links, status:r.status||'', training:r.training||'', priority:r.priority||'', notes:r.notes||'', contentCheck:r.contentCheck||null};
 }
 /* Cloud pull of SOP rows (optional table — falls back to local), plus a
    backfill push for anything this device has saved locally that never
@@ -8595,7 +8596,7 @@ async function sopCloudLoad(){
     const cloudById=new Map();
     (data||[]).forEach(r=>{
       if(r && r.va_id){
-        const rec={links:parseSopLinks(r.link), status:r.status||'', training:r.training||'', priority:r.priority||'', notes:r.notes||''};
+        const rec={links:parseSopLinks(r.link), status:r.status||'', training:r.training||'', priority:r.priority||'', notes:r.notes||'', contentCheck:r.content_check||null};
         sopData[r.va_id]=rec;
         cloudById.set(r.va_id, rec);
       }
@@ -8639,9 +8640,39 @@ function sopSet(vaId, patch){
       const rec=sopFor(vaId);
       const linksClean=(rec.links||[]).filter(u=>u&&u.trim());
       dbFrom(SOP_TABLE)
-        .upsert({va_id:vaId, link:JSON.stringify(linksClean), status:rec.status||'', training:rec.training||'', priority:rec.priority||'', notes:rec.notes||''}, {onConflict:'va_id'})
+        .upsert({va_id:vaId, link:JSON.stringify(linksClean), status:rec.status||'', training:rec.training||'', priority:rec.priority||'', notes:rec.notes||'', content_check:rec.contentCheck||null}, {onConflict:'va_id'})
         .catch(error=>console.warn('SOP cloud sync unavailable — saved locally.', error));
     }, 500);
+  }
+}
+function sopContentCheckBadge(cc){
+  if(!cc) return null;
+  if(cc.verdict==='complete') return {text:'Content OK', cls:'b-green'};
+  if(cc.verdict==='thin') return {text:'Content thin', cls:'b-amber'};
+  return {text:'Content empty', cls:'b-red'};
+}
+/* Rule-based-only completeness check (see api/check-sop.js) — fetches the
+   linked doc server-side and scores structure, not quality. Runs on
+   demand per VA rather than automatically for everyone, since it's a
+   real network fetch per SOP and shouldn't fire for 300+ VAs just from
+   opening this tab. */
+async function runSopContentCheck(vaId, link){
+  const btn=document.querySelector(`[data-sop-check="${CSS.escape(vaId)}"]`);
+  if(btn){ btn.disabled=true; btn.textContent='Checking…'; }
+  let credentialHash=''; try{ credentialHash=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
+  try{
+    const r=await fetch('/api/check-sop', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ role:'account-directors', credentialHash, link }) });
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok || data.ok===false){
+      toast((data && data.error) || 'Could not check this document.');
+      if(btn){ btn.disabled=false; btn.textContent='Check content'; }
+      return;
+    }
+    sopSet(vaId, { contentCheck:{ verdict:data.verdict, wordCount:data.wordCount, hasSteps:data.hasSteps, gaps:data.gaps, checkedAt:data.checkedAt } });
+    renderSop();
+  }catch(e){
+    toast('Could not reach the content-check service.');
+    if(btn){ btn.disabled=false; btn.textContent='Check content'; }
   }
 }
 function sopRows(){
@@ -8717,6 +8748,13 @@ function renderSop(){
       const removeBtn = s.links.length>1 ? `<button type="button" class="icon-btn del" data-sop-link-remove="${esc(v.id)}" data-link-idx="${i}" title="Remove link" onmousedown="event.preventDefault()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>` : '';
       return `<div class="sop-link-row"><input type="url" class="sop-input" data-sop-link="${esc(v.id)}" data-link-idx="${i}" placeholder="Paste SOP link…" value="${esc(url)}">${openBtn}${removeBtn}</div>`;
     }).join('');
+    const firstLink=(s.links||[]).find(u=>u&&u.trim())||'';
+    const ccBadge=sopContentCheckBadge(s.contentCheck);
+    const ccTitle = s.contentCheck ? esc((s.contentCheck.gaps||[]).join(' · ')) : '';
+    const contentCheckHtml = firstLink ? `<div style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <button type="button" class="btn ghost sop-check-btn" data-sop-check="${esc(v.id)}" style="font-size:11px;padding:5px 10px" onmousedown="event.preventDefault()">${s.contentCheck?'Re-check content':'Check content'}</button>
+      ${ccBadge?`<span class="badge ${ccBadge.cls}" style="cursor:help" title="${ccTitle}">${ccBadge.text}</span>`:''}
+    </div>` : '';
     const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
     const retentionBadge = sopRetentionBadge[v.retention] ? `<div style="margin-top:6px;"><span class="badge ${sopRetentionBadge[v.retention]}">${esc(v.retention)}</span></div>` : '';
     const sopReady = sopReadyInfo(v.checkinStatus);
@@ -8733,6 +8771,7 @@ function renderSop(){
       <td class="sop-link-cell">
         ${linkRows}
         <button type="button" class="btn ghost sop-add-link" data-sop-link-add="${esc(v.id)}" onmousedown="event.preventDefault()">+ Add link</button>
+        ${contentCheckHtml}
       </td>
       <td>
         <select class="filter sop-input" data-sop-status="${esc(v.id)}" style="width:100%;min-width:170px;">
@@ -8827,6 +8866,13 @@ function renderSop(){
       renderSop();
       const inputs=[...document.querySelectorAll('[data-sop-link="'+vaId+'"]')];
       const last=inputs[inputs.length-1]; if(last) last.focus();
+    };
+  });
+  host.querySelectorAll('[data-sop-check]').forEach(btn=>{
+    btn.onclick=()=>{
+      const vaId=btn.dataset.sopCheck;
+      const link=(sopFor(vaId).links||[]).find(u=>u&&u.trim());
+      if(link) runSopContentCheck(vaId, link);
     };
   });
   host.querySelectorAll('[data-sop-link-remove]').forEach(btn=>{
