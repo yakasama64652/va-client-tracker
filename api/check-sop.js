@@ -20,11 +20,17 @@
    Currently only understands Google Docs links (the format every SOP
    link in this app has been, so far); any other URL is reported as
    unsupported rather than guessed at.
-   Requires the same session credential as api/write.js so this endpoint
-   can't be used as an anonymous URL-fetch proxy by anyone else. */
-const { verifyToken } = require('./_session');
 
-const WRITER_ROLE = 'account-directors';
+   Called from two different portals that share this same SOP data (see
+   the 'sops' table doc comment in both index.html and TrainingDept.html):
+   the main account-directors session (verifyToken, a plain-email token)
+   and the Training Department session (verifyTrainingToken, a role|email
+   token minted for training-manager/training-team) — accepting either
+   mirrors how api/training-write.js already accepts both roles for this
+   same table, and neither portal sends a `role` field for this endpoint,
+   so a valid credential of either shape is all that's checked. */
+const { verifyToken, verifyTrainingToken } = require('./_session');
+
 const MIN_WORDS_COMPLETE = 300;
 const MIN_WORDS_EMPTY = 50;
 
@@ -38,10 +44,9 @@ module.exports = async function handler(req, res) {
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }
-  const { role, credentialHash, link } = req.body || {};
-  if (role !== WRITER_ROLE) { res.status(403).json({ error: 'This role cannot run this check.' }); return; }
-  const email = verifyToken(credentialHash);
-  if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }
+  const { credentialHash, link } = req.body || {};
+  const identity = verifyToken(credentialHash) || verifyTrainingToken(credentialHash);
+  if (!identity) { res.status(403).json({ error: 'Invalid or expired session — please sign in again.' }); return; }
 
   const docId = extractGoogleDocId(link);
   if (!docId) {
