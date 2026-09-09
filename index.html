@@ -1770,7 +1770,7 @@
     </div>
   </div>
   <div class="rep-modal-scrim" id="repModalScrim"></div>
-  <aside class="rep-modal" id="repModal" aria-hidden="true">
+  <aside class="rep-modal" id="repModal" role="dialog" aria-modal="true" aria-hidden="true">
     <div class="rep-modal-head">
       <h3 id="repModalTitle">Details</h3>
       <button class="icon-btn" id="repModalClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
@@ -1783,7 +1783,7 @@
   </footer>
 </div>
 <div class="scrim" id="scrim"></div>
-<aside class="drawer" id="drawer" aria-hidden="true">
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="drawer-head">
     <div><div class="sub" id="drawerSub">New</div><h2 id="drawerTitle">Record</h2><div class="sub" id="drawerLastViewed" style="margin-top:2px"></div></div>
     <button class="icon-btn" id="drawerClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
@@ -1796,7 +1796,7 @@
   </div>
 </aside>
 <div class="toast" id="toast"></div>
-<div class="sc-overlay" id="scOverlay" aria-hidden="true">
+<div class="sc-overlay" id="scOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="sc-panel">
     <div class="sc-head">
       <div>
@@ -1812,7 +1812,7 @@
   </div>
 </div>
 <div id="scSinglePrint" style="display:none;width:800px;background:#fff"></div>
-<div class="sc-overlay" id="vaProfileOverlay" aria-hidden="true">
+<div class="sc-overlay" id="vaProfileOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="sc-panel" style="width:min(860px,100%)">
     <div class="sc-head">
       <div>
@@ -1824,7 +1824,7 @@
     <div class="sc-body" id="vaProfBody"></div>
   </div>
 </div>
-<div class="sc-overlay" id="carrierOverlay" aria-hidden="true">
+<div class="sc-overlay" id="carrierOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="sc-panel">
     <div class="sc-head">
       <div>
@@ -1840,7 +1840,7 @@
     </div>
   </div>
 </div>
-<div class="sc-overlay" id="cancelOverlay" aria-hidden="true">
+<div class="sc-overlay" id="cancelOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="sc-panel" style="width:min(420px,100%)">
     <div class="sc-head">
       <div>
@@ -1865,7 +1865,7 @@
     </div>
   </div>
 </div>
-<div class="sc-overlay" id="picklistOverlay" aria-hidden="true">
+<div class="sc-overlay" id="picklistOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="sc-panel" style="width:min(380px,100%)">
     <div class="sc-head">
       <div><h2 id="picklistTitle">Add Name</h2></div>
@@ -1883,7 +1883,7 @@
 <button type="button" id="noteFab" class="note-fab" title="Scratch notepad">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
 </button>
-<div class="note-widget" id="noteWidget" aria-hidden="true">
+<div class="note-widget" id="noteWidget" role="dialog" aria-hidden="true">
   <div class="compose-head">
     <span class="compose-title">📝 Notepad</span>
     <div class="compose-head-actions">
@@ -1897,7 +1897,7 @@
     <button type="button" class="note-clear" id="noteClearBtn">Clear</button>
   </div>
 </div>
-<div class="compose-widget" id="composeWidget" aria-hidden="true">
+<div class="compose-widget" id="composeWidget" role="dialog" aria-hidden="true">
   <div class="compose-head">
     <span class="compose-title">New Message</span>
     <div class="compose-head-actions">
@@ -1940,7 +1940,7 @@
     <button type="button" class="btn primary" id="composeSendBtn">Send</button>
   </div>
 </div>
-<div class="sc-overlay" id="templateSaveOverlay" aria-hidden="true">
+<div class="sc-overlay" id="templateSaveOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="sc-panel" style="width:min(480px,100%)">
     <div class="sc-head">
       <div><h2 id="templateModalTitle">Add Template</h2></div>
@@ -1969,7 +1969,7 @@
   </div>
 </div>
 <input type="file" id="composeImageFileInput" accept="image/*" style="display:none">
-<div class="sc-overlay" id="signatureOverlay" aria-hidden="true">
+<div class="sc-overlay" id="signatureOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="sc-panel" style="width:min(700px,100%)">
     <div class="sc-head">
       <div><h2>Signature</h2></div>
@@ -2618,6 +2618,29 @@ function b64urlEncodeUnicode(str){
   const utf8 = unescape(encodeURIComponent(str));
   return btoa(utf8).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
+/* Shared focus management for every modal/overlay/drawer in the app:
+   remembers what had focus right before a modal opened — as a stack, so
+   paired modals (e.g. the scorecard and the Client Note drawer opened on
+   top of it) nest and unwind correctly — and restores it on close, while
+   moving focus into the newly-opened modal so keyboard/screen-reader
+   users land somewhere useful instead of the page underneath. A modal
+   that already sets focus to a specific field itself (via its own
+   setTimeout) still wins that race — this only supplies a same-frame
+   fallback for the ones that don't. */
+let _a11yFocusStack=[];
+function a11yModalOpened(el, preferredSelector){
+  if(!el) return;
+  _a11yFocusStack.push(document.activeElement);
+  requestAnimationFrame(()=>{
+    const target = (preferredSelector && el.querySelector(preferredSelector))
+      || el.querySelector('button,[href],input:not([type="hidden"]),select,textarea,[tabindex]:not([tabindex="-1"])');
+    if(target) target.focus();
+  });
+}
+function a11yModalClosed(){
+  const prev=_a11yFocusStack.pop();
+  if(prev && typeof prev.focus==='function' && document.body.contains(prev)) prev.focus();
+}
 /* Floating "New Message" panel — opened from the envelope icon in Agency
    Accountability instead of leaving the page. Sending goes through the
    Gmail API using whatever account was connected via connectGmail(). */
@@ -2633,6 +2656,7 @@ function openCompose(toEmail){
   document.getElementById('composeSignatureBlock').innerHTML = defaultSignatureHtml();
   document.getElementById('composeCcBccRow').style.display = 'none';
   w.classList.add('open'); w.setAttribute('aria-hidden','false');
+  a11yModalOpened(w);
   renderComposeConnection();
   setTimeout(()=>{ const s=document.getElementById('composeSubject'); if(s) s.focus(); },50);
 }
@@ -2642,6 +2666,7 @@ function closeCompose(){
   w.classList.remove('minimized');
   closeComposeTemplateMenu();
   document.getElementById('noteFab').style.display='';
+  a11yModalClosed();
 }
 /* Floating scratch notepad — a quick place to jot something down without
    leaving the page. Saved to this browser's localStorage only (not
@@ -2653,6 +2678,7 @@ function openNoteWidget(){
   const w=document.getElementById('noteWidget'); if(!w) return;
   document.getElementById('noteFab').style.display='none';
   w.classList.add('open'); w.setAttribute('aria-hidden','false');
+  a11yModalOpened(w);
   const ta=document.getElementById('noteText');
   if(ta){ try{ ta.value = localStorage.getItem(NOTE_KEY) || ''; }catch(e){} }
   setTimeout(()=>{ if(ta) ta.focus(); },50);
@@ -2662,6 +2688,7 @@ function closeNoteWidget(){
   w.classList.remove('open'); w.setAttribute('aria-hidden','true');
   w.classList.remove('minimized');
   document.getElementById('noteFab').style.display='';
+  a11yModalClosed();
 }
 function toggleNoteMinimize(){
   const w=document.getElementById('noteWidget'); if(!w) return;
@@ -2745,10 +2772,12 @@ function openTemplateSaveModal(prefillFromCompose){
   document.getElementById('templateSubjectInput').value = prefillFromCompose ? (document.getElementById('composeSubject').value||'') : '';
   document.getElementById('templateBodyInput').innerHTML = prefillFromCompose ? (document.getElementById('composeBody').innerHTML||'') : '';
   const ov=document.getElementById('templateSaveOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
   setTimeout(()=>document.getElementById('templateNameInput').focus(),50);
 }
 function closeTemplateSaveModal(){
   const ov=document.getElementById('templateSaveOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  a11yModalClosed();
 }
 function confirmSaveTemplate(){
   const name=(document.getElementById('templateNameInput').value||'').trim();
@@ -2819,9 +2848,11 @@ function openSignatureModal(){
     loadSignatureIntoEditor(null);
   }
   const ov=document.getElementById('signatureOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
 }
 function closeSignatureModal(){
   const ov=document.getElementById('signatureOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  a11yModalClosed();
 }
 function startNewSignature(){
   loadSignatureIntoEditor(null);
@@ -5286,6 +5317,7 @@ function openScorecardEdit(id){
     if(appView==='reports' && reportsSubView==='scorecard') renderScrResults();
   };
   const ov=document.getElementById('scOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
   body.scrollTop=0;
 }
 /* ============ in-app VA scorecard modal ============ */
@@ -5757,12 +5789,14 @@ function openScorecard(type, vaId, agencyId){
   const cogBtn=document.getElementById('scCognitoBtn'); if(cogBtn) cogBtn.onclick=(type==='weekly'?scOpenCognitoAutofill:scOpenCognitoMonthlyAutofill);
   scCalculate();
   const ov=document.getElementById('scOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
   body.scrollTop=0;
 }
 function closeScorecard(){
   const ov=document.getElementById('scOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
   ov.classList.remove('paired');
   scType=null; scVaId=null; scAgencyId=null; scEditId=null;
+  a11yModalClosed();
 }
 /* ============ VA Profile overlay ============
    One read-focused view consolidating what's otherwise scattered across
@@ -5776,11 +5810,13 @@ function openVaProfile(vaId){
   vaProfileId=vaId;
   renderVaProfile();
   const ov=document.getElementById('vaProfileOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
   const b=document.getElementById('vaProfBody'); if(b) b.scrollTop=0;
 }
 function closeVaProfile(){
   const ov=document.getElementById('vaProfileOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
   vaProfileId=null;
+  a11yModalClosed();
 }
 function renderVaProfile(){
   const va=(store.vas||[]).find(v=>v.id===vaProfileId);
@@ -6915,12 +6951,14 @@ function openAddPicklistName(key, selectEl){
   document.getElementById('picklistTitle').textContent='Add '+(PICKLIST_LABELS[key]||key);
   const input=document.getElementById('picklistNameInput'); input.value='';
   const ov=document.getElementById('picklistOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
   setTimeout(()=>input.focus(),50);
 }
 function closeAddPicklistName(revertSelect){
   const ov=document.getElementById('picklistOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
   if(revertSelect && _picklistTarget && _picklistTarget.selectEl) _picklistTarget.selectEl.value='';
   _picklistTarget=null;
+  a11yModalClosed();
 }
 function saveAddPicklistName(){
   if(!_picklistTarget) return;
@@ -6999,6 +7037,7 @@ function openDrawerEl(){
   document.getElementById('scrim').classList.add('open');
   document.getElementById('drawer').classList.add('open');
   document.getElementById('drawer').setAttribute('aria-hidden','false');
+  a11yModalOpened(document.getElementById('drawer'));
 }
 function closeDrawer(){
   document.getElementById('scrim').classList.remove('open');
@@ -7006,6 +7045,7 @@ function closeDrawer(){
   document.getElementById('drawer').setAttribute('aria-hidden','true');
   document.getElementById('drawer').style.zIndex = '';
   document.getElementById('scOverlay').classList.remove('paired');
+  a11yModalClosed();
   if(_quickNoteReturnTab!=null){ tab = _quickNoteReturnTab; _quickNoteReturnTab = null; }
 }
 function readDrawerValues(){
@@ -7162,6 +7202,7 @@ function openCancelModal(ctx){
     if(reasonInput){ const notesEl=document.querySelector('#drawerBody [data-k="notes"]'); reasonInput.value = (notesEl && notesEl.value) || (rec && rec.notes) || ''; }
   }
   const ov=document.getElementById('cancelOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
 }
 function closeCancelModal(revert){
   const ov=document.getElementById('cancelOverlay'); if(ov){ ov.classList.remove('open'); ov.setAttribute('aria-hidden','true'); }
@@ -7174,6 +7215,7 @@ function closeCancelModal(revert){
       if(statusSel) statusSel.value=_lastAgencyStatus;
     }
   }
+  a11yModalClosed();
 }
 async function commitAgencyCancellation(){
   const dateInput=document.getElementById('cancelDateInput');
@@ -7639,6 +7681,7 @@ function openRepTeamLeader(tl){
   document.getElementById('repModal').classList.add('open');
   document.getElementById('repModalScrim').classList.add('open');
   document.getElementById('repModal').setAttribute('aria-hidden','false');
+  a11yModalOpened(document.getElementById('repModal'));
 }
 /* ============ Reports: monthly line charts (Accounts + VA retention) ============ */
 const REP_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -8593,11 +8636,13 @@ function openRepDetail(kind){
   document.getElementById('repModal').classList.add('open');
   document.getElementById('repModalScrim').classList.add('open');
   document.getElementById('repModal').setAttribute('aria-hidden','false');
+  a11yModalOpened(document.getElementById('repModal'));
 }
 function closeRepDetail(){
   const m=document.getElementById('repModal'), s=document.getElementById('repModalScrim');
   if(m){ m.classList.remove('open'); m.setAttribute('aria-hidden','true'); }
   if(s) s.classList.remove('open');
+  a11yModalClosed();
 }
 /* Filterable "Scorecard submissions" floating window (from the AVG scorecard KPI).
    Filters by Agency, VA name, Type (weekly/monthly) and Date; clicking a VA
@@ -8609,6 +8654,7 @@ function openRepSubmissions(){
   document.getElementById('repModal').classList.add('open');
   document.getElementById('repModalScrim').classList.add('open');
   document.getElementById('repModal').setAttribute('aria-hidden','false');
+  a11yModalOpened(document.getElementById('repModal'));
   renderRepSubmissionsBody();
 }
 function renderRepSubmissionsBody(){
@@ -9179,6 +9225,7 @@ function openCarrierModal(agencyId, launchMode){
   renderCarrierBody();
   const foot=document.getElementById('carFoot'); if(foot) foot.style.display=_carrierLaunchMode?'flex':'none';
   const ov=document.getElementById('carrierOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
   const body=document.getElementById('carBody'); if(body) body.scrollTop=0;
   carrierCloudLoadOne(agencyId); /* refresh from cloud, then re-render if newer */
 }
@@ -9187,6 +9234,7 @@ function closeCarrierModal(){
   ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
   _carrierAgencyId=null; _carrierLaunchMode=false; _carrierSnapshot=null;
   const foot=document.getElementById('carFoot'); if(foot) foot.style.display='none';
+  a11yModalClosed();
 }
 /* Cancel button (launch mode only): restore the pre-open snapshot, locally
    and in the cloud, then close. */
