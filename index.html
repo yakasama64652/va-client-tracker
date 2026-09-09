@@ -690,6 +690,32 @@
   table{border-collapse:collapse;width:100%;min-width:880px}
   thead th{position:sticky;top:0;background:var(--basalt-2);font-family:var(--display);font-weight:600;font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--ash);text-align:left;padding:11px 14px;border-bottom:1px solid var(--fissure);cursor:pointer;user-select:none;white-space:nowrap;z-index:2;}
   thead th:hover{color:var(--snow)}
+  /* SOP view: freeze the column headers while scrolling a 300+ row VA
+     list, with the search/filter toolbar, the "Showing X of Y" row, and
+     the synced horizontal scrollbar staying visible above it.
+
+     Tried `position:sticky` on the toolbar/meta/scrollbar with the page
+     itself scrolling underneath — that part actually works. But
+     `thead th{position:sticky;top:0}` (the existing global rule every
+     table already relies on) only ever engages relative to the nearest
+     ancestor that itself has real, non-zero internal scroll — and
+     .tbl-scroll's height has always been auto (sized to fit its content
+     exactly, per the existing app-wide default), so its own scroll
+     position never moves; the page around it does. That turns out to be
+     true for every table in the app, not just this one — sticky table
+     headers here have never actually engaged anywhere, page-scroll alone
+     never satisfies what `position:sticky` needs. Confirmed by testing:
+     forcing .tbl-scroll to scroll internally (a real bounded height)
+     makes its own thead stick correctly and reliably; page-level scroll
+     never does, however that scroll position was reached.
+
+     So instead of fighting that, everything above the table (stats,
+     toolbar, "Showing X of Y", synced scrollbar) stays as plain,
+     non-sticky, always-visible content, and .tbl-scroll gets an actual
+     bounded height + its own vertical scrollbar — a single, unambiguous
+     scroll target, with the header now genuinely stuck at its top. Scoped
+     entirely to #sopView; no other table's layout or scrolling changes. */
+  #sopView .tbl-scroll{max-height:max(220px, calc(100vh - var(--sop-chrome-h,320px)));overflow-y:auto}
   .arr{color:var(--magma);font-size:10px;margin-left:3px}
   tbody td{padding:11px 14px;border-bottom:1px solid var(--fissure-soft);vertical-align:top;font-size:13px}
   tbody tr{transition:background .12s}
@@ -7514,7 +7540,7 @@ document.getElementById('alertPocSel').querySelectorAll('button').forEach(b=>b.o
     scroll.addEventListener('scroll',()=>{ if(lock)return; lock=true; top.scrollLeft=scroll.scrollLeft; lock=false; });
   }
 })();
-window.addEventListener('resize',()=>{ moveSeam(); syncTopScroll(); });
+window.addEventListener('resize',()=>{ moveSeam(); syncTopScroll(); if(typeof appView!=='undefined' && appView==='sop') updateSopStickyOffsets(); });
 /* login wiring */
 document.getElementById('unlockBtn').onclick=unlock;
 document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
@@ -9147,6 +9173,26 @@ function renderSop(){
   host.querySelectorAll('[data-sop-notes]').forEach(ta=>{
     ta.oninput=()=>sopSet(ta.dataset.sopNotes, {notes:ta.value});
   });
+  requestAnimationFrame(updateSopStickyOffsets);
+}
+/* Measures how much vertical space everything above the SOP table's own
+   scroll box actually takes up (the sticky main topbar, the stats cards,
+   the search/filter toolbar, the "Showing X of Y" row, and the synced
+   scrollbar) so .tbl-scroll's max-height can be set to exactly what's
+   left of the viewport. Uses a rect-difference (topbar bottom -> table
+   top) rather than summing each piece's own offsetHeight, so it's both
+   scroll-position-independent (the difference of two viewport-relative
+   rects cancels out wherever the page currently happens to be scrolled)
+   and automatically correct regardless of any margin/padding between
+   those pieces, without having to enumerate each one. Re-run on resize
+   since that's the only other thing that can change these heights. */
+function updateSopStickyOffsets(){
+  const topbar=document.querySelector('.lb-topbar');
+  const scrollBox=document.querySelector('#sopView .tbl-scroll');
+  if(!topbar || !scrollBox) return;
+  const gap=scrollBox.getBoundingClientRect().top - topbar.getBoundingClientRect().bottom;
+  const chromeH=topbar.offsetHeight + Math.max(0, gap) + 24;
+  document.documentElement.style.setProperty('--sop-chrome-h', Math.round(chromeH)+'px');
 }
 /* ===================== Top Carriers & Training (NEW) ===================== */
 /* Per-agency "Top Carriers within Lava University", free-text "Other carriers
