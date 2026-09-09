@@ -5653,7 +5653,21 @@ function scCalculate(){
   set('scTotalPct',totalPct);
   set('scAgencyQDisplay',agencyScore);
   set('scAmQDisplay',amScore);
+  scSyncNoteScoreLive(totalPct);
   return {agencyScore, vaScore, amScore, totalScore, totalPct, maxTotal, trending};
+}
+/* Keeps the paired Client Note/Record's Score field tracking the
+   scorecard's own Total Percentage while both are open together (see
+   openQuickNoteFromScorecard) — but only until the user actually types
+   into that field themselves. The auto-fill marker is cleared by a real
+   "input" event, which only fires on user keystrokes, never on a
+   programmatic .value assignment, so this can't mistake its own updates
+   for a manual edit. */
+function scSyncNoteScoreLive(totalPct){
+  const ov=document.getElementById('scOverlay');
+  if(!ov || !ov.classList.contains('paired')) return;
+  const scoreInput=document.querySelector('#drawerBody [data-k="score"]');
+  if(scoreInput && scoreInput.dataset.autoFilled==='1') scoreInput.value=totalPct;
 }
 function scGetTasks(){
   const scope=document.getElementById('scBody'); if(!scope) return [];
@@ -6041,12 +6055,14 @@ function openQuickNoteFromScorecard(){
   tab = 'notes';
   const va=(store.vas||[]).find(v=>v.id===scVaId)||null;
   const agency=agencyById(scAgencyId)||(va?agencyById(va.agency_id):null)||null;
+  const scoreNow=(document.getElementById('scTotalPct')||{}).textContent||'';
   const prefill = {
     date: scTodayISO(),
     agency: agency?agency.agency:'',
     va: va?va.name:'',
     accountManager: agency?(agency.poc||''):'',
-    checkinType: (va && agency && scType) ? nextCheckinTypeFor(va.name, agency.agency, scType==='weekly') : ''
+    checkinType: (va && agency && scType) ? nextCheckinTypeFor(va.name, agency.agency, scType==='weekly') : '',
+    score: scoreNow
   };
   openDrawer(null, prefill);
   // Pair visually with the scorecard's own backdrop instead of the drawer's
@@ -6056,6 +6072,15 @@ function openQuickNoteFromScorecard(){
   document.getElementById('scrim').classList.remove('open');
   document.getElementById('drawer').style.zIndex = 75;
   document.getElementById('scOverlay').classList.add('paired');
+  // Keeps tracking the scorecard's Total Percentage live (scSyncNoteScoreLive)
+  // until the user actually types into this field themselves — a real
+  // keystroke fires "input" and clears the marker, a programmatic update
+  // (like ours) never does, so the two can't be confused for each other.
+  const scoreInput=document.querySelector('#drawerBody [data-k="score"]');
+  if(scoreInput){
+    scoreInput.dataset.autoFilled='1';
+    scoreInput.addEventListener('input', ()=>{ delete scoreInput.dataset.autoFilled; }, {once:true});
+  }
 }
 /* Persist the submission locally AND to Supabase so teammates can see it. */
 function scSubmit(){
