@@ -448,7 +448,15 @@
   select option{background-color:var(--basalt);color:var(--snow)}
   [data-theme="light"] select,[data-theme="newspaper"] select,
   [data-theme="pastel-pink"] select,[data-theme="pastel-blue"] select,[data-theme="pastel-mint"] select{color-scheme:light}
-  html{scroll-behavior:smooth}
+  /* The drawer and other off-canvas panels sit fully in view and get
+     pushed off-screen with transform:translateX() rather than removed
+     from layout, and a transformed box still counts toward the page's
+     scrollable area even though nothing is visibly there — without this,
+     that alone gave the whole page ~380px of empty horizontal scroll room
+     on any screen narrower than the drawer. Doesn't affect any of the
+     deliberate internal scroll areas (e.g. .tbl-scroll), which scroll
+     within themselves regardless of what the page itself does. */
+  html{scroll-behavior:smooth;overflow-x:hidden}
   body{
     margin:0;background:var(--obsidian);color:var(--snow);
     font-family:var(--body);font-size:14px;line-height:1.5;
@@ -564,7 +572,21 @@
   @media (max-width:980px){
     .lb-shell{flex-direction:column}
     .lb-sidebar{width:100%;position:static;max-height:none}
-    .lb-main{padding-left:2px}
+    /* In row layout, flex:1 + min-width:0 on .lb-main correctly caps it to
+       the remaining row width so its wide tables scroll internally
+       (.tbl-scroll already handles that). Switching to flex-direction:column
+       here makes width a cross-axis property instead, where min-width:0
+       doesn't constrain it the same way — without an explicit width, a wide
+       table's intrinsic content size was pushing .lb-main (and the whole
+       page) well past the viewport instead of scrolling inside itself. */
+    .lb-main{padding-left:2px;width:100%;min-width:0}
+    /* The topbar packs a search box, two theme selects, and several
+       fixed-size icon buttons in one row with no wrap — fine on desktop,
+       but on a narrow screen that row simply keeps extending sideways
+       instead of stopping at the viewport edge, dragging the whole page
+       into horizontal scroll. Wrapping keeps every control reachable, just
+       reflowed onto more rows instead of running off-screen. */
+    .lb-topbar{flex-wrap:wrap}
   }
   .stats{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 18px}
   .stat{flex:1 1 150px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;padding:14px 16px;position:relative;overflow:hidden;}
