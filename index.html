@@ -7351,7 +7351,7 @@ function toggleRepLineAnim(chartId){ repLineAnimPaused[chartId] = !repLineAnimPa
    report/narrative box and the KPI numbers above are the "data" now;
    this is purely the visual). */
 function repLineChartSVG(labels, series, chartId){
-  const W=520,H=300,padL=6,padR=6,padT=6,padB=22;
+  const W=520,H=300,padL=6,padR=6,padT=6,padB=10;
   const plotW=W-padL-padR, plotH=H-padT-padB;
   let maxVal=0; series.forEach(s=>s.values.forEach(v=>{ if(v>maxVal) maxVal=v; }));
   const yMax=repNiceScale(maxVal,6).max||5, N=labels.length;
@@ -7359,11 +7359,18 @@ function repLineChartSVG(labels, series, chartId){
   const yAt=v=> padT+plotH-(v/yMax)*plotH;
   const baseY=padT+plotH;
 
+  /* Axis labels are plain HTML below the SVG, not SVG <text> — the SVG uses
+     preserveAspectRatio="none" so it can stretch to fill a wide container
+     at a fixed short height, but that same non-uniform scaling would also
+     stretch any text drawn inside it into distorted, unreadable glyphs.
+     Positioning labels as HTML at the same x-fraction keeps them crisp at a
+     real, fixed font-size regardless of how wide the chart gets. */
   const labelStep=Math.ceil(N/12);
-  let xlabels='';
+  let axisLabelsHtml='';
   labels.forEach((lb,i)=>{
     if(i % labelStep !== 0 && i !== N-1) return;
-    xlabels+=`<text x="${xAt(i).toFixed(1)}" y="${(H-6).toFixed(1)}" text-anchor="middle" style="fill:#8894ad;font-family:var(--body)" font-size="10">${esc(lb)}</text>`;
+    const pct=(xAt(i)/W*100).toFixed(2);
+    axisLabelsHtml+=`<span style="position:absolute;left:${pct}%;top:0;transform:translateX(-50%);font-size:10.5px;color:#8894ad;white-space:nowrap">${esc(lb)}</span>`;
   });
 
   const paths=series.map(s=>s.values.map((v,i)=>(i===0?'M':'L')+xAt(i).toFixed(1)+','+yAt(v).toFixed(1)).join(' '));
@@ -7412,8 +7419,10 @@ function repLineChartSVG(labels, series, chartId){
     ${toggleBtn}
   </div>`;
   return `<div style="width:100%;overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:340px;height:170px;display:block" preserveAspectRatio="none" role="img" aria-label="Monthly line chart">
-    ${defs}${xlabels}${chartGroup}${tipGlow}
-  </svg></div>${legend}`;
+    ${defs}${chartGroup}${tipGlow}
+  </svg>
+  <div style="position:relative;height:14px;margin-top:6px;min-width:340px">${axisLabelsHtml}</div>
+  </div>${legend}`;
 }
 /* KPI stat row shown above a repLineChartSVG — one box per series (first
    one highlighted as the "hero" metric), numbers count up on render via
