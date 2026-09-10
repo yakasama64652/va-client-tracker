@@ -637,6 +637,8 @@
   .ul-input:focus{outline:none;border-color:var(--magma)}
   .ul-input+.ul-input{margin-top:5px}
   .ul-empty{color:var(--ash-dim);font-size:12px;padding:4px 0}
+  .ul-link{display:block;color:var(--snow);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ul-link:hover{color:var(--magma);text-decoration:underline}
   .lb-card-title{font-size:13px;font-weight:600;color:var(--snow);margin-bottom:14px}
   .lb-big-num{font-family:var(--display);font-size:30px;font-weight:700;color:var(--snow);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .lb-trend{font-size:12px;font-weight:600}
@@ -3349,7 +3351,7 @@ function onUsefulLinksRemote(payload){
   if(!payload) return;
   if(payload.eventType==='DELETE'){
     const oldId = payload.old && payload.old.id;
-    if(oldId) usefulLinks = usefulLinks.filter(r=>r.id!==oldId);
+    if(oldId){ usefulLinks = usefulLinks.filter(r=>r.id!==oldId); usefulLinksEditing.delete(oldId); }
   } else if(payload.new){
     const idx = usefulLinks.findIndex(r=>r.id===payload.new.id);
     if(idx>=0) usefulLinks[idx]=payload.new; else usefulLinks.push(payload.new);
@@ -3774,6 +3776,13 @@ function loadUsefulLinksLocal(){ try{ const a=JSON.parse(localStorage.getItem(US
 function saveUsefulLinksLocal(){ try{ localStorage.setItem(USEFUL_LINKS_KEY, JSON.stringify(usefulLinks)); }catch(e){} }
 let usefulLinks = loadUsefulLinksLocal();
 const _ulSaveTimers = {};
+/* Rows with both a name and a link render as a plain clickable hyperlink
+   instead of raw inputs — this set tracks which rows are currently
+   pulled back into edit mode (via the pencil icon) despite already being
+   "complete". Purely local UI state, never saved/synced — a row simply
+   falls out of it once it's edited back to having both fields filled and
+   loses focus, turning back into a link automatically. */
+let usefulLinksEditing = new Set();
 async function loadUsefulLinks(){
   if(!(CLOUD && supa)) { renderUsefulLinks(); return; }
   try{
@@ -3810,32 +3819,92 @@ function usefulLinkRemove(id){
   const idx = usefulLinks.findIndex(r=>r.id===id);
   if(idx<0) return;
   usefulLinks.splice(idx,1);
+  usefulLinksEditing.delete(id);
   saveUsefulLinksLocal();
   renderUsefulLinks();
   if(CLOUD && supa){
     dbFrom(TABLES.usefulLinks).delete().eq('id',id).catch(err=>console.warn('Useful link delete failed to sync.', err));
   }
 }
+const ICON_DELETE_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>`;
+const ICON_OPEN_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>`;
+const ICON_COPY_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>`;
+const ICON_EDIT_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg>`;
 function renderUsefulLinks(){
   const host=document.getElementById('usefulLinksBody'); if(!host) return;
   host.innerHTML = usefulLinks.length ? usefulLinks.map(r=>{
-    const trimmedUrl=(r.url||'').trim();
-    const openBtn = trimmedUrl ? `<a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
+    const trimmedName=(r.name||'').trim(), trimmedUrl=(r.url||'').trim();
+    const isComplete = trimmedName && trimmedUrl;
+    // A row shows as a clickable link once it has both a name and a URL —
+    // unless it's been pulled back into edit mode via the pencil icon.
+    if(isComplete && !usefulLinksEditing.has(r.id)){
+      return `<div class="ul-row ul-row-link">
+        <a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="ul-link" title="${esc(trimmedUrl)}">${esc(trimmedName)}</a>
+        <div class="ul-row-actions">
+          <button type="button" class="icon-btn" data-ul-copy="${esc(r.id)}" title="Copy link">${ICON_COPY_SVG}</button>
+          <button type="button" class="icon-btn" data-ul-edit="${esc(r.id)}" title="Edit">${ICON_EDIT_SVG}</button>
+          <button type="button" class="icon-btn del" data-ul-remove="${esc(r.id)}" title="Remove">${ICON_DELETE_SVG}</button>
+        </div>
+      </div>`;
+    }
+    const openBtn = trimmedUrl ? `<a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open link">${ICON_OPEN_SVG}</a>` : '';
     return `<div class="ul-row">
       <input type="text" class="ul-input" data-ul-name="${esc(r.id)}" placeholder="Name" value="${esc(r.name||'')}">
       <input type="url" class="ul-input" data-ul-url="${esc(r.id)}" placeholder="https://…" value="${esc(r.url||'')}">
       <div class="ul-row-actions">
         ${openBtn}
-        <button type="button" class="icon-btn del" data-ul-remove="${esc(r.id)}" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+        <button type="button" class="icon-btn del" data-ul-remove="${esc(r.id)}" title="Remove">${ICON_DELETE_SVG}</button>
       </div>
     </div>`;
   }).join('') : `<div class="ul-empty">No links yet — click + to add one.</div>`;
-  host.querySelectorAll('[data-ul-name]').forEach(inp=>{ inp.oninput=()=>usefulLinkSet(inp.dataset.ulName, {name:inp.value}); });
+  host.querySelectorAll('[data-ul-name]').forEach(inp=>{
+    inp.oninput=()=>usefulLinkSet(inp.dataset.ulName, {name:inp.value});
+    inp.onchange=()=>usefulLinkFinishEdit(inp.dataset.ulName);
+  });
   host.querySelectorAll('[data-ul-url]').forEach(inp=>{
     inp.oninput=()=>usefulLinkSet(inp.dataset.ulUrl, {url:inp.value});
-    inp.onchange=()=>renderUsefulLinks();
+    inp.onchange=()=>usefulLinkFinishEdit(inp.dataset.ulUrl);
   });
   host.querySelectorAll('[data-ul-remove]').forEach(btn=>{ btn.onclick=()=>usefulLinkRemove(btn.dataset.ulRemove); });
+  host.querySelectorAll('[data-ul-copy]').forEach(btn=>{ btn.onclick=()=>usefulLinkCopy(btn.dataset.ulCopy); });
+  host.querySelectorAll('[data-ul-edit]').forEach(btn=>{ btn.onclick=()=>usefulLinkEdit(btn.dataset.ulEdit); });
+}
+/* Called when the name or URL field loses focus — if both are now
+   filled, the row drops out of edit mode and re-renders as a hyperlink.
+   If either is still empty, deliberately do NOT re-render: nothing about
+   how the row looks would change (still inputs), and rebuilding the DOM
+   anyway would replace the field the user is about to tab into, kicking
+   their focus out mid-flow — e.g. tabbing straight from Name to URL would
+   otherwise blur Name, trigger a rebuild, and drop focus before URL ever
+   gets it. */
+function usefulLinkFinishEdit(id){
+  const row=usefulLinks.find(r=>r.id===id);
+  if(row && (row.name||'').trim() && (row.url||'').trim()){
+    usefulLinksEditing.delete(id);
+    renderUsefulLinks();
+  }
+}
+function usefulLinkEdit(id){
+  usefulLinksEditing.add(id);
+  renderUsefulLinks();
+  requestAnimationFrame(()=>{
+    const inp=document.querySelector(`#usefulLinksBody [data-ul-name="${CSS.escape(id)}"]`);
+    if(inp){ inp.focus(); const n=inp.value.length; try{ inp.setSelectionRange(n,n); }catch(e){} }
+  });
+}
+async function usefulLinkCopy(id){
+  const row=usefulLinks.find(r=>r.id===id);
+  const url=(row&&row.url||'').trim();
+  if(!url) return;
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(url); }
+    else{
+      const ta=document.createElement('textarea');
+      ta.value=url; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    toast('Link copied');
+  }catch(e){ toast('Could not copy — try selecting the link manually.'); }
 }
 function computeCompanyHealthSnapshot(){
   const all = amhAgencies(); // full roster, unfiltered — a snapshot must mean the same thing every day
