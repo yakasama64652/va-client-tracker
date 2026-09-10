@@ -3438,21 +3438,22 @@ function agencyTickerSegments(){
   /* Terminated/Resigned VAs are off the active roster — they shouldn't
      announce upcoming check-ins, retention flags, or score alerts here
      any more than they show up in the Scorecard report's list. */
+  const agMap=agencyMap();
   const activeVas=(store.vas||[]).filter(v=>!isRetiredRetention(v.retention));
   const upcoming=activeVas.map(v=>{
     const d=parseAnyDate(v.nextCheckin); if(!d) return null;
     const days=Math.round((d.getTime()-TODAY)/86400000);
     if(days<0 || days>7) return null;
-    const ag=agencyById(v.agency_id);
+    const ag=agMap.get(v.agency_id);
     return {days, text:`⏰ ${v.name||'VA'}${ag?' ('+ag.agency+')':''} check-in ${whenLabel(days)}`};
   }).filter(Boolean).sort((a,b)=>a.days-b.days);
   upcoming.forEach(u=>segs.push(u.text));
   activeVas.filter(v=>(v.retention||'').trim()==='Floating').forEach(v=>{
-    const ag=agencyById(v.agency_id);
+    const ag=agMap.get(v.agency_id);
     segs.push(`🟡 Floating: ${v.name||'VA'}${ag?' ('+ag.agency+')':''}`);
   });
   activeVas.filter(v=>['VA Concern','Client Concern'].includes((v.retention||'').trim())).forEach(v=>{
-    const ag=agencyById(v.agency_id);
+    const ag=agMap.get(v.agency_id);
     segs.push(`🔴 ${v.retention}: ${v.name||'VA'}${ag?' ('+ag.agency+')':''}`);
   });
   const activeVaIds=new Set(activeVas.map(v=>v.id));
@@ -3463,7 +3464,7 @@ function agencyTickerSegments(){
     const h=healthFromRecs(sorted);
     if(h && h.band==='Risk'){
       const v=activeVas.find(x=>x.id===vaId);
-      const ag=v?agencyById(v.agency_id):null;
+      const ag=v?agMap.get(v.agency_id):null;
       segs.push(`⚠️ Low score: ${v?v.name:'VA'}${ag?' ('+ag.agency+')':''} — ${h.pct}%`);
     }
   });
@@ -6517,6 +6518,17 @@ function parseAnyDate(s){
 function toISO(s){ const d=parseAnyDate(s); if(!d) return ''; const z=n=>('0'+n).slice(-2); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
 function fmtDisp(s){ const d=parseAnyDate(s); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
 function agencyById(id){ return (store.agency||[]).find(a=>a.id===id)||null; }
+/* Same lookup as agencyById(), but for spots that need it once per VA in a
+   loop (SOP tracker, Reports, alerts, the agency ticker) rather than once
+   total — agencyById() rescans the full agency list on every single call,
+   so calling it per VA is O(agencies x VAs) work for what's really only
+   O(agencies + VAs). Built fresh from store.agency every time it's
+   called, same as agencyById() — no caching, so it can never go stale. */
+function agencyMap(){
+  const m=new Map();
+  (store.agency||[]).forEach(a=>m.set(a.id,a));
+  return m;
+}
 /* Every "jump to this agency" link across AM Hub/Reports used to filter the
    Agency Accountability search box by the agency's own name — which fails
    completely once two agencies share a name, or the agency has no name at
@@ -6845,9 +6857,10 @@ function renderAlerts(){
   const list=document.getElementById('alertList'); if(!list) return;
   const rd=reads();
   const items=[];
+  const agMap=agencyMap();
   (store.vas||[]).forEach(v=>{
     const d=parseAnyDate(v.nextCheckin); if(!d) return;
-    const ag=agencyById(v.agency_id); const poc=ag?ag.poc:'';
+    const ag=agMap.get(v.agency_id); const poc=ag?ag.poc:'';
     if(alertPoc!=='all' && poc!==alertPoc) return;
     const days=Math.round((d.getTime()-TODAY)/86400000);
     if(days>alertWindow) return;
@@ -7678,8 +7691,9 @@ let repView=null;
 function repDistinct(arr, key){ return [...new Set(arr.map(x=>(x[key]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)); }
 function repTeamLeaderPanelHTML(vas){
   const tlMap=new Map();
+  const agMap=agencyMap();
   vas.forEach(v=>{
-    const ag=agencyById(v.agency_id);
+    const ag=agMap.get(v.agency_id);
     let tl=(ag&&ag.teamLeader?ag.teamLeader:'').trim();
     if(!tl) tl='Unassigned';
     if(!tlMap.has(tl)) tlMap.set(tl,[]);
@@ -7701,13 +7715,14 @@ function repTeamLeaderPanelHTML(vas){
 /* Open the floating report modal listing every VA under one Team Leader. */
 function openRepTeamLeader(tl){
   if(!repView) return;
+  const agMap=agencyMap();
   const list=(repView.vas||[]).filter(v=>{
-    const ag=agencyById(v.agency_id);
+    const ag=agMap.get(v.agency_id);
     const t=(ag&&ag.teamLeader?ag.teamLeader:'').trim() || 'Unassigned';
     return t===tl;
   }).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const bodyRows=list.length?list.map(v=>{
-    const ag=agencyById(v.agency_id);
+    const ag=agMap.get(v.agency_id);
     const h=repView.vaHealth?repView.vaHealth.get(v.id):null;
     const nextTxt=(()=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const days=Math.round((d.getTime()-TODAY)/86400000); const u=urgency(days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; return `<span class="badge ${cls}">${esc(v.nextCheckin)} · ${whenLabel(days)}</span>`; })();
     return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer">
@@ -8177,8 +8192,9 @@ function topPerformersBeeswarmPanel(list){
     });
   });
 
+  const rowsAgMap=agencyMap();
   const rows=list.map((x,i)=>{
-    const ag=agencyById(x.v.agency_id), c=repScoreBand(x.h.pct).c, rank=('0'+(i+1)).slice(-2);
+    const ag=rowsAgMap.get(x.v.agency_id), c=repScoreBand(x.h.pct).c, rank=('0'+(i+1)).slice(-2);
     return `<div class="lead-row" data-rep-va="${esc(x.v.id)}" title="${esc(x.h.band)} · ${x.h.pct}% — open scorecard" style="border-left:3px solid ${c}"><span class="lead-rank">${rank}</span><span class="lead-main"><div class="lead-name">${esc(x.v.name||'(unnamed VA)')}</div><div class="lead-agency">${esc(ag?ag.agency:'—')}</div></span><span class="lead-pct" style="color:${c}">${x.h.pct}%</span></div>`;
   }).join('');
 
@@ -8240,7 +8256,8 @@ function renderFlaggedPanel(){
   if(repFlaggedPage<1) repFlaggedPage=1;
   const start=(repFlaggedPage-1)*REP_FLAGGED_PAGE_SIZE;
   const pageList=listAll.slice(start, start+REP_FLAGGED_PAGE_SIZE);
-  const rows=pageList.length?pageList.map(v=>{ const ag=agencyById(v.agency_id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td class="mono">${v.nextCheckin?esc(v.nextCheckin):'—'}</td></tr>`; }).join(''):`<tr><td colspan="5" class="va-empty">No flagged VAs — everyone is clear.</td></tr>`;
+  const flaggedAgMap=agencyMap();
+  const rows=pageList.length?pageList.map(v=>{ const ag=flaggedAgMap.get(v.agency_id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td class="mono">${v.nextCheckin?esc(v.nextCheckin):'—'}</td></tr>`; }).join(''):`<tr><td colspan="5" class="va-empty">No flagged VAs — everyone is clear.</td></tr>`;
   const pager= totalPages>1 ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--fissure-soft);flex-wrap:wrap">
       <span style="font-size:12px;color:var(--ash-dim)">Showing <b style="color:var(--snow);font-family:var(--mono)">${start+1}\u2013${Math.min(start+REP_FLAGGED_PAGE_SIZE,total)}</b> of <b style="color:var(--snow);font-family:var(--mono)">${total}</b> · Page <b style="color:var(--snow);font-family:var(--mono)">${repFlaggedPage}</b> of <b style="color:var(--snow);font-family:var(--mono)">${totalPages}</b></span>
       <div style="display:flex;gap:8px">
@@ -8257,6 +8274,7 @@ function renderReports(){
   const host=document.getElementById('reportsView'); if(!host) return;
   ensureTodaySnapshot(); // cheap no-op once today's already captured; catches a day rollover during a long session
   repAgencyPage=1; repFlaggedPage=1;
+  const agMap=agencyMap();
   const F=repFilters;
   let agencies=(store.agency||[]);
   if(F.agency) agencies=agencies.filter(a=>(a.agency||'')===F.agency);
@@ -8329,12 +8347,12 @@ function renderReports(){
      Terminated/Resigned/Floating (and any other non-Active retention state)
      so the list doesn't flag people who have already left. */
   const risk=[...scored].filter(x=>(x.v.retention||'')==='Active').sort((a,b)=>a.h.pct-b.h.pct).slice(0,5);
-  const vaLeaderRow=(x,i)=>{ const ag=agencyById(x.v.agency_id); const col=repScoreBand(x.h.pct).c; const rank=('0'+(i+1)).slice(-2); return `<div class="lead-row" data-rep-va="${esc(x.v.id)}" title="${esc(x.h.band)} · ${x.h.pct}% — open scorecard" style="border-left:3px solid ${col}"><span class="lead-rank">${rank}</span><span class="lead-main"><div class="lead-name">${esc(x.v.name||'(unnamed VA)')}</div><div class="lead-agency">${esc(ag?ag.agency:'—')}</div></span><span class="lead-meter"><i style="width:${x.h.pct}%;background:${col};box-shadow:0 0 6px ${col}"></i></span><span class="lead-pct" style="color:${col}">${x.h.pct}%</span></div>`; };
+  const vaLeaderRow=(x,i)=>{ const ag=agMap.get(x.v.agency_id); const col=repScoreBand(x.h.pct).c; const rank=('0'+(i+1)).slice(-2); return `<div class="lead-row" data-rep-va="${esc(x.v.id)}" title="${esc(x.h.band)} · ${x.h.pct}% — open scorecard" style="border-left:3px solid ${col}"><span class="lead-rank">${rank}</span><span class="lead-main"><div class="lead-name">${esc(x.v.name||'(unnamed VA)')}</div><div class="lead-agency">${esc(ag?ag.agency:'—')}</div></span><span class="lead-meter"><i style="width:${x.h.pct}%;background:${col};box-shadow:0 0 6px ${col}"></i></span><span class="lead-pct" style="color:${col}">${x.h.pct}%</span></div>`; };
   const leaderPanel=(title, list, empty)=>`<div class="amh-panel"><div class="lead-head"><span class="led"></span><h4>${esc(title)}</h4></div>${list.length?list.map(vaLeaderRow).join(''):`<span style="color:var(--ash-dim);font-size:12.5px">${esc(empty)}</span>`}</div>`;
   const topPanel=topPerformersBeeswarmPanel(top);
   const riskPanel=leaderPanel('Needs attention (lowest scores)', risk, 'No scored VAs yet.');
   const recent=[...cards].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,8);
-  const recentRows=recent.length?recent.map(r=>{ const v=vas.find(x=>x.id===r.vaId); const ag=agencyById(r.agencyId)||(v?agencyById(v.agency_id):null); const b=vaScBandFor(r.totalPct); return `<tr><td class="mono">${esc(r.date||'—')}</td><td class="primary">${esc(r.vaName||(v?v.name:'')||'—')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td><td><span class="badge ${b.cls}">${b.label} · ${r.totalPct}%</span></td><td>${vaScTrendBadge(r.trending)}</td></tr>`; }).join(''):`<tr><td colspan="6" class="va-empty">No scorecards submitted yet.</td></tr>`;
+  const recentRows=recent.length?recent.map(r=>{ const v=vas.find(x=>x.id===r.vaId); const ag=agMap.get(r.agencyId)||(v?agMap.get(v.agency_id):null); const b=vaScBandFor(r.totalPct); return `<tr><td class="mono">${esc(r.date||'—')}</td><td class="primary">${esc(r.vaName||(v?v.name:'')||'—')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${r.type==='weekly'?'b-general':'b-combo'}">${r.type==='weekly'?'Weekly':'Monthly'}</span></td><td><span class="badge ${b.cls}">${b.label} · ${r.totalPct}%</span></td><td>${vaScTrendBadge(r.trending)}</td></tr>`; }).join(''):`<tr><td colspan="6" class="va-empty">No scorecards submitted yet.</td></tr>`;
   const recentPanel=`<div class="panel"><div class="tbl-meta"><span>Recent scorecard activity</span><span style="color:var(--ash-dim)">${weeklyCards} weekly · ${monthlyCards} monthly</span></div><div class="tbl-scroll"><table style="min-width:720px"><thead><tr><th>Date</th><th>VA</th><th>Agency</th><th>Type</th><th>Health</th><th>Trend</th></tr></thead><tbody>${recentRows}</tbody></table></div></div>`;
   const agRows=agencies.slice().sort((a,b)=>(a.agency||'').localeCompare(b.agency||'')).map(a=>{
     const av=vas.filter(v=>v.agency_id===a.id);
@@ -8638,7 +8656,8 @@ function renderScrResults(){
 }
 function repDetailData(kind){
   const {agencies, vas, cards, vaHealth}=repView;
-  const agName=id=>{ const a=agencyById(id); return a?a.agency:'—'; };
+  const agMap=agencyMap();
+  const agName=id=>{ const a=agMap.get(id); return a?a.agency:'—'; };
   const tbl=(cols, rows)=>`<div class="tbl-scroll" style="box-shadow:none"><table style="min-width:${cols.length*120}px"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${cols.length}" class="va-empty">Nothing here.</td></tr>`}</tbody></table></div>`;
   const nextTxt=v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const days=Math.round((d.getTime()-TODAY)/86400000); const u=urgency(days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; return `<span class="badge ${cls}">${esc(v.nextCheckin)} · ${whenLabel(days)}</span>`; };
   const vaRow=v=>{ const h=vaHealth.get(v.id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(agName(v.agency_id))}</td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td>${v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'—'}</td><td>${nextTxt(v)}</td><td>${h?`<span class="badge ${h.cls}">${h.band} · ${h.pct}%</span>`:'<span style="color:var(--ash-dim)">No scorecard</span>'}</td></tr>`; };
@@ -8708,18 +8727,25 @@ function openRepSubmissions(){
 function renderRepSubmissionsBody(){
   const b=document.getElementById('repModalBody'); if(!b||!repView) return;
   const {vas, cards}=repView;
-  const agencyOf=r=>{ const v=vas.find(x=>x.id===r.vaId); return agencyById(r.agencyId)||(v?agencyById(v.agency_id):null); };
+  // agencyOf() used to re-scan the full VA list AND the full agency list on
+  // every call, and it's called up to 3x per card across this function
+  // (the agency filter, the agency-options list, and once per rendered
+  // row) — building both lookups once here turns that repeated O(cards x
+  // (vas + agencies)) work into a single O(vas + agencies) pass.
+  const vaMap=new Map(); vas.forEach(v=>vaMap.set(v.id,v));
+  const agMap=agencyMap();
+  const agencyOf=r=>{ const v=vaMap.get(r.vaId); return agMap.get(r.agencyId)||(v?agMap.get(v.agency_id):null); };
   const F=subFilters;
   let list=[...cards].sort((a,b)=>(b.ts||0)-(a.ts||0));
   if(F.agency) list=list.filter(r=>{ const ag=agencyOf(r); return (ag?ag.agency:'')===F.agency; });
   if(F.type) list=list.filter(r=>r.type===F.type);
   if(F.date) list=list.filter(r=>toISO(r.date)===F.date);
-  if(F.name){ const q=F.name.toLowerCase().trim(); list=list.filter(r=>{ const v=vas.find(x=>x.id===r.vaId); return (r.vaName||(v?v.name:'')||'').toLowerCase().includes(q); }); }
+  if(F.name){ const q=F.name.toLowerCase().trim(); list=list.filter(r=>{ const v=vaMap.get(r.vaId); return (r.vaName||(v?v.name:'')||'').toLowerCase().includes(q); }); }
   const agencyNamesSet=[...new Set(cards.map(r=>{ const ag=agencyOf(r); return ag?ag.agency:''; }).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const agencyOpts=`<option value="">Agency: All</option>`+agencyNamesSet.map(n=>`<option value="${esc(n)}"${F.agency===n?' selected':''}>${esc(n)}</option>`).join('');
   const typeOpts=`<option value="">Type: All</option><option value="weekly"${F.type==='weekly'?' selected':''}>Weekly</option><option value="monthly"${F.type==='monthly'?' selected':''}>Monthly</option>`;
   const rowsHtml=list.length?list.map(r=>{
-    const v=vas.find(x=>x.id===r.vaId); const ag=agencyOf(r); const bd=vaScBandFor(r.totalPct);
+    const v=vaMap.get(r.vaId); const ag=agencyOf(r); const bd=vaScBandFor(r.totalPct);
     const vid=r.vaId||(v?v.id:'');
     const nameLabel=esc(r.vaName||(v?v.name:'')||'—');
     const nameCell=vid?`<span data-rep-va="${esc(vid)}" style="cursor:pointer;color:var(--snow);border-bottom:1px dotted var(--magma)" title="Open this VA's scorecard">${nameLabel}</span>`:nameLabel;
@@ -8945,8 +8971,9 @@ async function runSopContentCheck(vaId, link){
 }
 function sopRows(){
   const q=sopSearch.toLowerCase().trim();
+  const agMap=agencyMap();
   let list=(store.vas||[]).map(v=>{
-    const ag=agencyById(v.agency_id);
+    const ag=agMap.get(v.agency_id);
     return {v, ag, sop:sopFor(v.id)};
   });
   if(q){
