@@ -653,6 +653,16 @@
   .ul-row{padding:8px 0;border-bottom:1px solid var(--glass-border)}
   .ul-row:last-child{border-bottom:none}
   .ul-row-actions{display:flex;gap:6px;margin-top:4px}
+  .ul-folder{border-bottom:1px solid var(--glass-border)}
+  .ul-folder:last-child{border-bottom:none}
+  .ul-folder-head{display:flex;align-items:center;gap:6px;padding:8px 0}
+  .ul-folder-head .icon-btn{flex:none}
+  .ul-folder-toggle{transition:transform .12s}
+  .ul-folder-icon{width:15px;height:15px;flex:none;color:var(--ash-dim)}
+  .ul-folder-head .ul-folder-name-input{flex:1;min-width:0;margin:0}
+  .ul-folder-body{padding:0 0 8px 21px;margin-left:7px;border-left:1px solid var(--glass-border)}
+  .ul-folder-body .ul-row{padding:6px 0 6px 10px}
+  .ul-folder-empty{padding:4px 0 4px 10px;font-size:11px}
   .ul-input{width:100%;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:8px;padding:6px 8px;color:var(--snow);font-size:12px;font-family:var(--body)}
   .ul-input:focus{outline:none;border-color:var(--magma)}
   .ul-input+.ul-input{margin-top:5px}
@@ -1708,7 +1718,10 @@
       <div class="lb-card ul-card">
         <div class="lb-card-title" style="display:flex;justify-content:space-between;align-items:center">
           <span>Useful links/templates</span>
-          <button type="button" class="icon-btn" id="usefulLinksAddBtn" title="Add a link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+          <div style="display:flex;gap:2px">
+            <button type="button" class="icon-btn" id="usefulFolderAddBtn" title="New folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/><path d="M12 11v4M10 13h4"/></svg></button>
+            <button type="button" class="icon-btn" id="usefulLinksAddBtn" title="Add a link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
         </div>
         <div id="usefulLinksBody"></div>
       </div>
@@ -3387,8 +3400,9 @@ function onUsefulLinksRemote(payload){
     const oldId = payload.old && payload.old.id;
     if(oldId){ usefulLinks = usefulLinks.filter(r=>r.id!==oldId); usefulLinksEditing.delete(oldId); }
   } else if(payload.new){
-    const idx = usefulLinks.findIndex(r=>r.id===payload.new.id);
-    if(idx>=0) usefulLinks[idx]=payload.new; else usefulLinks.push(payload.new);
+    const normalized = normalizeUsefulLinkRow(payload.new);
+    const idx = usefulLinks.findIndex(r=>r.id===normalized.id);
+    if(idx>=0) usefulLinks[idx]=normalized; else usefulLinks.push(normalized);
     usefulLinks.sort((a,b)=>(a.pos||0)-(b.pos||0));
   }
   saveUsefulLinksLocal();
@@ -3817,24 +3831,53 @@ const _ulSaveTimers = {};
    falls out of it once it's edited back to having both fields filled and
    loses focus, turning back into a link automatically. */
 let usefulLinksEditing = new Set();
+// Folders start expanded (id in this set) so a newly created one is
+// immediately usable — collapsing is something the user opts into once
+// they have enough links/folders that hiding some helps.
+let usefulFoldersExpanded = new Set();
+/* Rows fetched from Supabase come back snake_case (is_folder, folder_id);
+   everything else in this app's JS reads camelCase (isFolder, folderId).
+   Used for both the initial load and realtime updates so the shape is
+   consistent regardless of where a row came from. */
+function normalizeUsefulLinkRow(row){
+  return { id: row.id, name: row.name||'', url: row.url||'', pos: row.pos||0, isFolder: !!row.is_folder, folderId: row.folder_id||null };
+}
 async function loadUsefulLinks(){
   if(!(CLOUD && supa)) { renderUsefulLinks(); return; }
   try{
     const { data, error } = await supa.from(TABLES.usefulLinks).select('*').order('pos', { ascending:true });
     if(error) throw error;
-    usefulLinks = data || [];
+    usefulLinks = (data||[]).map(normalizeUsefulLinkRow);
     saveUsefulLinksLocal();
   }catch(e){ console.warn('Optional table useful_links unavailable; using local copy.', e); }
   renderUsefulLinks();
 }
-function usefulLinkAdd(){
-  usefulLinks.push({ id:genId(), name:'', url:'', pos:usefulLinks.length });
+/* folderId omitted (or falsy) => a top-level link, same as before folders
+   existed. Passing one adds the link directly inside that folder. */
+function usefulLinkAdd(folderId){
+  const id=genId();
+  usefulLinks.push({ id, name:'', url:'', pos:usefulLinks.length, isFolder:false, folderId: folderId||null });
   saveUsefulLinksLocal();
   renderUsefulLinks();
   requestAnimationFrame(()=>{
-    const inputs=document.querySelectorAll('#usefulLinksBody [data-ul-name]');
-    const last=inputs[inputs.length-1]; if(last) last.focus();
+    const inp=document.querySelector(`#usefulLinksBody [data-ul-name="${CSS.escape(id)}"]`);
+    if(inp) inp.focus();
   });
+}
+function usefulFolderAdd(){
+  const id=genId();
+  usefulLinks.push({ id, name:'', url:'', pos:usefulLinks.length, isFolder:true, folderId:null });
+  usefulFoldersExpanded.add(id);
+  saveUsefulLinksLocal();
+  renderUsefulLinks();
+  requestAnimationFrame(()=>{
+    const inp=document.querySelector(`#usefulLinksBody [data-ul-folder-name="${CSS.escape(id)}"]`);
+    if(inp) inp.focus();
+  });
+}
+function usefulFolderToggle(id){
+  if(usefulFoldersExpanded.has(id)) usefulFoldersExpanded.delete(id); else usefulFoldersExpanded.add(id);
+  renderUsefulLinks();
 }
 function usefulLinkSet(id, patch){
   const row = usefulLinks.find(r=>r.id===id);
@@ -3844,7 +3887,7 @@ function usefulLinkSet(id, patch){
   if(CLOUD && supa){
     clearTimeout(_ulSaveTimers[id]);
     _ulSaveTimers[id] = setTimeout(()=>{
-      dbFrom(TABLES.usefulLinks).upsert({ id:row.id, name:row.name||'', url:row.url||'', pos:row.pos||0 }, {onConflict:'id'})
+      dbFrom(TABLES.usefulLinks).upsert({ id:row.id, name:row.name||'', url:row.url||'', pos:row.pos||0, is_folder: !!row.isFolder, folder_id: row.folderId||null }, {onConflict:'id'})
         .catch(err=>console.warn('Useful link cloud sync unavailable — saved locally.', err));
     }, 500);
   }
@@ -3854,43 +3897,79 @@ function usefulLinkRemove(id){
   if(idx<0) return;
   usefulLinks.splice(idx,1);
   usefulLinksEditing.delete(id);
+  usefulFoldersExpanded.delete(id);
   saveUsefulLinksLocal();
   renderUsefulLinks();
   if(CLOUD && supa){
     dbFrom(TABLES.usefulLinks).delete().eq('id',id).catch(err=>console.warn('Useful link delete failed to sync.', err));
   }
 }
+/* Deleting a folder never deletes the links inside it — they move back
+   to the top level instead. A folder is just an organizational label;
+   only a link's own delete button should ever delete a link. */
+function usefulFolderRemove(id){
+  usefulLinks.filter(r=>r.folderId===id).forEach(r=>usefulLinkSet(r.id, {folderId:null}));
+  usefulLinkRemove(id);
+}
 const ICON_DELETE_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>`;
 const ICON_OPEN_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>`;
 const ICON_COPY_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>`;
 const ICON_EDIT_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg>`;
-function renderUsefulLinks(){
-  const host=document.getElementById('usefulLinksBody'); if(!host) return;
-  host.innerHTML = usefulLinks.length ? usefulLinks.map(r=>{
-    const trimmedName=(r.name||'').trim(), trimmedUrl=(r.url||'').trim();
-    const isComplete = trimmedName && trimmedUrl;
-    // A row shows as a clickable link once it has both a name and a URL —
-    // unless it's been pulled back into edit mode via the pencil icon.
-    if(isComplete && !usefulLinksEditing.has(r.id)){
-      return `<div class="ul-row ul-row-link">
-        <a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="ul-link" title="${esc(trimmedUrl)}">${esc(trimmedName)}</a>
-        <div class="ul-row-actions">
-          <button type="button" class="icon-btn" data-ul-copy="${esc(r.id)}" title="Copy link">${ICON_COPY_SVG}</button>
-          <button type="button" class="icon-btn" data-ul-edit="${esc(r.id)}" title="Edit">${ICON_EDIT_SVG}</button>
-          <button type="button" class="icon-btn del" data-ul-remove="${esc(r.id)}" title="Remove">${ICON_DELETE_SVG}</button>
-        </div>
-      </div>`;
-    }
-    const openBtn = trimmedUrl ? `<a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open link">${ICON_OPEN_SVG}</a>` : '';
-    return `<div class="ul-row">
-      <input type="text" class="ul-input" data-ul-name="${esc(r.id)}" placeholder="Name" value="${esc(r.name||'')}">
-      <input type="url" class="ul-input" data-ul-url="${esc(r.id)}" placeholder="https://…" value="${esc(r.url||'')}">
+const ICON_CHEVRON_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>`;
+const ICON_FOLDER_SVG=`<svg class="ul-folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>`;
+const ICON_PLUS_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>`;
+/* A single link row, used both for top-level links and for links nested
+   inside a folder — the markup and behavior are identical either way,
+   only where it's mounted in the DOM differs. */
+function usefulLinkRowHTML(r){
+  const trimmedName=(r.name||'').trim(), trimmedUrl=(r.url||'').trim();
+  const isComplete = trimmedName && trimmedUrl;
+  // A row shows as a clickable link once it has both a name and a URL —
+  // unless it's been pulled back into edit mode via the pencil icon.
+  if(isComplete && !usefulLinksEditing.has(r.id)){
+    return `<div class="ul-row ul-row-link">
+      <a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="ul-link" title="${esc(trimmedUrl)}">${esc(trimmedName)}</a>
       <div class="ul-row-actions">
-        ${openBtn}
+        <button type="button" class="icon-btn" data-ul-copy="${esc(r.id)}" title="Copy link">${ICON_COPY_SVG}</button>
+        <button type="button" class="icon-btn" data-ul-edit="${esc(r.id)}" title="Edit">${ICON_EDIT_SVG}</button>
         <button type="button" class="icon-btn del" data-ul-remove="${esc(r.id)}" title="Remove">${ICON_DELETE_SVG}</button>
       </div>
     </div>`;
-  }).join('') : `<div class="ul-empty">No links yet — click + to add one.</div>`;
+  }
+  const openBtn = trimmedUrl ? `<a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open link">${ICON_OPEN_SVG}</a>` : '';
+  return `<div class="ul-row">
+    <input type="text" class="ul-input" data-ul-name="${esc(r.id)}" placeholder="Name" value="${esc(r.name||'')}">
+    <input type="url" class="ul-input" data-ul-url="${esc(r.id)}" placeholder="https://…" value="${esc(r.url||'')}">
+    <div class="ul-row-actions">
+      ${openBtn}
+      <button type="button" class="icon-btn del" data-ul-remove="${esc(r.id)}" title="Remove">${ICON_DELETE_SVG}</button>
+    </div>
+  </div>`;
+}
+function usefulFolderHTML(f){
+  const expanded = usefulFoldersExpanded.has(f.id);
+  const children = usefulLinks.filter(r=>!r.isFolder && r.folderId===f.id).sort((a,b)=>(a.pos||0)-(b.pos||0));
+  const childrenHTML = children.length ? children.map(usefulLinkRowHTML).join('')
+    : `<div class="ul-empty ul-folder-empty">No links yet — click + to add one.</div>`;
+  return `<div class="ul-folder">
+    <div class="ul-folder-head">
+      <button type="button" class="icon-btn ul-folder-toggle" data-ul-folder-toggle="${esc(f.id)}" title="${expanded?'Collapse':'Expand'}" style="transform:rotate(${expanded?90:0}deg)">${ICON_CHEVRON_SVG}</button>
+      ${ICON_FOLDER_SVG}
+      <input type="text" class="ul-input ul-folder-name-input" data-ul-folder-name="${esc(f.id)}" placeholder="Folder name" value="${esc(f.name||'')}">
+      <div class="ul-row-actions">
+        <button type="button" class="icon-btn" data-ul-folder-addlink="${esc(f.id)}" title="Add a link in this folder">${ICON_PLUS_SVG}</button>
+        <button type="button" class="icon-btn del" data-ul-folder-remove="${esc(f.id)}" title="Delete folder (links inside move back to the top level)">${ICON_DELETE_SVG}</button>
+      </div>
+    </div>
+    ${expanded?`<div class="ul-folder-body">${childrenHTML}</div>`:''}
+  </div>`;
+}
+function renderUsefulLinks(){
+  const host=document.getElementById('usefulLinksBody'); if(!host) return;
+  const topLevel = usefulLinks.filter(r=>!r.folderId).sort((a,b)=>(a.pos||0)-(b.pos||0));
+  host.innerHTML = topLevel.length
+    ? topLevel.map(r=>r.isFolder ? usefulFolderHTML(r) : usefulLinkRowHTML(r)).join('')
+    : `<div class="ul-empty">No links yet — click + to add one.</div>`;
   host.querySelectorAll('[data-ul-name]').forEach(inp=>{
     inp.oninput=()=>usefulLinkSet(inp.dataset.ulName, {name:inp.value});
     inp.onchange=()=>usefulLinkFinishEdit(inp.dataset.ulName);
@@ -3902,6 +3981,10 @@ function renderUsefulLinks(){
   host.querySelectorAll('[data-ul-remove]').forEach(btn=>{ btn.onclick=()=>usefulLinkRemove(btn.dataset.ulRemove); });
   host.querySelectorAll('[data-ul-copy]').forEach(btn=>{ btn.onclick=()=>usefulLinkCopy(btn.dataset.ulCopy); });
   host.querySelectorAll('[data-ul-edit]').forEach(btn=>{ btn.onclick=()=>usefulLinkEdit(btn.dataset.ulEdit); });
+  host.querySelectorAll('[data-ul-folder-name]').forEach(inp=>{ inp.oninput=()=>usefulLinkSet(inp.dataset.ulFolderName, {name:inp.value}); });
+  host.querySelectorAll('[data-ul-folder-toggle]').forEach(btn=>{ btn.onclick=()=>usefulFolderToggle(btn.dataset.ulFolderToggle); });
+  host.querySelectorAll('[data-ul-folder-addlink]').forEach(btn=>{ btn.onclick=()=>usefulLinkAdd(btn.dataset.ulFolderAddlink); });
+  host.querySelectorAll('[data-ul-folder-remove]').forEach(btn=>{ btn.onclick=()=>usefulFolderRemove(btn.dataset.ulFolderRemove); });
 }
 /* Called when the name or URL field loses focus — if both are now
    filled, the row drops out of edit mode and re-renders as a hyperlink.
@@ -7631,7 +7714,8 @@ document.getElementById('resetBtn').onclick=e=>{
   });
 };
 document.getElementById('signOutBtn').onclick=signOut;
-document.getElementById('usefulLinksAddBtn').onclick=usefulLinkAdd;
+document.getElementById('usefulLinksAddBtn').onclick=()=>usefulLinkAdd(); // wrapped so the click event itself is never passed through as folderId
+document.getElementById('usefulFolderAddBtn').onclick=usefulFolderAdd;
 renderUsefulLinks();
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); toggleFiltersPanel(false); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const vpo=document.getElementById('vaProfileOverlay'); if(vpo&&vpo.classList.contains('open')) closeVaProfile(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); } });
 document.addEventListener('click',e=>{ if(_confirmEl && !_confirmEl.contains(e.target)) removeConfirm(); }, true);
