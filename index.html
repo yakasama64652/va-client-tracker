@@ -1422,6 +1422,20 @@
     .xt-headline{font-size:26px}
   }
   @media (prefers-reduced-motion:reduce){.xt-hero{animation:none}}
+  /* .xt-hero's entrance animation starts from opacity:0 — a nice touch on
+     a browser tab, where the page background paints instantly and the
+     card gracefully fades in half a second later. On a cold launch of the
+     installed app (native splash → WebView handoff), that same 0.7s gap
+     reads as the app being stuck on a half-loaded screen, since the
+     background is visible immediately but the actual login card isn't.
+     display-mode:standalone reliably matches when the manifest's own
+     "display":"standalone" is what launched this page — i.e. exactly the
+     installed-app case, never a normal browser visit — so this only
+     skips the delay there; the fade-in stays exactly as designed for
+     anyone opening the site directly in a browser tab. */
+  @media (display-mode:standalone),(display-mode:fullscreen),(display-mode:minimal-ui){
+    .xt-hero{animation:none;opacity:1;transform:none}
+  }
   /* ---------- Reports view ---------- */
   select.view-select{appearance:auto;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:12.5px;font-weight:700;padding:8px 10px;cursor:pointer;outline:none;transition:border-color .15s,background .15s;color-scheme:dark}
   select.view-select:hover{border-color:var(--ash-dim);background:var(--basalt-3)}
