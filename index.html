@@ -16,31 +16,44 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Exo+2:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Cinzel:wght@400;600;700&family=Playfair+Display:wght@400;600;700;900&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --obsidian:#232E42;
-    --basalt:#2C3A52;
-    --basalt-2:#334463;
-    --basalt-3:#3C4F73;
-    --fissure:#4A5D82;
-    --fissure-soft:#3A4C6E;
-    --magma:#FF5A1F;
-    --ember:#FF8A3D;
+    /* Red / White / Black default — black as the dominant background,
+       white text, red accents. Everything below is the same token set
+       every other theme in the app already reads from (panels, buttons,
+       badges, charts), so this one block re-themes the whole dashboard.
+       amber/orange/green/blue are left alone deliberately — those carry
+       actual meaning (health/status/urgency), not decoration, so forcing
+       them red or gray would make the app harder to read.
+
+       --obsidian (the page) is a step darker than --basalt (cards/
+       panels), not the same black — a card needs a real difference from
+       the page behind it, not just a near-invisible border, to actually
+       read as its own object. --fissure/--fissure-soft are light enough
+       to show up clearly against basalt rather than blending into it. */
+    --obsidian:#0A0A0A;
+    --basalt:#161616;
+    --basalt-2:#1E1E1E;
+    --basalt-3:#282828;
+    --fissure:#454545;
+    --fissure-soft:#333333;
+    --magma:#E4001C;
+    --ember:#B4000F;
     --gold:#FFC15E;
-    --ash:#B7C2D6;
-    --ash-dim:#8592AD;
-    --snow:#F6F8FC;
-    --red:#FF6B7A;
+    --ash:#C9C9C9;
+    --ash-dim:#8C8C8C;
+    --snow:#FFFFFF;
+    --red:#FF3B30;
     --amber:#FFC15E;
     --orange:#FF7A33;
     --green:#3ED598;
     --blue:#5BA4FF;
     --r:12px;
     --r-sm:9px;
-    --shadow:0 18px 50px -18px rgba(10,16,30,.7);
+    --shadow:0 18px 50px -18px rgba(0,0,0,.6);
     --display:'Space Grotesk',system-ui,sans-serif;
     --body:'Inter',system-ui,sans-serif;
     --mono:'JetBrains Mono',ui-monospace,monospace;
-    --glass:rgba(255,255,255,.055);
-    --glass-border:rgba(255,255,255,.09);
+    --glass:rgba(255,255,255,.08);
+    --glass-border:rgba(255,255,255,.16);
   }
   /* The login screen always uses the default LAVA look, no matter what
      theme is selected inside the app (data-theme lives on <html>, so its
@@ -660,7 +673,7 @@
   .lb-bar-row{margin-bottom:14px}
   .lb-bar-row:last-child{margin-bottom:0}
   .lb-bar-label{font-size:12px;color:var(--ash);margin-bottom:7px}
-  .lb-bar-track{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+  .lb-bar-track{height:6px;border-radius:4px;background:var(--fissure-soft);overflow:hidden}
   .lb-bar-fill{height:100%;border-radius:4px;transition:width .3s}
   .lb-server-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;font-size:12.5px;color:var(--ash);border-bottom:1px solid var(--glass-border)}
   .lb-server-row:last-child{border-bottom:0}
@@ -6871,13 +6884,13 @@ function renderLbWidgets(){
           </linearGradient>
         </defs>
         <g transform="translate(${marginLeft},0)">
-          <g stroke="rgba(255,255,255,.08)" stroke-width="1">
+          <g stroke="var(--fissure-soft)" stroke-width="1">
             ${yTicks.map(t=>`<line x1="0" y1="${yFor(t)}" x2="${W}" y2="${yFor(t)}"/>`).join('')}
           </g>
-          <g font-family="var(--mono)" font-size="10" fill="rgba(255,255,255,.4)">
+          <g font-family="var(--mono)" font-size="10" fill="var(--ash-dim)">
             ${yTicks.map(t=>`<text x="-8" y="${yFor(t)+3}" text-anchor="end">${t}%</text>`).join('')}
           </g>
-          <g font-family="var(--mono)" font-size="9" fill="rgba(255,255,255,.32)">
+          <g font-family="var(--mono)" font-size="9" fill="var(--ash-dim)">
             ${buckets.map((b,i)=>`<text x="${i*stepX}" y="${H+15}" text-anchor="${i===0?'start':i===buckets.length-1?'end':'middle'}">${pad2(b.end.getMonth()+1)}/${pad2(b.end.getDate())}</text>`).join('')}
           </g>
           <path class="ekg-crt-static" d="${line}" fill="none" stroke="#FF7A3D" stroke-width="2.5" stroke-linecap="round" style="display:${showStatic?'block':'none'}"/>
