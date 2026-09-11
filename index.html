@@ -3847,7 +3847,21 @@ async function loadUsefulLinks(){
   try{
     const { data, error } = await supa.from(TABLES.usefulLinks).select('*').order('pos', { ascending:true });
     if(error) throw error;
-    usefulLinks = (data||[]).map(normalizeUsefulLinkRow);
+    /* MERGE with whatever's already loaded locally rather than replacing
+       it outright. A plain replace used to mean: if a save's upsert ever
+       failed silently (e.g. the cloud table is missing a column this
+       version of the app now writes, or a brief network hiccup) the link
+       still saved fine to localStorage and stayed visible right up until
+       the next refresh — at which point this fetch would come back
+       without it and wipe out something the user could see moments ago.
+       Keeping any locally-known row that this fetch didn't return means a
+       failed sync can only ever leave a row "not yet synced" instead of
+       "gone". Cloud wins for any id both sides have, since once a row
+       does make it to the cloud, that's the shared, up-to-date copy. */
+    const cloudRows = (data||[]).map(normalizeUsefulLinkRow);
+    const byId = new Map(usefulLinks.map(r=>[r.id, r]));
+    cloudRows.forEach(r=>byId.set(r.id, r));
+    usefulLinks = Array.from(byId.values()).sort((a,b)=>(a.pos||0)-(b.pos||0));
     saveUsefulLinksLocal();
   }catch(e){ console.warn('Optional table useful_links unavailable; using local copy.', e); }
   renderUsefulLinks();
