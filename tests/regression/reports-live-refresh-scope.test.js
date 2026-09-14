@@ -36,14 +36,20 @@ module.exports = async function run() {
       if (typeof store !== 'undefined') store.agency = [{ id: 'a1', name: 'Test Agency' }];
     });
 
-    const scorecardCalls = await callAndTrack(page, 'scorecard', ['renderScorecardReportPage', 'renderReports', 'renderAmHub']);
+    const watched = ['renderScorecardReportPage', 'renderReports', 'renderAmHub', 'renderShowRateReportPage'];
+
+    const scorecardCalls = await callAndTrack(page, 'scorecard', watched);
     assert(scorecardCalls.includes('renderScorecardReportPage'), 'Scorecard sub-view: expected renderScorecardReportPage() to run, got: ' + scorecardCalls.join(','));
     assert(!scorecardCalls.includes('renderReports'), 'Scorecard sub-view: renderReports() (Overview) ran instead of/alongside the Scorecard report: ' + scorecardCalls.join(','));
 
-    const accountsCalls = await callAndTrack(page, 'accounts', ['renderScorecardReportPage', 'renderReports', 'renderAmHub']);
+    const accountsCalls = await callAndTrack(page, 'accounts', watched);
     assert(accountsCalls.includes('renderAmHub'), 'Accounts Hub sub-view regressed: expected renderAmHub() to run, got: ' + accountsCalls.join(','));
 
-    const overviewCalls = await callAndTrack(page, 'overview', ['renderScorecardReportPage', 'renderReports', 'renderAmHub']);
+    const showRateCalls = await callAndTrack(page, 'showrate', watched);
+    assert(showRateCalls.includes('renderShowRateReportPage'), 'Show Rate Report sub-view: expected renderShowRateReportPage() to run, got: ' + showRateCalls.join(','));
+    assert(!showRateCalls.includes('renderReports'), 'Show Rate Report sub-view: renderReports() (Overview) ran instead of/alongside it: ' + showRateCalls.join(','));
+
+    const overviewCalls = await callAndTrack(page, 'overview', watched);
     assert(overviewCalls.includes('renderReports'), 'Overview sub-view regressed: expected renderReports() to run, got: ' + overviewCalls.join(','));
   });
   assert(errors.length === 0, 'Page threw JS errors: ' + errors.join('; '));

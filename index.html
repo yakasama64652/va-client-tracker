@@ -1739,6 +1739,7 @@
         <button type="button" data-repsub="overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Overview</span></button>
         <button type="button" data-repsub="scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Scorecard</span></button>
         <button type="button" data-repsub="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Accounts Hub</span></button>
+        <button type="button" data-repsub="showrate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg><span>Show Rate Report</span></button>
       </div>
       <div class="lb-widgets" id="lbWidgets"></div>
     </aside>
@@ -3339,6 +3340,7 @@ function refreshUI(){
     // swapping the Scorecard Report out for Overview mid-read.
     if(typeof reportsSubView!=='undefined' && reportsSubView==='accounts') renderAmHub();
     else if(typeof reportsSubView!=='undefined' && reportsSubView==='scorecard') renderScorecardReportPage();
+    else if(typeof reportsSubView!=='undefined' && reportsSubView==='showrate') renderShowRateReportPage();
     else renderReports();
   }
   if(typeof appView!=='undefined' && appView==='sop') renderSop();
@@ -3479,6 +3481,7 @@ const LB_TAB_TITLES = {
   'va-scorecard': ['VA Scorecard', 'Performance History'],
   reports: ['Reports', 'Company Performance'],
   'scorecard-report': ['Scorecard', 'VA Performance Overview'],
+  'showrate-report': ['Show Rate Report', 'Weekly &amp; Monthly Check-in Attendance'],
   sop: ['SOP', 'VA Documentation']
 };
 function renderLbPageTitle(t){
@@ -7838,7 +7841,7 @@ function applySeasonalAccent(key){
 })();
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
-let reportsSubView='overview'; // 'overview' | 'scorecard' | 'accounts' — only meaningful while appView==='reports'
+let reportsSubView='overview'; // 'overview' | 'scorecard' | 'accounts' | 'showrate' — only meaningful while appView==='reports'
 function updateReportsSubnav(){
   document.querySelectorAll('#reportsSubnav button').forEach(b=>b.classList.toggle('active', b.dataset.repsub===reportsSubView));
 }
@@ -7856,6 +7859,7 @@ function renderReportsArea(){
     if(ad) ad.style.display='none';
     if(rv) rv.style.display='block';
     if(reportsSubView==='scorecard') renderScorecardReportPage();
+    else if(reportsSubView==='showrate') renderShowRateReportPage();
     else renderReports();
   }
 }
@@ -8865,6 +8869,103 @@ function renderScrResults(){
     renderScrResults();
   });
 }
+/* Weekly / Monthly check-in show-rate report — Reports > Show Rate Report.
+   Source of truth is store.notes (Client Notes/Records), the same records
+   the Notes tab's own week filter uses, so "week" here means the same
+   Monday–Friday business week as weekInfo()/distinctWeeks() there — keeps
+   this report's week picker in sync with the one on the Notes tab itself.
+   Weekly vs. Monthly is read off each note's checkinType (e.g. "Week 3
+   check-in" / "Month 6 check-in"), matched with the same /^week\s/i and
+   /^month\s/i patterns buildFilters() already uses to collapse checkinType
+   into a Weekly/Monthly filter — Quarterly/Onboarding/Other Meetings notes
+   fall into neither bucket. Show rate uses the formula the report was
+   requested with — Show ÷ No-show × 100 — not the more common Show ÷
+   (Show+No-show); a week with Show notes but zero No-show notes has no
+   defined rate under that formula, so it renders as "—" instead of a
+   divide-by-zero Infinity. Skip/Rescheduled notes are attendance-neutral
+   (mirrors renderLbWidgets()'s 8-week chart) and are excluded from both
+   the show/no-show counts and the "total" figure. */
+let showRateWeekKey='';
+function showRateBucket(rows, typeRe){
+  const rs=rows.filter(n=>typeRe.test((n.checkinType||'').trim()));
+  let show=0, noShow=0, other=0;
+  rs.forEach(n=>{
+    const st=(n.status||'').trim();
+    if(st==='Show') show++;
+    else if(st==='No show') noShow++;
+    else other++;
+  });
+  const total=show+noShow;
+  const rate = noShow>0 ? Math.round((show/noShow)*100) : null;
+  return {rows:rs, show, noShow, other, total, rate};
+}
+function showRateStatsFor(weekKey){
+  const rows=(store.notes||[]).filter(n=>{ const w=weekInfo(n.date); return w && w.key===weekKey; });
+  return { weekly: showRateBucket(rows, /^week\s/i), monthly: showRateBucket(rows, /^month\s/i) };
+}
+function showRatePanelHTML(title, b){
+  const rateTxt = b.rate==null ? '—' : b.rate+'%';
+  return `<div class="panel" style="padding:20px 22px">
+    <div class="tbl-meta"><span>${esc(title)}</span></div>
+    <div class="rep-kpis" style="margin:16px 0 18px">
+      <div class="rep-kpi"><div class="rk-num">${b.show}</div><div class="rk-lbl">Showed up</div></div>
+      <div class="rep-kpi"><div class="rk-num">${b.total}</div><div class="rk-lbl">Total (incl. no-show)</div></div>
+      <div class="rep-kpi ${b.rate!=null && b.rate<100 ? 'warn':''}"><div class="rk-num">${rateTxt}</div><div class="rk-lbl">Show rate (show ÷ no-show × 100)</div></div>
+    </div>
+    ${b.total
+      ? repDonut([{label:'Show', count:b.show, color:'var(--green)'},{label:'No show', count:b.noShow, color:'var(--red)'}], b.total, 'check-ins')
+      : `<div class="empty" style="padding:18px 0"><div>No Show / No-show check-ins recorded for this week yet.</div></div>`}
+  </div>`;
+}
+function showRateTableHTML(stats){
+  const rows=[...stats.weekly.rows, ...stats.monthly.rows]
+    .slice()
+    .sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
+  if(!rows.length) return `<div class="panel" style="margin-top:16px"><div class="empty"><div>No check-in notes recorded for this week.</div></div></div>`;
+  const trs=rows.map(n=>{
+    const isWeekly=/^week\s/i.test((n.checkinType||'').trim());
+    const st=(n.status||'').trim();
+    return `<tr>
+      <td>${esc(n.agency||'—')}</td>
+      <td>${esc(n.va||'—')}</td>
+      <td><span class="badge ${isWeekly?'b-general':'b-combo'}">${isWeekly?'Weekly':'Monthly'}</span></td>
+      <td>${esc(n.checkinType||'—')}</td>
+      <td>${st?`<span class="badge ${badgeClass.noteStatus[st]||'b-ash'}">${esc(st)}</span>`:'—'}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="panel" style="margin-top:16px">
+    <div class="tbl-meta"><span>Check-ins this week — <b>${rows.length}</b></span></div>
+    <div class="tbl-scroll"><table><thead><tr><th>Agency</th><th>VA</th><th>Cadence</th><th>Check-in / Meeting</th><th>Status</th></tr></thead><tbody>${trs}</tbody></table></div>
+  </div>`;
+}
+function renderShowRateReportPage(){
+  const host=document.getElementById('reportsView'); if(!host) return;
+  const weeks=distinctWeeks();
+  if(!showRateWeekKey || !weeks.some(w=>w.key===showRateWeekKey)) showRateWeekKey = weeks.length ? weeks[0].key : '';
+  host.innerHTML = `
+    <div class="scr-header">
+      <p>Show / no-show attendance for check-in meetings from Client Notes/Records, split by Weekly vs. Monthly cadence. Pick a week to report on.</p>
+    </div>
+    <div class="rep-filters">
+      <span class="rep-filters-lbl">Week</span>
+      <select class="filter" id="srWeekSel">${weeks.length ? weeks.map(w=>`<option value="${esc(w.key)}"${w.key===showRateWeekKey?' selected':''}>${esc(w.label)}</option>`).join('') : '<option value="">No check-in notes yet</option>'}</select>
+    </div>
+    <div id="srBody"></div>`;
+  const sel=document.getElementById('srWeekSel');
+  if(sel) sel.onchange=()=>{ showRateWeekKey=sel.value; renderShowRateBody(); };
+  renderShowRateBody();
+}
+function renderShowRateBody(){
+  const body=document.getElementById('srBody'); if(!body) return;
+  if(!showRateWeekKey){ body.innerHTML=`<div class="panel"><div class="empty"><div>No check-in notes on record yet — add some in Client Notes/Records first.</div></div></div>`; return; }
+  const stats=showRateStatsFor(showRateWeekKey);
+  body.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
+      ${showRatePanelHTML('Weekly check-ins', stats.weekly)}
+      ${showRatePanelHTML('Monthly check-ins', stats.monthly)}
+    </div>
+    ${showRateTableHTML(stats)}`;
+}
 function repDetailData(kind){
   const {agencies, vas, cards, vaHealth}=repView;
   const agMap=agencyMap();
@@ -8996,7 +9097,7 @@ document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=(
   reportsSubView=b.dataset.repsub;
   scrDetailVaId=null;
   updateReportsSubnav();
-  renderLbPageTitle(reportsSubView==='scorecard' ? 'scorecard-report' : reportsSubView==='accounts' ? 'accounts-hub' : 'reports');
+  renderLbPageTitle(reportsSubView==='scorecard' ? 'scorecard-report' : reportsSubView==='accounts' ? 'accounts-hub' : reportsSubView==='showrate' ? 'showrate-report' : 'reports');
   renderReportsArea();
 });
 /* ===================== SOP view ===================== */
