@@ -2252,7 +2252,14 @@ const SCHEMA = {
       {k:'contact',label:'Agency Contact'},
       {k:'number',label:'Agency Number',mono:true},
       {k:'state',label:'Agency State',usStateSelect:true},
-      {k:'poc',label:'POC',type:'select',opts:['Alicia','Karla','Niccole','Cancelled'],badge:'poc'},
+      /* A getter (not a static array) so POC always reflects the current
+         Account Manager picklist — adding a name via "+ Add New..." here
+         (see addNewPicklist below) immediately shows up everywhere POC's
+         opts are read (inline table editor, Accounts Hub/Reports filters,
+         badges), no separate list to keep in sync. 'Cancelled' is appended
+         here rather than living in the accountManager picklist itself —
+         it's an agency status ("no active POC"), not a manager's name. */
+      {k:'poc',label:'POC',type:'select',get opts(){ return [...picklists.accountManager,'Cancelled']; },addNewPicklist:'accountManager',badge:'poc'},
       {k:'projectManager',label:'Project Manager',type:'select',picklist:'projectManager'},
       {k:'obDate',label:'OB Date (1st VA)',mono:true},
       {k:'teamLeader',label:'Team Leader',type:'select',picklist:'teamLeader'},
@@ -7309,8 +7316,14 @@ function fieldInputHTML(f, val, rec){
     // plain <select> silently drops to its first option otherwise, which
     // would overwrite the record's real value the next time it's saved.
     if(val && opts.indexOf(val)===-1) opts=[...opts, val];
-    const addNewOpt = f.picklist ? `<option value="__add_new__">+ Add New…</option>` : '';
-    return `<select data-k="${f.k}"${f.picklist?` data-picklist="${f.picklist}"`:''}>`+opts.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o||'—')}</option>`).join('')+addNewOpt+`</select>`;
+    // addNewPicklist covers a field like POC that reads its options from
+    // f.opts (a getter, so it can mix in a value — 'Cancelled' — that
+    // isn't part of the picklist itself) but should still offer "+ Add
+    // New..." against that same underlying picklist, same as a plain
+    // f.picklist field does.
+    const addNewKey = f.picklist || f.addNewPicklist;
+    const addNewOpt = addNewKey ? `<option value="__add_new__">+ Add New…</option>` : '';
+    return `<select data-k="${f.k}"${addNewKey?` data-picklist="${addNewKey}"`:''}>`+opts.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o||'—')}</option>`).join('')+addNewOpt+`</select>`;
   }
   if(f.type==='textarea') return `<textarea data-k="${f.k}">${esc(val)}</textarea>`;
   if(f.type==='date') return `<input type="date" data-k="${f.k}" class="mono" value="${esc(toISO(val))}">`;
@@ -9221,7 +9234,15 @@ function renderScrResults(){
    all that week (no divide-by-zero). Skip/Rescheduled notes are
    attendance-neutral (mirrors renderLbWidgets()'s 8-week chart) and are
    excluded from both the show/no-show counts and the "total" figure. */
-let showRateWeekKey='';
+let showRateWeekKey='', showRateAmFilter='';
+// Notes only store the agency's NAME (see SCHEMA.notes), not its POC, so
+// filtering by Account Manager means joining each note back to its agency
+// record by name to read that agency's own poc field.
+function agencyPocByNameMap(){
+  const m=new Map();
+  (store.agency||[]).forEach(a=>{ const nm=(a.agency||'').trim(); if(nm) m.set(nm, a.poc||''); });
+  return m;
+}
 function showRateBucket(rows, typeRe){
   const rs=rows.filter(n=>typeRe.test((n.checkinType||'').trim()));
   let show=0, noShow=0, other=0;
@@ -9235,8 +9256,13 @@ function showRateBucket(rows, typeRe){
   const rate = total>0 ? Math.round((show/total)*100) : null;
   return {rows:rs, show, noShow, other, total, rate};
 }
-function showRateStatsFor(weekKey){
-  const rows=(store.notes||[]).filter(n=>{ const w=weekInfo(n.date); return w && w.key===weekKey; });
+function showRateStatsFor(weekKey, amFilter){
+  const pocByName = amFilter ? agencyPocByNameMap() : null;
+  const rows=(store.notes||[]).filter(n=>{
+    const w=weekInfo(n.date); if(!w || w.key!==weekKey) return false;
+    if(amFilter && pocByName.get((n.agency||'').trim())!==amFilter) return false;
+    return true;
+  });
   return { weekly: showRateBucket(rows, /^week\s/i), monthly: showRateBucket(rows, /^month\s/i) };
 }
 function showRatePanelHTML(title, b){
@@ -9286,16 +9312,19 @@ function renderShowRateReportPage(){
     <div class="rep-filters">
       <span class="rep-filters-lbl">Week</span>
       <select class="filter" id="srWeekSel">${weeks.length ? weeks.map(w=>`<option value="${esc(w.key)}"${w.key===showRateWeekKey?' selected':''}>${esc(w.label)}</option>`).join('') : '<option value="">No check-in notes yet</option>'}</select>
+      <select class="filter" id="srAmSel"><option value="">AM: All</option>${picklists.accountManager.map(a=>`<option value="${esc(a)}"${a===showRateAmFilter?' selected':''}>AM: ${esc(a)}</option>`).join('')}</select>
     </div>
     <div id="srBody"></div>`;
   const sel=document.getElementById('srWeekSel');
   if(sel) sel.onchange=()=>{ showRateWeekKey=sel.value; renderShowRateBody(); };
+  const amSel=document.getElementById('srAmSel');
+  if(amSel) amSel.onchange=()=>{ showRateAmFilter=amSel.value; renderShowRateBody(); };
   renderShowRateBody();
 }
 function renderShowRateBody(){
   const body=document.getElementById('srBody'); if(!body) return;
   if(!showRateWeekKey){ body.innerHTML=`<div class="panel"><div class="empty"><div>No check-in notes on record yet — add some in Client Notes/Records first.</div></div></div>`; return; }
-  const stats=showRateStatsFor(showRateWeekKey);
+  const stats=showRateStatsFor(showRateWeekKey, showRateAmFilter);
   body.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
       ${showRatePanelHTML('Weekly check-ins', stats.weekly)}

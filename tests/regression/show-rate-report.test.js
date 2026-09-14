@@ -10,7 +10,9 @@
 // renders as "—" instead of a divide-by-zero result only when a bucket has
 // zero Show/No-show check-ins at all, and that the breakdown table's Score
 // column (between Check-in/Meeting and Status) shows each note's recorded
-// score, or "—" when a note has none.
+// score, or "—" when a note has none, and that the AM (Account Manager)
+// filter narrows the report to only agencies whose Agency Accountability
+// POC matches the selected name.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
@@ -98,6 +100,53 @@ module.exports = async function run() {
     assert(scoreCells.scoreColIdx > scoreCells.headers.indexOf('Check-in / Meeting') && scoreCells.scoreColIdx < scoreCells.headers.indexOf('Status'), 'Expected a Score column between Check-in / Meeting and Status, got headers: ' + scoreCells.headers.join(','));
     assert(scoreCells.acmeScore === '18/18', 'Expected Acme Agency\'s row to show its recorded score 18/18, got ' + scoreCells.acmeScore);
     assert(scoreCells.betaScore === '—', 'Expected a note with no score to render "—" in the Score column, got ' + scoreCells.betaScore);
+
+    // AM filter: narrows to only the agencies whose Agency Accountability
+    // POC matches the selected name (a plain agency-name join, since notes
+    // only store the agency's name, not its POC).
+    await page.evaluate(() => {
+      store.agency = [
+        { id: 'a1', agency: 'Acme Agency', poc: 'Alicia' },
+        { id: 'a2', agency: 'Beta Agency', poc: 'Karla' },
+        { id: 'a3', agency: 'Gamma Agency', poc: 'Karla' },
+        { id: 'a4', agency: 'Delta Agency', poc: 'Niccole' },
+        { id: 'a5', agency: 'Epsilon Agency', poc: 'Alicia' },
+        { id: 'a6', agency: 'Zeta Agency', poc: 'Karla' },
+        { id: 'a7', agency: 'Eta Agency', poc: 'Niccole' },
+        { id: 'a8', agency: 'Theta Agency', poc: 'Niccole' },
+      ];
+      showRateWeekKey = weekInfo('2026-01-05').key;
+      renderReportsArea();
+    });
+    await page.waitForTimeout(150);
+
+    const amOptions = await page.evaluate(() => Array.from(document.getElementById('srAmSel').options).map(o => o.value));
+    assert(['', 'Alicia', 'Karla', 'Niccole'].every(v => amOptions.includes(v)), 'Expected the AM filter to list All plus Alicia/Karla/Niccole, got: ' + amOptions.join(','));
+
+    await page.selectOption('#srAmSel', 'Alicia');
+    await page.waitForTimeout(150);
+    let amPanels = await page.evaluate(() => Array.from(document.querySelectorAll('#srBody .rep-kpis')).map(el => Array.from(el.querySelectorAll('.rep-kpi .rk-num')).map(x => x.textContent.trim())));
+    // Alicia only has Acme (weekly, Show) and Epsilon (monthly, Show) —
+    // Beta/Gamma/Delta (Karla/Niccole) must be excluded from the weekly
+    // bucket, and Zeta/Eta/Theta from the monthly one.
+    assert(amPanels[0][0] === '1' && amPanels[0][1] === '1', 'Expected AM=Alicia weekly bucket to show 1 show / 1 total (Acme only), got show=' + amPanels[0][0] + ' total=' + amPanels[0][1]);
+    assert(amPanels[1][0] === '1' && amPanels[1][1] === '1', 'Expected AM=Alicia monthly bucket to show 1 show / 1 total (Epsilon only), got show=' + amPanels[1][0] + ' total=' + amPanels[1][1]);
+    const alicaTableHasKarlasAgency = await page.evaluate(() => Array.from(document.querySelectorAll('#srBody table tbody tr td')).some(td => td.textContent.includes('Beta Agency')));
+    assert(!alicaTableHasKarlasAgency, 'Expected filtering to AM=Alicia to exclude Beta Agency (POC=Karla) from the breakdown table');
+
+    await page.selectOption('#srAmSel', 'Karla');
+    await page.waitForTimeout(150);
+    amPanels = await page.evaluate(() => Array.from(document.querySelectorAll('#srBody .rep-kpis')).map(el => Array.from(el.querySelectorAll('.rep-kpi .rk-num')).map(x => x.textContent.trim())));
+    // Karla has Beta (weekly, Show) and Gamma (weekly, Show) = 2 shows / 2
+    // total weekly; Zeta (monthly, Show) = 1 show / 1 total monthly.
+    assert(amPanels[0][0] === '2' && amPanels[0][1] === '2', 'Expected AM=Karla weekly bucket to show 2 show / 2 total (Beta+Gamma), got show=' + amPanels[0][0] + ' total=' + amPanels[0][1]);
+    assert(amPanels[1][0] === '1' && amPanels[1][1] === '1', 'Expected AM=Karla monthly bucket to show 1 show / 1 total (Zeta only), got show=' + amPanels[1][0] + ' total=' + amPanels[1][1]);
+
+    // Back to "All" restores the full unfiltered counts from before.
+    await page.selectOption('#srAmSel', '');
+    await page.waitForTimeout(150);
+    const backToAll = await page.evaluate(() => Array.from(document.querySelectorAll('#srBody .rep-kpis')).map(el => Array.from(el.querySelectorAll('.rep-kpi .rk-num')).map(x => x.textContent.trim())));
+    assert(backToAll[0][0] === '3' && backToAll[0][1] === '4', 'Expected AM=All to restore the full weekly totals (3 show / 4 total), got show=' + backToAll[0][0] + ' total=' + backToAll[0][1]);
 
     // A bucket with shows but zero no-shows is now a well-defined 100%
     // (show ÷ all check-ins), not a divide-by-zero — confirm it reads 100%.
