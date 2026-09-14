@@ -8878,13 +8878,12 @@ function renderScrResults(){
    check-in" / "Month 6 check-in"), matched with the same /^week\s/i and
    /^month\s/i patterns buildFilters() already uses to collapse checkinType
    into a Weekly/Monthly filter — Quarterly/Onboarding/Other Meetings notes
-   fall into neither bucket. Show rate uses the formula the report was
-   requested with — Show ÷ No-show × 100 — not the more common Show ÷
-   (Show+No-show); a week with Show notes but zero No-show notes has no
-   defined rate under that formula, so it renders as "—" instead of a
-   divide-by-zero Infinity. Skip/Rescheduled notes are attendance-neutral
-   (mirrors renderLbWidgets()'s 8-week chart) and are excluded from both
-   the show/no-show counts and the "total" figure. */
+   fall into neither bucket. Show rate = Show ÷ (Show + No-show) × 100 —
+   i.e. Show ÷ all weekly (or monthly) check-ins, show and no-show alike —
+   so it renders as "—" only when there are zero Show/No-show check-ins at
+   all that week (no divide-by-zero). Skip/Rescheduled notes are
+   attendance-neutral (mirrors renderLbWidgets()'s 8-week chart) and are
+   excluded from both the show/no-show counts and the "total" figure. */
 let showRateWeekKey='';
 function showRateBucket(rows, typeRe){
   const rs=rows.filter(n=>typeRe.test((n.checkinType||'').trim()));
@@ -8896,7 +8895,7 @@ function showRateBucket(rows, typeRe){
     else other++;
   });
   const total=show+noShow;
-  const rate = noShow>0 ? Math.round((show/noShow)*100) : null;
+  const rate = total>0 ? Math.round((show/total)*100) : null;
   return {rows:rs, show, noShow, other, total, rate};
 }
 function showRateStatsFor(weekKey){
@@ -8910,7 +8909,7 @@ function showRatePanelHTML(title, b){
     <div class="rep-kpis" style="margin:16px 0 18px">
       <div class="rep-kpi"><div class="rk-num">${b.show}</div><div class="rk-lbl">Showed up</div></div>
       <div class="rep-kpi"><div class="rk-num">${b.total}</div><div class="rk-lbl">Total (incl. no-show)</div></div>
-      <div class="rep-kpi ${b.rate!=null && b.rate<100 ? 'warn':''}"><div class="rk-num">${rateTxt}</div><div class="rk-lbl">Show rate (show ÷ no-show × 100)</div></div>
+      <div class="rep-kpi ${b.rate!=null && b.rate<100 ? 'warn':''}"><div class="rk-num">${rateTxt}</div><div class="rk-lbl">Show rate (show ÷ all check-ins × 100)</div></div>
     </div>
     ${b.total
       ? repDonut([{label:'Show', count:b.show, color:'var(--green)'},{label:'No show', count:b.noShow, color:'var(--red)'}], b.total, 'check-ins')

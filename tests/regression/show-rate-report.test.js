@@ -5,10 +5,12 @@
 // checkinType, that Show/No-show counts and totals only include notes with
 // status 'Show' or 'No show' (Skip/Rescheduled excluded, matching the
 // existing 8-week chart's convention), that notes outside the selected
-// week are excluded, that the show rate renders as "—" instead of a
-// divide-by-zero result when a bucket has shows but no no-shows, and that
-// the breakdown table's Score column (between Check-in/Meeting and Status)
-// shows each note's recorded score, or "—" when a note has none.
+// week are excluded, that the show rate is Show ÷ (Show+No-show) × 100 —
+// i.e. show ÷ ALL weekly (or monthly) check-ins, not show ÷ no-show — and
+// renders as "—" instead of a divide-by-zero result only when a bucket has
+// zero Show/No-show check-ins at all, and that the breakdown table's Score
+// column (between Check-in/Meeting and Status) shows each note's recorded
+// score, or "—" when a note has none.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
@@ -66,11 +68,11 @@ module.exports = async function run() {
     const [weekly, monthly] = panels;
     assert(weekly.show === '3', 'Weekly show count wrong: expected 3, got ' + weekly.show);
     assert(weekly.total === '4', 'Weekly total (show+no-show) wrong: expected 4, got ' + weekly.total);
-    assert(weekly.rate === '300%', 'Weekly show rate wrong: expected 300% (3÷1×100), got ' + weekly.rate);
+    assert(weekly.rate === '75%', 'Weekly show rate wrong: expected 75% (3÷4×100), got ' + weekly.rate);
 
     assert(monthly.show === '2', 'Monthly show count wrong: expected 2, got ' + monthly.show);
     assert(monthly.total === '4', 'Monthly total (show+no-show) wrong: expected 4, got ' + monthly.total);
-    assert(monthly.rate === '100%', 'Monthly show rate wrong: expected 100% (2÷2×100), got ' + monthly.rate);
+    assert(monthly.rate === '50%', 'Monthly show rate wrong: expected 50% (2÷4×100), got ' + monthly.rate);
 
     const tableRowCount = await page.evaluate(() => document.querySelectorAll('#srBody table tbody tr').length);
     // 4 weekly + 4 monthly + 1 skip + 1 rescheduled = 10 rows for the target
@@ -97,7 +99,8 @@ module.exports = async function run() {
     assert(scoreCells.acmeScore === '18/18', 'Expected Acme Agency\'s row to show its recorded score 18/18, got ' + scoreCells.acmeScore);
     assert(scoreCells.betaScore === '—', 'Expected a note with no score to render "—" in the Score column, got ' + scoreCells.betaScore);
 
-    // Edge case: shows with zero no-shows must render as "—", not Infinity/NaN.
+    // A bucket with shows but zero no-shows is now a well-defined 100%
+    // (show ÷ all check-ins), not a divide-by-zero — confirm it reads 100%.
     await page.evaluate(() => {
       store.notes = [
         { date: '2026-02-02', agency: 'Solo Agency', va: 'So VA', checkinType: 'Week 1 check-in', status: 'Show' },
@@ -107,11 +110,28 @@ module.exports = async function run() {
       renderReportsArea();
     });
     await page.waitForTimeout(150);
-    const zeroNoShowRate = await page.evaluate(() => {
+    const allShowRate = await page.evaluate(() => {
       const panel = document.querySelector('#srBody .rep-kpis');
       return panel ? panel.querySelectorAll('.rep-kpi .rk-num')[2].textContent.trim() : null;
     });
-    assert(zeroNoShowRate === '—', 'Expected show rate to render as "—" when there are shows but zero no-shows, got ' + zeroNoShowRate);
+    assert(allShowRate === '100%', 'Expected show rate to be 100% when every weekly check-in that week was a Show, got ' + allShowRate);
+
+    // Edge case: zero Show/No-show check-ins at all (only a Skip note) must
+    // render as "—", not a divide-by-zero Infinity/NaN.
+    await page.evaluate(() => {
+      store.notes = [
+        { date: '2026-03-02', agency: 'Skip Only Agency', va: 'Sk VA', checkinType: 'Week 1 check-in', status: 'Skip' },
+      ];
+      const w = weekInfo('2026-03-02');
+      showRateWeekKey = w.key;
+      renderReportsArea();
+    });
+    await page.waitForTimeout(150);
+    const zeroTotalRate = await page.evaluate(() => {
+      const panel = document.querySelector('#srBody .rep-kpis');
+      return panel ? panel.querySelectorAll('.rep-kpi .rk-num')[2].textContent.trim() : null;
+    });
+    assert(zeroTotalRate === '—', 'Expected show rate to render as "—" when there are zero Show/No-show check-ins that week, got ' + zeroTotalRate);
   });
   assert(errors.length === 0, 'Page threw JS errors: ' + errors.join('; '));
 };
