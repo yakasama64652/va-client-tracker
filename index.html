@@ -1582,6 +1582,14 @@
   .rep-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--fissure-soft)}
   .rep-modal-head h3{font-family:var(--display);font-size:16px;margin:0;color:var(--snow)}
   .rep-modal-body{padding:8px 10px 12px;overflow:auto}
+  /* Reuses .rep-modal-scrim/.rep-modal-head (same backdrop + header look)
+     but sized for hosting a full external page rather than a details
+     panel — HubSpot/Google Docs/Sheets links from Useful Links/Templates
+     open here instead of a new tab (see ulIsEmbeddable()). */
+  .ul-embed-modal{position:fixed;z-index:61;top:50%;left:50%;transform:translate(-50%,-50%) scale(.98);width:min(1200px,96vw);height:88vh;display:flex;flex-direction:column;background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+  .ul-embed-modal.open{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+  .ul-embed-body{flex:1;min-height:0}
+  #ulEmbedFrame{width:100%;height:100%;border:0;display:block;background:var(--snow)}
   /* ---------- HUD leaderboard rows (Top performers / Needs attention) ---------- */
   .lead-head{display:flex;align-items:center;gap:9px;margin:0 0 14px}
   .lead-head h4{margin:0}
@@ -1964,6 +1972,17 @@
       <button class="icon-btn" id="repModalClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="rep-modal-body" id="repModalBody"></div>
+  </aside>
+  <div class="rep-modal-scrim" id="ulEmbedScrim"></div>
+  <aside class="ul-embed-modal" id="ulEmbedModal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="rep-modal-head">
+      <h3 id="ulEmbedTitle">Link</h3>
+      <div style="display:flex;align-items:center;gap:8px">
+        <a class="btn ghost" id="ulEmbedOpenTab" href="#" target="_blank" rel="noopener noreferrer">Open in a new tab <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;vertical-align:-2px;margin-left:2px"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>
+        <button class="icon-btn" id="ulEmbedClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+    </div>
+    <div class="ul-embed-body"><iframe id="ulEmbedFrame" title="Embedded link" referrerpolicy="no-referrer"></iframe></div>
   </aside>
   <footer>
     <div class="seam-line"></div>
@@ -4039,14 +4058,28 @@ const ICON_PLUS_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 /* A single link row, used both for top-level links and for links nested
    inside a folder — the markup and behavior are identical either way,
    only where it's mounted in the DOM differs. */
+/* Domains confirmed (by checking their actual response headers) not to
+   send X-Frame-Options/frame-ancestors — so embedding them in ulEmbedModal
+   actually renders instead of silently refusing to load. Deliberately a
+   narrow allowlist rather than "try to embed anything": most sites block
+   third-party framing (a common anti-clickjacking default), so a blanket
+   attempt would work for some links and show a blank broken frame for
+   others with no good way to tell which in advance. Everything not on
+   this list keeps opening in a new tab, same as before. */
+function ulIsEmbeddable(url){
+  let host; try{ host=new URL(url).hostname.toLowerCase().replace(/^www\./,''); }catch(e){ return false; }
+  return host==='hubspot.com' || host.endsWith('.hubspot.com')
+      || host==='docs.google.com' || host==='sheets.google.com';
+}
 function usefulLinkRowHTML(r){
   const trimmedName=(r.name||'').trim(), trimmedUrl=(r.url||'').trim();
   const isComplete = trimmedName && trimmedUrl;
   // A row shows as a clickable link once it has both a name and a URL —
   // unless it's been pulled back into edit mode via the pencil icon.
   if(isComplete && !usefulLinksEditing.has(r.id)){
+    const embeddable = ulIsEmbeddable(trimmedUrl);
     return `<div class="ul-row ul-row-link">
-      <a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="ul-link" title="${esc(trimmedUrl)}">${esc(trimmedName)}</a>
+      <a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="ul-link"${embeddable?' data-ul-embeddable="1"':''} title="${esc(trimmedUrl)}${embeddable?' — opens inside this app':''}">${esc(trimmedName)}</a>
       <div class="ul-row-actions">
         <button type="button" class="icon-btn" data-ul-copy="${esc(r.id)}" title="Copy link">${ICON_COPY_SVG}</button>
         <button type="button" class="icon-btn" data-ul-edit="${esc(r.id)}" title="Edit">${ICON_EDIT_SVG}</button>
@@ -4103,6 +4136,26 @@ function renderUsefulLinks(){
   host.querySelectorAll('[data-ul-folder-toggle]').forEach(btn=>{ btn.onclick=()=>usefulFolderToggle(btn.dataset.ulFolderToggle); });
   host.querySelectorAll('[data-ul-folder-addlink]').forEach(btn=>{ btn.onclick=()=>usefulLinkAdd(btn.dataset.ulFolderAddlink); });
   host.querySelectorAll('[data-ul-folder-remove]').forEach(btn=>{ btn.onclick=()=>usefulFolderRemove(btn.dataset.ulFolderRemove); });
+  host.querySelectorAll('.ul-link[data-ul-embeddable]').forEach(a=>{
+    a.onclick=(e)=>{ e.preventDefault(); openUlEmbed(a.href, a.textContent); };
+  });
+}
+function openUlEmbed(url, title){
+  const modal=document.getElementById('ulEmbedModal'), scrim=document.getElementById('ulEmbedScrim');
+  if(!modal || !scrim) return;
+  const t=document.getElementById('ulEmbedTitle'); if(t) t.textContent=title||'Link';
+  const openTab=document.getElementById('ulEmbedOpenTab'); if(openTab) openTab.href=url;
+  const frame=document.getElementById('ulEmbedFrame'); if(frame) frame.src=url;
+  modal.classList.add('open'); modal.setAttribute('aria-hidden','false');
+  scrim.classList.add('open');
+  a11yModalOpened(modal);
+}
+function closeUlEmbed(){
+  const modal=document.getElementById('ulEmbedModal'), scrim=document.getElementById('ulEmbedScrim');
+  if(modal){ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); }
+  if(scrim) scrim.classList.remove('open');
+  const frame=document.getElementById('ulEmbedFrame'); if(frame) frame.src=''; // stop whatever was loaded/playing once closed
+  a11yModalClosed();
 }
 /* Called when the name or URL field loses focus — if both are now
    filled, the row drops out of edit mode and re-renders as a hyperlink.
@@ -8002,7 +8055,7 @@ async function musicSearch(){
 }
 document.getElementById('musicSearchBtn').onclick=musicSearch;
 document.getElementById('musicSearchInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); musicSearch(); } });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); toggleFiltersPanel(false); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const vpo=document.getElementById('vaProfileOverlay'); if(vpo&&vpo.classList.contains('open')) closeVaProfile(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); toggleFiltersPanel(false); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const vpo=document.getElementById('vaProfileOverlay'); if(vpo&&vpo.classList.contains('open')) closeVaProfile(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); const ue=document.getElementById('ulEmbedModal'); if(ue&&ue.classList.contains('open')) closeUlEmbed(); } });
 document.addEventListener('click',e=>{ if(_confirmEl && !_confirmEl.contains(e.target)) removeConfirm(); }, true);
 document.getElementById('bellFab').onclick=openSidebar;
 document.getElementById('sideScrim').onclick=closeSidebar;
@@ -9375,6 +9428,8 @@ function renderRepSubmissionsBody(){
 }
 const _repMClose=document.getElementById('repModalClose'); if(_repMClose) _repMClose.onclick=closeRepDetail;
 const _repMScrim=document.getElementById('repModalScrim'); if(_repMScrim) _repMScrim.onclick=closeRepDetail;
+const _ulEmbedClose=document.getElementById('ulEmbedClose'); if(_ulEmbedClose) _ulEmbedClose.onclick=closeUlEmbed;
+const _ulEmbedScrim=document.getElementById('ulEmbedScrim'); if(_ulEmbedScrim) _ulEmbedScrim.onclick=closeUlEmbed;
 const _viewSelEl=document.getElementById('viewSelect');
 if(_viewSelEl) _viewSelEl.onchange=(e)=>setView(e.target.value);
 document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=()=>{
