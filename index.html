@@ -3997,7 +3997,16 @@ function usefulLinkSet(id, patch){
     clearTimeout(_ulSaveTimers[id]);
     _ulSaveTimers[id] = setTimeout(()=>{
       dbFrom(TABLES.usefulLinks).upsert({ id:row.id, name:row.name||'', url:row.url||'', pos:row.pos||0, is_folder: !!row.isFolder, folder_id: row.folderId||null }, {onConflict:'id'})
-        .catch(err=>console.warn('Useful link cloud sync unavailable — saved locally.', err));
+        .catch(err=>{
+          console.warn('Useful link cloud sync failed — saved locally only.', err);
+          // A failed sync used to be silent (console-only), so a row could
+          // sit "saved" in the UI for weeks while never actually reaching
+          // the cloud — invisible on any other device, and gone for good if
+          // this browser's storage ever got cleared. Now it's surfaced
+          // immediately, so the person editing knows right away instead of
+          // finding out later that it never made it past this browser.
+          toast('⚠ "'+(row.name||row.url||'This item')+'" saved locally, but could not sync to the cloud yet.');
+        });
     }, 500);
   }
 }
