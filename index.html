@@ -571,7 +571,14 @@
   .reports-subnav button.active{background:var(--glass);color:var(--snow)}
   .reports-subnav button.active svg{color:var(--magma)}
   .lb-main{flex:1;min-width:0;padding:2px 4px 0 26px}
-  .lb-topbar{display:flex;align-items:center;gap:10px;margin-bottom:22px;position:sticky;top:0;z-index:5;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:32px 0 10px;border-bottom:1px solid var(--glass-border)}
+  /* flex-wrap used to be mobile-only (see the max-width:980px block below)
+     on the assumption the row always fits on desktop — true until the
+     topbar music widget added ~290px of fixed-width content, which
+     overflowed at common laptop widths (1366/1440px) once the search box
+     hit its own min-width floor. Wrapping unconditionally costs nothing
+     when everything already fits in one row, and keeps every control
+     reachable instead of running off-screen whenever it doesn't. */
+  .lb-topbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:22px;position:sticky;top:0;z-index:5;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:32px 0 10px;border-bottom:1px solid var(--glass-border)}
   .lb-topbar-search{flex:1;max-width:420px}
   .lb-icon-btn{width:38px;height:38px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-border);color:var(--ash);display:grid;place-items:center;cursor:pointer;transition:background .14s,color .14s}
   .lb-icon-btn:hover{background:var(--basalt-3);color:var(--snow)}
@@ -610,13 +617,8 @@
        table's intrinsic content size was pushing .lb-main (and the whole
        page) well past the viewport instead of scrolling inside itself. */
     .lb-main{padding-left:2px;width:100%;min-width:0}
-    /* The topbar packs a search box, two theme selects, and several
-       fixed-size icon buttons in one row with no wrap — fine on desktop,
-       but on a narrow screen that row simply keeps extending sideways
-       instead of stopping at the viewport edge, dragging the whole page
-       into horizontal scroll. Wrapping keeps every control reachable, just
-       reflowed onto more rows instead of running off-screen. */
-    .lb-topbar{flex-wrap:wrap}
+    /* .lb-topbar's own flex-wrap (now unconditional — see its base rule)
+       already handles wrapping here; nothing mobile-specific left to add. */
   }
   .stats{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 18px}
   .stat{flex:1 1 150px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;padding:14px 16px;position:relative;overflow:hidden;}
@@ -704,6 +706,22 @@
   @keyframes musicPulse{0%,100%{opacity:1}50%{opacity:.35}}
   .music-player-controls{display:flex;gap:4px;flex:none}
   .music-player-controls .icon-btn{width:26px;height:26px}
+  .topbar-music{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:20px;background:var(--glass);border:1px solid var(--glass-border);flex:none}
+  .topbar-music-viz{display:flex;align-items:flex-end;justify-content:center;gap:2px;width:16px;height:14px;flex:none}
+  .topbar-music-viz span{width:3px;background:var(--magma);border-radius:1px;height:25%}
+  .topbar-music-viz.playing span{animation:topbarVizBounce .9s ease-in-out infinite}
+  .topbar-music-viz.playing span:nth-child(2){animation-delay:.15s}
+  .topbar-music-viz.playing span:nth-child(3){animation-delay:.3s}
+  .topbar-music-viz.playing span:nth-child(4){animation-delay:.45s}
+  @keyframes topbarVizBounce{0%,100%{height:25%}50%{height:100%}}
+  .topbar-music-title{font-size:11.5px;color:var(--snow);max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbar-music-controls{display:flex;gap:0}
+  .topbar-music-controls .icon-btn{width:24px;height:24px;padding:4px}
+  .topbar-music-controls .icon-btn svg{width:13px;height:13px}
+  .topbar-music-controls .icon-btn:disabled{opacity:.3;cursor:default}
+  .topbar-music-controls .icon-btn:disabled:hover{background:none;color:var(--ash-dim)}
+  .music-result-row.playing{background:var(--glass)}
+  .music-result-row.playing .music-result-title{color:var(--magma)}
   .lb-card-title{font-size:13px;font-weight:600;color:var(--snow);margin-bottom:14px}
   .lb-big-num{font-family:var(--display);font-size:30px;font-weight:700;color:var(--snow);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .lb-trend{font-size:12px;font-weight:600}
@@ -1826,6 +1844,16 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></button>
         <button class="lb-icon-btn danger" id="resetBtn" title="Restore original spreadsheet data">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <div class="topbar-music" id="topbarMusicWidget" style="display:none">
+          <div class="topbar-music-viz" id="topbarMusicViz"><span></span><span></span><span></span><span></span></div>
+          <span class="topbar-music-title" id="topbarMusicTitle"></span>
+          <div class="topbar-music-controls">
+            <button type="button" class="icon-btn" id="topbarMusicPrevBtn" title="Previous track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 20L9 12l10-8v16z"/><path d="M5 19V5"/></svg></button>
+            <button type="button" class="icon-btn" id="topbarMusicPlayPauseBtn" title="Play/Pause"></button>
+            <button type="button" class="icon-btn" id="topbarMusicNextBtn" title="Next track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></svg></button>
+            <button type="button" class="icon-btn" id="topbarMusicStopBtn" title="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+          </div>
+        </div>
         <div class="lb-avatar" id="lbAvatar" title="Signed in">LA</div>
       </div>
       <div class="lb-page-title" id="lbPageTitle">
@@ -7807,6 +7835,10 @@ renderUsefulLinks();
 let ytPlayer=null, ytPlayerReady=false, ytApiRequested=false;
 let musicPendingPlay=null; // a track waiting for the player to finish initializing
 let musicResults=[], musicCurrentTrack=null, musicIsPlaying=false, musicSearchBusy=false;
+// The queue Next/Prev step through — a snapshot of the results list the
+// current track was chosen from, not musicResults itself, so running a
+// new search while something plays doesn't retarget Next/Prev mid-track.
+let musicQueue=[], musicQueueIndex=-1;
 function ytCreatePlayer(){
   ytPlayer=new YT.Player('musicYtHost',{
     height:'1', width:'1', playerVars:{playsinline:1},
@@ -7817,8 +7849,9 @@ function ytCreatePlayer(){
       },
       onStateChange:(e)=>{
         if(e.data===YT.PlayerState.PLAYING) musicIsPlaying=true;
-        else if(e.data===YT.PlayerState.PAUSED || e.data===YT.PlayerState.ENDED) musicIsPlaying=false;
-        renderMusicPlayerBar();
+        else if(e.data===YT.PlayerState.PAUSED) musicIsPlaying=false;
+        else if(e.data===YT.PlayerState.ENDED){ musicIsPlaying=false; musicNext(); } // auto-advances the queue when possible; renderMusicUI() below paints the result either way
+        renderMusicUI();
       }
     }
   });
@@ -7832,10 +7865,14 @@ function ytEnsurePlayer(){
   s.src='https://www.youtube.com/iframe_api';
   document.head.appendChild(s);
 }
-function musicPlayTrack(track){
+// queue/queueIndex are optional — passed when played from a results list
+// (so Next/Prev have something to step through); omitted for a bare replay
+// (e.g. clicking Play again) where the existing queue position still applies.
+function musicPlayTrack(track, queue, queueIndex){
+  if(queue){ musicQueue=queue; musicQueueIndex=queueIndex; }
   musicCurrentTrack=track;
   musicIsPlaying=true;
-  renderMusicPlayerBar();
+  renderMusicUI();
   if(ytPlayerReady && ytPlayer){ ytPlayer.loadVideoById(track.videoId); ytPlayer.playVideo(); }
   else { musicPendingPlay=track; ytEnsurePlayer(); }
 }
@@ -7846,8 +7883,30 @@ function musicTogglePlayPause(){
 function musicStop(){
   if(ytPlayer) ytPlayer.stopVideo();
   musicPendingPlay=null; musicCurrentTrack=null; musicIsPlaying=false;
-  renderMusicPlayerBar();
+  musicQueue=[]; musicQueueIndex=-1;
+  renderMusicUI();
 }
+// Returns true if there was a next track to move to.
+function musicNext(){
+  if(musicQueueIndex<0 || musicQueueIndex>=musicQueue.length-1) return false;
+  musicQueueIndex++;
+  musicPlayTrack(musicQueue[musicQueueIndex]);
+  return true;
+}
+function musicPrev(){
+  if(musicQueueIndex<=0) return false;
+  musicQueueIndex--;
+  musicPlayTrack(musicQueue[musicQueueIndex]);
+  return true;
+}
+function musicPlayIconSVG(playing){
+  return playing
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l16 9-16 9V3z"/></svg>';
+}
+// Drives both the sidebar "now playing" readout and the topbar transport
+// widget from the same state, so every state change only has to call this.
+function renderMusicUI(){ renderMusicPlayerBar(); renderTopbarMusicWidget(); renderMusicResults(); }
 function renderMusicPlayerBar(){
   const bar=document.getElementById('musicPlayerBar'); if(!bar) return;
   if(!musicCurrentTrack){ bar.style.display='none'; bar.innerHTML=''; return; }
@@ -7857,20 +7916,29 @@ function renderMusicPlayerBar(){
     <div class="music-player-txt">
       <div class="music-player-title" title="${esc(t.title)}">${esc(t.title)}</div>
       <div class="music-player-sub"><span class="music-player-dot${musicIsPlaying?'':' paused'}"></span>${esc(t.channel||'')}</div>
-    </div>
-    <div class="music-player-controls">
-      <button type="button" class="icon-btn" id="musicPlayPauseBtn" title="${musicIsPlaying?'Pause':'Play'}">${musicIsPlaying
-        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
-        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l16 9-16 9V3z"/></svg>'}</button>
-      <button type="button" class="icon-btn" id="musicStopBtn" title="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
     </div>`;
-  const pp=document.getElementById('musicPlayPauseBtn'); if(pp) pp.onclick=musicTogglePlayPause;
-  const sp=document.getElementById('musicStopBtn'); if(sp) sp.onclick=musicStop;
+}
+// Transport controls + a decorative "now playing" visualizer, next to the
+// avatar in the top bar. Not a real spectrum analyzer — the audio plays
+// inside a cross-origin YouTube iframe, which the page has no access to
+// for actual frequency analysis, so the bars just pulse on a timer while
+// playing rather than reacting to the real sound.
+function renderTopbarMusicWidget(){
+  const w=document.getElementById('topbarMusicWidget'); if(!w) return;
+  if(!musicCurrentTrack){ w.style.display='none'; return; }
+  w.style.display='flex';
+  const viz=document.getElementById('topbarMusicViz'); if(viz) viz.classList.toggle('playing', musicIsPlaying);
+  const title=document.getElementById('topbarMusicTitle'); if(title){ title.textContent=musicCurrentTrack.title; title.title=musicCurrentTrack.title; }
+  const pp=document.getElementById('topbarMusicPlayPauseBtn');
+  if(pp){ pp.innerHTML=musicPlayIconSVG(musicIsPlaying); pp.title=musicIsPlaying?'Pause':'Play'; pp.onclick=musicTogglePlayPause; }
+  const prev=document.getElementById('topbarMusicPrevBtn'); if(prev){ prev.disabled=musicQueueIndex<=0; prev.onclick=musicPrev; }
+  const next=document.getElementById('topbarMusicNextBtn'); if(next){ next.disabled=musicQueueIndex<0||musicQueueIndex>=musicQueue.length-1; next.onclick=musicNext; }
+  const stop=document.getElementById('topbarMusicStopBtn'); if(stop) stop.onclick=musicStop;
 }
 function renderMusicResults(){
   const box=document.getElementById('musicResults'); if(!box) return;
   if(!musicResults.length){ box.innerHTML='<div class="music-empty">No results.</div>'; return; }
-  box.innerHTML=musicResults.map((r,i)=>`<div class="music-result-row" data-music-idx="${i}">
+  box.innerHTML=musicResults.map((r,i)=>`<div class="music-result-row${musicCurrentTrack&&musicCurrentTrack.videoId===r.videoId?' playing':''}" data-music-idx="${i}">
       <img src="${esc(r.thumbnail||'')}" alt="">
       <div class="music-result-txt">
         <div class="music-result-title" title="${esc(r.title)}">${esc(r.title)}</div>
@@ -7878,7 +7946,7 @@ function renderMusicResults(){
       </div>
     </div>`).join('');
   box.querySelectorAll('[data-music-idx]').forEach(el=>{
-    el.onclick=()=>{ const t=musicResults[+el.dataset.musicIdx]; if(t) musicPlayTrack(t); };
+    el.onclick=()=>{ const i=+el.dataset.musicIdx; const t=musicResults[i]; if(t) musicPlayTrack(t, musicResults.slice(), i); };
   });
 }
 async function musicSearch(){
