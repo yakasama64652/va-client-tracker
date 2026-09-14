@@ -564,12 +564,12 @@
      own class rather than reusing .tabs/.tab — those are targeted directly
      by setTab()'s active-state loop and moveSeam(), and this nav isn't a
      dashboard tab. */
-  .reports-subnav{display:flex;flex-direction:column;gap:3px;margin-top:16px}
-  .reports-subnav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:13.5px;background:none;border:0;color:var(--ash);cursor:pointer;font-family:inherit;transition:background .14s,color .14s}
-  .reports-subnav button svg{width:16px;height:16px;flex:none;color:var(--ash-dim)}
-  .reports-subnav button:hover{background:var(--glass)}
-  .reports-subnav button.active{background:var(--glass);color:var(--snow)}
-  .reports-subnav button.active svg{color:var(--magma)}
+  .reports-subnav,.sop-subnav{display:flex;flex-direction:column;gap:3px;margin-top:16px}
+  .reports-subnav button,.sop-subnav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:13.5px;background:none;border:0;color:var(--ash);cursor:pointer;font-family:inherit;transition:background .14s,color .14s}
+  .reports-subnav button svg,.sop-subnav button svg{width:16px;height:16px;flex:none;color:var(--ash-dim)}
+  .reports-subnav button:hover,.sop-subnav button:hover{background:var(--glass)}
+  .reports-subnav button.active,.sop-subnav button.active{background:var(--glass);color:var(--snow)}
+  .reports-subnav button.active svg,.sop-subnav button.active svg{color:var(--magma)}
   .lb-main{flex:1;min-width:0;padding:2px 4px 0 26px}
   /* flex-wrap used to be mobile-only (see the max-width:980px block below)
      on the assumption the row always fits on desktop — true until the
@@ -1538,6 +1538,10 @@
   .rep-clickable{cursor:pointer}
   .scr-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   .scr-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:520px}
+  .sop-portal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+  .sop-portal-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:560px}
+  .sop-portal-frame-wrap{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 260px);min-height:420px}
+  #sopPortalFrame{width:100%;height:100%;border:0;display:block;background:var(--basalt)}
   .scr-print-header{display:none}
   /* Printing a dark-themed page wastes ink and reads poorly on paper, so the
      print output for the Scorecard report is forced to plain black-on-white
@@ -1794,6 +1798,10 @@
         <button type="button" data-repsub="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Accounts Hub</span></button>
         <button type="button" data-repsub="showrate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg><span>Show Rate Report</span></button>
       </div>
+      <div class="sop-subnav" id="sopSubnav" style="display:none">
+        <button type="button" data-sopsub="tracker" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>SOP Tracker</span></button>
+        <button type="button" data-sopsub="portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a15.3 15.3 0 010 20"/><path d="M12 2a15.3 15.3 0 000 20"/><path d="M2 12h20"/><circle cx="12" cy="12" r="10"/></svg><span>SOP Portal</span></button>
+      </div>
       <div class="lb-widgets" id="lbWidgets"></div>
     </aside>
     <div class="lb-main">
@@ -1938,6 +1946,15 @@
   <div class="panel" id="activityPanel" style="display:none;"></div>
   <div id="reportsView" style="display:none;"></div>
   <div id="sopView" style="display:none;"></div>
+  <div id="sopPortalView" style="display:none;">
+    <div class="sop-portal-header">
+      <p>Your colleague's Insurance SOP Search Portal, opened inside this app. It's a separate app on its own domain — sign-in, search, and everything else happens there.</p>
+      <a class="btn ghost" id="sopPortalOpenTab" href="https://lava-insurance-sop-portal.vercel.app/" target="_blank" rel="noopener">Open in a new tab <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;vertical-align:-2px;margin-left:2px"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>
+    </div>
+    <div class="sop-portal-frame-wrap">
+      <iframe id="sopPortalFrame" title="Insurance SOP Search Portal" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </div>
     </div>
   </div>
   <div class="rep-modal-scrim" id="repModalScrim"></div>
@@ -3406,7 +3423,7 @@ function refreshUI(){
     else if(typeof reportsSubView!=='undefined' && reportsSubView==='showrate') renderShowRateReportPage();
     else renderReports();
   }
-  if(typeof appView!=='undefined' && appView==='sop') renderSop();
+  if(typeof appView!=='undefined' && appView==='sop') renderSopArea();
   renderAlerts();
 }
 async function dbSelect(t){ const {data,error}=await supa.from(TABLES[t]).select('*').order('pos',{ascending:true}); if(error) throw error; return data||[]; }
@@ -3462,7 +3479,7 @@ function onSopRemote(payload){
   if(!row || !row.va_id) return;
   sopData[row.va_id] = {links:parseSopLinks(row.link), status:row.status||'', training:row.training||'', priority:row.priority||'', notes:row.notes||''};
   saveSopsLocal();
-  if(typeof appView!=='undefined' && appView==='sop') renderSop();
+  if(typeof appView!=='undefined' && appView==='sop' && typeof sopSubView!=='undefined' && sopSubView==='tracker') renderSop();
 }
 /* Useful links/templates live in their own small standalone table (a
    shared team list, not tied to any agency/VA), so — like SOP — a remote
@@ -3545,7 +3562,8 @@ const LB_TAB_TITLES = {
   reports: ['Reports', 'Company Performance'],
   'scorecard-report': ['Scorecard', 'VA Performance Overview'],
   'showrate-report': ['Show Rate Report', 'Weekly &amp; Monthly Check-in Attendance'],
-  sop: ['SOP', 'VA Documentation']
+  sop: ['SOP', 'VA Documentation'],
+  'sop-portal': ['SOP Portal', 'Insurance SOP Search Portal']
 };
 function renderLbPageTitle(t){
   const el=document.getElementById('lbPageTitle'); if(!el) return;
@@ -8094,6 +8112,29 @@ function renderReportsArea(){
     else renderReports();
   }
 }
+// 'tracker' | 'portal' — only meaningful while appView==='sop'. 'portal'
+// embeds a colleague's separate app (its own repo/Supabase/Vercel — see
+// #sopPortalFrame's src, set lazily in renderSopArea() so a session that
+// never opens this tab never even requests that other app.
+let sopSubView='tracker';
+function updateSopSubnav(){
+  document.querySelectorAll('#sopSubnav button').forEach(b=>b.classList.toggle('active', b.dataset.sopsub===sopSubView));
+}
+const SOP_PORTAL_URL='https://lava-insurance-sop-portal.vercel.app/';
+function renderSopArea(){
+  const sv=document.getElementById('sopView');
+  const pv=document.getElementById('sopPortalView');
+  if(sopSubView==='portal'){
+    if(sv) sv.style.display='none';
+    if(pv) pv.style.display='block';
+    const frame=document.getElementById('sopPortalFrame');
+    if(frame && !frame.src) frame.src=SOP_PORTAL_URL; // only ever fetched once per page load, on first visit to this tab
+  } else {
+    if(pv) pv.style.display='none';
+    if(sv) sv.style.display='block';
+    renderSop();
+  }
+}
 function setView(v){
   appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : 'dashboard';
   const isRep = appView==='reports';
@@ -8102,6 +8143,7 @@ function setView(v){
   const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
   const sv=document.getElementById('sopView'); if(sv) sv.style.display=isSop?'block':'none';
   const rsn=document.getElementById('reportsSubnav'); if(rsn) rsn.style.display=isRep?'flex':'none';
+  const ssn=document.getElementById('sopSubnav'); if(ssn) ssn.style.display=isSop?'flex':'none';
   if(isRep){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     reportsSubView='overview';
@@ -8111,8 +8153,10 @@ function setView(v){
     renderReportsArea();
   } else if(isSop){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    sopSubView='tracker';
+    updateSopSubnav();
     renderLbPageTitle('sop');
-    renderSop();
+    renderSopArea();
   } else {
     setTab(tab);
   }
@@ -9331,6 +9375,12 @@ document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=(
   renderLbPageTitle(reportsSubView==='scorecard' ? 'scorecard-report' : reportsSubView==='accounts' ? 'accounts-hub' : reportsSubView==='showrate' ? 'showrate-report' : 'reports');
   renderReportsArea();
 });
+document.querySelectorAll('#sopSubnav [data-sopsub]').forEach(b=>b.onclick=()=>{
+  sopSubView=b.dataset.sopsub;
+  updateSopSubnav();
+  renderLbPageTitle(sopSubView==='portal' ? 'sop-portal' : 'sop');
+  renderSopArea();
+});
 /* ===================== SOP view ===================== */
 /* SOP tracker: one row per VA (auto-populated from Agency Accountability).
    Editable per-VA fields (SOP link, Status, Training Session, Notes) are
@@ -9438,7 +9488,7 @@ async function sopCloudLoad(){
       if(upErr) console.warn('SOP backfill upload failed — will retry next load.', upErr);
       else toast('Synced '+toUpsert.length+' SOP record'+(toUpsert.length===1?'':'s')+' to the cloud');
     }
-    if(typeof appView!=='undefined' && appView==='sop') renderSop();
+    if(typeof appView!=='undefined' && appView==='sop' && typeof sopSubView!=='undefined' && sopSubView==='tracker') renderSop();
   }catch(e){ console.warn('Optional table '+SOP_TABLE+' unavailable; SOP data is stored locally for now.', e); }
 }
 /* Save a patch for one VA — local immediately, cloud (debounced) if available. */
