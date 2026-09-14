@@ -5,8 +5,10 @@
 // checkinType, that Show/No-show counts and totals only include notes with
 // status 'Show' or 'No show' (Skip/Rescheduled excluded, matching the
 // existing 8-week chart's convention), that notes outside the selected
-// week are excluded, and that the show rate renders as "—" instead of a
-// divide-by-zero result when a bucket has shows but no no-shows.
+// week are excluded, that the show rate renders as "—" instead of a
+// divide-by-zero result when a bucket has shows but no no-shows, and that
+// the breakdown table's Score column (between Check-in/Meeting and Status)
+// shows each note's recorded score, or "—" when a note has none.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
@@ -20,7 +22,7 @@ module.exports = async function run() {
       // used to prove cross-week isolation.
       store.notes = [
         // Target week — Weekly check-ins: 3 Show, 1 No show.
-        { date: '2026-01-05', agency: 'Acme Agency', va: 'Val VA', checkinType: 'Week 1 check-in', status: 'Show' },
+        { date: '2026-01-05', agency: 'Acme Agency', va: 'Val VA', checkinType: 'Week 1 check-in', status: 'Show', score: '18/18' },
         { date: '2026-01-06', agency: 'Beta Agency', va: 'Bo VA', checkinType: 'Week 2 check-in', status: 'Show' },
         { date: '2026-01-07', agency: 'Gamma Agency', va: 'Gia VA', checkinType: 'Week 3 check-in', status: 'Show' },
         { date: '2026-01-08', agency: 'Delta Agency', va: 'Dov VA', checkinType: 'Week 4 check-in', status: 'No show' },
@@ -78,6 +80,22 @@ module.exports = async function run() {
 
     const otherWeekLeaked = await page.evaluate(() => Array.from(document.querySelectorAll('#srBody table tbody tr td')).some(td => td.textContent.includes('Lambda Agency')));
     assert(!otherWeekLeaked, 'A note from a different week (2026-01-12) leaked into the selected week\'s table');
+
+    const scoreCells = await page.evaluate(() => {
+      const headers = Array.from(document.querySelectorAll('#srBody table thead th')).map(th => th.textContent.trim());
+      const scoreColIdx = headers.indexOf('Score');
+      const acmeRow = Array.from(document.querySelectorAll('#srBody table tbody tr')).find(tr => tr.textContent.includes('Acme Agency'));
+      const betaRow = Array.from(document.querySelectorAll('#srBody table tbody tr')).find(tr => tr.textContent.includes('Beta Agency'));
+      return {
+        headers,
+        scoreColIdx,
+        acmeScore: acmeRow ? acmeRow.children[scoreColIdx].textContent.trim() : null,
+        betaScore: betaRow ? betaRow.children[scoreColIdx].textContent.trim() : null,
+      };
+    });
+    assert(scoreCells.scoreColIdx > scoreCells.headers.indexOf('Check-in / Meeting') && scoreCells.scoreColIdx < scoreCells.headers.indexOf('Status'), 'Expected a Score column between Check-in / Meeting and Status, got headers: ' + scoreCells.headers.join(','));
+    assert(scoreCells.acmeScore === '18/18', 'Expected Acme Agency\'s row to show its recorded score 18/18, got ' + scoreCells.acmeScore);
+    assert(scoreCells.betaScore === '—', 'Expected a note with no score to render "—" in the Score column, got ' + scoreCells.betaScore);
 
     // Edge case: shows with zero no-shows must render as "—", not Infinity/NaN.
     await page.evaluate(() => {
