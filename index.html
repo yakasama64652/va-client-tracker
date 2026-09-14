@@ -3581,6 +3581,7 @@ function moveSeam(){
 }
 /* ============ AM Hub ============ */
 let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='', amHubPocFilter='';
+let amhDueSoonPage=1; const AMH_DUESOON_PAGE_SIZE=10;
 /* POC filter for the Health/Data Quality "worst first" grids — pulled from
    the same static POC list the Agency drawer's own POC field uses, minus
    "Cancelled" (a real option there but not a POC to filter accounts by).
@@ -4220,9 +4221,21 @@ function amhHealthHTML(){
       ? overdueRows.slice(0,ALERT_CAP).map(alertRow).join('') + (overdueRows.length>ALERT_CAP?`<div style="margin-top:8px;font-size:11.5px;color:var(--ash-dim)">+ ${overdueRows.length-ALERT_CAP} more — narrow this down in Agency Accountability.</div>`:'')
       : `<span style="color:var(--ash-dim);font-size:12.5px">Nothing overdue right now.</span>`
   }</div>`;
-  const dueSoonPanel=`<div class="amh-panel"><h4>Due within 7 days (${dueSoonRows.length})</h4>${
+  const dueSoonTotalPages=Math.max(1, Math.ceil(dueSoonRows.length/AMH_DUESOON_PAGE_SIZE));
+  if(amhDueSoonPage>dueSoonTotalPages) amhDueSoonPage=dueSoonTotalPages;
+  if(amhDueSoonPage<1) amhDueSoonPage=1;
+  const dueSoonStart=(amhDueSoonPage-1)*AMH_DUESOON_PAGE_SIZE;
+  const dueSoonPageRows=dueSoonRows.slice(dueSoonStart, dueSoonStart+AMH_DUESOON_PAGE_SIZE);
+  const dueSoonPager = dueSoonRows.length>AMH_DUESOON_PAGE_SIZE ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--fissure-soft);flex-wrap:wrap">
+      <span style="font-size:12px;color:var(--ash-dim)">Showing <b style="color:var(--snow);font-family:var(--mono)">${dueSoonStart+1}–${Math.min(dueSoonStart+AMH_DUESOON_PAGE_SIZE,dueSoonRows.length)}</b> of <b style="color:var(--snow);font-family:var(--mono)">${dueSoonRows.length}</b> · Page <b style="color:var(--snow);font-family:var(--mono)">${amhDueSoonPage}</b> of <b style="color:var(--snow);font-family:var(--mono)">${dueSoonTotalPages}</b></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" id="amhDueSoonPrev"${amhDueSoonPage<=1?' disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg> Previous</button>
+        <button class="btn ghost" id="amhDueSoonNext"${amhDueSoonPage>=dueSoonTotalPages?' disabled':''}>Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+    </div>` : '';
+  const dueSoonPanel=`<div class="amh-panel" id="amhDueSoonPanel"><h4>Due within 7 days (${dueSoonRows.length})</h4>${
     dueSoonRows.length
-      ? dueSoonRows.slice(0,ALERT_CAP).map(alertRow).join('') + (dueSoonRows.length>ALERT_CAP?`<div style="margin-top:8px;font-size:11.5px;color:var(--ash-dim)">+ ${dueSoonRows.length-ALERT_CAP} more — narrow this down in Agency Accountability.</div>`:'')
+      ? dueSoonPageRows.map(alertRow).join('') + dueSoonPager
       : `<span style="color:var(--ash-dim);font-size:12.5px">Nothing due this week.</span>`
   }</div>`;
   /* Worst-first, but "No data" accounts (not yet enough signals to score)
@@ -4280,6 +4293,8 @@ function amhWireHealth(){
       openVaDrawer(v.agency_id, v.id);
     };
   });
+  const dsPrev=document.getElementById('amhDueSoonPrev'); if(dsPrev) dsPrev.onclick=()=>{ if(amhDueSoonPage>1){ amhDueSoonPage--; renderAmHubBody(); } };
+  const dsNext=document.getElementById('amhDueSoonNext'); if(dsNext) dsNext.onclick=()=>{ amhDueSoonPage++; renderAmHubBody(); };
 }
 /* ============ AM Hub > Data Quality ============ */
 /* Data Completeness Score: reuses the exact field lists already curated for
@@ -4716,7 +4731,7 @@ function renderAmHub(){
   document.querySelectorAll('#amHubNav .amhub-tab').forEach(b=>b.classList.toggle('active', b.dataset.am===amHubMode));
   renderAmHubBody();
 }
-document.getElementById('amHubNav').querySelectorAll('.amhub-tab').forEach(b=>b.onclick=()=>{ amHubMode=b.dataset.am; amHubSearch=''; amHubPocFilter=''; renderAmHub(); });
+document.getElementById('amHubNav').querySelectorAll('.amhub-tab').forEach(b=>b.onclick=()=>{ amHubMode=b.dataset.am; amHubSearch=''; amHubPocFilter=''; amhDueSoonPage=1; renderAmHub(); });
 function distinct(key){
   const s=new Set();
   store[tab].forEach(r=>{ const v=(r[key]||'').trim(); if(v) s.add(v); });
