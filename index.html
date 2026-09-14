@@ -679,6 +679,31 @@
   .ul-empty{color:var(--ash-dim);font-size:12px;padding:4px 0}
   .ul-link{display:block;color:var(--snow);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ul-link:hover{color:var(--magma);text-decoration:underline}
+  .music-card{margin:14px 0}
+  .music-card .lb-card-title{margin-bottom:10px}
+  .music-search-row{display:flex;gap:6px}
+  .music-search-row input{flex:1;min-width:0;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:20px;padding:8px 12px;color:var(--snow);font-size:12.5px;font-family:var(--body)}
+  .music-search-row input:focus{outline:none;border-color:var(--magma)}
+  .music-search-row .icon-btn{flex:none}
+  .music-results{max-height:220px;overflow-y:auto;margin-top:10px;display:flex;flex-direction:column;gap:2px}
+  .music-result-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:8px;cursor:pointer;transition:background .12s}
+  .music-result-row:hover{background:var(--glass)}
+  .music-result-row img{width:36px;height:27px;border-radius:5px;object-fit:cover;flex:none;background:var(--basalt-2)}
+  .music-result-txt{min-width:0;flex:1}
+  .music-result-title{font-size:12px;color:var(--snow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .music-result-channel{font-size:10.5px;color:var(--ash-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .music-empty,.music-loading,.music-error{font-size:11.5px;color:var(--ash-dim);padding:6px 2px}
+  .music-error{color:var(--red)}
+  .music-player-bar{margin-top:12px;padding-top:12px;border-top:1px solid var(--glass-border);display:flex;align-items:center;gap:8px}
+  .music-player-bar img{width:36px;height:27px;border-radius:5px;object-fit:cover;flex:none}
+  .music-player-txt{min-width:0;flex:1}
+  .music-player-title{font-size:12px;color:var(--snow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .music-player-sub{font-size:10.5px;color:var(--ash-dim);display:flex;align-items:center;gap:5px}
+  .music-player-dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none;animation:musicPulse 1.4s ease-in-out infinite}
+  .music-player-dot.paused{animation:none;background:var(--ash-dim)}
+  @keyframes musicPulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .music-player-controls{display:flex;gap:4px;flex:none}
+  .music-player-controls .icon-btn{width:26px;height:26px}
   .lb-card-title{font-size:13px;font-weight:600;color:var(--snow);margin-bottom:14px}
   .lb-big-num{font-family:var(--display);font-size:30px;font-weight:700;color:var(--snow);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .lb-trend{font-size:12px;font-weight:600}
@@ -1734,6 +1759,16 @@
           </div>
         </div>
         <div id="usefulLinksBody"></div>
+      </div>
+      <div class="lb-card music-card">
+        <div class="lb-card-title"><span>Music</span></div>
+        <div class="music-search-row">
+          <input type="text" id="musicSearchInput" placeholder="Search for a song…" autocomplete="off">
+          <button type="button" class="icon-btn" id="musicSearchBtn" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></button>
+        </div>
+        <div id="musicResults" class="music-results"></div>
+        <div id="musicPlayerBar" class="music-player-bar" style="display:none"></div>
+        <div id="musicYtHost" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden"></div>
       </div>
       <div class="reports-subnav" id="reportsSubnav" style="display:none">
         <button type="button" data-repsub="overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Overview</span></button>
@@ -7759,6 +7794,119 @@ document.getElementById('signOutBtn').onclick=signOut;
 document.getElementById('usefulLinksAddBtn').onclick=()=>usefulLinkAdd(); // wrapped so the click event itself is never passed through as folderId
 document.getElementById('usefulFolderAddBtn').onclick=usefulFolderAdd;
 renderUsefulLinks();
+/* ============ Sidebar music player ============ */
+/* Search hits /api/youtube-search (server holds the YouTube Data API key —
+   see that file's comment); playback uses the real YouTube IFrame Player
+   API so audio actually plays, but the iframe lives in #musicYtHost, a
+   1x1 div parked off-screen (position:fixed;left:-9999px in the CSS
+   above) rather than display:none — some browsers throttle/suspend media
+   in fully hidden elements, but an off-screen-but-"visible" one keeps
+   playing normally. The player is created lazily on the first play, not
+   at page load, so most sessions (which never touch this feature) never
+   even request youtube.com's iframe_api script. */
+let ytPlayer=null, ytPlayerReady=false, ytApiRequested=false;
+let musicPendingPlay=null; // a track waiting for the player to finish initializing
+let musicResults=[], musicCurrentTrack=null, musicIsPlaying=false, musicSearchBusy=false;
+function ytCreatePlayer(){
+  ytPlayer=new YT.Player('musicYtHost',{
+    height:'1', width:'1', playerVars:{playsinline:1},
+    events:{
+      onReady:()=>{
+        ytPlayerReady=true;
+        if(musicPendingPlay){ const p=musicPendingPlay; musicPendingPlay=null; ytPlayer.loadVideoById(p.videoId); ytPlayer.playVideo(); }
+      },
+      onStateChange:(e)=>{
+        if(e.data===YT.PlayerState.PLAYING) musicIsPlaying=true;
+        else if(e.data===YT.PlayerState.PAUSED || e.data===YT.PlayerState.ENDED) musicIsPlaying=false;
+        renderMusicPlayerBar();
+      }
+    }
+  });
+}
+function ytEnsurePlayer(){
+  if(ytPlayer || ytApiRequested) return;
+  ytApiRequested=true;
+  if(window.YT && window.YT.Player){ ytCreatePlayer(); return; }
+  window.onYouTubeIframeAPIReady=ytCreatePlayer;
+  const s=document.createElement('script');
+  s.src='https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+}
+function musicPlayTrack(track){
+  musicCurrentTrack=track;
+  musicIsPlaying=true;
+  renderMusicPlayerBar();
+  if(ytPlayerReady && ytPlayer){ ytPlayer.loadVideoById(track.videoId); ytPlayer.playVideo(); }
+  else { musicPendingPlay=track; ytEnsurePlayer(); }
+}
+function musicTogglePlayPause(){
+  if(!ytPlayer || !musicCurrentTrack) return;
+  if(musicIsPlaying) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
+}
+function musicStop(){
+  if(ytPlayer) ytPlayer.stopVideo();
+  musicPendingPlay=null; musicCurrentTrack=null; musicIsPlaying=false;
+  renderMusicPlayerBar();
+}
+function renderMusicPlayerBar(){
+  const bar=document.getElementById('musicPlayerBar'); if(!bar) return;
+  if(!musicCurrentTrack){ bar.style.display='none'; bar.innerHTML=''; return; }
+  const t=musicCurrentTrack;
+  bar.style.display='flex';
+  bar.innerHTML=`<img src="${esc(t.thumbnail||'')}" alt="">
+    <div class="music-player-txt">
+      <div class="music-player-title" title="${esc(t.title)}">${esc(t.title)}</div>
+      <div class="music-player-sub"><span class="music-player-dot${musicIsPlaying?'':' paused'}"></span>${esc(t.channel||'')}</div>
+    </div>
+    <div class="music-player-controls">
+      <button type="button" class="icon-btn" id="musicPlayPauseBtn" title="${musicIsPlaying?'Pause':'Play'}">${musicIsPlaying
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l16 9-16 9V3z"/></svg>'}</button>
+      <button type="button" class="icon-btn" id="musicStopBtn" title="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+    </div>`;
+  const pp=document.getElementById('musicPlayPauseBtn'); if(pp) pp.onclick=musicTogglePlayPause;
+  const sp=document.getElementById('musicStopBtn'); if(sp) sp.onclick=musicStop;
+}
+function renderMusicResults(){
+  const box=document.getElementById('musicResults'); if(!box) return;
+  if(!musicResults.length){ box.innerHTML='<div class="music-empty">No results.</div>'; return; }
+  box.innerHTML=musicResults.map((r,i)=>`<div class="music-result-row" data-music-idx="${i}">
+      <img src="${esc(r.thumbnail||'')}" alt="">
+      <div class="music-result-txt">
+        <div class="music-result-title" title="${esc(r.title)}">${esc(r.title)}</div>
+        <div class="music-result-channel">${esc(r.channel||'')}</div>
+      </div>
+    </div>`).join('');
+  box.querySelectorAll('[data-music-idx]').forEach(el=>{
+    el.onclick=()=>{ const t=musicResults[+el.dataset.musicIdx]; if(t) musicPlayTrack(t); };
+  });
+}
+async function musicSearch(){
+  const input=document.getElementById('musicSearchInput'); const box=document.getElementById('musicResults');
+  if(!input || !box) return;
+  const q=input.value.trim();
+  if(!q){ box.innerHTML=''; musicResults=[]; return; }
+  if(musicSearchBusy) return;
+  musicSearchBusy=true;
+  box.innerHTML='<div class="music-loading">Searching…</div>';
+  let credentialHash=''; try{ credentialHash=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
+  try{
+    const r=await fetch('/api/youtube-search', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ credentialHash, q }) });
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok || !data.ok){
+      box.innerHTML=`<div class="music-error">${esc((data&&data.error)||'Search failed — try again.')}</div>`;
+      return;
+    }
+    musicResults=data.results||[];
+    renderMusicResults();
+  }catch(e){
+    box.innerHTML='<div class="music-error">Could not reach the search right now.</div>';
+  }finally{
+    musicSearchBusy=false;
+  }
+}
+document.getElementById('musicSearchBtn').onclick=musicSearch;
+document.getElementById('musicSearchInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); musicSearch(); } });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); toggleFiltersPanel(false); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const vpo=document.getElementById('vaProfileOverlay'); if(vpo&&vpo.classList.contains('open')) closeVaProfile(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); } });
 document.addEventListener('click',e=>{ if(_confirmEl && !_confirmEl.contains(e.target)) removeConfirm(); }, true);
 document.getElementById('bellFab').onclick=openSidebar;
