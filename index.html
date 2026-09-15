@@ -3300,13 +3300,30 @@ function unlock(){
 }
 /* ---- account-directors: Google sign-in instead of a passcode ---- */
 let _googleLoginRendered=false, _googleLoginRetries=0;
-function initGoogleLogin(){
+/* Nonce for Supabase's signInWithIdToken() (see onGoogleCredential): Google
+   embeds whatever we pass as `nonce` directly into the ID token's `nonce`
+   claim, and Supabase re-hashes whatever raw nonce we give it and checks
+   that against that claim — so Google gets the SHA-256 hash, Supabase
+   gets the original raw value. _googleNonceRaw is stashed here purely to
+   hand to signInWithIdToken once the credential comes back. */
+let _googleNonceRaw='';
+function randomNonce(){
+  const arr=new Uint8Array(16); crypto.getRandomValues(arr);
+  return Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function sha256Hex(str){
+  const buf=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function initGoogleLogin(){
   if(_googleLoginRendered) return;
   if(!(window.google && google.accounts && google.accounts.id)){
     if(_googleLoginRetries++ < 40) setTimeout(initGoogleLogin, 150); // GIS script loads async/defer — wait for it
     return;
   }
-  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential });
+  _googleNonceRaw = randomNonce();
+  const hashedNonce = await sha256Hex(_googleNonceRaw);
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential, nonce: hashedNonce });
   const el=document.getElementById('googleSignInBtn');
   if(el) google.accounts.id.renderButton(el, { theme:'filled_black', size:'large', shape:'pill', text:'signin_with', width:280 });
   _googleLoginRendered=true;
@@ -3329,7 +3346,22 @@ async function onGoogleCredential(response){
     }
     const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential }) });
     const data = await r.json().catch(()=>({}));
-    if(data && data.ok){ myEmail = data.email||''; try{ localStorage.setItem(AUTH_FLAG, data.token); }catch(e){} enterApp(); }
+    if(data && data.ok){
+      myEmail = data.email||'';
+      try{ localStorage.setItem(AUTH_FLAG, data.token); }catch(e){}
+      // Establishes a REAL Supabase Auth session from the same Google
+      // credential our own allowlist just approved — this is what lets
+      // Row Level Security actually tell a signed-in team member apart
+      // from anyone who's just copied the public anon key (see the
+      // matching policies added in Supabase). Non-fatal on failure: the
+      // app's own login still works, but reads may come back empty until
+      // this succeeds, so it's surfaced rather than swallowed silently.
+      try{
+        const sc=ensureSupa();
+        if(sc) await sc.auth.signInWithIdToken({ provider:'google', token:response.credential, nonce:_googleNonceRaw });
+      }catch(e){ console.error('Supabase auth session could not be established', e); toast('Signed in, but the data connection needs a retry — try reloading.'); }
+      enterApp();
+    }
     else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
   }catch(e){ console.error(e); showLoginError('Could not verify sign-in right now.'); }
   finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
@@ -3389,6 +3421,7 @@ function showLogin(){
 function signOut(){
   try{ localStorage.removeItem(AUTH_FLAG); }catch(e){}
   try{ if(window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); }catch(e){}
+  try{ if(supa) supa.auth.signOut(); }catch(e){} // clears the persisted Supabase session too, not just this app's own token
   location.reload();
 }
 /* The stored flag is a signed session token minted by /api/google-login
@@ -3577,7 +3610,14 @@ async function boot(onProgress){
   if(!cloudConfigured()){ toast('Running locally — add Supabase keys to enable sync'); if(onProgress) onProgress(1,1); return; }
   if(!window.supabase){ toast('Supabase library did not load'); if(onProgress) onProgress(1,1); return; }
   try{
-    ensureSupa();
+    const sc=ensureSupa();
+    // On a returning visit (no fresh Google sign-in this load — see
+    // authInit()), Supabase's own SDK restores whatever session
+    // signInWithIdToken() persisted last time. That restore (and any
+    // needed token refresh) is async, so this waits for it to actually
+    // settle before the first read fires — otherwise reloadAll() could
+    // race ahead on the anon key alone and get an empty result from RLS.
+    if(sc){ try{ await sc.auth.getSession(); }catch(e){ console.warn('Supabase session restore failed', e); } }
     await reloadAll(!localStorage.getItem(SEED_FLAG), onProgress);
     CLOUD = true;
     await loadHealthSnapshots();
