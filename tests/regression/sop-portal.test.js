@@ -1,12 +1,16 @@
-// Regression test for the new SOP > "SOP Portal" sub-nav item, which
-// embeds a colleague's separate app (own repo/Supabase/Vercel deployment,
+// Regression test for the SOP > "SOP Portal" sub-nav item, which embeds a
+// colleague's separate app (own repo/Supabase/Vercel deployment,
 // lava-insurance-sop-portal.vercel.app) inside an iframe. Verifies: the
 // sub-nav only shows while appView==='sop', switching to Portal hides the
 // SOP Tracker and shows the iframe pointed at the right URL, the iframe
 // src is set lazily (not fetched until the tab is actually opened),
-// switching back to Tracker hides the portal again, and — mirroring the
-// bug fixed earlier for Reports sub-views — a live data refresh while on
-// the Portal tab doesn't silently swap the view back to the Tracker.
+// switching back to Tracker hides the portal again, a live data refresh
+// while on the Portal tab doesn't silently swap the view back to the
+// Tracker, and — the colleague's app can turn on iframe-embedding
+// protection on its own end at any time, which is exactly what happened
+// once already — that /api/check-sop-portal is consulted first and, when
+// it reports the target isn't embeddable, the iframe is skipped in favor
+// of a fallback message instead of silently showing a blank/broken frame.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
@@ -15,6 +19,11 @@ module.exports = async function run() {
     // routed to a harmless stub so the test has no live network dependency
     // and can't be affected by that other app being down, slow, or changed.
     await page.route('**/lava-insurance-sop-portal.vercel.app/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>stub</body></html>' }));
+    // Deterministic "yes, embeddable" for the main flow below — this test
+    // harness has no real /api/* functions running, so without this route
+    // the embeddability check would 404 and only pass via its fail-open
+    // fallback, which isn't what this test is meant to be checking.
+    await page.route('**/api/check-sop-portal', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ embeddable: true }) }));
 
     await page.goto(`${BASE_URL}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
@@ -39,9 +48,12 @@ module.exports = async function run() {
     assert(state.activeSub === 'tracker', 'Expected sopSubView to default to "tracker", got: ' + state.activeSub);
     assert(!state.frameSrc, 'Expected the portal iframe to have no src yet — it should only load once the Portal tab is actually opened, got: ' + state.frameSrc);
 
-    // Click "SOP Portal": Tracker hides, portal shows, iframe now points at the colleague's app.
+    // Click "SOP Portal": Tracker hides, portal shows, iframe now points at
+    // the colleague's app. Setting the iframe src now waits on the
+    // embeddability check (an async fetch), so poll for it instead of a
+    // fixed sleep.
     await page.click('#sopSubnav [data-sopsub="portal"]');
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => !!document.getElementById('sopPortalFrame').getAttribute('src'), { timeout: 5000 });
     state = await page.evaluate(() => ({
       trackerVisible: document.getElementById('sopView').style.display !== 'none',
       portalVisible: document.getElementById('sopPortalView').style.display !== 'none',
@@ -74,6 +86,29 @@ module.exports = async function run() {
       portalVisible: document.getElementById('sopPortalView').style.display !== 'none',
     }));
     assert(!afterRefresh.trackerVisible && afterRefresh.portalVisible, 'Expected refreshUI() to leave the Portal tab showing instead of silently switching back to the Tracker');
+
+    // If the colleague's app is blocking embedding (X-Frame-Options/CSP —
+    // exactly what happened once already), the fallback message shows
+    // instead of a blank/broken iframe, and the iframe is never even given
+    // a src. _sopPortalChecked only checks once per page load, so this
+    // needs a fresh navigation to re-trigger it.
+    await page.unroute('**/api/check-sop-portal');
+    await page.route('**/api/check-sop-portal', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ embeddable: false }) }));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => { const ov = document.getElementById('loginOverlay'); if (ov) ov.style.display = 'none'; });
+    await page.evaluate(() => { const vs = document.getElementById('viewSelect'); vs.value = 'sop'; setView('sop'); });
+    await page.waitForTimeout(200);
+    await page.click('#sopSubnav [data-sopsub="portal"]');
+    await page.waitForFunction(() => document.getElementById('sopPortalBlocked').style.display !== 'none', { timeout: 5000 });
+    const blockedState = await page.evaluate(() => ({
+      frameVisible: document.getElementById('sopPortalFrame').style.display !== 'none',
+      frameSrc: document.getElementById('sopPortalFrame').getAttribute('src'),
+      blockedVisible: document.getElementById('sopPortalBlocked').style.display !== 'none',
+    }));
+    assert(!blockedState.frameVisible, 'Expected the iframe to stay hidden when the target reports it is not embeddable, got display visible: ' + blockedState.frameVisible);
+    assert(!blockedState.frameSrc, 'Expected the iframe to never be given a src when not embeddable, got: ' + blockedState.frameSrc);
+    assert(blockedState.blockedVisible, 'Expected the "can\'t be embedded" fallback message to show instead');
   });
   assert(errors.length === 0, 'Page threw JS errors: ' + errors.join('; '));
 };

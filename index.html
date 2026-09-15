@@ -1550,8 +1550,12 @@
   .scr-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:520px}
   .sop-portal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   .sop-portal-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:560px}
-  .sop-portal-frame-wrap{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 260px);min-height:420px}
+  .sop-portal-frame-wrap{position:relative;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 260px);min-height:420px}
   #sopPortalFrame{width:100%;height:100%;border:0;display:block;background:var(--basalt)}
+  .sop-portal-blocked{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:40px;background:var(--basalt)}
+  .sop-portal-blocked svg{width:40px;height:40px;color:var(--ash-dim)}
+  .sop-portal-blocked p{margin:0;color:var(--ash);font-size:13.5px;max-width:44ch;line-height:1.6}
+  .sop-portal-blocked p b{color:var(--snow)}
   .im-ea-note{font-size:10.5px;color:var(--ash-dim);margin-top:3px}
   /* Internal Data redesign: a searchable, per-team accordion of member
      cards instead of 12 permanently-stacked tables. Reuses the app's own
@@ -2017,6 +2021,10 @@
     </div>
     <div class="sop-portal-frame-wrap">
       <iframe id="sopPortalFrame" title="Insurance SOP Search Portal" referrerpolicy="no-referrer"></iframe>
+      <div class="sop-portal-blocked" id="sopPortalBlocked" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/><path d="m14 14 3 3m0-3-3 3"/></svg>
+        <p><b>This portal can't be embedded here right now.</b><br>The other app is currently blocking embedding (its own security setting, not something wrong on this side). Use the link above to open it directly instead.</p>
+      </div>
     </div>
   </div>
   <div id="internalDataView" style="display:none;"></div>
@@ -8415,14 +8423,37 @@ function updateSopSubnav(){
   document.querySelectorAll('#sopSubnav button').forEach(b=>b.classList.toggle('active', b.dataset.sopsub===sopSubView));
 }
 const SOP_PORTAL_URL='https://lava-insurance-sop-portal.vercel.app/';
+let _sopPortalChecked=false;
+/* The target app can turn on X-Frame-Options/CSP embedding protection on
+   its own end at any time (it did — see the blocked panel this guards),
+   and a browser gives no error event when that silently blocks the
+   iframe, just an empty/broken frame. /api/check-sop-portal asks the
+   question server-side (reads the same response headers a browser would)
+   so the fallback message can show up front instead. Checked once per
+   page load; fails open (attempts the embed) on any hiccup checking. */
+async function ensureSopPortalEmbeddable(){
+  if(_sopPortalChecked) return;
+  _sopPortalChecked=true;
+  const frame=document.getElementById('sopPortalFrame');
+  const blocked=document.getElementById('sopPortalBlocked');
+  try{
+    const r=await fetch('/api/check-sop-portal');
+    const data=await r.json().catch(()=>({embeddable:true}));
+    if(data && data.embeddable===false){
+      if(frame) frame.style.display='none';
+      if(blocked) blocked.style.display='flex';
+      return;
+    }
+  }catch(e){ /* fail open — let the iframe attempt load below */ }
+  if(frame && !frame.src) frame.src=SOP_PORTAL_URL;
+}
 function renderSopArea(){
   const sv=document.getElementById('sopView');
   const pv=document.getElementById('sopPortalView');
   if(sopSubView==='portal'){
     if(sv) sv.style.display='none';
     if(pv) pv.style.display='block';
-    const frame=document.getElementById('sopPortalFrame');
-    if(frame && !frame.src) frame.src=SOP_PORTAL_URL; // only ever fetched once per page load, on first visit to this tab
+    ensureSopPortalEmbeddable();
   } else {
     if(pv) pv.style.display='none';
     if(sv) sv.style.display='block';
