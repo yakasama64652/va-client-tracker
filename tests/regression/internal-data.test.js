@@ -38,7 +38,7 @@ module.exports = async function run() {
     assert(sidebar.musicCardVisible, 'Expected the Music sidebar card to stay visible on the Internal Data page');
 
     // All 12 team panels render, each with its own "+ Add ... Member" button.
-    const panelCount = await page.evaluate(() => document.querySelectorAll('.im-team-panel').length);
+    const panelCount = await page.evaluate(() => document.querySelectorAll('.im-team').length);
     assert(panelCount === 12, 'Expected 12 team panels, got ' + panelCount);
     const addButtons = await page.evaluate(() => Array.from(document.querySelectorAll('[data-im-add]')).map(b => b.dataset.imAdd));
     assert(addButtons.includes('fulfillmentService') && addButtons.includes('directors') && addButtons.includes('agencyAutomate'), 'Expected an add-member button for every team, got: ' + addButtons.join(','));
@@ -118,7 +118,12 @@ module.exports = async function run() {
     const updatedEmail = await page.evaluate(() => internalTeamMembers.find(m => m.id === 'poc1').email);
     assert(updatedEmail === 'alicia-updated@lavaautomation.com', 'Expected editing to update the existing record\'s email, got: ' + updatedEmail);
 
-    // Delete: removes the record after confirming.
+    // Delete: removes the record after confirming. Sales isn't one of the
+    // 3 teams the directory opens by default, so its card isn't clickable
+    // until its accordion section is expanded — same as a real user would
+    // have to do first.
+    await page.evaluate(() => { document.querySelector('[data-im-toggle="sales"]').click(); });
+    await page.waitForTimeout(350);
     const beforeCount = await page.evaluate(() => internalTeamMembers.length);
     await page.click('[data-im-del="sales1"]');
     await page.waitForTimeout(150);
