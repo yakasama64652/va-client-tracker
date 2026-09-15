@@ -2303,7 +2303,11 @@ const SCHEMA = {
       {k:'poc',label:'POC',type:'select',get opts(){ return [...picklists.accountManager,'Cancelled']; },addNewPicklist:'accountManager',badge:'poc'},
       {k:'projectManager',label:'Project Manager',type:'select',picklist:'projectManager'},
       {k:'obDate',label:'OB Date (1st VA)',mono:true},
-      {k:'teamLeader',label:'Team Leader',type:'select',picklist:'teamLeader'},
+      /* noAddNew: Team Leader is now sourced from Internal Data (Customer
+         Success members designated "Team Lead") — see picklists.teamLeader's
+         getter below — so this field no longer offers its own "+ Add New…"
+         shortcut; adding a new team lead happens in Internal Data instead. */
+      {k:'teamLeader',label:'Team Leader',type:'select',picklist:'teamLeader',noAddNew:true},
       {k:'mustContact',label:'Agency Contact e-mail',mono:true},
       {k:'salesRep',label:'Sales Rep',type:'select',opts:['','Celina','Johnny','Mike','Austin'],badge:'salesRep'},
       {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Client Concern','Cancelled'],badge:'status'},
@@ -2667,6 +2671,35 @@ function loadPicklists(){
 }
 function savePicklists(){ try{ localStorage.setItem(PICKLIST_KEY, JSON.stringify(picklists)); }catch(e){} }
 let picklists = loadPicklists();
+/* Team Leader now connects to Internal Data instead of being its own
+   separately-maintained list: picklists.teamLeader is a live getter over
+   whoever's marked "Team Lead" under Internal Data's Customer Success
+   team, so every place that already reads picklists.teamLeader (the
+   Agency drawer, VA Scorecard's Team Leader field, the inline table
+   editor) picks up changes with no extra wiring. TEAM_LEAD_SHORT_NAME
+   keeps the short names Agency Accountability records already have saved
+   (e.g. "RJ", "Ed") instead of switching everyone over to full names,
+   which would've orphaned every agency currently assigned to one of
+   those short names; anyone designated Team Lead later with no entry
+   here just shows their full name. Legacy names from the old
+   independently-editable list are kept alongside the derived ones (not
+   replaced) so nothing already in use on an agency record disappears. */
+const TEAM_LEAD_SHORT_NAME={
+  'Edmar Quirante':'Ed',
+  'Ferdinand Jr. Alvarez':'RJ',
+  'Martin Dominic Salcedo':'Martin',
+  'Rezyl Jane Regondon':'Rez',
+  'Vincent Gasmin':'Vince',
+};
+const _picklistsTeamLeaderLegacy=picklists.teamLeader;
+Object.defineProperty(picklists, 'teamLeader', {
+  enumerable:true, configurable:true,
+  get(){
+    const derived=internalTeamMembers.filter(m=>m.team==='customerSuccess' && m.designation==='Team Lead').map(m=>TEAM_LEAD_SHORT_NAME[m.name]||m.name);
+    return [...new Set([...derived, ..._picklistsTeamLeaderLegacy])].sort((a,b)=>a.localeCompare(b));
+  },
+  set(){ console.warn('picklists.teamLeader is now derived from Internal Data and can\'t be assigned to directly.'); }
+});
 let store = load();
 let tab='agency', sortKey=null, sortDir=1, search='', filters={};
 let notesPage=1; const NOTES_PAGE_SIZE=50;
@@ -7405,7 +7438,7 @@ function fieldInputHTML(f, val, rec){
     // isn't part of the picklist itself) but should still offer "+ Add
     // New..." against that same underlying picklist, same as a plain
     // f.picklist field does.
-    const addNewKey = f.picklist || f.addNewPicklist;
+    const addNewKey = f.noAddNew ? null : (f.picklist || f.addNewPicklist);
     const addNewOpt = addNewKey ? `<option value="__add_new__">+ Add New…</option>` : '';
     return `<select data-k="${f.k}"${addNewKey?` data-picklist="${addNewKey}"`:''}>`+opts.map(o=>`<option value="${esc(o)}"${String(val)===String(o)?' selected':''}>${esc(o||'—')}</option>`).join('')+addNewOpt+`</select>`;
   }
