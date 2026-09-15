@@ -20,7 +20,8 @@ const ALLOWED_EMAILS = new Set([
   'gell@lavaautomation.com',
   'niccole@lavaautomation.com',
   'allyza@lavaautomation.com',
-  'jonas@lavaautomation.com'
+  'jonas@lavaautomation.com',
+  'martin@lavaautomation.com'
 ]);
 
 // Training Department portals (index.html's "Training department" ->
