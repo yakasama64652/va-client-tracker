@@ -2313,7 +2313,10 @@ const SCHEMA = {
          shortcut; adding a new team lead happens in Internal Data instead. */
       {k:'teamLeader',label:'Team Leader',type:'select',picklist:'teamLeader',noAddNew:true},
       {k:'mustContact',label:'Agency Contact e-mail',mono:true},
-      {k:'salesRep',label:'Sales Rep',type:'select',opts:['','Celina','Johnny','Mike','Austin'],badge:'salesRep'},
+      /* picklists.salesRep (defined near the other picklists, after
+         Internal Data's own state) connects this to Internal Data's Sales
+         Team the same way POC/Team Leader are connected. */
+      {k:'salesRep',label:'Sales Rep',type:'select',get opts(){ return ['',...picklists.salesRep]; },badge:'salesRep'},
       {k:'status',label:'Status',type:'select',opts:['','Active','Email','VM','Client Concern','Cancelled'],badge:'status'},
       {k:'cancelDate',label:'Cancellation Date',type:'date',mono:true},
       {k:'notes',label:'Notes',type:'textarea',note:true},
@@ -2721,6 +2724,26 @@ Object.defineProperty(picklists, 'accountManager', {
     return [...new Set([...derived, ..._picklistsAccountManagerLegacy])].sort((a,b)=>a.localeCompare(b));
   },
   set(){ console.warn('picklists.accountManager is now derived from Internal Data and can\'t be assigned to directly.'); }
+});
+/* Same connection for Sales Rep: derived from Internal Data's Sales team
+   members designated "Sales Team" (there's no separate "Sales Rep"
+   designation — every non-EA Sales Team member is a sales rep), mapped
+   through known short display names so existing agency records keep
+   working. picklists.salesRep didn't exist before (the field used a plain
+   static array), so the "legacy" list here is just that old static array. */
+const SALES_REP_SHORT_NAME={
+  'Johnny Walker':'Johnny',
+  'Mike Walker':'Mike',
+  'Celina Marquez':'Celina',
+};
+const _picklistsSalesRepLegacy=['Celina','Johnny','Mike','Austin'];
+Object.defineProperty(picklists, 'salesRep', {
+  enumerable:true, configurable:true,
+  get(){
+    const derived=internalTeamMembers.filter(m=>m.team==='sales' && m.designation==='Sales Team').map(m=>SALES_REP_SHORT_NAME[m.name]||m.name);
+    return [...new Set([...derived, ..._picklistsSalesRepLegacy])].sort((a,b)=>a.localeCompare(b));
+  },
+  set(){ console.warn('picklists.salesRep is now derived from Internal Data and can\'t be assigned to directly.'); }
 });
 let store = load();
 let tab='agency', sortKey=null, sortDir=1, search='', filters={};
