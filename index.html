@@ -2300,7 +2300,11 @@ const SCHEMA = {
          badges), no separate list to keep in sync. 'Cancelled' is appended
          here rather than living in the accountManager picklist itself —
          it's an agency status ("no active POC"), not a manager's name. */
-      {k:'poc',label:'POC',type:'select',get opts(){ return [...picklists.accountManager,'Cancelled']; },addNewPicklist:'accountManager',badge:'poc'},
+      /* addNewPicklist removed: POC is now sourced from Internal Data
+         (Customer Success members designated "Account Manager (POC)") —
+         see picklists.accountManager's getter below — so this no longer
+         offers its own "+ Add New…" shortcut either, matching Team Leader. */
+      {k:'poc',label:'POC',type:'select',get opts(){ return [...picklists.accountManager,'Cancelled']; },badge:'poc'},
       {k:'projectManager',label:'Project Manager',type:'select',picklist:'projectManager'},
       {k:'obDate',label:'OB Date (1st VA)',mono:true},
       /* noAddNew: Team Leader is now sourced from Internal Data (Customer
@@ -2699,6 +2703,24 @@ Object.defineProperty(picklists, 'teamLeader', {
     return [...new Set([...derived, ..._picklistsTeamLeaderLegacy])].sort((a,b)=>a.localeCompare(b));
   },
   set(){ console.warn('picklists.teamLeader is now derived from Internal Data and can\'t be assigned to directly.'); }
+});
+/* Same connection for POC/Account Manager: derived from Internal Data's
+   Customer Success members designated "Account Manager (POC)", mapped
+   through their known short display names so existing agency records
+   (which already store "Alicia"/"Karla"/"Niccole") keep working. */
+const POC_SHORT_NAME={
+  'Alicia Almanza':'Alicia',
+  'Niccole Peeler':'Niccole',
+  'Karla Jardeloza':'Karla',
+};
+const _picklistsAccountManagerLegacy=picklists.accountManager;
+Object.defineProperty(picklists, 'accountManager', {
+  enumerable:true, configurable:true,
+  get(){
+    const derived=internalTeamMembers.filter(m=>m.team==='customerSuccess' && m.designation==='Account Manager (POC)').map(m=>POC_SHORT_NAME[m.name]||m.name);
+    return [...new Set([...derived, ..._picklistsAccountManagerLegacy])].sort((a,b)=>a.localeCompare(b));
+  },
+  set(){ console.warn('picklists.accountManager is now derived from Internal Data and can\'t be assigned to directly.'); }
 });
 let store = load();
 let tab='agency', sortKey=null, sortDir=1, search='', filters={};
@@ -3807,15 +3829,18 @@ function moveSeam(){
 let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='', amHubPocFilter='';
 let amhDueSoonPage=1; const AMH_DUESOON_PAGE_SIZE=10;
 /* POC filter for the Health/Data Quality "worst first" grids — pulled from
-   the same static POC list the Agency drawer's own POC field uses, minus
+   the same POC list the Agency drawer's own POC field uses, minus
    "Cancelled" (a real option there but not a POC to filter accounts by).
    Shared across both tabs like amHubSearch already is, and reset on every
-   tab switch for the same reason. */
-const AMH_POC_OPTS = (SCHEMA.agency.fields.find(f=>f.k==='poc').opts||[]).filter(o=>o!=='Cancelled');
+   tab switch for the same reason. A function, not a top-level const — POC's
+   options are now live (derived from Internal Data), so this has to be
+   recomputed on every render rather than captured once at script-load time,
+   which is also before Internal Data's own state further down exists. */
+function amhPocOpts(){ return (SCHEMA.agency.fields.find(f=>f.k==='poc').opts||[]).filter(o=>o!=='Cancelled'); }
 function amhPocFilterSelectHTML(id){
   return `<select class="filter" id="${id}">
     <option value="">POC: All</option>
-    ${AMH_POC_OPTS.map(o=>`<option value="${esc(o)}"${amHubPocFilter===o?' selected':''}>POC: ${esc(o)}</option>`).join('')}
+    ${amhPocOpts().map(o=>`<option value="${esc(o)}"${amHubPocFilter===o?' selected':''}>POC: ${esc(o)}</option>`).join('')}
   </select>`;
 }
 function amhWirePocFilter(id){
