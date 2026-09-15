@@ -1926,7 +1926,7 @@
         <div><label class="label">Position</label><input class="input" id="vaPosition" placeholder="e.g. Gen VA / Combo VA" /></div>
         <div><label class="label">Trainer</label><select class="select" id="vaTrainer"></select></div>
         <div><label class="label">Team Leader</label><select class="select" id="vaTL"></select></div>
-        <div><label class="label">Agency</label><input class="input" id="vaAgency" placeholder="Assigned agency" /></div>
+        <div><label class="label">Agency</label><select class="select" id="vaAgency"><option value="">— Select agency —</option></select></div>
         <div><label class="label">Email</label><input class="input" id="vaEmail" type="email" placeholder="name@email.com" /></div>
         <div><label class="label">Phone Number</label><input class="input" id="vaPhone" placeholder="Contact number" /></div>
         <div><label class="label">Start Date</label><input class="input" type="date" id="vaStart" /></div>
@@ -2205,26 +2205,30 @@
       } catch(err){ handleBackendFailure('Delete row from ' + table, err); }
     }
 
-    /* Read-only client for index.html's shared agency/VA roster (same
-       project + tables the director console reads and writes). Used only to
-       populate the Agency / VA-on-record pickers in Add Training VA —
-       never written to from here. */
-    const IDX_SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
-    const IDX_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
-    const IDX_TABLES = { agency: 'agency_accountability', vas: 'agency_vas' };
-    const idxSupabase = createClient(IDX_SUPABASE_URL, IDX_SUPABASE_ANON_KEY);
+    /* index.html's shared agency/VA roster — used to populate the Agency /
+       VA-on-record pickers in Add Training VA and Add New VA, never
+       written to from here. Read through /api/training-roster (a
+       Google-verified-session-gated, service-role-backed proxy) rather
+       than a direct anon-key Supabase read: agency_accountability and
+       agency_vas are part of index.html's own RLS lockdown now, so the
+       plain anon key this app otherwise reads its own tables with can no
+       longer see them. */
     let idxAgencies = [];
     let idxVAs = [];
+    async function fetchTrainingRoster(tables){
+      const r = await fetch('/api/training-roster', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ credentialHash: trainingCredentialHash(), tables })
+      });
+      const payload = await r.json().catch(()=>({}));
+      if(!r.ok || !payload.ok) throw new Error((payload && payload.error) || ('HTTP '+r.status));
+      return payload.data;
+    }
     async function loadIdxRoster(){
       try{
-        const [ar, vr] = await Promise.all([
-          idxSupabase.from(IDX_TABLES.agency).select('id,agency,teamLeader,poc'),
-          idxSupabase.from(IDX_TABLES.vas).select('id,name,agency_id,email,startDate,checkinStatus,typeOfVa,retention')
-        ]);
-        if(ar.error) throw ar.error;
-        if(vr.error) throw vr.error;
-        idxAgencies = ar.data || [];
-        idxVAs = vr.data || [];
+        const data = await fetchTrainingRoster(['agency_accountability','agency_vas']);
+        idxAgencies = data.agency_accountability || [];
+        idxVAs = data.agency_vas || [];
       }catch(e){ console.warn('Could not load the agency/VA roster from index.html:', e); }
       // Team Leader filters are roster-derived (idxTeamLeaderNames()) — repaint
       // them as soon as the roster actually arrives, rather than waiting for
@@ -2246,6 +2250,11 @@
         if(agSel) agSel.value=curAgency;
         renderTraineeVaOptions(curAgency, curVa);
       }
+      // Same for Add New VA — refreshVAFormSelects() already preserves the
+      // Agency select's current value internally, so just re-running it is
+      // enough if that modal happens to be open while this roster lands.
+      const vaBd=document.getElementById('vaBackdrop');
+      if(vaBd && vaBd.classList.contains('show')) refreshVAFormSelects();
     }
     function idxAgencyNames(){
       const set=new Set();
@@ -2498,9 +2507,12 @@
 
     /* ===================================================================
        SOP — shared with index.html's own SOP tracker via the SAME 'sops'
-       Supabase table (keyed by va_id, same project/anon key as idxSupabase).
-       Any write from here reaches index.html live through its own realtime
-       subscription — no extra sync code needed on that side. VA Name/Agency/
+       Supabase table (keyed by va_id, same project). Reads go through
+       /api/training-roster (see fetchTrainingRoster) since this table is
+       RLS-locked now; writes still go straight through training-write.js's
+       service-role proxy, which already reaches the same row index.html
+       reads live via its own realtime subscription — no extra sync code
+       needed on that side. VA Name/Agency/
        VA Email are always read-only here, sourced from the account-director
        roster (idxVAs/idxAgencies); only index.html can change those. Both
        Training Manager and Training Team can edit SOP link, Status,
@@ -2577,11 +2589,14 @@
     let sopHasLinkFilter=false;
     const _sopSaveTimers = {};
     async function loadSopRows(){
-      if(!SUPABASE_ENABLED || !supabase){ sopRowsData = tomsLoad(SOP_LOCAL_KEY, []); return; }
+      // sops is one of index.html's RLS-locked tables too (see
+      // fetchTrainingRoster's comment) — read through the same gated proxy
+      // rather than the plain anon client. Writes are unaffected: those
+      // already go through training-write.js, which uses the service-role
+      // key and was never subject to this.
       try{
-        const { data, error } = await supabase.from(SOP_TABLE).select('*');
-        if(error) throw error;
-        sopRowsData = data || [];
+        const data = await fetchTrainingRoster(['sops']);
+        sopRowsData = data.sops || [];
         tomsSave(SOP_LOCAL_KEY, sopRowsData);
       }catch(e){ console.warn('sops table unavailable; using local copy', e); sopRowsData = tomsLoad(SOP_LOCAL_KEY, []); }
     }
@@ -5609,9 +5624,32 @@ Hint: ${error.hint}` : ''}`);
       items.forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; sel.appendChild(o); });
       if(prev && [...sel.options].some(o=>o.value===prev)) sel.value = prev;
     }
+    /* Adds `val` as an option if the select doesn't already have it (so an
+       older free-typed value, or a Team Leader not yet in the live roster,
+       is never silently dropped), then selects it. */
+    function ensureSelectOption(sel, val){
+      if(!sel) return;
+      val=(val||'').trim();
+      if(!val){ sel.value=''; return; }
+      if(![...sel.options].some(o=>o.value===val)){ const o=document.createElement('option'); o.value=val; o.textContent=val; sel.appendChild(o); }
+      sel.value=val;
+    }
     function refreshVAFormSelects(){
       fillVASelect(document.getElementById('vaTrainer'), ['Unassigned', ...trainerList().map(t=>t.name)]);
       fillVASelect(document.getElementById('vaTL'), ['', ...idxTeamLeaderNames()]);
+      /* Agency is now the same "choose from index.html's live roster first"
+         dropdown Add Training VA already uses (idxAgencyNames()), instead of
+         a free-text field — picking one also auto-fills Team Leader from
+         that same agency, same as the trainee form does. */
+      const agSel=document.getElementById('vaAgency');
+      if(agSel){
+        const prev=agSel.value;
+        const names=idxAgencyNames();
+        agSel.innerHTML='<option value="">— Select agency —</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+        if(prev && names.indexOf(prev)===-1){ const o=document.createElement('option'); o.value=prev; o.textContent=prev; agSel.appendChild(o); }
+        agSel.value=prev;
+        agSel.onchange=()=>{ const tl=idxTeamLeaderForAgency(agSel.value); if(tl) ensureSelectOption(document.getElementById('vaTL'), tl); };
+      }
     }
     function refreshVAFilters(){
       fillVASelect(document.getElementById('vaTrainerFilter'), ['Unassigned', ...trainerList().map(t=>t.name)], 'All Trainers');
@@ -5730,7 +5768,12 @@ Hint: ${error.hint}` : ''}`);
       refreshVAFormSelects();
       const set=(id,val)=>{ const e=document.getElementById(id); if(e) e.value=val||''; };
       set('vaName',v.name); set('vaEmpId',v.employeeId); set('vaBatch',v.batch); set('vaPosition',v.position);
-      set('vaAgency',v.agency); set('vaEmail',v.email); set('vaPhone',v.phone); set('vaShift',v.shift);
+      // vaAgency is a select now (refreshVAFormSelects() just repopulated it
+      // above) — ensureSelectOption adds v.agency as an option first if it's
+      // an older free-typed value that isn't in the live roster, instead of
+      // silently landing on a blank selection.
+      ensureSelectOption(document.getElementById('vaAgency'), v.agency);
+      set('vaEmail',v.email); set('vaPhone',v.phone); set('vaShift',v.shift);
       set('vaNotes',v.notes); set('vaStart',v.startDate);
       const tr=document.getElementById('vaTrainer'); if(tr) tr.value=v.trainer||'Unassigned';
       const tl=document.getElementById('vaTL'); if(tl) tl.value=v.teamLeader||'';
