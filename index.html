@@ -1172,9 +1172,9 @@
   .amh-panel{background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);padding:16px 18px;margin-bottom:16px}
   .rep-pt{cursor:pointer}
   .va-name-hover{cursor:help;text-decoration:underline dotted var(--ash-dim);text-decoration-thickness:1px}
-  .rep-chart-tip{position:fixed;z-index:200;display:none;max-width:260px;max-height:220px;overflow-y:auto;
+  .rep-chart-tip{position:fixed;z-index:200;display:none;max-width:260px;max-height:220px;overflow-y:auto;overscroll-behavior:contain;
     background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r-sm);box-shadow:var(--shadow);
-    padding:10px 12px;font-family:var(--body);pointer-events:none;}
+    padding:10px 12px;font-family:var(--body);}
   .rep-chart-tip.show{display:block}
   .rct-title{font-family:var(--display);font-size:12.5px;color:var(--snow);margin-bottom:6px;font-weight:600}
   .rct-item{font-size:12px;color:var(--ash);padding:3px 0;border-top:1px solid var(--fissure-soft)}
@@ -7136,17 +7136,30 @@ function showChartTip(evt, title, items){
 function hideChartTip(){ const tip=document.getElementById('repChartTip'); if(tip) tip.classList.remove('show'); }
 /* Generalized to any [data-tip-title] element (not just .rep-pt chart
    points) so the same floating tooltip also drives the SOP > VA Name
-   "point and show" hover card — see sopRows()/renderSop(). */
+   "point and show" hover card — see sopRows()/renderSop().
+
+   Content long enough to need its own scrollbar (e.g. Last Contact
+   Date's notes text) used to be unreachable: the tip repositioned on
+   every mousemove while still over the trigger (so it kept sliding away
+   the moment the cursor approached it) and had pointer-events:none (so
+   even a still tip couldn't receive a wheel/hover event at all). Fixed
+   by positioning ONCE when it opens instead of chasing the cursor, and
+   by only hiding after a short grace period that's cancelled if the
+   mouse actually lands on the tip itself — long enough to move from the
+   trigger onto the tip without it vanishing first. */
+let _chartTipHideTimer=null;
+function cancelChartTipHide(){ clearTimeout(_chartTipHideTimer); _chartTipHideTimer=null; }
+function scheduleChartTipHide(){ cancelChartTipHide(); _chartTipHideTimer=setTimeout(hideChartTip, 200); }
 document.addEventListener('mouseover', e=>{
   const pt=e.target.closest('[data-tip-title]'); if(!pt) return;
+  cancelChartTipHide();
   let items=[]; try{ items=JSON.parse(pt.dataset.tipItems||'[]'); }catch(err){}
   showChartTip(e, pt.dataset.tipTitle||'', items);
 });
-document.addEventListener('mousemove', e=>{
-  const tip=document.getElementById('repChartTip');
-  if(tip && tip.classList.contains('show') && e.target.closest('[data-tip-title]')) positionChartTip(e);
-});
-document.addEventListener('mouseout', e=>{ if(e.target.closest('[data-tip-title]')) hideChartTip(); });
+document.addEventListener('mouseout', e=>{ if(e.target.closest('[data-tip-title]')) scheduleChartTipHide(); });
+const _chartTipEl=ensureChartTip();
+_chartTipEl.addEventListener('mouseenter', cancelChartTipHide);
+_chartTipEl.addEventListener('mouseleave', scheduleChartTipHide);
 /* ============ helpers ============ */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 let _toastTimer=null;
