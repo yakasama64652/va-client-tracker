@@ -946,6 +946,18 @@
   .sb-poc button{flex:1 1 auto;font-family:var(--body);font-size:11px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure);border-radius:6px;padding:6px 8px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .sb-poc button:hover{color:var(--snow)}
   .sb-poc button.on{color:var(--magma);border-color:rgba(255,90,31,.45);background:rgba(255,90,31,.1)}
+  /* "No Next Check-in" banner: a clickable summary row inside Check-in
+     Alerts for accounts that don't even show up in the list above (that
+     list only ever includes VAs who already HAVE a nextCheckin date —
+     see renderAlerts()'s `if(!d) return;`). Opens the filterable drill-down
+     modal (renderStaleCheckinModal()) instead of listing rows in this
+     narrow sidebar directly. */
+  .sb-stale-banner{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:rgba(255,176,46,.1);border:1px solid rgba(255,176,46,.3);border-radius:var(--r-sm);padding:10px 11px;margin-top:12px;cursor:pointer;color:var(--snow);font-family:var(--body);transition:background .15s,border-color .15s}
+  .sb-stale-banner:hover{background:rgba(255,176,46,.16);border-color:rgba(255,176,46,.5)}
+  .sb-stale-ico{flex:none;width:17px;height:17px;color:var(--amber)}
+  .sb-stale-text{flex:1;font-size:12px;color:var(--ash);line-height:1.4}
+  .sb-stale-text b{color:var(--snow);font-family:var(--mono);font-weight:600}
+  .sb-stale-chevron{flex:none;width:15px;height:15px;color:var(--ash-dim)}
   .sb-list{overflow-y:auto;flex:1;padding:10px}
   .sb-group{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);padding:12px 8px 6px;font-weight:600}
   .alert{width:100%;text-align:left;display:block;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-left:3px solid var(--ash-dim);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:8px;cursor:pointer;color:var(--snow);font-family:var(--body);transition:border-color .15s,background .15s,transform .08s}
@@ -1731,6 +1743,11 @@
       <button data-poc="Niccole">Niccole</button>
       <button data-poc="Karla">Karla</button>
     </div>
+    <button type="button" class="sb-stale-banner" id="staleCheckinBanner">
+      <svg class="sb-stale-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+      <span class="sb-stale-text">No next check-in scheduled — <b id="staleCheckinCount">0</b> <span id="staleCheckinNoun">accounts</span> (90+ days)</span>
+      <svg class="sb-stale-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
   </div>
   <div class="sb-list" id="alertList"></div>
 </aside>
@@ -7565,6 +7582,87 @@ function renderAlerts(){
     closeSidebar();
     if(v.agency_id) goToAgencyRecord(v.agency_id);
   });
+  renderStaleCheckinBanner();
+}
+/* "No Next Check-in" (Check-in Alerts, 90+ days): every existing
+   check-in-due feature (renderAlerts() above, the dashboard stat card,
+   the ticker) silently skips a VA the moment its nextCheckin is blank —
+   `if(!d) return;` — so an account that's simply never had one scheduled
+   never shows up as needing attention anywhere. This surfaces exactly
+   that gap: no nextCheckin AND it's been 90+ days since the last real
+   sign of activity (their most recent Client Notes/Records entry — see
+   vaLastContactNote() — or Start Date if they've never had one logged). */
+const NO_NEXT_CHECKIN_STALE_DAYS=90;
+function vaLastActivityDate(v, agencyId){
+  const note=vaLastContactNote(v, agencyId);
+  if(note && note.date){ const d=parseAnyDate(note.date); if(d) return d; }
+  return parseAnyDate(v.startDate || v.onboardDate);
+}
+/* Returns null when nextCheckin IS set (not stale by this definition) or
+   there's no reference date to measure from at all; otherwise the number
+   of days since that reference date. */
+function vaNoNextCheckinDaysStale(v, agencyId){
+  if(parseAnyDate(v.nextCheckin)) return null;
+  const ref=vaLastActivityDate(v, agencyId);
+  if(!ref) return null;
+  return Math.round((TODAY-ref.getTime())/86400000);
+}
+function noNextCheckinList(){
+  const agMap=agencyMap();
+  const out=[];
+  (store.vas||[]).forEach(v=>{
+    if(isRetiredRetention(v.retention)) return; // off the active roster, same convention as agencyTickerSegments()
+    const days=vaNoNextCheckinDaysStale(v, v.agency_id);
+    if(days==null || days<NO_NEXT_CHECKIN_STALE_DAYS) return;
+    const ag=agMap.get(v.agency_id);
+    out.push({v, ag, days, poc:ag?(ag.poc||''):''});
+  });
+  out.sort((a,b)=>b.days-a.days);
+  return out;
+}
+function renderStaleCheckinBanner(){
+  const el=document.getElementById('staleCheckinCount'); if(!el) return;
+  const n=noNextCheckinList().length;
+  el.textContent=n;
+  const noun=document.getElementById('staleCheckinNoun'); if(noun) noun.textContent=n===1?'account':'accounts';
+}
+let staleCheckinPoc='all';
+function openStaleCheckinModal(){
+  closeSidebar();
+  staleCheckinPoc='all';
+  document.getElementById('repModal').classList.add('open');
+  document.getElementById('repModal').setAttribute('aria-hidden','false');
+  document.getElementById('repModalScrim').classList.add('open');
+  a11yModalOpened(document.getElementById('repModal'));
+  renderStaleCheckinModalBody();
+}
+function renderStaleCheckinModalBody(){
+  const b=document.getElementById('repModalBody'); if(!b) return;
+  document.getElementById('repModalTitle').textContent='No Next Check-in Scheduled (90+ days)';
+  let list=noNextCheckinList();
+  if(staleCheckinPoc!=='all') list=list.filter(i=>i.poc===staleCheckinPoc);
+  const pocOpts=['',...picklists.accountManager];
+  const filterBar=`<div class="toolbar" style="margin:0 0 12px;padding:0">
+    <select class="filter" id="staleCheckinPocSel">${pocOpts.map(p=>`<option value="${esc(p)}"${p===(staleCheckinPoc==='all'?'':staleCheckinPoc)?' selected':''}>${p?esc(p):'All Account Managers / POC'}</option>`).join('')}</select>
+  </div>`;
+  const rows=list.map(i=>`<tr class="rep-clickable" data-stale-agency="${esc(i.ag?i.ag.id:'')}">
+    <td class="primary">${esc(i.ag?i.ag.agency:'(unknown agency)')}</td>
+    <td>${esc(i.v.name||'—')}</td>
+    <td>${i.poc?esc(i.poc):'<span style="color:var(--ash-dim)">—</span>'}</td>
+    <td class="mono">${fmtDisp(i.v.startDate||i.v.onboardDate)}</td>
+    <td class="mono">${i.days}d</td>
+  </tr>`).join('');
+  const table = list.length
+    ? `<div class="tbl-scroll"><table><thead><tr><th>Agency</th><th>VA Name</th><th>Account Manager / POC</th><th>Start Date</th><th>Days without a next check-in</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<div class="empty"><div>No accounts match this filter — everyone either has a next check-in scheduled or hasn't gone 90 days without one.</div></div>`;
+  b.innerHTML=`<p style="margin:0 0 12px;color:var(--ash-dim);font-size:12.5px">Accounts with no Next Check-in Date scheduled, and no activity (a Client Notes/Records entry, or Start Date if none yet) in at least ${NO_NEXT_CHECKIN_STALE_DAYS} days.</p>${filterBar}${table}`;
+  const pocSel=document.getElementById('staleCheckinPocSel');
+  if(pocSel) pocSel.onchange=()=>{ staleCheckinPoc=pocSel.value||'all'; renderStaleCheckinModalBody(); };
+  b.querySelectorAll('[data-stale-agency]').forEach(tr=>tr.onclick=()=>{
+    const agId=tr.dataset.staleAgency; if(!agId) return;
+    closeRepDetail();
+    goToAgencyRecord(agId);
+  });
 }
 function openSidebar(){ document.getElementById('sidebar').classList.add('show'); document.getElementById('sideScrim').classList.add('open'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('show'); document.getElementById('sideScrim').classList.remove('open'); }
@@ -8385,6 +8483,7 @@ document.getElementById('alertPocSel').querySelectorAll('button').forEach(b=>b.o
   document.getElementById('alertPocSel').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
   renderAlerts();
 });
+document.getElementById('staleCheckinBanner').onclick=openStaleCheckinModal;
 /* top scrollbar mirrors the table's horizontal scroll */
 (function(){
   const top=document.getElementById('tblScrollTop'), scroll=document.getElementById('tblScroll');
