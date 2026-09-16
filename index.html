@@ -4282,7 +4282,7 @@ function usefulLinkRemove(id){
   saveUsefulLinksLocal();
   renderUsefulLinks();
   if(CLOUD && supa){
-    dbFrom(TABLES.usefulLinks).delete().eq('id',id).catch(err=>console.warn('Useful link delete failed to sync.', err));
+    dbFrom(TABLES.usefulLinks).delete().eq('id',id).catch(err=>{ console.warn('Useful link delete failed to sync.', err); toast('⚠ Deleted locally, but could not sync to the cloud yet.'); });
   }
 }
 /* Deleting a folder never deletes the links inside it — they move back
@@ -5964,7 +5964,7 @@ function confirmDeleteScorecard(id, e){
     saveScorecards();
     save();
     if(CLOUD && supa){
-      dbFrom(TABLES.scorecards).delete().eq('id',id).catch(error=>console.error(error));
+      dbFrom(TABLES.scorecards).delete().eq('id',id).catch(error=>{ console.error(error); toast('⚠ Deleted locally, but could not sync to the cloud yet.'); });
     }
     toast('Scorecard deleted');
     renderVaScorecard();
@@ -6052,7 +6052,7 @@ function openScorecardEdit(id){
       dbFrom(TABLES.scorecards).update({
         date:rec.date, agencyScore:rec.agencyScore, vaScore:rec.vaScore,
         amScore:rec.amScore, totalScore:rec.totalScore, totalPct:rec.totalPct, trending:rec.trending
-      }).eq('id',rec.id).catch(error=>console.error(error));
+      }).eq('id',rec.id).catch(error=>{ console.error(error); toast('⚠ Saved locally, but could not sync to the cloud yet.'); });
     }
     toast('Scorecard updated');
     closeScorecard();
@@ -8788,7 +8788,7 @@ function internalMemberRemove(id){
   const idx=internalTeamMembers.findIndex(r=>r.id===id); if(idx<0) return;
   internalTeamMembers.splice(idx,1);
   saveInternalTeamLocal();
-  if(CLOUD && supa){ dbFrom(TABLES.internalTeam).delete().eq('id',id).catch(err=>console.warn('Internal team member delete failed to sync.', err)); }
+  if(CLOUD && supa){ dbFrom(TABLES.internalTeam).delete().eq('id',id).catch(err=>{ console.warn('Internal team member delete failed to sync.', err); toast('⚠ Removed locally, but could not sync to the cloud yet.'); }); }
 }
 function onInternalTeamRemote(payload){
   if(!payload) return;
@@ -10393,7 +10393,7 @@ function sopSet(vaId, patch){
       const linksClean=(rec.links||[]).filter(u=>u&&u.trim());
       dbFrom(SOP_TABLE)
         .upsert({va_id:vaId, link:JSON.stringify(linksClean), status:rec.status||'', training:rec.training||'', priority:rec.priority||'', notes:rec.notes||'', content_check:rec.contentCheck||null}, {onConflict:'va_id'})
-        .catch(error=>console.warn('SOP cloud sync unavailable — saved locally.', error));
+        .catch(error=>{ console.warn('SOP cloud sync unavailable — saved locally.', error); toast('⚠ Saved locally, but could not sync to the cloud yet.'); });
     }, 500);
   }
 }
@@ -10750,7 +10750,7 @@ function carrierCollect(){
     _carrierSaveTimer=setTimeout(()=>{
       dbFrom(CARRIER_TABLE)
         .upsert({agency_id:_carrierAgencyId, carriers, other_carriers:other, training, updated_at:new Date().toISOString()}, {onConflict:'agency_id'})
-        .catch(error=>console.warn('Carrier cloud sync unavailable — saved locally.', error));
+        .catch(error=>{ console.warn('Carrier cloud sync unavailable — saved locally.', error); toast('⚠ Saved locally, but could not sync to the cloud yet.'); });
     }, 500);
   } else {
     _carrierSaveTimer=setTimeout(()=>{ if(savedEl) savedEl.classList.remove('show'); }, 1400);
@@ -10816,7 +10816,7 @@ function cancelCarrierModal(){
     if(CLOUD && supa){
       dbFrom(CARRIER_TABLE)
         .upsert({agency_id:id, carriers:snap.carriers, other_carriers:snap.other, training:snap.training, updated_at:new Date().toISOString()}, {onConflict:'agency_id'})
-        .catch(error=>console.warn('Carrier cloud revert unavailable — reverted locally.', error));
+        .catch(error=>{ console.warn('Carrier cloud revert unavailable — reverted locally.', error); toast('⚠ Reverted locally, but could not sync to the cloud yet.'); });
     }
   }
   closeCarrierModal();
