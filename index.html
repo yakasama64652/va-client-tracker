@@ -3554,7 +3554,7 @@ async function onGoogleCredential(response){
       return;
     }
     if(role==='team-leaders'){
-      const r = await fetch('/api/teamlead-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential }) });
+      const r = await fetch('/api/teamlead-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'login', credential: response.credential }) });
       const data = await r.json().catch(()=>({}));
       if(data && data.ok){
         try{ localStorage.setItem('lava_auth_team-leaders', data.token); }catch(e){}
