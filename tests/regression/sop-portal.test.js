@@ -11,6 +11,10 @@
 // once already — that /api/check-sop-portal is consulted first and, when
 // it reports the target isn't embeddable, the iframe is skipped in favor
 // of a fallback message instead of silently showing a blank/broken frame.
+// Also: leaving the SOP view entirely (Reports, Internal Data, Main
+// Dashboard) while the Portal sub-tab was open must hide it too —
+// setView() used to only toggle #sopView, so #sopPortalView stayed
+// visible and overlapped whatever view came next.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
@@ -86,6 +90,28 @@ module.exports = async function run() {
       portalVisible: document.getElementById('sopPortalView').style.display !== 'none',
     }));
     assert(!afterRefresh.trackerVisible && afterRefresh.portalVisible, 'Expected refreshUI() to leave the Portal tab showing instead of silently switching back to the Tracker');
+
+    // Leaving the SOP view entirely while the Portal sub-tab is open must
+    // hide the iframe view, not leave it stuck on screen (the actual bug
+    // reported: it stayed visible on top of Internal Data/Reports/Dashboard).
+    await page.evaluate(() => { const vs = document.getElementById('viewSelect'); vs.value = 'internal'; setView('internal'); });
+    await page.waitForTimeout(200);
+    let awayState = await page.evaluate(() => ({
+      portalVisible: document.getElementById('sopPortalView').style.display !== 'none',
+      internalVisible: document.getElementById('internalDataView').style.display !== 'none',
+    }));
+    assert(!awayState.portalVisible, 'Expected #sopPortalView to be hidden after switching to Internal Data, got display visible: ' + awayState.portalVisible);
+    assert(awayState.internalVisible, 'Expected Internal Data to actually be showing');
+
+    // Same check switching straight to the Main Dashboard.
+    await page.evaluate(() => { const vs = document.getElementById('viewSelect'); vs.value = 'sop'; setView('sop'); });
+    await page.waitForTimeout(150);
+    await page.click('#sopSubnav [data-sopsub="portal"]');
+    await page.waitForFunction(() => !!document.getElementById('sopPortalFrame').getAttribute('src'), { timeout: 5000 });
+    await page.evaluate(() => { const vs = document.getElementById('viewSelect'); vs.value = 'dashboard'; setView('dashboard'); });
+    await page.waitForTimeout(200);
+    awayState = await page.evaluate(() => document.getElementById('sopPortalView').style.display !== 'none');
+    assert(!awayState, 'Expected #sopPortalView to be hidden after switching to the Main Dashboard, got display visible: ' + awayState);
 
     // If the colleague's app is blocking embedding (X-Frame-Options/CSP —
     // exactly what happened once already), the fallback message shows

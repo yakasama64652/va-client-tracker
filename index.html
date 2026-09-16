@@ -8544,6 +8544,17 @@ function setView(v){
   const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=(isRep||isSop||isInternal)?'none':'flex';
   const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
   const sv=document.getElementById('sopView'); if(sv) sv.style.display=isSop?'block':'none';
+  /* sopSubView is forced back to 'tracker' below whenever isSop (so the
+     Portal iframe view is never the one that should show right after
+     entering/switching views), and this line runs whether or not isSop is
+     even true — so unlike sv/rv/iv above, sopPortalView has no visibility
+     condition of its own here: it's unconditionally hidden by setView(),
+     and only shown again by the SOP sub-nav's own click handler while
+     already inside the SOP view (renderSopArea() never runs through
+     setView() for that). Previously left untouched here, so switching to
+     ANY other section while the SOP Portal sub-tab was open left its
+     iframe visibly stuck on screen, overlapping whatever view came next. */
+  const pv=document.getElementById('sopPortalView'); if(pv) pv.style.display='none';
   const rsn=document.getElementById('reportsSubnav'); if(rsn) rsn.style.display=isRep?'flex':'none';
   const ssn=document.getElementById('sopSubnav'); if(ssn) ssn.style.display=isSop?'flex':'none';
   const iv=document.getElementById('internalDataView'); if(iv) iv.style.display=isInternal?'block':'none';
