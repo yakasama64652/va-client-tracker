@@ -1125,7 +1125,7 @@
   .va-add{padding:7px 12px;font-size:12px}
   .va-add svg{width:14px;height:14px}
   .va-scroll{overflow-x:auto}
-  .va-table{width:100%;min-width:1000px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);overflow:hidden;box-shadow:none}
+  .va-table{width:100%;min-width:1100px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);overflow:hidden;box-shadow:none}
   .va-table thead th{position:static;background:var(--basalt-3);font-size:10.5px;padding:9px 12px;cursor:default}
   .va-table thead th:hover{color:var(--ash)}
   .va-table tbody td{padding:9px 12px;font-size:12.5px;border-bottom:1px solid var(--fissure-soft)}
@@ -1135,6 +1135,12 @@
   .va-table tbody tr.va-hit td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
   .va-tag{font-family:var(--mono);font-size:11px;color:var(--gold);background:rgba(255,193,94,.1);border:1px solid rgba(255,193,94,.25);padding:2px 8px;border-radius:6px;white-space:nowrap}
   .va-empty{color:var(--ash-dim);text-align:center;padding:20px}
+  /* "Last Contact Date" (Agency > Virtual Assistants): red/green only when
+     that latest Client Notes/Records entry is a weekly/monthly check-in
+     explicitly tagged Show/No show — see vaLastContactColorClass(). Any
+     other case renders with no class at all, i.e. the cell's normal color. */
+  .va-lastcontact-red{color:var(--red)}
+  .va-lastcontact-green{color:var(--green)}
   .va-scorecard{white-space:nowrap}
   .va-scorecard a,.va-scorecard button.sc-trigger{display:inline-block;font-family:var(--body);font-size:11px;font-weight:600;color:var(--magma);text-decoration:none;border:1px solid rgba(255,90,31,.32);background:rgba(255,90,31,.08);padding:3px 10px;border-radius:20px;cursor:pointer;transition:background .15s,border-color .15s,color .15s;}
   .va-scorecard a:hover,.va-scorecard button.sc-trigger:hover{background:rgba(255,90,31,.18);border-color:var(--magma)}
@@ -5405,6 +5411,39 @@ function vaTasksLookup(v, agencyId){
   });
   return matches[0].tasks||'';
 }
+/* "Last Contact Date" (Agency > Virtual Assistants, between Start Date and
+   Next Check-in): the most recent Client Notes/Records entry logged for
+   this VA, of ANY meeting type — computed live from store.notes rather
+   than stored on the VA record, so it's automatically "filled in" from
+   whatever's already been logged and stays in sync (same cloud-synced
+   table Client Notes/Records already uses) without a migration step.
+   Same VA-name + agency-name match convention as vaTasksLookup() above. */
+function vaLastContactNote(v, agencyId){
+  const ag=agencyById(agencyId);
+  const agencyName=ag?(ag.agency||''):'';
+  const matches=(store.notes||[]).filter(n=>(n.va||'')===(v.name||'') && (n.agency||'')===agencyName);
+  if(!matches.length) return null;
+  matches.sort((a,b)=>{
+    const dA=parseAnyDate(a.date), dB=parseAnyDate(b.date);
+    return (dB?dB.getTime():0)-(dA?dA.getTime():0);
+  });
+  return matches[0];
+}
+/* Red/green only when that latest note is itself a weekly or monthly
+   check-in (same "Week \d"/"Month \d" checkinType convention used
+   elsewhere, e.g. the Show Rate report) AND explicitly tagged Show/No
+   show — any other meeting type (Onboarding, Other Meetings, Quarterly,
+   etc.) or an untagged/Skip/Rescheduled status stays the default color,
+   per how this was asked for. */
+function vaLastContactColorClass(note){
+  if(!note) return '';
+  const ct=(note.checkinType||'').trim();
+  const isWeeklyOrMonthly = /^week\s/i.test(ct) || /^month\s/i.test(ct);
+  if(!isWeeklyOrMonthly) return '';
+  if(note.status==='No show') return 'va-lastcontact-red';
+  if(note.status==='Show') return 'va-lastcontact-green';
+  return '';
+}
 /* The VA's own Tasks box (Agency Accountability > Virtual Assistants > Edit)
    and the linked Onboarding note's Tasks box are two different places to
    jot down the same kind of thing, so the "point and show" hover on the
@@ -5478,6 +5517,9 @@ function vaRowHtml(v, agencyId, agencyName){
   if(!taskItems.length) taskItems=['No tasks details'];
   const tv=inlineFieldHTML('va-typeOfVa', v.id, v.typeOfVa);
   const startCell=inlineFieldHTML('va-startDate', v.id, v.startDate, v.startDate || v.onboardDate);
+  const lastContactNote=vaLastContactNote(v, agencyId);
+  const lastContactColorCls=vaLastContactColorClass(lastContactNote);
+  const lastContactCell = lastContactColorCls ? `<span class="${lastContactColorCls}">${fmtDisp(lastContactNote.date)}</span>` : fmtDisp(lastContactNote?lastContactNote.date:'');
   const nextCheckinCell=inlineFieldHTML('va-nextCheckin', v.id, v.nextCheckin);
   const scorecard=`<span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Monthly</button></span>`;
   const agencyCell = agencyName!=null ? `<td>${esc(agencyName)}</td>` : '';
@@ -5488,6 +5530,7 @@ function vaRowHtml(v, agencyId, agencyName){
     <td>${cs}</td>
     <td>${tv}</td>
     <td class="mono">${startCell}</td>
+    <td class="mono">${lastContactCell}</td>
     <td class="mono">${nextCheckinCell}</td>
     <td>${vaWfhRingHTML(v)}</td>
     <td>${ret}</td>
@@ -5518,9 +5561,9 @@ function renderAgencyFlatVaList(){
   const active=Object.values(filters).filter(Boolean).length+(search?1:0);
   $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
   const pager=document.getElementById('mainPager'); if(pager) pager.innerHTML='';
-  thead.innerHTML = `<th>VA Name</th><th>Agency</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th title="Working days toward WFH eligibility (45 working days from Start Date)">WFH</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>`;
+  thead.innerHTML = `<th>VA Name</th><th>Agency</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th title="Most recent Client Notes/Records entry for this VA">Last Contact Date</th><th>Next Check-in</th><th title="Working days toward WFH eligibility (45 working days from Start Date)">WFH</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>`;
   if(!list.length){
-    tbody.innerHTML=`<tr><td colspan="13"><div class="empty">
+    tbody.innerHTML=`<tr><td colspan="14"><div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <div>No VAs match your filters.</div></div></td></tr>`;
     syncTopScroll();
@@ -5599,11 +5642,11 @@ function renderAgencyOrgChart(){
 }
 function renderVaSubtable(agency){
   const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id && vaPassesRowFilters(v)).sort((a,b)=>(a.pos||0)-(b.pos||0));
-  const body = vas.length ? vas.map(v=>vaRowHtml(v, agency.id)).join('') : `<tr><td colspan="12" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
+  const body = vas.length ? vas.map(v=>vaRowHtml(v, agency.id)).join('') : `<tr><td colspan="13" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
   return `<div class="va-wrap">
     <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
     <div class="va-scroll"><table class="va-table"><thead><tr>
-      <th>VA Name</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th>Next Check-in</th><th title="Working days toward WFH eligibility (45 working days from Start Date)">WFH</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>
+      <th>VA Name</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th title="Most recent Client Notes/Records entry for this VA">Last Contact Date</th><th>Next Check-in</th><th title="Working days toward WFH eligibility (45 working days from Start Date)">WFH</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>
     </tr></thead><tbody>${body}</tbody></table></div>
   </div>`;
 }

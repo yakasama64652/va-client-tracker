@@ -1,0 +1,69 @@
+// Regression test for "Last Contact Date" (Agency Accountability > Virtual
+// Assistants, between Start Date and Next Check-in): computed live from
+// Client Notes/Records' most recent entry for that VA (matched by VA name +
+// agency name, same convention as vaTasksLookup/renderVaProfile), not a
+// stored field — so it's automatically in sync with whatever's logged
+// there, across devices, with no migration step. Colored red/green only
+// when that latest note is a weekly/monthly check-in explicitly tagged
+// No show/Show; any other meeting type, or an untagged/Skip/Rescheduled
+// status, stays the default (uncolored) text; no notes at all shows an
+// em-dash.
+const { withPage, assert, BASE_URL } = require('../helpers');
+
+module.exports = async function run() {
+  const errors = await withPage(async (page) => {
+    await page.goto(`${BASE_URL}/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => { const ov = document.getElementById('loginOverlay'); if (ov) ov.style.display = 'none'; });
+
+    await page.evaluate(() => {
+      store.agency = [{ id: 'ag1', agency: 'Test Insurance Co', status: 'Active' }];
+      store.vas = [
+        { id: 'va1', agency_id: 'ag1', name: 'Weekly Show VA', startDate: '2026-01-05', nextCheckin: '2026-09-20' },
+        { id: 'va2', agency_id: 'ag1', name: 'Weekly NoShow VA', startDate: '2026-01-05', nextCheckin: '2026-09-20' },
+        { id: 'va3', agency_id: 'ag1', name: 'Onboarding Only VA', startDate: '2026-01-05', nextCheckin: '2026-09-20' },
+        { id: 'va4', agency_id: 'ag1', name: 'No Notes VA', startDate: '2026-01-05', nextCheckin: '2026-09-20' },
+      ];
+      store.notes = [
+        // Older note for the same VA — the NEWER one below must win.
+        { id: 'n0', agency: 'Test Insurance Co', va: 'Weekly Show VA', date: '2026-08-01', checkinType: 'Week 1 check-in', status: 'No show' },
+        { id: 'n1', agency: 'Test Insurance Co', va: 'Weekly Show VA', date: '2026-09-10', checkinType: 'Week 3 check-in', status: 'Show' },
+        { id: 'n2', agency: 'Test Insurance Co', va: 'Weekly NoShow VA', date: '2026-09-11', checkinType: 'Month 2 check-in', status: 'No show' },
+        { id: 'n3', agency: 'Test Insurance Co', va: 'Onboarding Only VA', date: '2026-09-12', checkinType: 'Onboarding', status: '' },
+      ];
+      tab = 'agency';
+      expandedAgencies.add('ag1');
+      refreshUI();
+    });
+    await page.waitForTimeout(300);
+
+    const rows = await page.evaluate(() => {
+      const cells = {};
+      document.querySelectorAll('.va-table tbody tr').forEach(tr => {
+        const name = tr.querySelector('.primary')?.textContent.trim();
+        if (!name) return;
+        const tds = tr.querySelectorAll('td');
+        const lastContactTd = tds[5]; // VA Name, VA Email, Check-in Status, Type of VA, Start Date, Last Contact Date
+        cells[name] = { text: lastContactTd.textContent.trim(), html: lastContactTd.innerHTML };
+      });
+      return cells;
+    });
+
+    assert(rows['Weekly Show VA'].text === '09/10/2026', 'Expected the NEWER note\'s date to win over the older one, got: ' + JSON.stringify(rows['Weekly Show VA']));
+    assert(rows['Weekly Show VA'].html.includes('va-lastcontact-green'), 'Expected a weekly check-in tagged Show to render green, got: ' + rows['Weekly Show VA'].html);
+
+    assert(rows['Weekly NoShow VA'].text === '09/11/2026', 'Expected the monthly check-in\'s date, got: ' + JSON.stringify(rows['Weekly NoShow VA']));
+    assert(rows['Weekly NoShow VA'].html.includes('va-lastcontact-red'), 'Expected a monthly check-in tagged No show to render red, got: ' + rows['Weekly NoShow VA'].html);
+
+    assert(rows['Onboarding Only VA'].text === '09/12/2026', 'Expected the Onboarding note\'s date to still show, got: ' + JSON.stringify(rows['Onboarding Only VA']));
+    assert(!rows['Onboarding Only VA'].html.includes('va-lastcontact-red') && !rows['Onboarding Only VA'].html.includes('va-lastcontact-green'), 'Expected an Onboarding (non weekly/monthly) note to stay uncolored regardless of status, got: ' + rows['Onboarding Only VA'].html);
+
+    assert(rows['No Notes VA'].text === '—', 'Expected a VA with no Client Notes/Records entries to show an em-dash, got: ' + JSON.stringify(rows['No Notes VA']));
+
+    // The column header sits between Start Date and Next Check-in.
+    const headers = await page.evaluate(() => Array.from(document.querySelectorAll('.va-table thead th')).map(th => th.textContent.trim()));
+    const startIdx = headers.indexOf('Start Date'), lastContactIdx = headers.indexOf('Last Contact Date'), nextIdx = headers.indexOf('Next Check-in');
+    assert(startIdx >= 0 && lastContactIdx === startIdx + 1 && nextIdx === lastContactIdx + 1, 'Expected "Last Contact Date" to sit directly between "Start Date" and "Next Check-in", got headers: ' + headers.join(','));
+  });
+  assert(errors.length === 0, 'Page threw JS errors: ' + errors.join('; '));
+};
