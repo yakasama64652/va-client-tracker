@@ -14,6 +14,6 @@ module.exports = async function handler(req, res) {
     return;
   }
   const token = req.body && req.body.token;
-  const email = verifyToken(token);
+  const email = await verifyToken(token);
   res.status(200).json({ ok: !!email, email: email || null });
 };

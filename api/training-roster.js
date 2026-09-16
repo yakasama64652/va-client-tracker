@@ -39,7 +39,7 @@ module.exports = async function handler(req, res) {
   }
 
   const { credentialHash, tables } = req.body || {};
-  const identity = verifyTrainingToken(credentialHash);
+  const identity = await verifyTrainingToken(credentialHash);
   if (!identity) { res.status(403).json({ error: 'Invalid or expired training session — please sign in again from the main portal.' }); return; }
 
   const requested = Array.isArray(tables) ? tables.filter(t => Object.prototype.hasOwnProperty.call(TABLE_SELECT, t)) : [];

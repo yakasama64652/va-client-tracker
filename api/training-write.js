@@ -47,7 +47,7 @@ module.exports = async function handler(req, res) {
   if (!ALLOWED_TABLES.has(table)) { res.status(400).json({ error: 'Unknown table.' }); return; }
   if (!['insert', 'update', 'delete', 'upsert'].includes(op)) { res.status(400).json({ error: 'Unknown operation.' }); return; }
 
-  const identity = verifyTrainingToken(credentialHash);
+  const identity = await verifyTrainingToken(credentialHash);
   if (!identity) { res.status(403).json({ error: 'Invalid or expired training session — please sign in again from the main portal.' }); return; }
 
   try {

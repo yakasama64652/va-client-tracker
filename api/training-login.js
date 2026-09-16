@@ -5,8 +5,12 @@
    whichever role-specific allowlist was requested (see
    TRAINING_ROLE_EMAILS in _session.js) instead of the account-directors
    list, and mints a role-bound token so TrainingDept.html can re-verify
-   it server-side too — a bare ?role= redirect on its own proves nothing. */
-const { mintTrainingToken, TRAINING_ROLE_EMAILS } = require('./_session');
+   it server-side too — a bare ?role= redirect on its own proves nothing.
+   Access itself now comes from Internal Data's Security Level (the
+   'training' branch grants both roles at once), falling back to the
+   legacy per-role Sets — `role` here only decides which view they land
+   on, not whether they're let in. */
+const { mintTrainingToken, TRAINING_ROLE_EMAILS, emailAllowedForBranch } = require('./_session');
 
 // Same OAuth client already used for the account-directors Google login.
 const GOOGLE_CLIENT_ID = '19332665965-4la6j8r45uvdrnitglc6bodr3bo7fcnc.apps.googleusercontent.com';
@@ -35,7 +39,8 @@ module.exports = async function handler(req, res) {
     if (info.email_verified !== 'true' && info.email_verified !== true) { res.status(200).json({ ok: false, error: 'That Google account’s email isn’t verified.' }); return; }
 
     const email = String(info.email || '').trim().toLowerCase();
-    if (!allowedSet.has(email)) {
+    const allowed = allowedSet.has(email) || await emailAllowedForBranch(email, 'training');
+    if (!allowed) {
       res.status(200).json({ ok: false, error: 'This Google account isn’t authorized for this portal.' });
       return;
     }

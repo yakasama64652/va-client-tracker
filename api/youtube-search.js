@@ -26,7 +26,7 @@ module.exports = async function handler(req, res) {
   }
 
   const { credentialHash, q } = req.body || {};
-  const email = verifyToken(credentialHash);
+  const email = await verifyToken(credentialHash);
   if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }
 
   const query = String(q || '').trim().slice(0, 100);

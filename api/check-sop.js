@@ -45,7 +45,7 @@ module.exports = async function handler(req, res) {
     return;
   }
   const { credentialHash, link } = req.body || {};
-  const identity = verifyToken(credentialHash) || verifyTrainingToken(credentialHash);
+  const identity = (await verifyToken(credentialHash)) || (await verifyTrainingToken(credentialHash));
   if (!identity) { res.status(403).json({ error: 'Invalid or expired session — please sign in again.' }); return; }
 
   const docId = extractGoogleDocId(link);

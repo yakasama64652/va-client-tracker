@@ -55,7 +55,7 @@ module.exports = async function handler(req, res) {
     if (!['insert', 'update', 'delete', 'upsert'].includes(op)) { res.status(400).json({ error: 'Unknown operation.' }); return; }
   }
 
-  const email = verifyToken(credentialHash);
+  const email = await verifyToken(credentialHash);
   if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }
 
   try {

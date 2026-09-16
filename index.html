@@ -1008,6 +1008,11 @@
   .drawer-body{padding:18px 22px;overflow-y:auto;flex:1}
   .field{margin-bottom:15px}
   .field label{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ash);margin-bottom:6px;font-weight:600}
+  .im-branch-opts{display:flex;flex-direction:column;gap:8px}
+  .im-branch-opts label.im-branch-opt{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:400;text-transform:none;letter-spacing:normal;color:var(--snow);cursor:pointer;margin-bottom:0}
+  .im-branch-opts .im-branch-opt input{width:16px;height:16px;accent-color:var(--magma);cursor:pointer;flex:none;padding:0}
+  .im-branch-hint{font-size:11px;color:var(--ash-dim);margin-top:6px}
+  .im-branch-all-note{font-size:12.5px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:9px 11px;line-height:1.5}
   .field input,.field select,.field textarea{width:100%;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13.5px;padding:9px 11px;resize:vertical;}
   .field textarea{min-height:64px;line-height:1.5}
   .field input.mono{font-family:var(--mono)}
@@ -2192,6 +2197,28 @@
       <div class="field"><label>Designation</label><select id="imDesignation"></select></div>
       <div class="field" id="imOtherField" style="display:none"><label>Please specify</label><input type="text" id="imOther" placeholder="Describe their role…"></div>
       <div class="field" id="imEaForField" style="display:none"><label id="imEaForLabel">Assigned to</label><select id="imEaFor"></select></div>
+      <div class="field">
+        <label>Security Level</label>
+        <select id="imSecurityLevel">
+          <option value="">No portal access</option>
+          <option value="1">Level 1 — one branch</option>
+          <option value="2">Level 2 — two or more branches</option>
+          <option value="3">Level 3 — all branches</option>
+        </select>
+      </div>
+      <div class="field" id="imBranchesField" style="display:none">
+        <label>Allowed branch(es)</label>
+        <div class="im-branch-opts" id="imBranchOpts">
+          <label class="im-branch-opt"><input type="checkbox" data-branch="account-directors"> Account Director/Managers</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="training"> Training Department</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="team-leaders"> Team Lead</label>
+        </div>
+        <div class="im-branch-hint" id="imBranchHint"></div>
+      </div>
+      <div class="field" id="imBranchesAllNote" style="display:none">
+        <label>Allowed branch(es)</label>
+        <div class="im-branch-all-note">Grants access to all branches: Account Director/Managers, Training Department, and Team Lead.</div>
+      </div>
     </div>
     <div class="sc-foot">
       <button class="btn ghost" id="internalMemberCancelBtn">Cancel</button>
@@ -3370,11 +3397,13 @@ function ensureSupa(){
 /* ============ login gate (shared team passcode) ============ */
 const AUTH_FLAG    = 'lava_auth_ok';
 let myEmail = ''; // the verified Google email of whoever is currently logged in — used to attribute "last viewed by"
-/* dbId maps a portal choice to its app_access row; the actual passcode
-   hashes now live only in Supabase and inside /api/login's server-side
-   check (see verifyPasscode) — never shipped to the browser.
-   account-directors isn't listed here — that portal signs in with Google
-   instead of a passcode (see initGoogleLogin/onGoogleCredential below). */
+/* dbId maps a legacy passcode portal to its app_access row; those hashes
+   live only in Supabase and inside /api/login's server-side check (see
+   verifyPasscode) — never shipped to the browser. account-directors,
+   training-manager, training-team, AND team-leaders all sign in with
+   Google now (see initGoogleLogin/onGoogleCredential below) — dbId here
+   is only meaningful for whatever legacy passcode role, if any, still
+   uses it. */
 const ROLE_CONFIG = {
   'training-manager': { dbId: 'training-manager', redirect: 'TrainingDept.html?role=manager' },
   'training-team': { dbId: 'training-team', redirect: 'TrainingDept.html?role=team' },
@@ -3453,7 +3482,7 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
 function unlock(){
   const role = document.getElementById('loginRole').value;
   if(!role){ showLoginError('Please select your portal first.'); return; }
-  if(role==='account-directors'){ showLoginError('Please sign in with Google above instead.'); return; }
+  if(role==='account-directors' || role==='team-leaders'){ showLoginError('Please sign in with Google above instead.'); return; }
   let effectiveRole = role;
   if(role === 'training'){
     const sub = document.getElementById('loginTrainingRole').value;
@@ -3521,6 +3550,15 @@ async function onGoogleCredential(response){
       if(data && data.ok){
         try{ localStorage.setItem('lava_auth_' + effectiveRole, data.token); }catch(e){}
         window.location.href = ROLE_CONFIG[effectiveRole].redirect;
+      } else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
+      return;
+    }
+    if(role==='team-leaders'){
+      const r = await fetch('/api/teamlead-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        try{ localStorage.setItem('lava_auth_team-leaders', data.token); }catch(e){}
+        window.location.href = ROLE_CONFIG['team-leaders'].redirect;
       } else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
       return;
     }
@@ -7874,6 +7912,7 @@ document.getElementById('imTeam').addEventListener('change', ()=>{
   refreshInternalMemberSubFields();
 });
 document.getElementById('imDesignation').addEventListener('change', refreshInternalMemberSubFields);
+document.getElementById('imSecurityLevel').addEventListener('change', ()=>{ refreshSecurityLevelFields(); wireSecurityBranchCheckboxes(); });
 document.getElementById('internalMemberClose').onclick=closeInternalMemberDrawer;
 document.getElementById('internalMemberCancelBtn').onclick=closeInternalMemberDrawer;
 document.getElementById('internalMemberSaveBtn').onclick=saveInternalMemberDrawer;
@@ -8545,11 +8584,12 @@ window.addEventListener('resize',()=>{ moveSeam(); syncTopScroll(); if(typeof ap
 /* login wiring */
 document.getElementById('unlockBtn').onclick=unlock;
 document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
-/* Training Manager and Training Team also sign in with Google now (each
-   checked against its own allowlist in training-login.js) — only
-   account-directors used to. Until a training sub-role is actually picked
-   there's no role to send Google Sign-In with, so both the passcode field
-   AND the Google button stay hidden in that in-between state. */
+/* Training Manager, Training Team, and Team Lead all sign in with Google
+   now too (each checked against Internal Data's Security Level — see
+   teamlead-login.js/training-login.js) — only account-directors used to.
+   Until a training sub-role is actually picked there's no role to send
+   Google Sign-In with, so both the passcode field AND the Google button
+   stay hidden in that in-between state. */
 function currentEffectiveRole(){
   const role=document.getElementById('loginRole').value;
   if(role==='training') return document.getElementById('loginTrainingRole').value||'';
@@ -8558,7 +8598,7 @@ function currentEffectiveRole(){
 function applyLoginModeUI(){
   const role=document.getElementById('loginRole').value;
   const eff=currentEffectiveRole();
-  const isGoogle = role==='account-directors' || eff==='training-manager' || eff==='training-team';
+  const isGoogle = role==='account-directors' || role==='team-leaders' || eff==='training-manager' || eff==='training-team';
   const pendingSubRole = role==='training' && !eff;
   document.getElementById('passcodeFieldWrap').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
   document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
@@ -8756,7 +8796,7 @@ function saveInternalTeamLocal(){ try{ localStorage.setItem(INTERNAL_TEAM_KEY, J
 let internalTeamMembers=loadInternalTeamLocal();
 let internalTeamLoaded=false;
 function normalizeInternalTeamRow(row){
-  return { id:row.id, team:row.team||'', name:row.name||'', email:row.email||'', designation:row.designation||'', designationOther:row.designation_other||'', eaFor:row.ea_for||'', pos:row.pos||0 };
+  return { id:row.id, team:row.team||'', name:row.name||'', email:row.email||'', designation:row.designation||'', designationOther:row.designation_other||'', eaFor:row.ea_for||'', pos:row.pos||0, securityLevel:row.security_level||0, allowedBranches:Array.isArray(row.allowed_branches)?row.allowed_branches:[] };
 }
 async function loadInternalTeam(){
   if(!(CLOUD && supa)){ internalTeamLoaded=true; renderInternalDataArea(); return; }
@@ -8774,11 +8814,11 @@ async function loadInternalTeam(){
 }
 function internalMemberCloudSync(row){
   if(!(CLOUD && supa)) return;
-  dbFrom(TABLES.internalTeam).upsert({ id:row.id, team:row.team, name:row.name||'', email:row.email||'', designation:row.designation||'', designation_other:row.designationOther||'', ea_for:row.eaFor||'', pos:row.pos||0 }, {onConflict:'id'})
+  dbFrom(TABLES.internalTeam).upsert({ id:row.id, team:row.team, name:row.name||'', email:row.email||'', designation:row.designation||'', designation_other:row.designationOther||'', ea_for:row.eaFor||'', pos:row.pos||0, security_level:row.securityLevel||0, allowed_branches:row.allowedBranches||[] }, {onConflict:'id'})
     .catch(err=>{ console.warn('Internal team member cloud sync failed — saved locally only.', err); toast('⚠ "'+(row.name||'This member')+'" saved locally, but could not sync to the cloud yet.'); });
 }
 function internalMemberAdd(rec){
-  const row={ id:genId(), team:rec.team, name:rec.name||'', email:rec.email||'', designation:rec.designation||'', designationOther:rec.designationOther||'', eaFor:rec.eaFor||'', pos:internalTeamMembers.length };
+  const row={ id:genId(), team:rec.team, name:rec.name||'', email:rec.email||'', designation:rec.designation||'', designationOther:rec.designationOther||'', eaFor:rec.eaFor||'', pos:internalTeamMembers.length, securityLevel:rec.securityLevel||0, allowedBranches:rec.allowedBranches||[] };
   internalTeamMembers.push(row);
   saveInternalTeamLocal();
   internalMemberCloudSync(row);
@@ -8847,6 +8887,12 @@ function internalInitials(name){
   if(!parts.length) return '?';
   return (parts[0][0]+(parts[1]?parts[1][0]:'')).toUpperCase();
 }
+const SECURITY_BRANCH_LABELS={'account-directors':'Account Director/Managers','training':'Training Department','team-leaders':'Team Lead'};
+function securityLevelBadgeHTML(m){
+  if(!m.securityLevel) return '';
+  const branches=(m.allowedBranches||[]).map(b=>SECURITY_BRANCH_LABELS[b]||b);
+  return `<span class="badge b-red" title="Can log into: ${esc(branches.join(', ')||'—')}">🔒 Level ${m.securityLevel}</span>`;
+}
 function internalCardHTML(m){
   const desigText = m.designation==='Others' ? (m.designationOther||'Others') : m.designation;
   const eaNote = (m.designation==='Executive Assistant' && m.eaFor) ? `<div class="im-ea-note">Supports ${esc(m.eaFor)}</div>` : '';
@@ -8856,6 +8902,7 @@ function internalCardHTML(m){
       <div class="im-card-name" title="${esc(m.name||'')}">${esc(m.name||'—')}</div>
       <div class="im-card-email" title="${esc(m.email||'')}">${esc(m.email||'—')}</div>
       ${desigText?`<span class="badge b-general">${esc(desigText)}</span>`:''}
+      ${securityLevelBadgeHTML(m)}
       ${eaNote}
     </div>
     <div class="im-card-actions">
@@ -9004,6 +9051,52 @@ function refreshInternalMemberSubFields(){
       : `Which existing ${def?def.label:''} member do they support?`;
   }
 }
+/* Security Level (Internal Data): which of the 3 login portals — Account
+   Director/Managers, Training Department, Team Lead — this person can
+   sign into. Level 1 = exactly one branch, Level 2 = two or more, Level 3
+   = all three (no picking — the checkboxes are hidden and access is
+   implicitly all three). Blank/no level = no portal access at all, the
+   correct default for the large majority of Internal Data entries who
+   aren't admins of anything. This is enforced server-side (see
+   api/_session.js's emailAllowedForBranch()) — this UI is how that access
+   actually gets granted or revoked now, not just a label. */
+const SECURITY_BRANCHES=['account-directors','training','team-leaders'];
+function checkedSecurityBranches(){
+  return Array.from(document.querySelectorAll('#imBranchOpts input[data-branch]')).filter(cb=>cb.checked).map(cb=>cb.dataset.branch);
+}
+function setCheckedSecurityBranches(branches){
+  const set=new Set(branches||[]);
+  document.querySelectorAll('#imBranchOpts input[data-branch]').forEach(cb=>{ cb.checked=set.has(cb.dataset.branch); });
+}
+function refreshSecurityLevelFields(){
+  const level=document.getElementById('imSecurityLevel').value;
+  const branchesField=document.getElementById('imBranchesField');
+  const allNote=document.getElementById('imBranchesAllNote');
+  const hint=document.getElementById('imBranchHint');
+  if(level==='3'){
+    branchesField.style.display='none';
+    allNote.style.display='';
+  } else if(level==='1' || level==='2'){
+    branchesField.style.display='';
+    allNote.style.display='none';
+    hint.textContent = level==='1' ? 'Choose exactly one branch.' : 'Choose two or more branches.';
+  } else {
+    branchesField.style.display='none';
+    allNote.style.display='none';
+  }
+}
+// Level 1 behaves like a radio group — checking one unchecks the others —
+// even though it's built from plain checkboxes (so the same markup also
+// works, unconstrained, for Level 2).
+function wireSecurityBranchCheckboxes(){
+  document.querySelectorAll('#imBranchOpts input[data-branch]').forEach(cb=>{
+    cb.onchange=()=>{
+      if(document.getElementById('imSecurityLevel').value==='1' && cb.checked){
+        document.querySelectorAll('#imBranchOpts input[data-branch]').forEach(other=>{ if(other!==cb) other.checked=false; });
+      }
+    };
+  });
+}
 function openInternalMemberDrawer(teamKey, editId){
   _imEditId=editId||null;
   const rec=editId ? internalTeamMembers.find(r=>r.id===editId) : null;
@@ -9016,6 +9109,10 @@ function openInternalMemberDrawer(teamKey, editId){
   document.getElementById('imOther').value = rec ? rec.designationOther||'' : '';
   renderInternalMemberEaSelect(team, rec?rec.eaFor:'');
   refreshInternalMemberSubFields();
+  document.getElementById('imSecurityLevel').value = rec && rec.securityLevel ? String(rec.securityLevel) : '';
+  setCheckedSecurityBranches(rec ? rec.allowedBranches : []);
+  refreshSecurityLevelFields();
+  wireSecurityBranchCheckboxes();
   const ov=document.getElementById('internalMemberOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
   a11yModalOpened(ov);
   setTimeout(()=>{ const el=document.getElementById('imName'); if(el) el.focus(); },50);
@@ -9033,7 +9130,18 @@ function saveInternalMemberDrawer(){
   const designation=document.getElementById('imDesignation').value;
   const designationOther=(document.getElementById('imOther').value||'').trim();
   const eaFor=document.getElementById('imEaFor').value;
-  const rec={ team, name, email, designation, designationOther: designation==='Others'?designationOther:'', eaFor: designation==='Executive Assistant'?eaFor:'' };
+  const levelRaw=document.getElementById('imSecurityLevel').value;
+  const securityLevel=levelRaw?+levelRaw:0;
+  let allowedBranches=[];
+  if(securityLevel===3){
+    allowedBranches=SECURITY_BRANCHES.slice();
+  } else if(securityLevel===1 || securityLevel===2){
+    allowedBranches=checkedSecurityBranches();
+    if(securityLevel===1 && allowedBranches.length!==1){ alert('Level 1 needs exactly one branch selected.'); return; }
+    if(securityLevel===2 && allowedBranches.length<2){ alert('Level 2 needs at least two branches selected.'); return; }
+    if(!email){ alert('A Security Level grants portal login access by email — please enter this person\'s email first.'); return; }
+  }
+  const rec={ team, name, email, designation, designationOther: designation==='Others'?designationOther:'', eaFor: designation==='Executive Assistant'?eaFor:'', securityLevel, allowedBranches };
   if(_imEditId) internalMemberSet(_imEditId, rec); else internalMemberAdd(rec);
   const wasEdit=!!_imEditId;
   closeInternalMemberDrawer();

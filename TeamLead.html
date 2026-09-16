@@ -407,30 +407,29 @@ function subscribeRealtime(){
 }
 
 /* ============ auth — login lives in index.html ============
-   index.html is the only login page. When a Team Lead signs in there,
-   it stores the passcode hash under 'lava_auth_team-leaders' and redirects
-   here. This page just verifies that token; if it's missing or wrong, the
-   person is sent straight back to index.html. */
-const ACCESS_TABLE='app_access';
+   index.html is the only login page. Team Lead used to be a single
+   shared passcode with no per-person identity at all (every Team Lead
+   compared identically against one hash in app_access) — it now signs
+   in with Google like the other two portals, gated by Internal Data's
+   Security Level (see api/teamlead-login.js/_session.js). When a Team
+   Lead signs in there, it stores the resulting session token under
+   'lava_auth_team-leaders' and redirects here; this page re-verifies
+   that token server-side (signature + still currently granted the
+   'team-leaders' branch) rather than trusting the redirect itself — if
+   it's missing, wrong, or the person's access was since revoked, they're
+   sent straight back to index.html. */
 const TL_AUTH_KEY='lava_auth_team-leaders';
-let TL_HASH='e83713f64cda8e411ef1bdf483b8e4e941a540abf19bb2c5a08ab8ccfae8d89e'; /* fallback — overridden by app_access */
-
-async function loadCloudHash(){
-  const c=ensureSupa(); if(!c) return;
-  try{
-    const {data,error}=await c.from(ACCESS_TABLE).select('id, passcode_hash').eq('id','team-leaders');
-    if(error) throw error;
-    if(data && data[0] && data[0].passcode_hash) TL_HASH=String(data[0].passcode_hash).trim().toLowerCase();
-  }catch(e){ console.error('passcode fetch failed; using fallback', e); }
-}
 function goToLogin(){ window.location.replace('index.html'); }
 function signOut(){ try{ localStorage.removeItem(TL_AUTH_KEY); }catch(e){} goToLogin(); }
 async function authInit(){
   let saved=''; try{ saved=localStorage.getItem(TL_AUTH_KEY)||''; }catch(e){}
   if(!saved){ goToLogin(); return; }
-  await loadCloudHash();
-  if(saved===TL_HASH){ boot(); }
-  else { try{ localStorage.removeItem(TL_AUTH_KEY); }catch(e){} goToLogin(); }
+  try{
+    const r=await fetch('/api/verify-teamlead-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: saved }) });
+    const data=await r.json().catch(()=>({}));
+    if(data && data.ok){ boot(); }
+    else { try{ localStorage.removeItem(TL_AUTH_KEY); }catch(e){} goToLogin(); }
+  }catch(e){ console.error('team lead session check failed', e); goToLogin(); }
 }
 
 /* ============ helpers ============ */
