@@ -4047,13 +4047,7 @@ function amhAccountsHTML(){
   return toolbar + `<div class="amhub-grid">${list.map(amhCard).join('')}</div>`;
 }
 function amhWireAccounts(){
-  const si=document.getElementById('amHubSearchInput');
-  if(si) si.oninput=e=>{
-    amHubSearch=e.target.value;
-    renderAmHubBody();
-    const el=document.getElementById('amHubSearchInput');
-    if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
-  };
+  wireDebouncedSearch('amHubSearchInput', v=>{ amHubSearch=v; renderAmHubBody(); });
   const ss=document.getElementById('amHubSortSelect');
   if(ss) ss.onchange=e=>{ amHubSort=e.target.value; renderAmHubBody(); };
   const seg=document.getElementById('amHubViewSeg');
@@ -4671,13 +4665,7 @@ function amhHealthHTML(){
   return searchBar + stats + remindersPanel + `<div class="amh-2col">${overduePanel}${dueSoonPanel}</div>` + gridPanel;
 }
 function amhWireHealth(){
-  const si=document.getElementById('amHubSearchInput');
-  if(si) si.oninput=e=>{
-    amHubSearch=e.target.value;
-    renderAmHubBody();
-    const el=document.getElementById('amHubSearchInput');
-    if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
-  };
+  wireDebouncedSearch('amHubSearchInput', v=>{ amHubSearch=v; renderAmHubBody(); });
   amhWireCardExpand();
   amhWirePocFilter('amHubHealthPocFilter');
   document.querySelectorAll('#amHubBody [data-alert-va]').forEach(el=>{
@@ -4983,13 +4971,7 @@ function amhCompletenessHTML(){
 }
 function amhWireCompleteness(){
   amhWireDuplicatesPanel();
-  const si=document.getElementById('amHubSearchInput');
-  if(si) si.oninput=e=>{
-    amHubSearch=e.target.value;
-    renderAmHubBody();
-    const el=document.getElementById('amHubSearchInput');
-    if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
-  };
+  wireDebouncedSearch('amHubSearchInput', v=>{ amHubSearch=v; renderAmHubBody(); });
   amhWireCardExpand();
   amhWirePocFilter('amHubQualityPocFilter');
 }
@@ -5095,13 +5077,7 @@ function amhWireCancelled(){
   const viewSeg=document.getElementById('amHubCancelledViewSeg');
   if(viewSeg) viewSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledViewMode=b.dataset.v; amHubSearch=''; renderAmHubBody(); });
   if(amhCancelledViewMode==='vas'){
-    const si=document.getElementById('amHubSearchInput');
-    if(si) si.oninput=e=>{
-      amHubSearch=e.target.value;
-      renderAmHubBody();
-      const el=document.getElementById('amHubSearchInput');
-      if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
-    };
+    wireDebouncedSearch('amHubSearchInput', v=>{ amHubSearch=v; renderAmHubBody(); });
     const sortSeg=document.getElementById('amHubCancelledSortSeg');
     if(sortSeg) sortSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledVaSort=b.dataset.s; renderAmHubBody(); });
     document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
@@ -7102,7 +7078,7 @@ function renderActivity(){
       </div>
     </div>`:''}`;
   const si=document.getElementById('activitySearch');
-  if(si){ si.oninput=e=>{ activitySearch=e.target.value; activityPage=1; renderActivity(); const el=document.getElementById('activitySearch'); if(el){ el.focus(); const n=el.value.length; try{el.setSelectionRange(n,n);}catch(err){} } }; }
+  if(si){ wireDebouncedSearch('activitySearch', v=>{ activitySearch=v; activityPage=1; renderActivity(); }); }
   const tf=document.getElementById('activityTypeFilter');
   if(tf) tf.onchange=e=>{ activityTypeFilter=e.target.value; activityPage=1; renderActivity(); };
   const pv=document.getElementById('actPrev'); if(pv) pv.onclick=()=>{ if(activityPage>1){ activityPage--; renderActivity(); } };
@@ -7183,6 +7159,28 @@ _chartTipEl.addEventListener('mouseenter', cancelChartTipHide);
 _chartTipEl.addEventListener('mouseleave', scheduleChartTipHide);
 /* ============ helpers ============ */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* Shared by every search box whose container gets fully rebuilt on each
+   keystroke (AM Hub, Activity History, SOP, the Reports/Scorecard
+   drill-downs, etc.) — debounces the actual filter+re-render so a fast
+   typist doesn't force a full table rebuild on every single keystroke,
+   and restores the exact caret position/selection afterward instead of
+   always jumping to the end (which made it impossible to click into the
+   middle of what you'd typed to fix it). Keyed by element id rather than
+   the element itself since the rebuild replaces the node each time. */
+const _searchDebounceTimers={};
+function wireDebouncedSearch(inputId, onChange, delay){
+  const el=document.getElementById(inputId); if(!el) return;
+  delay = delay==null ? 150 : delay;
+  el.oninput=()=>{
+    clearTimeout(_searchDebounceTimers[inputId]);
+    const value=el.value, selStart=el.selectionStart, selEnd=el.selectionEnd;
+    _searchDebounceTimers[inputId]=setTimeout(()=>{
+      onChange(value);
+      const fresh=document.getElementById(inputId);
+      if(fresh){ fresh.focus(); try{ fresh.setSelectionRange(selStart, selEnd); }catch(err){} }
+    }, delay);
+  };
+}
 let _toastTimer=null;
 function toast(msg){
   const t=$('#toast'); if(!t) return;
@@ -8274,7 +8272,7 @@ function importJson(file){
 }
 /* ============ wiring ============ */
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-document.getElementById('search').oninput=e=>{ search=e.target.value; if(tab==='notes') notesPage=1; else if(tab==='agency') agencyPage=1; render(); };
+wireDebouncedSearch('search', v=>{ search=v; if(tab==='notes') notesPage=1; else if(tab==='agency') agencyPage=1; render(); });
 /* Kept in sync from render() itself (rather than only the input's own
    oninput) since several places jump into the Agency tab and set
    #search's value directly — e.g. clicking an agency name from a Reports
@@ -9825,12 +9823,11 @@ function renderScorecardReportPage(){
     <div id="scrResults"></div>`;
   document.getElementById('scrFilterBar').innerHTML = scrFilterBarHTML();
   document.querySelectorAll('#scrFilterBar [data-scr-filter]').forEach(sel=>sel.onchange=()=>{ scrFilters[sel.dataset.scrFilter]=sel.value; renderScorecardReportPage(); });
-  const nameInput=document.getElementById('scrNameFilter');
-  if(nameInput) nameInput.oninput=()=>{
-    scrFilters.name=nameInput.value;
+  wireDebouncedSearch('scrNameFilter', v=>{
+    scrFilters.name=v;
     renderScrResults();
     const clrBtn=document.getElementById('scrClearFilters'); if(clrBtn) clrBtn.style.display=scrAnyFilterActive()?'inline-flex':'none';
-  };
+  });
   const clr=document.getElementById('scrClearFilters');
   if(clr) clr.onclick=()=>{ scrFilters={agency:'',name:'',type:'',health:''}; renderScorecardReportPage(); };
   const printBtn=document.getElementById('scrPrintBtn');
@@ -10208,7 +10205,7 @@ function renderRepSubmissionsBody(){
   b.innerHTML=filterBar+`<div style="font-size:11.5px;color:var(--ash-dim);margin:0 0 8px">Showing <b style="color:var(--snow);font-family:var(--mono)">${list.length}</b> of <b style="color:var(--snow);font-family:var(--mono)">${cards.length}</b> submissions${F.date?` on ${esc(fmtDispPlain(F.date))}`:''}</div>`+
     `<div class="tbl-scroll" style="box-shadow:none"><table style="min-width:720px"><thead><tr><th>Date</th><th>VA</th><th>Agency</th><th>Type</th><th>Health</th><th>Trend</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
   const t=document.getElementById('repModalTitle'); if(t) t.textContent=`Scorecard submissions (${list.length})`;
-  const nm=document.getElementById('subName'); if(nm) nm.oninput=e=>{ subFilters.name=e.target.value; renderRepSubmissionsBody(); const el=document.getElementById('subName'); if(el){ el.focus(); const n=el.value.length; try{el.setSelectionRange(n,n);}catch(err){} } };
+  wireDebouncedSearch('subName', v=>{ subFilters.name=v; renderRepSubmissionsBody(); });
   const ag=document.getElementById('subAgency'); if(ag) ag.onchange=e=>{ subFilters.agency=e.target.value; renderRepSubmissionsBody(); };
   const ty=document.getElementById('subType'); if(ty) ty.onchange=e=>{ subFilters.type=e.target.value; renderRepSubmissionsBody(); };
   const dt=document.getElementById('subDate'); if(dt) dt.onchange=e=>{ subFilters.date=e.target.value; renderRepSubmissionsBody(); };
@@ -10573,15 +10570,7 @@ function renderSop(){
     body.onscroll=()=>{ if(syncing) return; syncing=true; top.scrollLeft=body.scrollLeft; syncing=false; };
   })();
   /* toolbar wiring */
-  const si=document.getElementById('sopSearchInput');
-  if(si){
-    si.oninput=e=>{
-      sopSearch=e.target.value;
-      renderSop();
-      const el=document.getElementById('sopSearchInput');
-      if(el){ el.focus(); const n=el.value.length; try{ el.setSelectionRange(n,n); }catch(err){} }
-    };
-  }
+  wireDebouncedSearch('sopSearchInput', v=>{ sopSearch=v; renderSop(); });
   const sf=document.getElementById('sopStatusFilter');
   if(sf) sf.onchange=e=>{ sopStatusFilter=e.target.value; renderSop(); };
   const tf=document.getElementById('sopTrainingFilter');
