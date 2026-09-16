@@ -9,13 +9,18 @@
 // the right order.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
-const TRUE_MODALS = ['drawer', 'scOverlay', 'vaProfileOverlay', 'carrierOverlay', 'cancelOverlay', 'picklistOverlay', 'templateSaveOverlay', 'signatureOverlay', 'repModal'];
+const TRUE_MODALS = ['drawer', 'scOverlay', 'vaProfileOverlay', 'carrierOverlay', 'cancelOverlay', 'picklistOverlay', 'templateSaveOverlay', 'signatureOverlay', 'repModal', 'cmdkBox'];
 const NON_BLOCKING_DIALOGS = ['noteWidget', 'composeWidget'];
 
 module.exports = async function run() {
   const errors = await withPage(async (page) => {
     await page.goto(`${BASE_URL}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
+
+    // The command palette (#cmdkBox) is created lazily on first use, unlike
+    // every other modal here (already static HTML at page load) — force it
+    // into existence first so the existence/attribute check below is fair.
+    await page.evaluate(() => { ensureCmdPalette(); });
 
     const attrs = await page.evaluate(({ trueModals, nonBlocking }) => {
       const check = (id) => { const el = document.getElementById(id); return el ? { role: el.getAttribute('role'), modal: el.getAttribute('aria-modal') } : null; };
@@ -59,6 +64,17 @@ module.exports = async function run() {
     await page.evaluate(() => closeAddPicklistName(false));
     activeId = await page.evaluate(() => document.activeElement.id);
     assert(activeId === '__test_trigger', `Expected focus to return to the trigger element after closing, got #${activeId}`);
+
+    // Same check for the command palette specifically — it used to skip
+    // the a11y focus-stack contract every other modal here follows.
+    await page.evaluate(() => { document.getElementById('__test_trigger').focus(); });
+    await page.evaluate(() => openCmdPalette());
+    await page.waitForTimeout(120);
+    const cmdkFocusedInput = await page.evaluate(() => document.activeElement.id === 'cmdkInput');
+    assert(cmdkFocusedInput, 'Expected focus to move to #cmdkInput after opening the command palette');
+    await page.evaluate(() => closeCmdPalette());
+    activeId = await page.evaluate(() => document.activeElement.id);
+    assert(activeId === '__test_trigger', `Expected focus to return to the trigger element after closing the command palette, got #${activeId}`);
   });
   assert(errors.length === 0, 'Page threw JS errors: ' + errors.join('; '));
 };
