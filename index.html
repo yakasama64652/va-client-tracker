@@ -5444,6 +5444,26 @@ function vaLastContactColorClass(note){
   if(note.status==='Show') return 'va-lastcontact-green';
   return '';
 }
+/* "Point and show" detail for the Last Contact Date cell — the same
+   generic [data-tip-title]/[data-tip-items] floating tooltip already
+   used for the VA name's Tasks hover and the Reports/SOP tooltips (see
+   showChartTip()), so hovering the date surfaces the actual note behind
+   it: what kind of check-in/meeting it was, how it was held, whether it
+   was a show/no-show, who logged it, and its notes text. Plain strings
+   only (the shared tooltip escapes+renders each item as its own line),
+   so date formatting goes through fmtDispPlain(), not fmtDisp() (which
+   returns HTML for the em-dash case). */
+function vaLastContactTipItems(note){
+  if(!note) return ['No Client Notes/Records entries logged yet for this VA.'];
+  const items=[];
+  items.push('Date: '+(fmtDispPlain(note.date)||'—'));
+  if(note.checkinType) items.push('Check-in/Meeting: '+note.checkinType);
+  if(note.channel) items.push('Channel: '+note.channel);
+  if(note.status) items.push('Status: '+note.status);
+  if(note.accountManager) items.push('Account Manager: '+note.accountManager);
+  if(note.notes) items.push('Notes: '+note.notes);
+  return items;
+}
 /* The VA's own Tasks box (Agency Accountability > Virtual Assistants > Edit)
    and the linked Onboarding note's Tasks box are two different places to
    jot down the same kind of thing, so the "point and show" hover on the
@@ -5530,7 +5550,7 @@ function vaRowHtml(v, agencyId, agencyName){
     <td>${cs}</td>
     <td>${tv}</td>
     <td class="mono">${startCell}</td>
-    <td class="mono">${lastContactCell}</td>
+    <td class="mono va-name-hover" data-tip-title="${esc((v.name||'VA')+' — Last Contact')}" data-tip-items="${esc(JSON.stringify(vaLastContactTipItems(lastContactNote)))}">${lastContactCell}</td>
     <td class="mono">${nextCheckinCell}</td>
     <td>${vaWfhRingHTML(v)}</td>
     <td>${ret}</td>

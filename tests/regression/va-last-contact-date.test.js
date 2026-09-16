@@ -7,7 +7,11 @@
 // when that latest note is a weekly/monthly check-in explicitly tagged
 // No show/Show; any other meeting type, or an untagged/Skip/Rescheduled
 // status, stays the default (uncolored) text; no notes at all shows an
-// em-dash.
+// em-dash. Also verifies the "point and show" hover tooltip on that cell
+// (the same generic [data-tip-title]/[data-tip-items] floating tooltip
+// used elsewhere) surfaces the actual note's details — check-in/meeting
+// type, channel, status, account manager, notes text — or a clear
+// "no notes logged yet" message when there's nothing to show.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
@@ -27,7 +31,7 @@ module.exports = async function run() {
       store.notes = [
         // Older note for the same VA — the NEWER one below must win.
         { id: 'n0', agency: 'Test Insurance Co', va: 'Weekly Show VA', date: '2026-08-01', checkinType: 'Week 1 check-in', status: 'No show' },
-        { id: 'n1', agency: 'Test Insurance Co', va: 'Weekly Show VA', date: '2026-09-10', checkinType: 'Week 3 check-in', status: 'Show' },
+        { id: 'n1', agency: 'Test Insurance Co', va: 'Weekly Show VA', date: '2026-09-10', checkinType: 'Week 3 check-in', channel: 'Zoom', status: 'Show', accountManager: 'Alicia', notes: 'Great call, on top of tasks.' },
         { id: 'n2', agency: 'Test Insurance Co', va: 'Weekly NoShow VA', date: '2026-09-11', checkinType: 'Month 2 check-in', status: 'No show' },
         { id: 'n3', agency: 'Test Insurance Co', va: 'Onboarding Only VA', date: '2026-09-12', checkinType: 'Onboarding', status: '' },
       ];
@@ -64,6 +68,19 @@ module.exports = async function run() {
     const headers = await page.evaluate(() => Array.from(document.querySelectorAll('.va-table thead th')).map(th => th.textContent.trim()));
     const startIdx = headers.indexOf('Start Date'), lastContactIdx = headers.indexOf('Last Contact Date'), nextIdx = headers.indexOf('Next Check-in');
     assert(startIdx >= 0 && lastContactIdx === startIdx + 1 && nextIdx === lastContactIdx + 1, 'Expected "Last Contact Date" to sit directly between "Start Date" and "Next Check-in", got headers: ' + headers.join(','));
+
+    // "Point and show": hovering the cell surfaces the note's actual details.
+    const cellFor = name => page.locator('.va-table tbody tr').filter({ hasText: name }).locator('td').nth(5);
+    await cellFor('Weekly Show VA').hover();
+    await page.waitForTimeout(150);
+    let tip = await page.evaluate(() => document.getElementById('repChartTip')?.innerText || '');
+    assert(tip.includes('Weekly Show VA — Last Contact'), 'Expected the tooltip title to name the VA, got: ' + tip);
+    assert(tip.includes('Week 3 check-in') && tip.includes('Show') && tip.includes('09/10/2026'), 'Expected the tooltip to show the note\'s check-in type, status, and date, got: ' + tip);
+
+    await cellFor('No Notes VA').hover();
+    await page.waitForTimeout(150);
+    tip = await page.evaluate(() => document.getElementById('repChartTip')?.innerText || '');
+    assert(/no client notes\/records entries/i.test(tip), 'Expected a clear "no notes yet" message for a VA with none, got: ' + tip);
   });
   assert(errors.length === 0, 'Page threw JS errors: ' + errors.join('; '));
 };
