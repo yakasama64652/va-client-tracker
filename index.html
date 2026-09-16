@@ -5276,6 +5276,8 @@ function rows(){
 function parseDate(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s); if(!m)return null; let y=+m[3]; if(y<100)y+=2000; return new Date(y,+m[1]-1,+m[2]).getTime(); }
 function render(){
   updateSearchClearBtn();
+  primeVaRowCaches(); // see its own comment below — cleared in the finally at the bottom of this function
+  try{
   if(tab==='agency' && agencyVaViewMode==='flat'){ renderAgencyFlatVaList(); return; }
   if(tab==='agency' && agencyVaViewMode==='org'){ renderAgencyOrgChart(); return; }
   const cols=SCHEMA[tab].cols;
@@ -5392,15 +5394,54 @@ function render(){
   tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
   if(tab==='notes'){ const sb=$('#stats'); if(sb) renderStats(); }
   syncTopScroll();
+  }finally{ clearVaRowCaches(); }
+}
+/* Perf: vaTasksLookup()/vaLastContactNote() below each used to do a full
+   agencyById() scan PLUS a full store.notes scan+sort PER VA — called
+   from vaRowHtml(), so a render of V VAs cost O(V x (agencies+notes)),
+   the worst hot path in the file on a render() pass over a real-sized
+   roster (render() dispatches to renderAgencyFlatVaList()/
+   renderAgencyOrgChart() itself, so priming once at its top covers all
+   three Agency view modes). primeVaRowCaches()/clearVaRowCaches() build
+   both lookups ONCE per render instead of once per VA — wrapped in
+   try/finally in render() so the cache never outlives that one
+   synchronous render call (store.notes/store.agency are mutated in
+   place elsewhere via .push(), not reassigned, so there's no reference
+   to compare against to detect staleness automatically — this scoped
+   prime/clear avoids needing one). A caller that renders a VA row
+   without going through render() first (a single VA's own profile, AM
+   Hub cards, etc.) just falls through to the original per-call scan
+   below — still fully correct, just not sped up. */
+let _vaRowAgencyMap=null;
+let _vaRowNotesByKey=null;
+function _notesGroupKey(agencyName, vaName){ return (agencyName||'')+' '+(vaName||''); }
+function primeVaRowCaches(){
+  _vaRowAgencyMap=agencyMap();
+  const idx=new Map();
+  (store.notes||[]).forEach(n=>{
+    const k=_notesGroupKey(n.agency, n.va);
+    let bucket=idx.get(k);
+    if(!bucket){ bucket=[]; idx.set(k,bucket); }
+    bucket.push(n);
+  });
+  _vaRowNotesByKey=idx;
+}
+function clearVaRowCaches(){ _vaRowAgencyMap=null; _vaRowNotesByKey=null; }
+function vaRowAgencyName(agencyId){
+  const ag = _vaRowAgencyMap ? _vaRowAgencyMap.get(agencyId) : agencyById(agencyId);
+  return ag ? (ag.agency||'') : '';
+}
+function notesForVaAgency(agencyName, vaName){
+  const bucket = _vaRowNotesByKey ? _vaRowNotesByKey.get(_notesGroupKey(agencyName, vaName)) : null;
+  return bucket ? bucket : (store.notes||[]).filter(n=>(n.va||'')===(vaName||'') && (n.agency||'')===agencyName);
 }
 /* Onboarding notes carry a free-text "Tasks" box (see SCHEMA.notes). Looks
    up the most recent Onboarding note for this VA (matched by VA name +
    agency name, since notes link to VAs by name, not id) and returns its
    Tasks text. */
 function vaTasksLookup(v, agencyId){
-  const ag=agencyById(agencyId);
-  const agencyName=ag?(ag.agency||''):'';
-  const matches=(store.notes||[]).filter(n=>n.checkinType==='Onboarding' && (n.va||'')===(v.name||'') && (n.agency||'')===agencyName);
+  const agencyName=vaRowAgencyName(agencyId);
+  const matches=notesForVaAgency(agencyName, v.name).filter(n=>n.checkinType==='Onboarding');
   if(!matches.length) return '';
   matches.sort((a,b)=>{
     const dA=parseAnyDate(a.date), dB=parseAnyDate(b.date);
@@ -5416,9 +5457,8 @@ function vaTasksLookup(v, agencyId){
    table Client Notes/Records already uses) without a migration step.
    Same VA-name + agency-name match convention as vaTasksLookup() above. */
 function vaLastContactNote(v, agencyId){
-  const ag=agencyById(agencyId);
-  const agencyName=ag?(ag.agency||''):'';
-  const matches=(store.notes||[]).filter(n=>(n.va||'')===(v.name||'') && (n.agency||'')===agencyName);
+  const agencyName=vaRowAgencyName(agencyId);
+  const matches=notesForVaAgency(agencyName, v.name).slice();
   if(!matches.length) return null;
   matches.sort((a,b)=>{
     const dA=parseAnyDate(a.date), dB=parseAnyDate(b.date);
