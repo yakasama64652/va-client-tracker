@@ -66,13 +66,43 @@ module.exports = async function run() {
     let reloadCalled = false;
     await page.evaluate(() => { window.__reloadAllOrig = reloadAll; reloadAll = async (...args) => { window.__reloadCalled = true; }; });
     await page.evaluate(() => {
-      ensureSupa = () => ({ auth: { signInWithIdToken: async () => ({ error: null }) } });
+      // onReconnectCredential now re-verifies via ensureSupabaseAuthSession()
+      // after signInWithIdToken succeeds, rather than trusting "didn't throw"
+      // alone (see the actual bug this caught: a successful-looking sign-in
+      // that still left the session not matching) — so the fake client needs
+      // a getSession() that reports the now-matching session too.
+      ensureSupa = () => ({ auth: {
+        signInWithIdToken: async () => ({ error: null }),
+        getSession: async () => ({ data: { session: { user: { email: myEmail } } } })
+      } });
     });
     await page.evaluate(() => onReconnectCredential({ credential: 'fake' }));
     await page.waitForTimeout(100);
     const afterReconnect = await page.evaluate(() => ({ hidden: document.getElementById('reconnectBanner').hidden, reloadCalled: !!window.__reloadCalled }));
     assert(afterReconnect.hidden === true, 'Expected a successful reconnect to hide the banner again');
     assert(afterReconnect.reloadCalled === true, 'Expected a successful reconnect to re-trigger a data reload');
+
+    // The actual bug this test would have caught: signInWithIdToken not
+    // throwing is NOT proof the session actually matches afterward — if
+    // it still doesn't, the banner must stay up (with a diagnostic),
+    // never optimistically hide just because the call didn't error.
+    await page.evaluate(() => { window.__reloadCalled = false; showReconnectBanner(); });
+    await page.evaluate(() => {
+      ensureSupa = () => ({ auth: {
+        signInWithIdToken: async () => ({ error: null }), // "succeeds"...
+        getSession: async () => ({ data: { session: { user: { email: 'still-wrong@lavaautomation.com' } } } }) // ...but this is what's actually there
+      } });
+    });
+    await page.evaluate(() => onReconnectCredential({ credential: 'fake' }));
+    await page.waitForTimeout(100);
+    const afterFalseSuccess = await page.evaluate(() => ({
+      hidden: document.getElementById('reconnectBanner').hidden,
+      reloadCalled: !!window.__reloadCalled,
+      diagnostic: document.getElementById('reconnectDiagnostic').textContent,
+    }));
+    assert(afterFalseSuccess.hidden === false, 'Expected the banner to STAY UP when signInWithIdToken "succeeds" but the session still does not match — this is the exact bug being fixed here');
+    assert(!afterFalseSuccess.reloadCalled, 'Expected no data reload to fire when the reconnect did not actually fix anything');
+    assert(afterFalseSuccess.diagnostic.length > 0, 'Expected a diagnostic message explaining what is still wrong, got: ' + JSON.stringify(afterFalseSuccess.diagnostic));
   });
   assert(errors.length === 0, 'Page threw JS errors: ' + errors.join('; '));
 };

@@ -1028,6 +1028,7 @@
   .reconnect-banner{position:fixed;top:0;left:0;right:0;z-index:600;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;background:var(--ember);color:#fff;padding:10px 16px;font-size:13px;box-shadow:var(--shadow)}
   .reconnect-banner[hidden]{display:none}
   .reconnect-text{flex:1 1 260px;min-width:0}
+  .reconnect-diagnostic{display:inline-block;margin-top:2px;font-size:11px;opacity:.85;font-family:var(--mono)}
   #reconnectGoogleBtn{flex:none}
   .confirm{position:fixed;z-index:55;background:var(--basalt-3);border:1px solid var(--fissure);border-radius:var(--r-sm);padding:12px;box-shadow:var(--shadow);width:210px;font-size:12.5px}
   .confirm p{margin:0 0 10px}
@@ -2110,7 +2111,7 @@
 </aside>
 <div class="toast" id="toast"></div>
 <div class="reconnect-banner" id="reconnectBanner" hidden role="alert">
-  <span class="reconnect-text">Signed in, but the secure data connection didn't come through on this device — you're not seeing live data yet.</span>
+  <span class="reconnect-text">Signed in, but the secure data connection didn't come through on this device — you're not seeing live data yet.<br><span id="reconnectDiagnostic" class="reconnect-diagnostic"></span></span>
   <div id="reconnectGoogleBtn"></div>
 </div>
 <div class="sc-overlay" id="scOverlay" role="dialog" aria-modal="true" aria-hidden="true">
@@ -3627,7 +3628,7 @@ function hidePostLoginLoader(){
   setTimeout(()=>{ el.hidden=true; }, 1150);
 }
 function enterApp(){
-  const who=document.getElementById('whoami'); if(who) who.textContent='Team access';
+  const who=document.getElementById('whoami'); if(who) who.textContent=myEmail||'Team access';
   document.getElementById('loginOverlay').classList.add('hidden');
   if(!_dashStarted){
     _dashStarted=true;
@@ -3853,18 +3854,35 @@ async function migrateScorecardsToCloud(){
    easy to miss, especially on a phone) with a real Google Sign-In
    button that redoes just the signInWithIdToken step. */
 let _reconnectNonceRaw='';
+/* Diagnostic text describing exactly what was found — shown in the
+   banner itself (see showReconnectBanner) rather than only logged to a
+   console nobody on a phone can open, since "getSession() looked fine
+   but reads still came back empty" and "getSession() found nothing at
+   all" are two different bugs to chase, and this is the only way to
+   tell them apart without remote debugging tools. */
+let _lastAuthDiagnostic='';
 async function ensureSupabaseAuthSession(sc){
   try{
-    const { data } = await sc.auth.getSession();
+    const { data, error } = await sc.auth.getSession();
+    if(error){ _lastAuthDiagnostic='Session check errored: '+(error.message||error); showReconnectBanner(); return false; }
     const sessionEmail = data && data.session && data.session.user && data.session.user.email ? String(data.session.user.email).trim().toLowerCase() : '';
-    if(sessionEmail && (!myEmail || sessionEmail===String(myEmail).trim().toLowerCase())){ hideReconnectBanner(); return true; }
-  }catch(e){ console.warn('Supabase session check failed', e); }
-  showReconnectBanner();
-  return false;
+    if(!sessionEmail){ _lastAuthDiagnostic='No Supabase session found on this device.'; showReconnectBanner(); return false; }
+    if(myEmail && sessionEmail!==String(myEmail).trim().toLowerCase()){ _lastAuthDiagnostic='Session is for '+sessionEmail+', expected '+myEmail+'.'; showReconnectBanner(); return false; }
+    _lastAuthDiagnostic='';
+    hideReconnectBanner();
+    return true;
+  }catch(e){
+    console.warn('Supabase session check failed', e);
+    _lastAuthDiagnostic='Session check threw: '+(e&&e.message||e);
+    showReconnectBanner();
+    return false;
+  }
 }
 async function showReconnectBanner(){
   const banner=document.getElementById('reconnectBanner'); if(!banner) return;
   banner.hidden=false;
+  const diag=document.getElementById('reconnectDiagnostic');
+  if(diag) diag.textContent=_lastAuthDiagnostic||'';
   if(!(window.google && google.accounts && google.accounts.id)){
     setTimeout(showReconnectBanner, 200); // GIS script loads async/defer — wait for it, same as initGoogleLogin()
     return;
@@ -3877,16 +3895,24 @@ async function showReconnectBanner(){
 }
 function hideReconnectBanner(){ const b=document.getElementById('reconnectBanner'); if(b) b.hidden=true; }
 async function onReconnectCredential(response){
+  const diag=document.getElementById('reconnectDiagnostic');
   try{
     const sc=ensureSupa();
-    if(sc) await sc.auth.signInWithIdToken({ provider:'google', token:response.credential, nonce:_reconnectNonceRaw });
-    hideReconnectBanner();
+    if(!sc) throw new Error('Supabase client not available');
+    const { error } = await sc.auth.signInWithIdToken({ provider:'google', token:response.credential, nonce:_reconnectNonceRaw });
+    if(error) throw error;
+    // Re-check rather than assume: signInWithIdToken not throwing isn't
+    // proof the session actually matches — verify it the same way boot()
+    // does before declaring victory and hiding the banner.
+    const healthy = await ensureSupabaseAuthSession(sc);
+    if(!healthy){ if(diag) diag.textContent='Reconnected, but still not matching: '+_lastAuthDiagnostic; return; }
     toast('Reconnected — refreshing your data…');
     await reloadAll(false);
     refreshUI();
   }catch(e){
     console.error('Reconnect failed', e);
-    toast('Still could not establish the connection — please try again.');
+    if(diag) diag.textContent='Reconnect failed: '+(e&&e.message||e);
+    showReconnectBanner();
   }
 }
 async function boot(onProgress){
