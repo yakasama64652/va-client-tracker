@@ -11,63 +11,22 @@
    reload, and lets write.js/etc. re-check "is this still allowed" on
    every write without a full re-login.
 
-   Who's actually allowed into which portal now comes from Internal Data
+   Who's allowed into which portal comes entirely from Internal Data
    (index.html's "Security Level" field on each team member, stored on
    internal_team_members.allowed_branches) — see emailAllowedForBranch()
    below — checked fresh on every login AND every later verification, not
    just once at login time, so revoking someone's access in Internal Data
-   takes effect immediately with no code deploy. The ALLOWED_EMAILS /
-   TRAINING_MANAGER_EMAILS / TRAINING_TEAM_EMAILS Sets below are what this
-   used to run on entirely; they're kept now purely as a fallback (OR'd
-   with the Internal Data check) so this migration can't accidentally
-   lock out anyone who was already on them — ask to have them removed
-   once Internal Data alone is confirmed to cover everyone who needs
-   access. */
+   takes effect immediately with no code deploy. There used to also be a
+   hardcoded legacy allowlist here (kept temporarily as a migration
+   safety net); it was removed once Internal Data was confirmed to cover
+   everyone, since it was capable of overriding Internal Data — someone
+   demoted to a lower Security Level would still get in if their email was
+   on the old hardcoded list. */
 const crypto = require('crypto');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 
-// Legacy fallback for the account-directors portal — see file header.
-const ALLOWED_EMAILS = new Set([
-  'andy@lavaautomation.com',
-  'alicia@lavaautomation.com',
-  'karla@lavaautomation.com',
-  'gell@lavaautomation.com',
-  'niccole@lavaautomation.com',
-  'allyza@lavaautomation.com',
-  'jonas@lavaautomation.com',
-  'martin@lavaautomation.com'
-]);
-
-// Legacy fallback for the Training Department portals — see file header.
-// index.html's "Training Department" branch grants both sub-roles at
-// once (see emailAllowedForBranch/'training' below), so these two Sets
-// are only consulted together now, never per-role.
-const TRAINING_MANAGER_EMAILS = new Set([
-  'jonas@lavaautomation.com',
-  'alicia@lavaautomation.com',
-  'karla@lavaautomation.com',
-  'niccole@lavaautomation.com',
-  'andy@lavaautomation.com',
-  'austin@lavaautomation.com',
-  'gell@lavaautomation.com',
-  'allyza@lavaautomation.com'
-]);
-const TRAINING_TEAM_EMAILS = new Set([
-  'jonas@lavaautomation.com',
-  'alicia@lavaautomation.com',
-  'karla@lavaautomation.com',
-  'niccole@lavaautomation.com',
-  'andy@lavaautomation.com',
-  'shandyl.s@lavaautomation.com',
-  'leo@lavaautomation.com',
-  'au@lavaautomation.com',
-  'austin@lavaautomation.com'
-]);
-const TRAINING_ROLE_EMAILS = {
-  'training-manager': TRAINING_MANAGER_EMAILS,
-  'training-team': TRAINING_TEAM_EMAILS
-};
+const TRAINING_ROLES = ['training-manager', 'training-team'];
 
 function sign(text) {
   return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(text).digest('hex');
@@ -105,9 +64,8 @@ function mintToken(email) {
 }
 
 // Returns the email if the token is a genuine, unaltered session for
-// someone currently allowed into the account-directors portal (Internal
-// Data's Security Level, or the legacy ALLOWED_EMAILS fallback); null
-// otherwise. Never throws on malformed input.
+// someone currently granted the account-directors branch in Internal
+// Data's Security Level; null otherwise. Never throws on malformed input.
 async function verifyToken(token) {
   if (!process.env.SESSION_SECRET || !token || typeof token !== 'string') return null;
   const parts = token.split('.');
@@ -119,8 +77,7 @@ async function verifyToken(token) {
   const a = Buffer.from(sig, 'utf8'), b = Buffer.from(expected, 'utf8');
   if (a.length !== b.length) return null;
   if (!crypto.timingSafeEqual(a, b)) return null;
-  const allowed = ALLOWED_EMAILS.has(email) || await emailAllowedForBranch(email, 'account-directors');
-  if (!allowed) return null;
+  if (!(await emailAllowedForBranch(email, 'account-directors'))) return null;
   return email;
 }
 
@@ -139,9 +96,8 @@ function mintTrainingToken(email, role) {
 }
 
 // Returns {email, role} if the token is genuine, unaltered, and the
-// email is still allowed into the Training Department (Internal Data's
-// Security Level, or the legacy per-role Sets as a fallback); null
-// otherwise.
+// email is still granted the 'training' branch in Internal Data's
+// Security Level; null otherwise.
 async function verifyTrainingToken(token) {
   if (!process.env.SESSION_SECRET || !token || typeof token !== 'string') return null;
   const parts = token.split('.');
@@ -153,13 +109,12 @@ async function verifyTrainingToken(token) {
   if (sepIdx === -1) return null;
   const role = payload.slice(0, sepIdx);
   const email = payload.slice(sepIdx + 1);
+  if (!TRAINING_ROLES.includes(role)) return null;
   const expected = sign(payload);
   const a = Buffer.from(sig, 'utf8'), b = Buffer.from(expected, 'utf8');
   if (a.length !== b.length) return null;
   if (!crypto.timingSafeEqual(a, b)) return null;
-  const legacySet = TRAINING_ROLE_EMAILS[role];
-  const allowed = (legacySet && legacySet.has(email)) || await emailAllowedForBranch(email, 'training');
-  if (!allowed) return null;
+  if (!(await emailAllowedForBranch(email, 'training'))) return null;
   return { email, role };
 }
 
@@ -193,8 +148,8 @@ async function verifyTeamLeadToken(token) {
 }
 
 module.exports = {
-  ALLOWED_EMAILS, mintToken, verifyToken,
-  TRAINING_ROLE_EMAILS, mintTrainingToken, verifyTrainingToken,
+  mintToken, verifyToken,
+  TRAINING_ROLES, mintTrainingToken, verifyTrainingToken,
   mintTeamLeadToken, verifyTeamLeadToken,
   emailAllowedForBranch
 };

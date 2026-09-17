@@ -3,10 +3,9 @@
    this token straight from Google — this endpoint checks with Google that
    it's genuine and actually issued for THIS app (not some token from a
    different site the same person happens to be signed into), then checks
-   the verified email against Internal Data's Security Level (falling
-   back to the legacy ALLOWED_EMAILS Set — see _session.js) before
+   the verified email against Internal Data's Security Level before
    minting a session token. */
-const { mintToken, ALLOWED_EMAILS, emailAllowedForBranch } = require('./_session');
+const { mintToken, emailAllowedForBranch } = require('./_session');
 
 // Same OAuth client already used for Gmail compose in index.html — a
 // Google client ID can back both an access-token flow (send email) and an
@@ -34,7 +33,7 @@ module.exports = async function handler(req, res) {
     if (info.email_verified !== 'true' && info.email_verified !== true) { res.status(200).json({ ok: false, error: 'That Google account’s email isn’t verified.' }); return; }
 
     const email = String(info.email || '').trim().toLowerCase();
-    const allowed = ALLOWED_EMAILS.has(email) || await emailAllowedForBranch(email, 'account-directors');
+    const allowed = await emailAllowedForBranch(email, 'account-directors');
     if (!allowed) {
       res.status(200).json({ ok: false, error: 'This Google account isn’t authorized for this portal.' });
       return;
