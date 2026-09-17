@@ -3523,30 +3523,26 @@ function unlock(){
 }
 /* ---- account-directors: Google sign-in instead of a passcode ---- */
 let _googleLoginRendered=false, _googleLoginRetries=0;
-/* Nonce for Supabase's signInWithIdToken() (see onGoogleCredential): Google
-   embeds whatever we pass as `nonce` directly into the ID token's `nonce`
-   claim, and Supabase re-hashes whatever raw nonce we give it and checks
-   that against that claim — so Google gets the SHA-256 hash, Supabase
-   gets the original raw value. _googleNonceRaw is stashed here purely to
-   hand to signInWithIdToken once the credential comes back. */
-let _googleNonceRaw='';
-function randomNonce(){
-  const arr=new Uint8Array(16); crypto.getRandomValues(arr);
-  return Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
-}
-async function sha256Hex(str){
-  const buf=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
-}
+/* Nonce handling (matching Supabase's documented signInWithIdToken
+   pattern — pass Google the SHA-256 hash, pass Supabase the original raw
+   value, which it re-hashes and compares) was here before and got
+   REMOVED: it's optional for signInWithIdToken (skips only the narrow
+   replay-protection check, not the actual token signature/audience
+   verification, which still happens both in Supabase and in this app's
+   own server-side tokeninfo check), and it was the single most fragile
+   part of this integration — Google's FedCM rollout handles nonces
+   inconsistently across mobile browsers, and this was traced to a real,
+   reproducible "logged in, but RLS-gated reads stay empty forever on
+   this device" bug on mobile that survived even a dedicated reconnect
+   flow. Trading that narrow replay-window protection for actually
+   working reliably across devices. */
 async function initGoogleLogin(){
   if(_googleLoginRendered) return;
   if(!(window.google && google.accounts && google.accounts.id)){
     if(_googleLoginRetries++ < 40) setTimeout(initGoogleLogin, 150); // GIS script loads async/defer — wait for it
     return;
   }
-  _googleNonceRaw = randomNonce();
-  const hashedNonce = await sha256Hex(_googleNonceRaw);
-  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential, nonce: hashedNonce });
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential });
   const el=document.getElementById('googleSignInBtn');
   if(el) google.accounts.id.renderButton(el, { theme:'filled_black', size:'large', shape:'pill', text:'signin_with', width:280 });
   _googleLoginRendered=true;
@@ -3590,7 +3586,7 @@ async function onGoogleCredential(response){
       // this succeeds, so it's surfaced rather than swallowed silently.
       try{
         const sc=ensureSupa();
-        if(sc) await sc.auth.signInWithIdToken({ provider:'google', token:response.credential, nonce:_googleNonceRaw });
+        if(sc) await sc.auth.signInWithIdToken({ provider:'google', token:response.credential });
       }catch(e){ console.error('Supabase auth session could not be established', e); toast('Signed in, but the data connection needs a retry.'); }
       enterApp();
       // enterApp() -> boot() -> ensureSupabaseAuthSession() will already
@@ -3853,7 +3849,6 @@ async function migrateScorecardsToCloud(){
    signed in, and if not, shows a persistent banner (not a toast — too
    easy to miss, especially on a phone) with a real Google Sign-In
    button that redoes just the signInWithIdToken step. */
-let _reconnectNonceRaw='';
 /* Diagnostic text describing exactly what was found — shown in the
    banner itself (see showReconnectBanner) rather than only logged to a
    console nobody on a phone can open, since "getSession() looked fine
@@ -3887,9 +3882,7 @@ async function showReconnectBanner(){
     setTimeout(showReconnectBanner, 200); // GIS script loads async/defer — wait for it, same as initGoogleLogin()
     return;
   }
-  _reconnectNonceRaw = randomNonce();
-  const hashedNonce = await sha256Hex(_reconnectNonceRaw);
-  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onReconnectCredential, nonce: hashedNonce });
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onReconnectCredential });
   const el=document.getElementById('reconnectGoogleBtn');
   if(el){ el.innerHTML=''; google.accounts.id.renderButton(el, { theme:'filled_black', size:'medium', shape:'pill', text:'signin_with' }); }
 }
@@ -3899,7 +3892,7 @@ async function onReconnectCredential(response){
   try{
     const sc=ensureSupa();
     if(!sc) throw new Error('Supabase client not available');
-    const { error } = await sc.auth.signInWithIdToken({ provider:'google', token:response.credential, nonce:_reconnectNonceRaw });
+    const { error } = await sc.auth.signInWithIdToken({ provider:'google', token:response.credential });
     if(error) throw error;
     // Re-check rather than assume: signInWithIdToken not throwing isn't
     // proof the session actually matches — verify it the same way boot()

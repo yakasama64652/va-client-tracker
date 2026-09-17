@@ -1,15 +1,22 @@
 // Regression test for wiring the app's existing Google sign-in into a real
-// Supabase Auth session (so Row Level Security can eventually tell a
-// signed-in team member apart from anyone who's just copied the public
-// anon key out of the page source — see the matching RLS policies added
-// separately in Supabase). Stubs window.supabase.createClient with a fake
-// client so this never makes a real network call to Supabase's auth
-// service; it only verifies THIS app's own glue code calls the right
-// Supabase Auth methods with the right arguments. Covers: initGoogleLogin()
-// generates and sends a nonce to Google Identity Services, onGoogleCredential()
-// calls signInWithIdToken() with that same raw nonce once /api/google-login
-// approves the sign-in, boot() waits on getSession() before loading data,
-// and signOut() also clears the Supabase session.
+// Supabase Auth session (so Row Level Security can tell a signed-in team
+// member apart from anyone who's just copied the public anon key out of
+// the page source — see the matching RLS policies added separately in
+// Supabase). Stubs window.supabase.createClient with a fake client so this
+// never makes a real network call to Supabase's auth service; it only
+// verifies THIS app's own glue code calls the right Supabase Auth methods
+// with the right arguments. Covers: onGoogleCredential() calls
+// signInWithIdToken() once /api/google-login approves the sign-in, boot()
+// waits on getSession() before loading data, and signOut() also clears the
+// Supabase session.
+//
+// This used to also cover a nonce (Google gets a SHA-256 hash, Supabase
+// gets the original raw value) — removed from the app entirely (nonce is
+// optional for signInWithIdToken, and Google's FedCM rollout was found to
+// handle it inconsistently across mobile browsers, causing a real,
+// reproducible "logged in, but every RLS-gated read stays empty on this
+// device, forever" bug that survived even a dedicated reconnect flow), so
+// there's nothing nonce-related left to test here.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
@@ -56,29 +63,9 @@ module.exports = async function run() {
       enterApp = () => {};
     });
 
-    // initGoogleLogin() should generate a nonce and pass its SHA-256 hash
-    // to Google Identity Services (never the raw nonce itself).
-    const nonceCheck = await page.evaluate(async () => {
-      window.__gisInitCalls = [];
-      window.google = window.google || {};
-      window.google.accounts = window.google.accounts || {};
-      window.google.accounts.id = {
-        initialize: (opts) => window.__gisInitCalls.push(opts),
-        renderButton: () => {},
-        disableAutoSelect: () => {},
-      };
-      _googleLoginRendered = false; // force a fresh run even if it already fired once on page load
-      await initGoogleLogin();
-      const opts = window.__gisInitCalls[window.__gisInitCalls.length - 1];
-      return { nonceLen: opts && opts.nonce ? opts.nonce.length : 0, rawNonceLen: (typeof _googleNonceRaw === 'string') ? _googleNonceRaw.length : 0, sameAsRaw: opts && opts.nonce === _googleNonceRaw };
-    });
-    assert(nonceCheck.nonceLen === 64, 'Expected a 64-char SHA-256 hex hash passed to Google Identity Services, got length ' + nonceCheck.nonceLen);
-    assert(nonceCheck.rawNonceLen === 32, 'Expected a 32-char raw nonce (16 random bytes as hex) stored for later, got length ' + nonceCheck.rawNonceLen);
-    assert(!nonceCheck.sameAsRaw, 'Expected Google to receive the HASHED nonce, not the raw one (Supabase re-hashes the raw value to verify)');
-
     // Simulate Google returning a credential — this drives onGoogleCredential(),
-    // which should call /api/google-login, then signInWithIdToken() with
-    // that exact raw nonce, then proceed into the app.
+    // which should call /api/google-login, then signInWithIdToken(), then
+    // proceed into the app.
     await page.evaluate(() => {
       const roleSel = document.getElementById('loginRole');
       if (roleSel) roleSel.value = 'account-directors';
@@ -94,7 +81,6 @@ module.exports = async function run() {
     assert(signInCall, 'Expected onGoogleCredential() to call supa.auth.signInWithIdToken() after a successful /api/google-login, got calls: ' + JSON.stringify(afterLogin.calls));
     assert(signInCall.opts.provider === 'google', 'Expected signInWithIdToken provider to be "google", got: ' + signInCall.opts.provider);
     assert(signInCall.opts.token === 'fake-google-id-token', 'Expected signInWithIdToken to forward the exact Google credential, got: ' + signInCall.opts.token);
-    assert(typeof signInCall.opts.nonce === 'string' && signInCall.opts.nonce.length === 32, 'Expected signInWithIdToken to receive the raw (unhashed) nonce, got: ' + signInCall.opts.nonce);
     assert(afterLogin.authFlag === 'fake-session-token', 'Expected this app\'s own session token to still be saved to localStorage, got: ' + afterLogin.authFlag);
 
     // Sign-out should clear the Supabase session too, not just this app's own
