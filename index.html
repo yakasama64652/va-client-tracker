@@ -1796,7 +1796,17 @@
           <option value="" disabled selected>Select your portal...</option>
           <option value="account-directors">For account director/managers</option>
           <option value="training">Training department</option>
-          <option value="team-leaders">Team Leaders</option>
+          <option value="fst">Fulfillment Service Team</option>
+          <option value="accounting">Accounting and Finance</option>
+          <option value="rd">R&amp;D</option>
+          <option value="sales">Sales</option>
+          <option value="it">IT</option>
+          <option value="phd">PH Director</option>
+          <option value="ft">Fulfillment Team</option>
+          <option value="hr">HR</option>
+          <option value="marketing">Marketing Team</option>
+          <option value="aatd">Agency Automate/TD</option>
+          <option value="dd">Department Directors</option>
         </select>
       </div>
       <div class="lg-role-select lg-role-select-sub" id="trainingSubRoleWrap" style="display:none">
@@ -3423,6 +3433,25 @@ const ROLE_CONFIG = {
   'training-team': { dbId: 'training-team', redirect: 'TrainingDept.html?role=team' },
   'team-leaders': { dbId: 'team-leaders', redirect: 'TeamLead.html' }
 };
+// Department branches added to the login screen as placeholders only —
+// no Google Sign-In, no passcode, no Security Level gating yet, since
+// there's nothing real behind them to protect. Picking one on the login
+// screen and continuing just opens that department's (currently dummy)
+// page directly. Wire each one up for real once that department's
+// portal actually exists.
+const PLACEHOLDER_BRANCHES = {
+  fst: 'fst.html',
+  accounting: 'accounting.html',
+  rd: 'rd.html',
+  sales: 'sales.html',
+  it: 'it.html',
+  phd: 'phd.html',
+  ft: 'ft.html',
+  hr: 'hr.html',
+  marketing: 'marketing.html',
+  aatd: 'aatd.html',
+  dd: 'dd.html'
+};
 let _dashStarted = false;
 function sha256(ascii){
   function rightRotate(value,amount){ return (value>>>amount)|(value<<(32-amount)); }
@@ -3496,6 +3525,7 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
 function unlock(){
   const role = document.getElementById('loginRole').value;
   if(!role){ showLoginError('Please select your portal first.'); return; }
+  if(PLACEHOLDER_BRANCHES[role]){ window.location.href = PLACEHOLDER_BRANCHES[role]; return; }
   if(role==='account-directors' || role==='team-leaders'){ showLoginError('Please sign in with Google above instead.'); return; }
   let effectiveRole = role;
   if(role === 'training'){
@@ -8686,14 +8716,19 @@ function currentEffectiveRole(){
 function applyLoginModeUI(){
   const role=document.getElementById('loginRole').value;
   const eff=currentEffectiveRole();
+  const isPlaceholder = !!PLACEHOLDER_BRANCHES[role];
   const isGoogle = role==='account-directors' || role==='team-leaders' || eff==='training-manager' || eff==='training-team';
   const pendingSubRole = role==='training' && !eff;
-  document.getElementById('passcodeFieldWrap').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
+  document.getElementById('passcodeFieldWrap').style.display = (isGoogle||pendingSubRole||isPlaceholder) ? 'none' : '';
   document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
   document.getElementById('unlockBtn').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
-  document.getElementById('loginFootTxt').textContent = isGoogle
-    ? 'Access is limited to approved LAVA Automation team Google accounts.'
-    : 'Access is limited to approved LAVA Automation team members. Keep this passcode private.';
+  const unlockLbl = document.querySelector('#unlockBtn .lg-lbl');
+  if(unlockLbl) unlockLbl.textContent = isPlaceholder ? 'Continue' : 'Login';
+  document.getElementById('loginFootTxt').textContent = isPlaceholder
+    ? 'This portal is coming soon — no sign-in required yet.'
+    : isGoogle
+      ? 'Access is limited to approved LAVA Automation team Google accounts.'
+      : 'Access is limited to approved LAVA Automation team members. Keep this passcode private.';
   if(isGoogle) initGoogleLogin();
 }
 document.getElementById('loginRole').addEventListener('change',function(){
