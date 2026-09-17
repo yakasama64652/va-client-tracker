@@ -1020,6 +1020,15 @@
   .drawer-foot .btn{flex:1;justify-content:center}
   .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--basalt-3);border:1px solid var(--fissure);border-left:3px solid var(--magma);padding:12px 18px;border-radius:var(--r-sm);font-size:13px;box-shadow:var(--shadow);z-index:200;opacity:0;transition:transform .3s,opacity .3s;max-width:90vw}
   .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+  /* Unlike .toast (a few seconds, then gone), this stays up until the
+     connection is actually fixed — see ensureSupabaseAuthSession() — a
+     transient toast is too easy to miss on a phone, and this is the one
+     failure mode where "logged in" and "seeing your data" can genuinely
+     mean different things. */
+  .reconnect-banner{position:fixed;top:0;left:0;right:0;z-index:600;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;background:var(--ember);color:#fff;padding:10px 16px;font-size:13px;box-shadow:var(--shadow)}
+  .reconnect-banner[hidden]{display:none}
+  .reconnect-text{flex:1 1 260px;min-width:0}
+  #reconnectGoogleBtn{flex:none}
   .confirm{position:fixed;z-index:55;background:var(--basalt-3);border:1px solid var(--fissure);border-radius:var(--r-sm);padding:12px;box-shadow:var(--shadow);width:210px;font-size:12.5px}
   .confirm p{margin:0 0 10px}
   .confirm .row{display:flex;gap:8px}
@@ -2100,6 +2109,10 @@
   </div>
 </aside>
 <div class="toast" id="toast"></div>
+<div class="reconnect-banner" id="reconnectBanner" hidden role="alert">
+  <span class="reconnect-text">Signed in, but the secure data connection didn't come through on this device — you're not seeing live data yet.</span>
+  <div id="reconnectGoogleBtn"></div>
+</div>
 <div class="sc-overlay" id="scOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="sc-panel">
     <div class="sc-head">
@@ -3577,8 +3590,11 @@ async function onGoogleCredential(response){
       try{
         const sc=ensureSupa();
         if(sc) await sc.auth.signInWithIdToken({ provider:'google', token:response.credential, nonce:_googleNonceRaw });
-      }catch(e){ console.error('Supabase auth session could not be established', e); toast('Signed in, but the data connection needs a retry — try reloading.'); }
+      }catch(e){ console.error('Supabase auth session could not be established', e); toast('Signed in, but the data connection needs a retry.'); }
       enterApp();
+      // enterApp() -> boot() -> ensureSupabaseAuthSession() will already
+      // catch this and show the persistent reconnect banner if the above
+      // did fail — nothing further to do here.
     }
     else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
   }catch(e){ console.error(e); showLoginError('Could not verify sign-in right now.'); }
@@ -3826,6 +3842,53 @@ async function migrateScorecardsToCloud(){
     toast('Uploaded '+missing.length+' existing scorecard'+(missing.length===1?'':'s')+' to the cloud');
   }catch(e){ console.error('scorecard migration failed', e); }
 }
+/* Self-heal for a real, previously-silent failure mode: the app's own
+   login (AUTH_FLAG) and the separate Supabase Auth session
+   (signInWithIdToken, needed for RLS) can get out of sync — e.g.
+   signInWithIdToken failed once on a flaky mobile connection — and once
+   AUTH_FLAG exists, authInit() never shows the Google sign-in screen
+   again on that device, so there was previously no way to retry. This
+   checks the restored session's email actually matches who's supposedly
+   signed in, and if not, shows a persistent banner (not a toast — too
+   easy to miss, especially on a phone) with a real Google Sign-In
+   button that redoes just the signInWithIdToken step. */
+let _reconnectNonceRaw='';
+async function ensureSupabaseAuthSession(sc){
+  try{
+    const { data } = await sc.auth.getSession();
+    const sessionEmail = data && data.session && data.session.user && data.session.user.email ? String(data.session.user.email).trim().toLowerCase() : '';
+    if(sessionEmail && (!myEmail || sessionEmail===String(myEmail).trim().toLowerCase())){ hideReconnectBanner(); return true; }
+  }catch(e){ console.warn('Supabase session check failed', e); }
+  showReconnectBanner();
+  return false;
+}
+async function showReconnectBanner(){
+  const banner=document.getElementById('reconnectBanner'); if(!banner) return;
+  banner.hidden=false;
+  if(!(window.google && google.accounts && google.accounts.id)){
+    setTimeout(showReconnectBanner, 200); // GIS script loads async/defer — wait for it, same as initGoogleLogin()
+    return;
+  }
+  _reconnectNonceRaw = randomNonce();
+  const hashedNonce = await sha256Hex(_reconnectNonceRaw);
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onReconnectCredential, nonce: hashedNonce });
+  const el=document.getElementById('reconnectGoogleBtn');
+  if(el){ el.innerHTML=''; google.accounts.id.renderButton(el, { theme:'filled_black', size:'medium', shape:'pill', text:'signin_with' }); }
+}
+function hideReconnectBanner(){ const b=document.getElementById('reconnectBanner'); if(b) b.hidden=true; }
+async function onReconnectCredential(response){
+  try{
+    const sc=ensureSupa();
+    if(sc) await sc.auth.signInWithIdToken({ provider:'google', token:response.credential, nonce:_reconnectNonceRaw });
+    hideReconnectBanner();
+    toast('Reconnected — refreshing your data…');
+    await reloadAll(false);
+    refreshUI();
+  }catch(e){
+    console.error('Reconnect failed', e);
+    toast('Still could not establish the connection — please try again.');
+  }
+}
 async function boot(onProgress){
   if(!cloudConfigured()){ toast('Running locally — add Supabase keys to enable sync'); if(onProgress) onProgress(1,1); return; }
   if(!window.supabase){ toast('Supabase library did not load'); if(onProgress) onProgress(1,1); return; }
@@ -3837,7 +3900,13 @@ async function boot(onProgress){
     // needed token refresh) is async, so this waits for it to actually
     // settle before the first read fires — otherwise reloadAll() could
     // race ahead on the anon key alone and get an empty result from RLS.
-    if(sc){ try{ await sc.auth.getSession(); }catch(e){ console.warn('Supabase session restore failed', e); } }
+    // ensureSupabaseAuthSession() also covers the case that restore finds
+    // NOTHING to restore at all — previously that just meant silently
+    // reading with the anon key forever on that device (RLS-blocked,
+    // empty results, no way to retry short of clearing localStorage —
+    // this app's own AUTH_FLAG token is separate and already valid, so
+    // authInit() never re-shows the Google sign-in screen to fix it).
+    if(sc) await ensureSupabaseAuthSession(sc);
     await reloadAll(!localStorage.getItem(SEED_FLAG), onProgress);
     CLOUD = true;
     await loadHealthSnapshots();
