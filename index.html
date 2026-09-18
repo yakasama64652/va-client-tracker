@@ -1078,7 +1078,7 @@
   .drawer-body{padding:18px 22px;overflow-y:auto;flex:1}
   .field{margin-bottom:15px}
   .field label{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ash);margin-bottom:6px;font-weight:600}
-  .im-branch-opts{display:flex;flex-direction:column;gap:8px}
+  .im-branch-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
   .im-branch-opts label.im-branch-opt{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:400;text-transform:none;letter-spacing:normal;color:var(--snow);cursor:pointer;margin-bottom:0}
   .im-branch-opts .im-branch-opt input{width:16px;height:16px;accent-color:var(--magma);cursor:pointer;flex:none;padding:0}
   .im-branch-hint{font-size:11px;color:var(--ash-dim);margin-top:6px}
@@ -2319,7 +2319,17 @@
         <div class="im-branch-opts" id="imBranchOpts">
           <label class="im-branch-opt"><input type="checkbox" data-branch="account-directors"> Account Director/Managers</label>
           <label class="im-branch-opt"><input type="checkbox" data-branch="training"> Training Department</label>
-          <label class="im-branch-opt"><input type="checkbox" data-branch="team-leaders"> Team Lead</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="fst"> Fulfillment Service Team</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="accounting"> Accounting and Finance</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="rd"> R&amp;D</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="sales"> Sales</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="it"> IT</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="phd"> PH Director</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="ft"> Fulfillment Team</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="hr"> HR</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="marketing"> Marketing Team</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="aatd"> Agency Automate/TD</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="dd"> Department Directors</label>
         </div>
         <div class="im-branch-hint" id="imBranchHint"></div>
       </div>
@@ -9600,7 +9610,14 @@ function internalInitials(name){
   if(!parts.length) return '?';
   return (parts[0][0]+(parts[1]?parts[1][0]:'')).toUpperCase();
 }
-const SECURITY_BRANCH_LABELS={'account-directors':'Account Director/Managers','training':'Training Department','team-leaders':'Team Lead'};
+// 'team-leaders' stays mapped (though no longer a selectable checkbox —
+// see SECURITY_BRANCHES below) purely so anyone already saved with it
+// still shows a real label instead of the raw key.
+const SECURITY_BRANCH_LABELS={
+  'account-directors':'Account Director/Managers', 'training':'Training Department', 'team-leaders':'Team Lead',
+  fst:'Fulfillment Service Team', accounting:'Accounting and Finance', rd:'R&D', sales:'Sales', it:'IT',
+  phd:'PH Director', ft:'Fulfillment Team', hr:'HR', marketing:'Marketing Team', aatd:'Agency Automate/TD', dd:'Department Directors'
+};
 function securityLevelBadgeHTML(m){
   if(!m.securityLevel) return '';
   const branches=(m.allowedBranches||[]).map(b=>SECURITY_BRANCH_LABELS[b]||b);
@@ -9773,7 +9790,11 @@ function refreshInternalMemberSubFields(){
    aren't admins of anything. This is enforced server-side (see
    api/_session.js's emailAllowedForBranch()) — this UI is how that access
    actually gets granted or revoked now, not just a label. */
-const SECURITY_BRANCHES=['account-directors','training','team-leaders'];
+// 'team-leaders' deliberately left out — Team Leaders was removed from
+// the login screen (see PLACEHOLDER_BRANCHES) and Internal Data's own
+// checkbox list, so it can no longer be newly granted, and Level 3
+// ("all branches") no longer includes it on a future save.
+const SECURITY_BRANCHES=['account-directors','training','fst','accounting','rd','sales','it','phd','ft','hr','marketing','aatd','dd'];
 function checkedSecurityBranches(){
   return Array.from(document.querySelectorAll('#imBranchOpts input[data-branch]')).filter(cb=>cb.checked).map(cb=>cb.dataset.branch);
 }
