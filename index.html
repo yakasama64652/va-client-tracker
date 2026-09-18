@@ -960,13 +960,26 @@
   .amd-list-va{font-size:10.5px;color:var(--ash-dim);flex:none}
   .badge-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
   .amd-detail{flex-grow:1;overflow-y:auto;padding:22px 26px;background:var(--basalt-3,var(--basalt-2))}
-  .amd-detail-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .amd-detail-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--fissure-soft)}
   .amd-detail-head h2{margin:0;font-family:var(--display);font-size:19px;color:var(--snow)}
-  .amd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 22px;margin-top:18px;padding-bottom:18px;border-bottom:1px solid var(--fissure-soft)}
+  .amd-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 22px;margin-top:18px}
   .amd-field-label{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ash-dim)}
   .amd-field-val{font-size:13px;color:var(--snow);margin-top:3px}
-  .amd-va-section{margin-top:4px}
-  @media (max-width:900px){ .amd-wrap{flex-direction:column;height:auto} .amd-list{width:100%;max-height:220px;border-right:none;border-bottom:1px solid var(--fissure-soft)} .amd-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  .amd-notes-block{margin-top:18px;padding:13px 15px;border-radius:var(--r-sm);background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft)}
+  .amd-notes-block .amd-field-val{color:var(--ash);line-height:1.5;white-space:pre-wrap}
+  .amd-va-section{margin-top:20px}
+  /* VA cards — echo the agency card's own grammar (header row with icons,
+     a labeled field grid, a notes block) so a Virtual Assistant reads as
+     a scaled-down agency record instead of a mismatched dense table. */
+  .va-card-list{display:flex;flex-direction:column;gap:10px}
+  .va-card{padding:14px 16px;border-radius:var(--r-sm);background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft)}
+  .va-card-top{display:flex;align-items:center;gap:10px}
+  .va-card-name{font-family:var(--display);font-weight:700;font-size:13.5px;color:var(--snow);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .va-card-email{font-size:11.5px;color:var(--ash-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .va-card-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px;margin-top:12px}
+  .va-card-foot{display:flex;align-items:center;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--fissure-soft)}
+  .va-card-notes{flex-grow:1;font-size:12px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:900px){ .amd-wrap{flex-direction:column;height:auto} .amd-list{width:100%;max-height:220px;border-right:none;border-bottom:1px solid var(--fissure-soft)} .amd-grid{grid-template-columns:repeat(2,minmax(0,1fr))} .va-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
   /* Time-travel restore (Activity History) */
   .tt-restore-btn{font-size:11.5px;padding:6px 10px;white-space:nowrap}
   .tt-restore-na{font-size:11px;color:var(--ash-dim);cursor:help;white-space:nowrap}
@@ -6222,9 +6235,12 @@ function renderAgencyMasterDetail(){
       ${fieldRow('poc','POC')}
       ${fieldRow('projectManager','Project Manager')}
       ${fieldRow('teamLeader','Team Leader')}
-      ${fieldRow('mustContact','Agency Contact e-mail')}
       ${fieldRow('salesRep','Sales Rep')}
-      ${fieldRow('notes','Notes')}
+      ${fieldRow('mustContact','Agency Contact e-mail')}
+    </div>
+    <div class="amd-notes-block">
+      <div class="amd-field-label">Notes</div>
+      <div class="amd-field-val">${sel.notes?esc(sel.notes):'<span style="color:var(--ash-dim)">—</span>'}</div>
     </div>
     <div class="amd-va-section">${renderVaSubtable(sel)}</div>
   `;
@@ -6245,14 +6261,62 @@ function renderAgencyMasterDetail(){
   tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
   syncTopScroll();
 }
+/* One Virtual Assistant, as a card instead of a dense 13-column table
+   row — used only inside the Agency Accountability detail panel
+   (renderVaSubtable() below), so it can echo that panel's own card
+   grammar (header row with icons, a labeled field grid, a notes block).
+   "VA Names Only" keeps using vaRowHtml()'s <tr> unchanged — this is a
+   second, parallel renderer for the same VA record, not a replacement,
+   built from the exact same helpers (inlineFieldHTML, combinedVaTasks,
+   vaLastContactNote, vaWfhRingHTML) so every inline edit, tooltip, and
+   scorecard button behaves identically either way. */
+function vaCardHtml(v, agencyId){
+  const ret=inlineFieldHTML('va-retention', v.id, v.retention);
+  const st=inlineFieldHTML('va-status', v.id, v.status);
+  const cs=inlineFieldHTML('va-checkinStatus', v.id, v.checkinStatus);
+  const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
+  let taskItems=combinedVaTasks(v, agencyId);
+  if(!taskItems.length) taskItems=['No tasks details'];
+  const tv=inlineFieldHTML('va-typeOfVa', v.id, v.typeOfVa);
+  const startCell=inlineFieldHTML('va-startDate', v.id, v.startDate, v.startDate || v.onboardDate);
+  const lastContactNote=vaLastContactNote(v, agencyId);
+  const lastContactColorCls=vaLastContactColorClass(lastContactNote);
+  const lastContactCell = lastContactColorCls ? `<span class="${lastContactColorCls}">${fmtDisp(lastContactNote.date)}</span>` : fmtDisp(lastContactNote?lastContactNote.date:'');
+  const nextCheckinCell=inlineFieldHTML('va-nextCheckin', v.id, v.nextCheckin);
+  return `<div class="va-card">
+    <div class="va-card-top">
+      <span class="org-avatar" style="width:28px;height:28px;font-size:10.5px">${esc(orgChartInitials(v.name))}</span>
+      <div style="flex-grow:1;min-width:0">
+        <div class="va-card-name va-name-hover" data-va-profile="${esc(v.id)}" data-tip-title="${esc(v.name||'(unnamed VA)')+' — Tasks'}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'(unnamed VA)')}</div>
+        <div class="va-card-email">${em}</div>
+      </div>
+      ${vaWfhRingHTML(v)}
+      <button class="icon-btn" data-va-edit="${esc(v.id)}" title="Edit VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
+      <button class="icon-btn del" data-va-del="${esc(v.id)}" title="Remove VA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+    </div>
+    <div class="va-card-grid">
+      <div><div class="amd-field-label">Check-in Status</div><div class="amd-field-val">${cs}</div></div>
+      <div><div class="amd-field-label">Type of VA</div><div class="amd-field-val">${tv}</div></div>
+      <div><div class="amd-field-label">Start Date</div><div class="amd-field-val mono">${startCell}</div></div>
+      <div><div class="amd-field-label" title="Most recent Client Notes/Records entry for this VA">Last Contact</div><div class="amd-field-val mono va-name-hover" data-tip-title="${esc((v.name||'VA')+' — Last Contact')}" data-tip-items="${esc(JSON.stringify(vaLastContactTipItems(lastContactNote)))}">${lastContactCell}</div></div>
+      <div><div class="amd-field-label">Next Check-in</div><div class="amd-field-val mono">${nextCheckinCell}</div></div>
+      <div><div class="amd-field-label">Retention</div><div class="amd-field-val">${ret}</div></div>
+      <div><div class="amd-field-label">Status</div><div class="amd-field-val">${st}</div></div>
+    </div>
+    <div class="va-card-foot">
+      <span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Monthly</button></span>
+      <div class="va-card-notes" title="${esc(v.notes||'')}">${esc(v.notes||'')}</div>
+    </div>
+  </div>`;
+}
 function renderVaSubtable(agency){
   const vas=(store.vas||[]).filter(v=>v.agency_id===agency.id && vaPassesRowFilters(v)).sort((a,b)=>(a.pos||0)-(b.pos||0));
-  const body = vas.length ? vas.map(v=>vaRowHtml(v, agency.id)).join('') : `<tr><td colspan="13" class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</td></tr>`;
+  const body = vas.length
+    ? `<div class="va-card-list">${vas.map(v=>vaCardHtml(v, agency.id)).join('')}</div>`
+    : `<div class="va-empty">No VAs yet for this agency. Use “Add VA” to begin tracking check-ins.</div>`;
   return `<div class="va-wrap">
-    <div class="va-head"><span>Virtual Assistants</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
-    <div class="va-scroll"><table class="va-table"><thead><tr>
-      <th>VA Name</th><th>VA Email</th><th>Check-in Status</th><th>Type of VA</th><th>Start Date</th><th title="Most recent Client Notes/Records entry for this VA">Last Contact Date</th><th>Next Check-in</th><th title="Working days toward WFH eligibility (45 working days from Start Date)">WFH</th><th>Retention</th><th>Status</th><th>Scorecard</th><th>Notes</th><th></th>
-    </tr></thead><tbody>${body}</tbody></table></div>
+    <div class="va-head"><span>Virtual Assistants (${vas.length})</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
+    ${body}
   </div>`;
 }
 /* ============ VA Scorecard tab ============ */

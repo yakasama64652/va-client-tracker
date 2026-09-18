@@ -35,20 +35,17 @@ module.exports = async function run() {
         { id: 'n2', agency: 'Test Insurance Co', va: 'Weekly NoShow VA', date: '2026-09-11', checkinType: 'Month 2 check-in', status: 'No show' },
         { id: 'n3', agency: 'Test Insurance Co', va: 'Onboarding Only VA', date: '2026-09-12', checkinType: 'Onboarding', status: '' },
       ];
-      tab = 'agency';
-      expandedAgencies.add('ag1');
-      refreshUI();
+      setTab('agency'); // "All Details" — every VA under the selected agency shows as its own card
     });
     await page.waitForTimeout(300);
 
     const rows = await page.evaluate(() => {
       const cells = {};
-      document.querySelectorAll('.va-table tbody tr').forEach(tr => {
-        const name = tr.querySelector('.primary')?.textContent.trim();
+      document.querySelectorAll('.va-card').forEach(card => {
+        const name = card.querySelector('.va-card-name')?.textContent.trim();
         if (!name) return;
-        const tds = tr.querySelectorAll('td');
-        const lastContactTd = tds[5]; // VA Name, VA Email, Check-in Status, Type of VA, Start Date, Last Contact Date
-        cells[name] = { text: lastContactTd.textContent.trim(), html: lastContactTd.innerHTML };
+        const lastContactEl = card.querySelector('.va-card-grid .va-name-hover');
+        cells[name] = { text: lastContactEl.textContent.trim(), html: lastContactEl.innerHTML };
       });
       return cells;
     });
@@ -64,13 +61,13 @@ module.exports = async function run() {
 
     assert(rows['No Notes VA'].text === '—', 'Expected a VA with no Client Notes/Records entries to show an em-dash, got: ' + JSON.stringify(rows['No Notes VA']));
 
-    // The column header sits between Start Date and Next Check-in.
-    const headers = await page.evaluate(() => Array.from(document.querySelectorAll('.va-table thead th')).map(th => th.textContent.trim()));
-    const startIdx = headers.indexOf('Start Date'), lastContactIdx = headers.indexOf('Last Contact Date'), nextIdx = headers.indexOf('Next Check-in');
-    assert(startIdx >= 0 && lastContactIdx === startIdx + 1 && nextIdx === lastContactIdx + 1, 'Expected "Last Contact Date" to sit directly between "Start Date" and "Next Check-in", got headers: ' + headers.join(','));
+    // The field sits between Start Date and Next Check-in in the card's grid.
+    const oneCardLabels = await page.evaluate(() => Array.from(document.querySelector('.va-card').querySelectorAll('.va-card-grid .amd-field-label')).map(el => el.textContent.trim()));
+    const startIdx = oneCardLabels.indexOf('Start Date'), lastContactIdx = oneCardLabels.indexOf('Last Contact'), nextIdx = oneCardLabels.indexOf('Next Check-in');
+    assert(startIdx >= 0 && lastContactIdx === startIdx + 1 && nextIdx === lastContactIdx + 1, 'Expected "Last Contact" to sit directly between "Start Date" and "Next Check-in", got labels: ' + oneCardLabels.join(','));
 
     // "Point and show": hovering the cell surfaces the note's actual details.
-    const cellFor = name => page.locator('.va-table tbody tr').filter({ hasText: name }).locator('td').nth(5);
+    const cellFor = name => page.locator('.va-card').filter({ hasText: name }).locator('.va-card-grid .va-name-hover');
     await cellFor('Weekly Show VA').hover();
     await page.waitForTimeout(150);
     let tip = await page.evaluate(() => document.getElementById('repChartTip')?.innerText || '');

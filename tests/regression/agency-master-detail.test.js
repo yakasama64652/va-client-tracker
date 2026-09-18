@@ -96,18 +96,31 @@ module.exports = async function run() {
     });
     assert(inlineStatus && inlineStatus.kind === 'agency-status' && inlineStatus.id === 'ag1' && inlineStatus.val === 'Active', 'Expected the same inline-editable status control as the old table, got: ' + JSON.stringify(inlineStatus));
 
-    // The embedded VA section is the same renderVaSubtable() used by the
-    // old table's expandable row — "Add VA" still wires to openVaDrawer.
+    // The Notes block sits on its own, full width, instead of being
+    // squeezed into the same grid cell size as one-line fields.
+    const notesBlock = await page.evaluate(() => document.querySelector('.amd-notes-block')?.textContent || '');
+    assert(notesBlock.includes('no reply'), 'Expected the agency\'s Notes to render in their own block, got: ' + notesBlock);
+
+    // The embedded VA section is now a card per VA (not a dense 13-column
+    // table), built from the same helpers renderVaSubtable() always used —
+    // the VA's name, its own inline-editable Check-in Status, and "Add VA"
+    // must all still work exactly as before.
     const vaSection = await page.evaluate(() => {
       let addedFor = null;
       window.__origOpenVaDrawer = openVaDrawer;
       openVaDrawer = (agencyId) => { addedFor = agencyId; };
-      const hasVaRow = !!document.querySelector('.amd-va-section td.primary');
+      const card = document.querySelector('.amd-va-section .va-card');
+      const hasVaRow = !!card;
+      const vaName = card ? card.querySelector('.va-card-name')?.textContent : null;
+      const checkinInline = card ? card.querySelector('[data-inline-kind="va-checkinStatus"]') : null;
+      const checkinInlineId = checkinInline ? checkinInline.dataset.inlineId : null;
       document.querySelector('.amd-va-section [data-va-add]')?.click();
       openVaDrawer = window.__origOpenVaDrawer;
-      return { hasVaRow, addedFor };
+      return { hasVaRow, addedFor, vaName, checkinInlineId };
     });
-    assert(vaSection.hasVaRow, 'Expected the selected agency\'s existing VA to show in the embedded VA section');
+    assert(vaSection.hasVaRow, 'Expected the selected agency\'s existing VA to show as a card in the embedded VA section');
+    assert(vaSection.vaName === 'Maria Santos', 'Expected the VA card to show the VA\'s name, got: ' + vaSection.vaName);
+    assert(vaSection.checkinInlineId === 'va1', 'Expected the VA card\'s Check-in Status to still be the same inline-editable control, got: ' + vaSection.checkinInlineId);
     assert(vaSection.addedFor === 'ag1', 'Expected "Add VA" in the detail panel to open the VA drawer for the selected agency, got: ' + vaSection.addedFor);
 
     // "VA Names Only" and "Org Chart" — the other two view modes — are

@@ -25,13 +25,11 @@ module.exports = async function run() {
         checkinType: 'Week 3 check-in', channel: 'Zoom', status: 'Show', accountManager: 'Alicia',
         notes: 'A very long note. '.repeat(40), // long enough to force the tip past its 220px max-height
       }];
-      tab = 'agency';
-      expandedAgencies.add('ag1');
-      refreshUI();
+      setTab('agency'); // "All Details" — the agency's VA card is always shown for whichever one is selected
     });
     await page.waitForTimeout(300);
 
-    const cell = page.locator('.va-table tbody tr').filter({ hasText: 'Long Note VA' }).locator('td').nth(5);
+    const cell = page.locator('.va-card .va-name-hover[data-tip-title*="Last Contact"]');
     await cell.hover();
     await page.waitForTimeout(100);
 
@@ -52,7 +50,7 @@ module.exports = async function run() {
     // gap between them, same as a real user reaching for the scrollbar)
     // must NOT hide it.
     await page.evaluate(() => {
-      const cellEl = document.querySelector('.va-table tbody tr').querySelectorAll('td')[5];
+      const cellEl = document.querySelector('.va-card .va-name-hover[data-tip-title*="Last Contact"]');
       const tip = document.getElementById('repChartTip');
       cellEl.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: tip }));
       tip.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
