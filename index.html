@@ -947,6 +947,26 @@
   .org-col::before{content:"";position:absolute;top:-22px;left:50%;width:1.5px;height:22px;background:var(--fissure-soft);transform:translateX(-50%)}
   .org-va{display:flex;align-items:center;gap:8px}
   .org-avatar{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--magma),var(--ember));color:#1a0d05;font-weight:700;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none}
+  /* "All Details" view (Agency Accountability) — master/detail split:
+     a scrollable name list on the left, the full record for whichever one
+     is selected on the right, instead of one very wide table. */
+  .amd-wrap{display:flex;height:min(70vh,760px);min-height:460px;border:1px solid var(--fissure-soft);border-radius:var(--r);overflow:hidden}
+  .amd-list{width:300px;flex:none;overflow-y:auto;border-right:1px solid var(--fissure-soft);background:var(--basalt-2,var(--basalt))}
+  .amd-list-item{display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid var(--fissure-soft);transition:background .12s}
+  .amd-list-item:hover{background:var(--basalt-3,var(--basalt-2))}
+  .amd-list-item.on{background:color-mix(in srgb, var(--magma) 10%, transparent);border-left-color:var(--magma)}
+  .amd-list-name{flex-grow:1;min-width:0;font-size:13px;color:var(--snow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .amd-list-item.on .amd-list-name{font-weight:700}
+  .amd-list-va{font-size:10.5px;color:var(--ash-dim);flex:none}
+  .badge-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+  .amd-detail{flex-grow:1;overflow-y:auto;padding:22px 26px;background:var(--basalt-3,var(--basalt-2))}
+  .amd-detail-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .amd-detail-head h2{margin:0;font-family:var(--display);font-size:19px;color:var(--snow)}
+  .amd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 22px;margin-top:18px;padding-bottom:18px;border-bottom:1px solid var(--fissure-soft)}
+  .amd-field-label{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ash-dim)}
+  .amd-field-val{font-size:13px;color:var(--snow);margin-top:3px}
+  .amd-va-section{margin-top:4px}
+  @media (max-width:900px){ .amd-wrap{flex-direction:column;height:auto} .amd-list{width:100%;max-height:220px;border-right:none;border-bottom:1px solid var(--fissure-soft)} .amd-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
   /* Time-travel restore (Activity History) */
   .tt-restore-btn{font-size:11.5px;padding:6px 10px;white-space:nowrap}
   .tt-restore-na{font-size:11px;color:var(--ash-dim);cursor:help;white-space:nowrap}
@@ -5716,6 +5736,7 @@ function render(){
   try{
   if(tab==='agency' && agencyVaViewMode==='flat'){ renderAgencyFlatVaList(); return; }
   if(tab==='agency' && agencyVaViewMode==='org'){ renderAgencyOrgChart(); return; }
+  if(tab==='agency' && agencyVaViewMode==='grouped'){ renderAgencyMasterDetail(); return; }
   const cols=SCHEMA[tab].cols;
   thead.innerHTML = cols.map(k=>{
     const arr = sortKey===k ? `<span class="arr">${sortDir>0?'▲':'▼'}</span>` : '';
@@ -6131,6 +6152,97 @@ function renderAgencyOrgChart(){
   tbody.querySelectorAll('[data-org-va-edit]').forEach(el=>{
     el.onclick=()=>{ const v=(store.vas||[]).find(x=>x.id===el.dataset.orgVaEdit); if(v) openVaDrawer(v.agency_id, v.id); };
   });
+  syncTopScroll();
+}
+/* "All Details" view (Agency Accountability) — master/detail split. The
+   same filtered/searched/sorted agency list as the other two view modes
+   (rows() is untouched — search, filters, sort all still work exactly as
+   before), just presented as a scrollable name list on the left and one
+   agency's full record on the right instead of one very wide table.
+   Reuses the exact same inline-edit spans (inlineFieldHTML), Edit/Delete
+   buttons (openDrawer/confirmDelete), mail icon (openCompose), and VA
+   sub-table (renderVaSubtable, with its own Add VA / edit VA / remove VA
+   wiring) as the wide table already did — nothing about how a record is
+   actually edited, added, or removed changes, only how many are visible
+   on screen at once. */
+let amdSelectedId=null;
+function renderAgencyMasterDetail(){
+  const data=rows();
+  $('#shownCount').textContent=data.length;
+  $('#totalCount').textContent=store.agency.length;
+  const active=Object.values(filters).filter(Boolean).length+(search?1:0);
+  $('#filterNote').textContent=active?`${active} filter${active>1?'s':''} active`:'';
+  const pager=document.getElementById('mainPager'); if(pager) pager.innerHTML='';
+  thead.innerHTML='';
+  if(!data.length){
+    tbody.innerHTML=`<tr><td><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>No records match your filters.</div></div></td></tr>`;
+    syncTopScroll();
+    return;
+  }
+  const sel = data.find(a=>a.id===amdSelectedId) || data[0];
+  amdSelectedId = sel.id;
+
+  const listHtml = data.map(r=>{
+    const n=(store.vas||[]).filter(x=>x.agency_id===r.id && vaPassesRowFilters(x)).length;
+    const dotCls = r.status ? (badgeClass.status[r.status]||'b-ash') : 'b-ash';
+    return `<div class="amd-list-item${r.id===sel.id?' on':''}" data-amd-select="${esc(r.id)}">
+      <span class="badge-dot ${dotCls}"></span>
+      <span class="amd-list-name">${esc(r.agency||'(unnamed agency)')}</span>
+      <span class="amd-list-va">${n} VA${n===1?'':'s'}</span>
+    </div>`;
+  }).join('');
+
+  const fieldRow=(key,label)=>{
+    if(AGENCY_INLINE_COLS[key]) return `<div><div class="amd-field-label">${esc(label)}</div><div class="amd-field-val">${inlineFieldHTML(AGENCY_INLINE_COLS[key], sel.id, sel[key])}</div></div>`;
+    const v=sel[key]||'';
+    const f=SCHEMA.agency.fields.find(x=>x.k===key);
+    const cls='amd-field-val'+(f&&f.mono?' mono':'');
+    return `<div><div class="amd-field-label">${esc(label)}</div><div class="${cls}">${v?esc(v):'<span style="color:var(--ash-dim)">—</span>'}</div></div>`;
+  };
+  const emailAddr=(sel.mustContact||'').trim();
+  const mailIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
+
+  const detailHtml = `
+    <div class="amd-detail-head">
+      <h2>${esc(sel.agency||'(unnamed agency)')}</h2>
+      ${inlineFieldHTML('agency-status', sel.id, sel.status)}
+      <div style="flex-grow:1"></div>
+      ${emailAddr
+        ? `<button type="button" class="icon-btn mail-trigger" data-mail-to="${esc(emailAddr)}" title="E-mail ${esc(emailAddr)}">${mailIcon}</button>`
+        : `<span class="icon-btn" style="opacity:.35;cursor:default" title="No agency contact e-mail on file">${mailIcon}</span>`}
+      <button class="icon-btn" data-edit="${sel._i}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg></button>
+      <button class="icon-btn del" data-del="${sel._i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
+    </div>
+    <div class="amd-grid">
+      ${fieldRow('contact','Agency Contact')}
+      ${fieldRow('number','Agency Number')}
+      ${fieldRow('state','Agency State')}
+      ${fieldRow('poc','POC')}
+      ${fieldRow('projectManager','Project Manager')}
+      ${fieldRow('teamLeader','Team Leader')}
+      ${fieldRow('mustContact','Agency Contact e-mail')}
+      ${fieldRow('salesRep','Sales Rep')}
+      ${fieldRow('notes','Notes')}
+    </div>
+    <div class="amd-va-section">${renderVaSubtable(sel)}</div>
+  `;
+
+  tbody.innerHTML=`<tr><td style="padding:0;border:none"><div class="amd-wrap">
+    <div class="amd-list">${listHtml}</div>
+    <div class="amd-detail">${detailHtml}</div>
+  </div></td></tr>`;
+
+  tbody.querySelectorAll('[data-amd-select]').forEach(el=>{
+    el.onclick=()=>{ amdSelectedId=el.dataset.amdSelect; renderAgencyMasterDetail(); };
+  });
+  tbody.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openDrawer(+b.dataset.edit));
+  tbody.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>confirmDelete(+b.dataset.del,e));
+  tbody.querySelectorAll('.mail-trigger').forEach(b=>b.onclick=()=>openCompose(b.dataset.mailTo));
+  tbody.querySelectorAll('[data-va-add]').forEach(b=>b.onclick=()=>openVaDrawer(b.dataset.vaAdd,null));
+  tbody.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
+  tbody.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
   syncTopScroll();
 }
 function renderVaSubtable(agency){
