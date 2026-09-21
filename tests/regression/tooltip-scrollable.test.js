@@ -25,9 +25,11 @@ module.exports = async function run() {
         checkinType: 'Week 3 check-in', channel: 'Zoom', status: 'Show', accountManager: 'Alicia',
         notes: 'A very long note. '.repeat(40), // long enough to force the tip past its 220px max-height
       }];
-      setTab('agency'); // "All Details" — the agency's VA card is always shown for whichever one is selected
+      setTab('agency'); // "All Details" — nothing is auto-selected, so click the one agency below
     });
     await page.waitForTimeout(300);
+    await page.click('.amd-list-item');
+    await page.waitForTimeout(150);
 
     const cell = page.locator('.va-card .va-name-hover[data-tip-title*="Last Contact"]');
     await cell.hover();

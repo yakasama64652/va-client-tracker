@@ -93,7 +93,10 @@ module.exports = async function run() {
     // "All Details" and "Org Chart" — the other two view modes — still work.
     const otherModes = await page.evaluate(() => {
       agencyVaViewMode = 'grouped'; render();
-      const groupedOk = !!document.querySelector('.amd-detail-head h2');
+      // "All Details" starts with nothing auto-selected (its own, separately
+      // tested behavior) — here we're only confirming switching to it still
+      // renders its own master/detail layout at all, unaffected by this view.
+      const groupedOk = !!document.querySelector('.amd-wrap') && !!document.querySelector('.amd-empty-state');
       agencyVaViewMode = 'org'; render();
       const orgOk = !!document.querySelector('.org-chart-card');
       agencyVaViewMode = 'flat'; render();

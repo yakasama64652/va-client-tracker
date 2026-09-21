@@ -35,9 +35,11 @@ module.exports = async function run() {
         { id: 'n2', agency: 'Test Insurance Co', va: 'Weekly NoShow VA', date: '2026-09-11', checkinType: 'Month 2 check-in', status: 'No show' },
         { id: 'n3', agency: 'Test Insurance Co', va: 'Onboarding Only VA', date: '2026-09-12', checkinType: 'Onboarding', status: '' },
       ];
-      setTab('agency'); // "All Details" — every VA under the selected agency shows as its own card
+      setTab('agency'); // "All Details" — nothing is auto-selected, so click the one agency below
     });
     await page.waitForTimeout(300);
+    await page.click('.amd-list-item');
+    await page.waitForTimeout(150);
 
     const rows = await page.evaluate(() => {
       const cells = {};

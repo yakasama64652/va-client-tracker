@@ -3,15 +3,18 @@
 // one agency's full record on the right) instead of one very wide table
 // with 10+ columns. The underlying data functions (rows(): search,
 // filters, sort) are untouched — only the presentation changed — so this
-// verifies: the list shows every filtered agency, selecting one updates
-// the detail panel, search still narrows the list (and detail falls back
-// sensibly if the selected agency gets filtered out), the Edit/Delete
-// icons and the inline status dropdown still wire to the exact same
-// functions the old table used (openDrawer/confirmDelete/
-// inlineFieldHTML), the embedded VA section's "Add VA" still wires to
-// openVaDrawer, and switching to "VA Names Only" / "Org Chart" (and to a
-// completely different tab) still renders normally, untouched by this
-// change.
+// verifies: nothing is auto-selected on a fresh load (a calm LAVA-logo
+// placeholder shows instead of guessing which agency to open), the list
+// shows every filtered agency, selecting one updates the detail panel,
+// a Close ("X") icon on the open record returns to that same
+// placeholder, search still narrows the list (and reverts to the
+// placeholder — not a fallback guess — if the selected agency gets
+// filtered out), the Edit/Delete icons and the inline status dropdown
+// still wire to the exact same functions the old table used
+// (openDrawer/confirmDelete/inlineFieldHTML), the embedded VA section's
+// "Add VA" still wires to openVaDrawer, and switching to "VA Names
+// Only" / "Org Chart" (and to a completely different tab) still renders
+// normally, untouched by this change.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
@@ -31,19 +34,44 @@ module.exports = async function run() {
       setTab('agency'); // resets agencyVaViewMode to 'grouped' ("All Details") and renders
     });
 
-    // The list shows all 3 agencies; the first is selected by default.
+    // The list shows all 3 agencies; nothing is auto-selected on a fresh
+    // load — the placeholder (LAVA logo) shows instead of guessing.
     const initial = await page.evaluate(() => ({
       hasWrap: !!document.querySelector('.amd-wrap'),
       itemCount: document.querySelectorAll('.amd-list-item').length,
       selectedName: document.querySelector('.amd-list-item.on .amd-list-name')?.textContent,
       detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
       vaCountOnFirstItem: document.querySelector('.amd-list-item .amd-list-va')?.textContent,
+      hasEmptyState: !!document.querySelector('.amd-empty-state'),
+      emptyLogoSrc: document.querySelector('.amd-empty-logo')?.getAttribute('src'),
+      hasCloseBtn: !!document.getElementById('amdCloseBtn'),
     }));
     assert(initial.hasWrap, 'Expected the master/detail layout to render for the default "All Details" agency view');
     assert(initial.itemCount === 3, 'Expected all 3 agencies in the list, got: ' + initial.itemCount);
-    assert(initial.selectedName === 'Sutkay Insurance', 'Expected the first agency selected by default, got: ' + initial.selectedName);
-    assert(initial.detailTitle === 'Sutkay Insurance', 'Expected the detail panel to show the selected agency, got: ' + initial.detailTitle);
+    assert(!initial.selectedName, 'Expected no agency to be highlighted as selected on a fresh load, got: ' + initial.selectedName);
+    assert(!initial.detailTitle, 'Expected no detail record shown on a fresh load, got: ' + initial.detailTitle);
+    assert(initial.hasEmptyState && initial.emptyLogoSrc, 'Expected the LAVA logo placeholder to show instead, got emptyState=' + initial.hasEmptyState + ' logoSrc=' + initial.emptyLogoSrc);
+    assert(!initial.hasCloseBtn, 'Expected no Close icon while nothing is selected (nothing to close)');
     assert(initial.vaCountOnFirstItem === '1 VA', 'Expected the VA count badge on the list item, got: ' + initial.vaCountOnFirstItem);
+
+    // Clicking an agency in the list opens its record.
+    await page.evaluate(() => { [...document.querySelectorAll('.amd-list-item')].find(el => el.textContent.includes('Sutkay')).click(); });
+    const afterFirstClick = await page.evaluate(() => ({
+      detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
+      hasCloseBtn: !!document.getElementById('amdCloseBtn'),
+    }));
+    assert(afterFirstClick.detailTitle === 'Sutkay Insurance', 'Expected clicking an agency to open its record, got: ' + afterFirstClick.detailTitle);
+    assert(afterFirstClick.hasCloseBtn, 'Expected a Close icon once a record is open');
+
+    // The Close ("X") icon returns to the same placeholder as a fresh load.
+    await page.click('#amdCloseBtn');
+    const afterClose = await page.evaluate(() => ({
+      detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
+      hasEmptyState: !!document.querySelector('.amd-empty-state'),
+      selectedName: document.querySelector('.amd-list-item.on .amd-list-name')?.textContent,
+    }));
+    assert(!afterClose.detailTitle && afterClose.hasEmptyState, 'Expected the Close icon to return to the LAVA-logo placeholder');
+    assert(!afterClose.selectedName, 'Expected no list item to stay highlighted after closing');
 
     // Clicking a different agency in the list updates the detail panel.
     await page.evaluate(() => { [...document.querySelectorAll('.amd-list-item')].find(el => el.textContent.includes('Northbridge')).click(); });
@@ -56,20 +84,32 @@ module.exports = async function run() {
     assert(afterSelect.selectedName === 'Northbridge Underwriters', 'Expected the clicked row to become the highlighted one');
     assert(afterSelect.contactField.includes('Sam Lee'), 'Expected the detail grid to show that agency\'s own fields, got: ' + afterSelect.contactField);
 
-    // Search still narrows the list (rows() itself is untouched) — and
-    // when the currently-selected agency gets filtered out, the detail
-    // panel falls back to the first remaining match instead of breaking.
+    // Search still narrows the list (rows() itself is untouched). While
+    // the selected agency still matches, the selection persists...
+    const stillMatching = await page.evaluate(() => {
+      search = 'North';
+      render();
+      return { itemCount: document.querySelectorAll('.amd-list-item').length, detailTitle: document.querySelector('.amd-detail-head h2')?.textContent };
+    });
+    assert(stillMatching.itemCount === 1, 'Expected search to narrow the list to 1 match, got: ' + stillMatching.itemCount);
+    assert(stillMatching.detailTitle === 'Northbridge Underwriters', 'Expected the still-matching selected agency to stay open, got: ' + stillMatching.detailTitle);
+
+    // ...but once the selected agency gets filtered OUT entirely, the
+    // panel reverts to the placeholder rather than guessing at a
+    // different agency to show instead.
     const searched = await page.evaluate(() => {
       search = 'Sutkay';
       render();
       return {
         itemCount: document.querySelectorAll('.amd-list-item').length,
         detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
+        hasEmptyState: !!document.querySelector('.amd-empty-state'),
       };
     });
     assert(searched.itemCount === 1, 'Expected search to narrow the list to 1 match, got: ' + searched.itemCount);
-    assert(searched.detailTitle === 'Sutkay Insurance', 'Expected the detail panel to fall back to the only remaining match, got: ' + searched.detailTitle);
+    assert(!searched.detailTitle && searched.hasEmptyState, 'Expected the detail panel to revert to the placeholder once the selected agency is filtered out, got detailTitle=' + searched.detailTitle);
     await page.evaluate(() => { search = ''; render(); });
+    await page.evaluate(() => { [...document.querySelectorAll('.amd-list-item')].find(el => el.textContent.includes('Sutkay')).click(); });
 
     // Edit / Delete icons still wire to the exact same functions the old
     // wide table used — stub them to confirm the correct record index is

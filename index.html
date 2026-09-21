@@ -979,6 +979,15 @@
   .amd-notes-block{margin-top:18px;padding:13px 15px;border-radius:var(--r-sm);background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft)}
   .amd-notes-block .amd-field-val{color:var(--ash);line-height:1.5;white-space:pre-wrap}
   .amd-va-section{margin-top:20px}
+  /* Nothing selected yet (fresh load, or the previously-open agency got
+     filtered/searched out or deleted) — a calm placeholder instead of
+     guessing which record to show. The logo carries its own white card
+     since it's drawn in black-on-transparent and would disappear
+     against every dark theme otherwise (same reason .logo gets a white
+     backing chip elsewhere in this app). */
+  .amd-empty-state{height:100%;min-height:400px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;padding:40px}
+  .amd-empty-logo{width:200px;padding:22px 26px;background:#fff;border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+  .amd-empty-state p{margin:0;font-size:13px;color:var(--ash-dim);max-width:260px}
   /* VA cards — echo the agency card's own grammar (header row with icons,
      a labeled field grid, a notes block) so a Virtual Assistant reads as
      a scaled-down agency record instead of a mismatched dense table. */
@@ -6336,34 +6345,43 @@ function renderAgencyMasterDetail(){
     syncTopScroll();
     return;
   }
-  const sel = data.find(a=>a.id===amdSelectedId) || data[0];
-  amdSelectedId = sel.id;
+  // No agency explicitly picked yet (fresh load, or the one that WAS
+  // picked got filtered/searched out or deleted) — show the LAVA logo
+  // placeholder instead of guessing and auto-opening the first record.
+  const sel = amdSelectedId ? data.find(a=>a.id===amdSelectedId) : null;
 
   const listHtml = data.map(r=>{
     const n=(store.vas||[]).filter(x=>x.agency_id===r.id && vaPassesRowFilters(x)).length;
     const dotCls = r.status ? (badgeClass.status[r.status]||'b-ash') : 'b-ash';
-    return `<div class="amd-list-item${r.id===sel.id?' on':''}" data-amd-select="${esc(r.id)}">
+    return `<div class="amd-list-item${sel && r.id===sel.id?' on':''}" data-amd-select="${esc(r.id)}">
       <span class="badge-dot ${dotCls}"></span>
       <span class="amd-list-name">${esc(r.agency||'(unnamed agency)')}</span>
       <span class="amd-list-va">${n} VA${n===1?'':'s'}</span>
     </div>`;
   }).join('');
 
-  const fieldRow=(key,label)=>{
-    if(AGENCY_INLINE_COLS[key]) return `<div><div class="amd-field-label">${esc(label)}</div><div class="amd-field-val">${inlineFieldHTML(AGENCY_INLINE_COLS[key], sel.id, sel[key])}</div></div>`;
-    const v=sel[key]||'';
-    const f=SCHEMA.agency.fields.find(x=>x.k===key);
-    const cls='amd-field-val'+(f&&f.mono?' mono':'');
-    return `<div><div class="amd-field-label">${esc(label)}</div><div class="${cls}">${v?esc(v):'<span style="color:var(--ash-dim)">—</span>'}</div></div>`;
-  };
-  const emailAddr=(sel.mustContact||'').trim();
-  const mailIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
-
-  const detailHtml = `
+  let detailHtml;
+  if(!sel){
+    detailHtml = `<div class="amd-empty-state">
+      <img src="LAVA Logo Wordmark.png" alt="LAVA Automation" class="amd-empty-logo">
+      <p>Select an agency from the list to see its full record.</p>
+    </div>`;
+  } else {
+    const fieldRow=(key,label)=>{
+      if(AGENCY_INLINE_COLS[key]) return `<div><div class="amd-field-label">${esc(label)}</div><div class="amd-field-val">${inlineFieldHTML(AGENCY_INLINE_COLS[key], sel.id, sel[key])}</div></div>`;
+      const v=sel[key]||'';
+      const f=SCHEMA.agency.fields.find(x=>x.k===key);
+      const cls='amd-field-val'+(f&&f.mono?' mono':'');
+      return `<div><div class="amd-field-label">${esc(label)}</div><div class="${cls}">${v?esc(v):'<span style="color:var(--ash-dim)">—</span>'}</div></div>`;
+    };
+    const emailAddr=(sel.mustContact||'').trim();
+    const mailIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
+    detailHtml = `
     <div class="amd-detail-head">
       <h2>${esc(sel.agency||'(unnamed agency)')}</h2>
       ${inlineFieldHTML('agency-status', sel.id, sel.status)}
       <div style="flex-grow:1"></div>
+      <button class="icon-btn" id="amdCloseBtn" title="Close — back to no selection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       ${emailAddr
         ? `<button type="button" class="icon-btn mail-trigger" data-mail-to="${esc(emailAddr)}" title="E-mail ${esc(emailAddr)}">${mailIcon}</button>`
         : `<span class="icon-btn" style="opacity:.35;cursor:default" title="No agency contact e-mail on file">${mailIcon}</span>`}
@@ -6386,6 +6404,7 @@ function renderAgencyMasterDetail(){
     </div>
     <div class="amd-va-section">${renderVaSubtable(sel)}</div>
   `;
+  }
 
   tbody.innerHTML=`<tr><td style="padding:0;border:none"><div class="amd-wrap">
     <div class="amd-list">${listHtml}</div>
@@ -6395,6 +6414,7 @@ function renderAgencyMasterDetail(){
   tbody.querySelectorAll('[data-amd-select]').forEach(el=>{
     el.onclick=()=>{ amdSelectedId=el.dataset.amdSelect; renderAgencyMasterDetail(); };
   });
+  const closeBtn=document.getElementById('amdCloseBtn'); if(closeBtn) closeBtn.onclick=()=>{ amdSelectedId=null; renderAgencyMasterDetail(); };
   tbody.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openDrawer(+b.dataset.edit));
   tbody.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>confirmDelete(+b.dataset.del,e));
   tbody.querySelectorAll('.mail-trigger').forEach(b=>b.onclick=()=>openCompose(b.dataset.mailTo));
