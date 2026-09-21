@@ -535,7 +535,12 @@
   /* ============ Light-Blue-template-matched shell ============ */
   .wrap--lb{padding-top:22px}
   .lb-shell{display:flex;align-items:flex-start;gap:0}
-  .lb-sidebar{width:250px;flex:none;display:flex;flex-direction:column;padding:2px 14px 20px 2px;position:sticky;top:22px;align-self:flex-start;max-height:calc(100vh - 44px);overflow-y:auto}
+  .lb-sidebar{width:250px;flex:none;display:flex;flex-direction:column;padding:2px 14px 20px 2px;position:sticky;top:22px;align-self:flex-start;max-height:calc(100vh - 44px);overflow-y:auto;transition:width .2s ease,opacity .15s ease,padding .2s ease}
+  /* Hamburger toggle (#sidebarToggleBtn, in .lb-topbar) hides/shows the
+     main nav sidebar. Collapsing to width:0 rather than display:none lets
+     .lb-main (flex:1 in the same row) expand to fill the freed space with
+     a transition instead of an instant jump. */
+  body.sidebar-collapsed .lb-sidebar{width:0;padding-left:0;padding-right:0;opacity:0;overflow:hidden;pointer-events:none}
   .lb-sidebar .brand{padding:2px 6px 20px}
   .lb-sidebar .brand--video{flex-direction:column;align-items:center;gap:8px;text-align:center}
   .sidebar-media{position:relative;width:100%;max-width:190px}
@@ -2019,6 +2024,9 @@
     </aside>
     <div class="lb-main">
       <div class="lb-topbar">
+        <button type="button" class="lb-icon-btn" id="sidebarToggleBtn" title="Show/hide sidebar" aria-label="Toggle sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
         <div class="search lb-topbar-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
           <input type="text" id="search" placeholder="Search agencies, contacts, or VA names…">
@@ -9411,6 +9419,17 @@ function applySeasonalAccent(key){
   let saved=''; try{ saved=localStorage.getItem('lava_accent')||''; }catch(e){}
   applySeasonalAccent(saved);
   if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; applySeasonalAccent(v); try{ localStorage.setItem('lava_accent',v); }catch(e){} }; }
+})();
+/* Sidebar hide/show toggle (hamburger icon in .lb-topbar) */
+(function(){
+  const btn=document.getElementById('sidebarToggleBtn');
+  let collapsed=false; try{ collapsed=localStorage.getItem('lava_sidebar_collapsed')==='1'; }catch(e){}
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  if(btn) btn.onclick=()=>{
+    collapsed=!collapsed;
+    document.body.classList.toggle('sidebar-collapsed', collapsed);
+    try{ localStorage.setItem('lava_sidebar_collapsed', collapsed?'1':'0'); }catch(e){}
+  };
 })();
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
