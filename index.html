@@ -521,7 +521,7 @@
   .btn.primary:hover{filter:brightness(1.06);background:linear-gradient(135deg,var(--magma),var(--ember))}
   .btn.danger{color:var(--red);border-color:rgba(255,77,94,.3)}
   .btn.danger:hover{background:rgba(255,77,94,.1);border-color:var(--red)}
-  select.theme-select{appearance:auto; background:transparent; border:1px solid transparent; border-radius:var(--r-sm); color:var(--snow); font-family:var(--body); font-size:12.5px; font-weight:600; padding:8px; cursor:pointer; outline:none; transition: border-color .15s; color-scheme:dark;}
+  select.theme-select{appearance:auto; background:var(--basalt-2); border:1px solid var(--glass-border); border-radius:var(--r-sm); color:var(--snow); font-family:var(--body); font-size:12.5px; font-weight:600; padding:8px; cursor:pointer; outline:none; transition: border-color .15s; color-scheme:dark;}
   select.theme-select:hover{ border-color:var(--ash-dim); background:var(--basalt-3); }
   .tabs{display:flex;gap:6px;border-bottom:1px solid var(--fissure-soft);margin-top:6px}
   .tab{position:relative;font-family:var(--display);font-weight:600;font-size:15px;color:var(--ash);background:none;border:0;padding:14px 18px 16px;cursor:pointer;transition:color .18s;}
@@ -572,9 +572,20 @@
      hit its own min-width floor. Wrapping unconditionally costs nothing
      when everything already fits in one row, and keeps every control
      reachable instead of running off-screen whenever it doesn't. */
+  /* This bar is sticky (position:sticky;top:0) and .lb-page-title (the
+     title + scrolling ticker) is its very next sibling — on scroll that
+     row slides up underneath this one. The bar itself stays transparent
+     (so the ticker is still visible through its gaps, by design) but
+     every individual control below (search box, icon buttons, theme
+     selects, the music widget) gets its own opaque background so text
+     can never scroll up behind THEM specifically and garble their labels. */
   .lb-topbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:22px;position:sticky;top:0;z-index:5;background:none;padding:32px 0 10px}
   .lb-topbar-search{flex:1;max-width:420px}
-  .lb-icon-btn{width:38px;height:38px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-border);color:var(--ash);display:grid;place-items:center;cursor:pointer;transition:background .14s,color .14s}
+  /* Two classes so this beats the generic .search input rule (same
+     specificity would otherwise fall to source order) regardless of
+     where either rule sits in the sheet. */
+  .search.lb-topbar-search input{background:var(--basalt-2)}
+  .lb-icon-btn{width:38px;height:38px;border-radius:50%;background:var(--basalt-2);border:1px solid var(--glass-border);color:var(--ash);display:grid;place-items:center;cursor:pointer;transition:background .14s,color .14s}
   .lb-icon-btn:hover{background:var(--basalt-3);color:var(--snow)}
   .lb-icon-btn.danger:hover{color:var(--red)}
   .lb-icon-btn svg{width:16px;height:16px}
@@ -743,7 +754,7 @@
   @keyframes musicPulse{0%,100%{opacity:1}50%{opacity:.35}}
   .music-player-controls{display:flex;gap:4px;flex:none}
   .music-player-controls .icon-btn{width:26px;height:26px}
-  .topbar-music{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:20px;background:var(--glass);border:1px solid var(--glass-border);flex:none}
+  .topbar-music{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:20px;background:var(--basalt-2);border:1px solid var(--glass-border);flex:none}
   /* "Pop Burst" — three small bubbles rise and pop (flash + expand) near
      the top rather than just fading; idle (not .playing) they sit still
      at their resting frame instead of freezing mid-animation. */
