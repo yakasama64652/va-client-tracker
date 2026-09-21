@@ -43,14 +43,15 @@ module.exports = async function run() {
       detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
       vaCountOnFirstItem: document.querySelector('.amd-list-item .amd-list-va')?.textContent,
       hasEmptyState: !!document.querySelector('.amd-empty-state'),
-      emptyLogoSrc: document.querySelector('.amd-empty-logo')?.getAttribute('src'),
+      emptyIconSrc: document.querySelector('.amd-empty-icon')?.getAttribute('src'),
+      emptyWordSrc: document.querySelector('.amd-empty-word')?.getAttribute('src'),
       hasCloseBtn: !!document.getElementById('amdCloseBtn'),
     }));
     assert(initial.hasWrap, 'Expected the master/detail layout to render for the default "All Details" agency view');
     assert(initial.itemCount === 3, 'Expected all 3 agencies in the list, got: ' + initial.itemCount);
     assert(!initial.selectedName, 'Expected no agency to be highlighted as selected on a fresh load, got: ' + initial.selectedName);
     assert(!initial.detailTitle, 'Expected no detail record shown on a fresh load, got: ' + initial.detailTitle);
-    assert(initial.hasEmptyState && initial.emptyLogoSrc, 'Expected the LAVA logo placeholder to show instead, got emptyState=' + initial.hasEmptyState + ' logoSrc=' + initial.emptyLogoSrc);
+    assert(initial.hasEmptyState && initial.emptyIconSrc && initial.emptyWordSrc, 'Expected the LAVA logo placeholder to show instead, got emptyState=' + initial.hasEmptyState + ' iconSrc=' + initial.emptyIconSrc + ' wordSrc=' + initial.emptyWordSrc);
     assert(!initial.hasCloseBtn, 'Expected no Close icon while nothing is selected (nothing to close)');
     assert(initial.vaCountOnFirstItem === '1 VA', 'Expected the VA count badge on the list item, got: ' + initial.vaCountOnFirstItem);
 

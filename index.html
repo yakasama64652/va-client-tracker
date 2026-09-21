@@ -981,13 +981,15 @@
   .amd-va-section{margin-top:20px}
   /* Nothing selected yet (fresh load, or the previously-open agency got
      filtered/searched out or deleted) — a calm placeholder instead of
-     guessing which record to show. The logo carries its own white card
-     since it's drawn in black-on-transparent and would disappear
-     against every dark theme otherwise (same reason .logo gets a white
-     backing chip elsewhere in this app). */
-  .amd-empty-state{height:100%;min-height:400px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;padding:40px}
-  .amd-empty-logo{width:200px;padding:22px 26px;background:#fff;border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
-  .amd-empty-state p{margin:0;font-size:13px;color:var(--ash-dim);max-width:260px}
+     guessing which record to show. Icon + the logo's own wordmark
+     (cropped from the flattened lockup PNG, then inverted black->white
+     so it reads on the dark panel), scaled up and set to low opacity so
+     it sits as a watermark behind the panel rather than a solid card. */
+  .amd-empty-state{height:100%;min-height:400px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:40px}
+  .amd-empty-brand{display:flex;align-items:center;gap:16px;opacity:.16}
+  .amd-empty-icon{width:150px;height:auto;flex:none}
+  .amd-empty-word{height:120px;width:auto;filter:invert(1)}
+  .amd-empty-state p{margin:0;font-size:13px;color:var(--ash-dim);max-width:260px;opacity:1}
   /* VA cards — echo the agency card's own grammar (header row with icons,
      a labeled field grid, a notes block) so a Virtual Assistant reads as
      a scaled-down agency record instead of a mismatched dense table. */
@@ -6363,7 +6365,10 @@ function renderAgencyMasterDetail(){
   let detailHtml;
   if(!sel){
     detailHtml = `<div class="amd-empty-state">
-      <img src="LAVA Logo Wordmark.png" alt="LAVA Automation" class="amd-empty-logo">
+      <div class="amd-empty-brand">
+        <img src="LAVA Icon (2).png" alt="" class="amd-empty-icon">
+        <img src="LAVA Wordmark Text.png" alt="LAVA" class="amd-empty-word">
+      </div>
       <p>Select an agency from the list to see its full record.</p>
     </div>`;
   } else {
