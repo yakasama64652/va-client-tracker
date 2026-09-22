@@ -1076,6 +1076,64 @@
   .va-card-foot{display:flex;align-items:center;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--fissure-soft)}
   .va-card-notes{flex-grow:1;font-size:12px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   @media (max-width:900px){ .amd-wrap{flex-direction:column;height:auto} .amd-list{width:100%;max-height:220px;border-right:none;border-bottom:1px solid var(--fissure-soft)} .amd-grid{grid-template-columns:repeat(2,minmax(0,1fr))} .va-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  /* Team Lead Performance view — folded in from the old standalone
+     TeamLead.html. Everything generic (toolbar/search/panel/empty/
+     tbl-meta/badges/stats) reuses this file's own existing classes, so
+     only the genuinely new bits (lead cards + their roster/breakdown)
+     get their own "tlp-" prefix, to stay clear of unrelated classes
+     elsewhere in this very large stylesheet that happen to share a name
+     like "tabs" or "note-line". */
+  .tlp-note-line{font-size:12px;color:var(--ash-dim);margin:14px 2px 4px;line-height:1.55;display:flex;gap:8px;align-items:flex-start}
+  .tlp-note-line svg{width:14px;height:14px;flex:none;margin-top:2px;color:var(--gold,var(--amber))}
+  .tlp-note-line b{color:var(--ash)}
+  .tlp-section-label{font-family:var(--display);font-size:12px;font-weight:600;letter-spacing:1.8px;text-transform:uppercase;color:var(--ash);margin:26px 2px 14px;display:flex;align-items:center;gap:10px}
+  .tlp-section-label .bar{height:1px;flex:1;background:var(--fissure-soft)}
+  .tlp-lead-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+  .tlp-lead-card{background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+  .tlp-lead-card.legacy{opacity:.82}
+  .tlp-lc-head{display:flex;align-items:center;gap:12px;padding:16px 18px 14px;position:relative}
+  .tlp-lc-avatar{width:44px;height:44px;border-radius:11px;flex:none;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.5px;color:#1a0d05;background:linear-gradient(135deg,var(--magma),var(--gold,var(--amber)));box-shadow:0 6px 18px -8px rgba(255,90,31,.8)}
+  .tlp-lc-avatar.unassigned{background:var(--basalt-3);color:var(--ash-dim);box-shadow:none;border:1px dashed var(--fissure)}
+  .tlp-lc-name{font-family:var(--display);font-size:18px;font-weight:700;color:var(--snow);line-height:1.1}
+  .tlp-lc-meta{font-family:var(--mono);font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ash-dim);margin-top:4px}
+  .tlp-rank-badge{position:absolute;top:14px;right:16px;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;padding:4px 10px;border-radius:20px;background:var(--basalt-3);color:var(--ash);border:1px solid var(--fissure)}
+  .tlp-rank-badge.r1{background:linear-gradient(135deg,var(--magma),var(--gold,var(--amber)));color:#1a0d05;border-color:transparent;box-shadow:0 6px 16px -8px rgba(255,90,31,.9)}
+  .tlp-rank-badge.r2{color:var(--gold,var(--amber));border-color:rgba(255,193,94,.4);background:rgba(255,193,94,.08)}
+  .tlp-rank-badge.r3{color:var(--ember,var(--orange));border-color:rgba(255,138,61,.4);background:rgba(255,138,61,.08)}
+  .tlp-lc-stats{display:flex;border-top:1px solid var(--fissure-soft);border-bottom:1px solid var(--fissure-soft)}
+  .tlp-lc-stat{flex:1;padding:14px 16px;border-right:1px solid var(--fissure-soft)}
+  .tlp-lc-stat:last-child{border-right:0}
+  .tlp-lc-stat .v{font-family:var(--display);font-size:21px;font-weight:700;color:var(--snow);line-height:1}
+  .tlp-lc-stat .v small{font-family:var(--body);font-size:12px;color:var(--ash-dim);font-weight:500}
+  .tlp-lc-stat .k{font-family:var(--mono);font-size:9.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin-top:7px}
+  .tlp-lc-stat.ret .v.hi{color:var(--green)}
+  .tlp-lc-stat.ret .v.lo{color:var(--red)}
+  .tlp-lc-break{padding:14px 18px}
+  .tlp-lc-break-tags{display:flex;gap:18px;margin-bottom:10px;flex-wrap:wrap}
+  .tlp-lc-tag{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ash)}
+  .tlp-lc-tag i{width:10px;height:10px;border-radius:3px;flex:none}
+  .tlp-lc-tag b{font-family:var(--display);color:var(--snow);font-size:14px}
+  .tlp-lc-break-label{font-family:var(--mono);font-size:9.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ash-dim);margin:0 0 6px}
+  .tlp-lc-breakbar{display:flex;height:10px;border-radius:6px;overflow:hidden;border:1px solid var(--fissure-soft);background:var(--basalt-3)}
+  .tlp-lc-seg{min-width:0}
+  .tlp-lc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-top:1px solid var(--fissure-soft);font-size:12.5px}
+  .tlp-lc-row .lbl{color:var(--ash)}
+  .tlp-lc-row .val{font-family:var(--display);font-weight:700;color:var(--snow);white-space:nowrap}
+  .tlp-lc-row .val small{font-family:var(--body);color:var(--ash-dim);font-weight:500;font-size:11.5px}
+  .tlp-lc-sub{font-family:var(--body);font-weight:400;color:var(--ash-dim);font-size:11px;margin-left:6px}
+  .tlp-pct{font-family:var(--display);font-weight:700;font-size:15px}
+  .tlp-pct.hi{color:var(--green)} .tlp-pct.mid{color:var(--gold,var(--amber))} .tlp-pct.lo{color:var(--red)} .tlp-pct.none{color:var(--ash-dim);font-size:12.5px}
+  .tlp-lc-expand{margin-top:auto;border-top:1px solid var(--fissure-soft);background:var(--basalt-2);padding:11px 18px;cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ash);transition:background .15s}
+  .tlp-lc-expand:hover{background:var(--basalt-3);color:var(--snow)}
+  .tlp-chev{font-size:10px;transition:transform .18s;color:var(--ash-dim);display:inline-block}
+  .tlp-chev.open{transform:rotate(180deg);color:var(--magma)}
+  .tlp-lc-roster table{min-width:760px}
+  .tlp-lc-roster thead th{position:static;background:var(--basalt-3);font-size:10px;padding:8px 12px}
+  .tlp-lc-roster tbody td{padding:8px 12px;font-size:12px}
+  .tlp-formula-note{margin:18px 2px 0;font-size:11.5px;color:var(--ash-dim);line-height:1.6;background:var(--basalt);border:1px solid var(--fissure-soft);border-left:3px solid var(--magma);border-radius:var(--r-sm);padding:11px 14px}
+  .tlp-formula-note b{color:var(--ash)}
+  .tlp-formula-note code{font-family:var(--mono);color:var(--gold,var(--amber));background:rgba(255,193,94,.08);padding:1px 6px;border-radius:5px}
+  @media (max-width:760px){ .tlp-lc-stats{flex-wrap:wrap} .tlp-lc-stat{flex-basis:50%;border-bottom:1px solid var(--fissure-soft)} }
   /* Time-travel restore (Activity History) */
   .tt-restore-btn{font-size:11.5px;padding:6px 10px;white-space:nowrap}
   .tt-restore-na{font-size:11px;color:var(--ash-dim);cursor:help;white-space:nowrap}
@@ -2064,10 +2122,7 @@
         <option value="reports">Reports</option>
         <option value="sop">SOP</option>
         <option value="internal">Internal Data</option>
-        <!-- Label only for now — disabled so it can't actually be
-             selected (setView() has no case for it yet); just previews
-             the upcoming section in the list per the request. -->
-        <option value="team-lead-performance" disabled>Team Lead Performance</option>
+        <option value="team-lead">Team Lead Performance</option>
       </select>
       <div class="tabs" id="tabs">
         <button class="tab curved active" data-tab="agency"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
@@ -2111,6 +2166,10 @@
       <div class="sop-subnav" id="sopSubnav" style="display:none">
         <button type="button" data-sopsub="tracker" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>SOP Tracker</span></button>
         <button type="button" data-sopsub="portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a15.3 15.3 0 010 20"/><path d="M12 2a15.3 15.3 0 000 20"/><path d="M2 12h20"/><circle cx="12" cy="12" r="10"/></svg><span>SOP Portal</span></button>
+      </div>
+      <div class="reports-subnav" id="teamLeadSubnav" style="display:none">
+        <button type="button" data-tlsub="overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Team Overview</span></button>
+        <button type="button" data-tlsub="raw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>Raw Data (All VAs)</span></button>
       </div>
       <div class="lb-widgets" id="lbWidgets"></div>
     </aside>
@@ -2274,6 +2333,7 @@
     </div>
   </div>
   <div id="internalDataView" style="display:none;"></div>
+  <div id="teamLeadView" style="display:none;"></div>
     </div>
   </div>
   <div class="rep-modal-scrim" id="repModalScrim"></div>
@@ -4497,7 +4557,8 @@ const LB_TAB_TITLES = {
   'showrate-report': ['Show Rate Report', 'Weekly &amp; Monthly Check-in Attendance'],
   sop: ['SOP', 'VA Documentation'],
   'sop-portal': ['SOP Portal', 'Insurance SOP Search Portal'],
-  internal: ['Internal Data', 'Team Directory']
+  internal: ['Internal Data', 'Team Directory'],
+  'team-lead': ['Team Lead Performance', 'Headcount, Retention &amp; Check-ins']
 };
 function renderLbPageTitle(t){
   const el=document.getElementById('lbPageTitle'); if(!el) return;
@@ -9649,11 +9710,12 @@ function renderSopArea(){
   }
 }
 function setView(v){
-  appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : (v==='internal') ? 'internal' : 'dashboard';
+  appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : (v==='internal') ? 'internal' : (v==='team-lead') ? 'team-lead' : 'dashboard';
   const isRep = appView==='reports';
   const isSop = appView==='sop';
   const isInternal = appView==='internal';
-  const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=(isRep||isSop||isInternal)?'none':'flex';
+  const isTeamLead = appView==='team-lead';
+  const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=(isRep||isSop||isInternal||isTeamLead)?'none':'flex';
   const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
   const sv=document.getElementById('sopView'); if(sv) sv.style.display=isSop?'block':'none';
   /* sopSubView is forced back to 'tracker' below whenever isSop (so the
@@ -9670,6 +9732,8 @@ function setView(v){
   const rsn=document.getElementById('reportsSubnav'); if(rsn) rsn.style.display=isRep?'flex':'none';
   const ssn=document.getElementById('sopSubnav'); if(ssn) ssn.style.display=isSop?'flex':'none';
   const iv=document.getElementById('internalDataView'); if(iv) iv.style.display=isInternal?'block':'none';
+  const tlv=document.getElementById('teamLeadView'); if(tlv) tlv.style.display=isTeamLead?'block':'none';
+  const tlsn=document.getElementById('teamLeadSubnav'); if(tlsn) tlsn.style.display=isTeamLead?'flex':'none';
   if(isRep){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     reportsSubView='overview';
@@ -9687,6 +9751,12 @@ function setView(v){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     renderLbPageTitle('internal');
     if(!internalTeamLoaded) loadInternalTeam(); else renderInternalDataArea();
+  } else if(isTeamLead){
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    teamLeadSubView='overview';
+    updateTeamLeadSubnav();
+    renderLbPageTitle('team-lead');
+    renderTeamLeadArea();
   } else {
     setTab(tab);
   }
@@ -11321,6 +11391,390 @@ document.querySelectorAll('#sopSubnav [data-sopsub]').forEach(b=>b.onclick=()=>{
   renderLbPageTitle(sopSubView==='portal' ? 'sop-portal' : 'sop');
   renderSopArea();
 });
+document.querySelectorAll('#teamLeadSubnav [data-tlsub]').forEach(b=>b.onclick=()=>{
+  teamLeadSubView=b.dataset.tlsub;
+  updateTeamLeadSubnav();
+  renderTeamLeadArea();
+});
+/* ===================== Team Lead Performance view =====================
+   Folded in from the old standalone TeamLead.html (a separate page Team
+   Leads used to reach via their own Google-sign-in branch). That branch
+   is gone now — Team Leads sign in the same "account director/managers"
+   way as everyone else — so this is just another view inside the same
+   app instead of a second document with its own copy of the data-loading,
+   auth, and theme code. It reads the same live `store` already kept in
+   memory here (agency/vas/notes/scorecards), so it needs none of that:
+   no separate Supabase client, no localStorage fallback, no auth check,
+   no theme picker. Grouped strictly by each agency's own "teamLeader"
+   field — no names hardcoded — same retention/check-in math as the
+   original page. */
+function updateTeamLeadSubnav(){
+  document.querySelectorAll('#teamLeadSubnav button').forEach(b=>b.classList.toggle('active', b.dataset.tlsub===teamLeadSubView));
+}
+let teamLeadSubView='overview';
+let tlpOvSearch='', tlpOvSort='retention', tlpRawSearch='';
+const tlpExpandedLeads=new Set();
+const TLP_NOT_WORKING_SET=['Resigned','Terminated','AWOL'];
+function tlpIsWorking(r){ return TLP_NOT_WORKING_SET.indexOf((r||'').trim())===-1; }
+function tlpIsFlagged(r){ return RETENTION_FLAG_SET.indexOf((r||'').trim())!==-1; }
+function tlpInitials(tl){
+  if(tl==='Unassigned') return 'N/A';
+  const parts=tl.split(/\s+/).filter(Boolean);
+  if(parts.length===1) return parts[0].slice(0,3).toUpperCase();
+  return parts.map(p=>p[0]).join('').slice(0,3).toUpperCase();
+}
+function tlpScByVa(){
+  const m=new Map();
+  (store.scorecards||[]).forEach(r=>{
+    if(!r.vaId) return;
+    if(!m.has(r.vaId)) m.set(r.vaId,[]);
+    m.get(r.vaId).push(r);
+  });
+  m.forEach(list=>list.sort((a,b)=>(b.ts||0)-(a.ts||0)));
+  return m;
+}
+/* Maps an agency NAME (as stored on notes) to its team leader. */
+function tlpAgencyNameToTl(){
+  const m=new Map();
+  (store.agency||[]).forEach(a=>{
+    const nm=(a.agency||'').trim().toLowerCase(); if(!nm) return;
+    m.set(nm, (a.teamLeader||'').trim()||'Unassigned');
+  });
+  return m;
+}
+function tlpBuildGroups(){
+  const cards=tlpScByVa();
+  const nameTl=tlpAgencyNameToTl();
+  const map=new Map();
+  const ensure=tl=>{ if(!map.has(tl)) map.set(tl,{tl, agencies:[], vas:[], ciDone:0, ciNotYet:0, ciNoShow:0}); return map.get(tl); };
+
+  (store.agency||[]).forEach(a=>{ const tl=(a.teamLeader||'').trim()||'Unassigned'; ensure(tl).agencies.push(a); });
+  (store.vas||[]).forEach(v=>{ const ag=agencyById(v.agency_id); const tl=(ag && ag.teamLeader ? ag.teamLeader : '').trim()||'Unassigned'; ensure(tl).vas.push(v); });
+
+  /* Check-in outcomes come from Client Notes, mapped agency-name -> team leader. */
+  (store.notes||[]).forEach(n=>{
+    const tl=nameTl.get((n.agency||'').trim().toLowerCase()); if(!tl) return;
+    const g=ensure(tl);
+    const st=(n.status||'').trim();
+    if(st==='Show') g.ciDone++;
+    else if(st==='No show') g.ciNoShow++;
+    else if(st==='Skip' || st==='Rescheduled') g.ciNotYet++;
+  });
+
+  return [...map.values()].map(g=>{
+    const vas=g.vas;
+    const total=vas.length;
+    const resigned=vas.filter(v=>(v.retention||'').trim()==='Resigned').length;
+    const terminated=vas.filter(v=>(v.retention||'').trim()==='Terminated').length;
+    const awol=vas.filter(v=>(v.retention||'').trim()==='AWOL').length;
+    const lost=resigned+terminated;
+    const retained=total-lost;
+    const activeNow=vas.filter(v=>tlpIsWorking(v.retention)).length;
+    const retentionPct=total?Math.round((retained/total)*1000)/10:null;
+    const flagged=vas.filter(v=>tlpIsFlagged(v.retention)).length;
+
+    let checkedIn=0, totalSubs=0, overdue=0, dueSoon=0;
+    const perVa=vas.map(v=>{
+      const recs=cards.get(v.id)||[];
+      if(recs.length) checkedIn++;
+      totalSubs+=recs.length;
+      const d=parseAnyDate(v.nextCheckin);
+      let days=null;
+      if(d){ days=Math.round((d.getTime()-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; }
+      return {v, recs, latest:recs[0]||null, days};
+    });
+
+    /* accounts staffed = agencies under this TL with >=1 working VA */
+    const staffed=g.agencies.filter(a=>vas.some(v=>v.agency_id===a.id && tlpIsWorking(v.retention))).length;
+
+    const ciTotal=g.ciDone+g.ciNotYet+g.ciNoShow;
+    const ciPct=ciTotal?Math.round((g.ciDone/ciTotal)*1000)/10:null;
+
+    const gen=vas.filter(v=>v.typeOfVa==='General VA').length;
+    const combo=vas.filter(v=>v.typeOfVa==='Combo').length;
+    const stateSet=[...new Set(g.agencies.map(a=>(a.state||'').trim()).filter(Boolean))];
+
+    return {tl:g.tl, agencies:g.agencies, agencyCount:g.agencies.length, vas, perVa,
+            total, resigned, terminated, awol, lost, retained, activeNow, retentionPct, flagged,
+            checkedIn, totalSubs, overdue, dueSoon, staffed,
+            ciDone:g.ciDone, ciNotYet:g.ciNotYet, ciNoShow:g.ciNoShow, ciTotal, ciPct,
+            gen, combo, states:stateSet};
+  });
+}
+function tlpActiveGroups(groups){ return groups.filter(g=>g.tl!=='Unassigned'); }
+function tlpLegacyGroups(groups){ return groups.filter(g=>g.tl==='Unassigned'); }
+function tlpRetClass(pct){ if(pct==null) return ''; if(pct>=75) return 'hi'; if(pct<60) return 'lo'; return ''; }
+function tlpCiClass(pct){ if(pct==null) return 'none'; if(pct>=85) return 'hi'; if(pct>=60) return 'mid'; return 'lo'; }
+function tlpBreakdownBar(g){
+  const total=g.total||1;
+  const working=g.activeNow, awol=g.awol, res=g.resigned, term=g.terminated;
+  const seg=(n,color,title)=> n>0?`<div class="tlp-lc-seg" style="width:${n/total*100}%;background:${color}" title="${title}: ${n}"></div>`:'';
+  const inner=seg(working,'linear-gradient(90deg,var(--green),#7fe8bf)','Active/working')
+            + seg(awol,'var(--orange)','AWOL')
+            + seg(res,'var(--ash-dim)','Resigned')
+            + seg(term,'linear-gradient(90deg,var(--red),var(--orange))','Terminated');
+  return `<div class="tlp-lc-breakbar">${inner||'<div class="tlp-lc-seg" style="width:100%;background:var(--basalt-3)"></div>'}</div>`;
+}
+function tlpRosterHTML(g){
+  if(!g.perVa.length) return `<div class="empty" style="padding:26px 16px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+    <div>No VAs are assigned to agencies under this Team Lead yet.</div></div>`;
+  const rows=[...g.perVa].sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||'')).map(x=>{
+    const v=x.v, ag=agencyById(v.agency_id);
+    const working=tlpIsWorking(v.retention);
+    const state=working?`<span class="badge b-green">Active</span>`:(isRetiredRetention(v.retention)?`<span class="badge b-red">Lost</span>`:`<span class="badge b-orange">Away</span>`);
+    const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    let next='<span style="color:var(--ash-dim)">—</span>';
+    if(x.days!=null){ const u=urgency(x.days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; next=`<span class="badge ${cls}">${fmtDispPlain(v.nextCheckin)} · ${whenLabel(x.days)}</span>`; }
+    const health=x.latest?(()=>{const b=vaScBandFor(x.latest.totalPct);return `<span class="badge ${b.cls}">${b.label} · ${x.latest.totalPct}%</span>`;})():'<span style="color:var(--ash-dim)">No scorecard</span>';
+    const lastCi=x.latest?`<span class="va-tag">${esc(x.latest.date||'—')}</span>`:'<span style="color:var(--ash-dim)">Never</span>';
+    return `<tr>
+      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td>${esc(ag?ag.agency:'—')}</td>
+      <td>${tv}</td>
+      <td>${state}</td>
+      <td>${ret}</td>
+      <td class="mono">${x.recs.length}</td>
+      <td>${lastCi}</td>
+      <td>${next}</td>
+      <td>${health}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="tlp-lc-roster tbl-scroll"><table>
+    <thead><tr><th>VA Name</th><th>Agency</th><th>Type</th><th>State</th><th>Retention</th><th>Check-ins</th><th>Last</th><th>Next check-in</th><th>Latest health</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+function tlpLeadCardHTML(g, rank){
+  const open=tlpExpandedLeads.has(g.tl);
+  const legacy=(g.tl==='Unassigned');
+  const rankBadge = legacy ? `<span class="tlp-rank-badge">Legacy</span>`
+    : `<span class="tlp-rank-badge${rank===1?' r1':rank===2?' r2':rank===3?' r3':''}">Rank ${rank}</span>`;
+  const metaBits=[];
+  metaBits.push(`${g.agencyCount} agenc${g.agencyCount===1?'y':'ies'}`);
+  if(g.total) metaBits.push(`${g.gen} Gen · ${g.combo} Combo`);
+  if(g.states.length) metaBits.push(g.states.slice(0,3).join(' · '));
+  const retTxt=g.retentionPct==null?'—':g.retentionPct+'%';
+  const ciTxt = g.ciPct==null
+    ? `<span class="tlp-pct none">No check-ins logged</span>`
+    : `<span class="tlp-pct ${tlpCiClass(g.ciPct)}">${g.ciPct}%</span> <span class="tlp-lc-sub">(${g.ciDone} done · ${g.ciNotYet} not yet · ${g.ciNoShow} no-show)</span>`;
+  return `<div class="tlp-lead-card${legacy?' legacy':''}">
+    <div class="tlp-lc-head">
+      <div class="tlp-lc-avatar${legacy?' unassigned':''}">${esc(tlpInitials(g.tl))}</div>
+      <div style="min-width:0">
+        <div class="tlp-lc-name">${legacy?'Unassigned':esc(g.tl)}</div>
+        <div class="tlp-lc-meta">${esc(metaBits.join('  ·  '))}</div>
+      </div>
+      ${rankBadge}
+    </div>
+    <div class="tlp-lc-stats">
+      <div class="tlp-lc-stat"><div class="v">${g.total}</div><div class="k">VAs Managed</div></div>
+      <div class="tlp-lc-stat"><div class="v">${g.activeNow}<small> / ${g.total}</small></div><div class="k">Active Now</div></div>
+      <div class="tlp-lc-stat ret"><div class="v ${tlpRetClass(g.retentionPct)}">${retTxt}</div><div class="k">Retention</div></div>
+    </div>
+    <div class="tlp-lc-break">
+      <div class="tlp-lc-break-tags">
+        <span class="tlp-lc-tag"><i style="background:var(--ash-dim)"></i><b>${g.resigned}</b> Resigned</span>
+        <span class="tlp-lc-tag"><i style="background:linear-gradient(90deg,var(--red),var(--orange))"></i><b>${g.terminated}</b> Terminated</span>
+        ${g.awol?`<span class="tlp-lc-tag"><i style="background:var(--orange)"></i><b>${g.awol}</b> AWOL</span>`:''}
+      </div>
+      <div class="tlp-lc-break-label">Team status breakdown</div>
+      ${tlpBreakdownBar(g)}
+    </div>
+    <div class="tlp-lc-row">
+      <span class="lbl">Active client accounts staffed</span>
+      <span class="val">${g.staffed} <small>/ ${g.agencyCount} total</small></span>
+    </div>
+    <div class="tlp-lc-row">
+      <span class="lbl">VA check-in completion</span>
+      <span class="val" style="font-weight:400">${ciTxt}</span>
+    </div>
+    <div class="tlp-lc-expand" data-tlp-toggle="${esc(g.tl)}">
+      <span>${open?'Hide':'View'} VA roster (${g.total})</span>
+      <span class="tlp-chev${open?' open':''}">▾</span>
+    </div>
+    ${open?tlpRosterHTML(g):''}
+  </div>`;
+}
+function tlpSortedActive(groups){
+  let list=tlpActiveGroups(groups);
+  const q=tlpOvSearch.toLowerCase().trim();
+  if(q){
+    list=list.filter(g=>
+      g.tl.toLowerCase().includes(q) ||
+      g.agencies.some(a=>(a.agency||'').toLowerCase().includes(q)) ||
+      g.vas.some(v=>(v.name||'').toLowerCase().includes(q))
+    );
+  }
+  const cmp={
+    retention:(a,b)=>(b.retentionPct==null?-1:b.retentionPct)-(a.retentionPct==null?-1:a.retentionPct),
+    vas:(a,b)=>b.total-a.total,
+    name:(a,b)=>a.tl.localeCompare(b.tl),
+    active:(a,b)=>(b.total?b.activeNow/b.total:-1)-(a.total?a.activeNow/a.total:-1),
+    checkin:(a,b)=>(b.ciPct==null?-1:b.ciPct)-(a.ciPct==null?-1:a.ciPct),
+    flags:(a,b)=>b.flagged-a.flagged
+  }[tlpOvSort]||((a,b)=>(b.retentionPct==null?-1:b.retentionPct)-(a.retentionPct==null?-1:a.retentionPct));
+  list.sort((a,b)=>cmp(a,b) || b.total-a.total || a.tl.localeCompare(b.tl));
+  return list;
+}
+function renderTeamLeadOverview(host, groups){
+  const act=tlpActiveGroups(groups);
+  const leg=tlpLegacyGroups(groups).filter(g=>g.total>0 || g.agencyCount>0);
+
+  const managed=act.reduce((s,g)=>s+g.total,0);
+  const activeVas=act.reduce((s,g)=>s+g.activeNow,0);
+  const resigned=act.reduce((s,g)=>s+g.resigned,0);
+  const terminated=act.reduce((s,g)=>s+g.terminated,0);
+  const accounts=act.reduce((s,g)=>s+g.staffed,0);
+  const rated=act.filter(g=>g.retentionPct!=null);
+  const avgRet=rated.length?Math.round((rated.reduce((s,g)=>s+g.retentionPct,0)/rated.length)*10)/10:0;
+  const statsHTML=`<div class="stats">
+    <div class="stat"><div class="num">${act.length}</div><div class="lbl">Team Leads</div></div>
+    <div class="stat"><div class="num">${managed}</div><div class="lbl">VAs Managed</div></div>
+    <div class="stat"><div class="num">${activeVas}</div><div class="lbl">Active VAs</div></div>
+    <div class="stat"><div class="num">${resigned}</div><div class="lbl">Resigned</div></div>
+    <div class="stat"><div class="num">${terminated}</div><div class="lbl">Terminated</div></div>
+    <div class="stat"><div class="num">${accounts}</div><div class="lbl">Active Accounts</div></div>
+    <div class="stat g2"><div class="num">${avgRet}%</div><div class="lbl">Avg Retention</div></div>
+  </div>`;
+
+  const legVas=leg.reduce((s,g)=>s+g.total,0), legAg=leg.reduce((s,g)=>s+g.agencyCount,0);
+  const noteHTML = (!legVas && !legAg) ? `<div class="tlp-note-line">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16v-4M12 8h.01M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg>
+      <span>The numbers above cover every Team Lead assigned in Agency Accountability. Every VA currently has a Team Lead set.</span></div>`
+    : `<div class="tlp-note-line">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16v-4M12 8h.01M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg>
+      <span>The numbers above cover only assigned Team Leads. <b>${legVas} VA${legVas===1?'':'s'}</b> across <b>${legAg} unassigned agenc${legAg===1?'y':'ies'}</b> (no Team Lead set) are shown separately below and in Raw Data.</span></div>`;
+
+  const toolbar=`<div class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="text" id="tlpOvSearch" placeholder="Search Team Lead, agency, or VA…" value="${esc(tlpOvSearch)}">
+      </div>
+      <select class="filter" id="tlpOvSort">
+        <option value="retention"${tlpOvSort==='retention'?' selected':''}>Sort: Retention %</option>
+        <option value="vas"${tlpOvSort==='vas'?' selected':''}>Sort: Most VAs</option>
+        <option value="active"${tlpOvSort==='active'?' selected':''}>Sort: % Active now</option>
+        <option value="checkin"${tlpOvSort==='checkin'?' selected':''}>Sort: Check-in %</option>
+        <option value="flags"${tlpOvSort==='flags'?' selected':''}>Sort: Most flags</option>
+        <option value="name"${tlpOvSort==='name'?' selected':''}>Sort: Name A–Z</option>
+      </select>
+    </div>`;
+
+  const ranked=[...act].sort((a,b)=>(b.retentionPct==null?-1:b.retentionPct)-(a.retentionPct==null?-1:a.retentionPct) || b.total-a.total || a.tl.localeCompare(b.tl));
+  const rankMap=new Map(); ranked.forEach((g,i)=>rankMap.set(g.tl,i+1));
+  const shown=tlpSortedActive(groups);
+  let cardsHTML;
+  if(!act.length){
+    cardsHTML=`<div class="panel"><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>No agencies have a Team Lead assigned yet. Set the "Team Leader" field on agencies in Agency Accountability and they will appear here automatically.</div></div></div>`;
+  } else if(!shown.length){
+    cardsHTML=`<div class="panel"><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>No Team Leads match your search.</div></div></div>`;
+  } else {
+    cardsHTML=`<div class="tlp-lead-grid">${shown.map(g=>tlpLeadCardHTML(g, rankMap.get(g.tl))).join('')}</div>`;
+  }
+  let legacyHTML='';
+  if(leg.length){
+    legacyHTML=`<div class="tlp-section-label">Legacy / Unassigned <span class="bar"></span></div>
+      <div class="tlp-lead-grid">${leg.map(g=>tlpLeadCardHTML(g,0)).join('')}</div>`;
+  }
+  const formula=`<div class="tlp-formula-note">
+    <b>How retention is calculated:</b> <code>retention % = active VAs ÷ total VAs managed</code>, where <b>active VAs</b> are everyone <i>not</i> marked Resigned or Terminated. <b>Active now</b> additionally excludes AWOL VAs (absent but not gone). <b>Avg Retention</b> in the bar is the average of each lead's retention. <b>Check-in completion</b> comes from Client Notes: done ÷ (done + not-yet + no-show).</div>`;
+
+  host.innerHTML = statsHTML + noteHTML + toolbar +
+    `<div class="tlp-section-label">Active Team Leads · ranked by retention <span class="bar"></span></div>` +
+    cardsHTML + legacyHTML + formula;
+
+  const si=document.getElementById('tlpOvSearch');
+  if(si){ si.oninput=e=>{ tlpOvSearch=e.target.value; renderTeamLeadOverview(host, tlpBuildGroups()); const el=document.getElementById('tlpOvSearch'); if(el){ el.focus(); const n=el.value.length; try{el.setSelectionRange(n,n);}catch(err){} } }; }
+  const so=document.getElementById('tlpOvSort'); if(so) so.onchange=e=>{ tlpOvSort=e.target.value; renderTeamLeadOverview(host, tlpBuildGroups()); };
+  host.querySelectorAll('[data-tlp-toggle]').forEach(el=>el.onclick=()=>{
+    const tl=el.dataset.tlpToggle;
+    if(tlpExpandedLeads.has(tl)) tlpExpandedLeads.delete(tl); else tlpExpandedLeads.add(tl);
+    renderTeamLeadOverview(host, tlpBuildGroups());
+  });
+}
+function renderTeamLeadRaw(host){
+  const cards=tlpScByVa();
+  const q=tlpRawSearch.toLowerCase().trim();
+  let list=(store.vas||[]).map(v=>{
+    const ag=agencyById(v.agency_id);
+    const tl=(ag && ag.teamLeader?ag.teamLeader:'').trim()||'Unassigned';
+    const recs=cards.get(v.id)||[];
+    const d=parseAnyDate(v.nextCheckin);
+    const days=d?Math.round((d.getTime()-TODAY)/86400000):null;
+    return {v, ag, tl, recs, latest:recs[0]||null, days};
+  });
+  if(q){
+    list=list.filter(x=>
+      (x.v.name||'').toLowerCase().includes(q) ||
+      (x.ag?x.ag.agency||'':'').toLowerCase().includes(q) ||
+      x.tl.toLowerCase().includes(q) ||
+      (x.v.retention||'').toLowerCase().includes(q) ||
+      (x.v.typeOfVa||'').toLowerCase().includes(q)
+    );
+  }
+  list.sort((a,b)=> a.tl.localeCompare(b.tl) || (a.ag?a.ag.agency||'':'').localeCompare(b.ag?b.ag.agency||'':'') || (a.v.name||'').localeCompare(b.v.name||''));
+
+  const rows=list.length?list.map(x=>{
+    const v=x.v;
+    const working=tlpIsWorking(v.retention);
+    const state=working?`<span class="badge b-green">Active</span>`:(isRetiredRetention(v.retention)?`<span class="badge b-red">Lost</span>`:`<span class="badge b-orange">Away</span>`);
+    const ret=v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    const tv=v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>';
+    let next='<span style="color:var(--ash-dim)">—</span>';
+    if(x.days!=null){ const u=urgency(x.days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; next=`<span class="badge ${cls}">${fmtDispPlain(v.nextCheckin)} · ${whenLabel(x.days)}</span>`; }
+    const health=x.latest?(()=>{const b=vaScBandFor(x.latest.totalPct);return `<span class="badge ${b.cls}">${b.label} · ${x.latest.totalPct}%</span>`;})():'<span style="color:var(--ash-dim)">No scorecard</span>';
+    const lastCi=x.latest?`<span class="va-tag">${esc(x.latest.date||'—')}</span>`:'<span style="color:var(--ash-dim)">Never</span>';
+    const tlBadge=x.tl==='Unassigned'?`<span class="badge b-ash">Unassigned</span>`:`<span class="badge b-poc">${esc(x.tl)}</span>`;
+    return `<tr>
+      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td>${esc(x.ag?x.ag.agency:'—')}</td>
+      <td>${tlBadge}</td>
+      <td>${tv}</td>
+      <td>${state}</td>
+      <td>${ret}</td>
+      <td class="mono">${x.recs.length}</td>
+      <td>${lastCi}</td>
+      <td>${next}</td>
+      <td>${health}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="10"><div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <div>${(store.vas||[]).length?'No VAs match your search.':'No VAs on record yet. Add VAs under Agency Accountability and they will appear here automatically.'}</div></div></td></tr>`;
+
+  host.innerHTML=`
+    <div class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="text" id="tlpRawSearch" placeholder="Search VA, agency, Team Lead, type, or retention…" value="${esc(tlpRawSearch)}">
+      </div>
+    </div>
+    <div class="panel">
+      <div class="tbl-meta">
+        <span>Showing <b>${list.length}</b> of <b>${(store.vas||[]).length}</b> VAs</span>
+        <span style="color:var(--ash-dim)">Edit VAs under Agency Accountability</span>
+      </div>
+      <div class="tbl-scroll">
+        <table style="min-width:1080px">
+          <thead><tr><th>VA Name</th><th>Agency</th><th>Team Lead</th><th>Type</th><th>State</th><th>Retention</th><th>Check-ins</th><th>Last</th><th>Next check-in</th><th>Latest health</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+
+  const si=document.getElementById('tlpRawSearch');
+  if(si){ si.oninput=e=>{ tlpRawSearch=e.target.value; renderTeamLeadRaw(host); const el=document.getElementById('tlpRawSearch'); if(el){ el.focus(); const n=el.value.length; try{el.setSelectionRange(n,n);}catch(err){} } }; }
+}
+function renderTeamLeadArea(){
+  const host=document.getElementById('teamLeadView'); if(!host) return;
+  const groups=tlpBuildGroups();
+  if(teamLeadSubView==='raw') renderTeamLeadRaw(host);
+  else renderTeamLeadOverview(host, groups);
+}
 /* ===================== SOP view ===================== */
 /* SOP tracker: one row per VA (auto-populated from Agency Accountability).
    Editable per-VA fields (SOP link, Status, Training Session, Notes) are
