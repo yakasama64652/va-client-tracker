@@ -1623,23 +1623,23 @@
   .xt-headline{position:relative;z-index:1;font-family:var(--display);font-weight:700;font-size:clamp(26px,3.6vw,40px);line-height:1.16;letter-spacing:-.01em;color:var(--xt-text);margin:0 0 16px;text-wrap:balance}
   .xt-sub{position:relative;z-index:1;font-family:var(--body);font-size:14.5px;line-height:1.65;color:var(--xt-muted);max-width:440px;margin:0 0 30px}
   .xt-card{position:relative;z-index:1;width:100%;max-width:380px;background:var(--xt-panel);border:1px solid var(--xt-panel-border);border-radius:20px;padding:28px 26px 30px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 30px 80px -30px rgba(0,0,0,.75);text-align:left}
+  /* Hover-expanding login: #lgFields (the portal select + whatever
+     comes after it) sits collapsed by default so at rest the card
+     shows only the LOGIN button below it, then expands open on
+     :hover/:focus-within (the latter so tabbing in with a keyboard
+     reveals it too, not just a mouse). max-height rather than height
+     since the fields' natural height varies (the training sub-select
+     and Google button only sometimes show); 260px comfortably covers
+     all of them at once with room to spare. */
+  .xt-card .lg-fields{max-height:0;opacity:0;overflow:hidden;pointer-events:none;transition:max-height .32s cubic-bezier(.4,0,.2,1),opacity .22s ease,margin-bottom .32s ease;margin-bottom:0}
+  .xt-card:hover .lg-fields,.xt-card:focus-within .lg-fields{max-height:260px;opacity:1;pointer-events:auto;margin-bottom:14px}
+  @media (prefers-reduced-motion:reduce){.xt-card .lg-fields{transition:opacity .15s ease}}
   .xt-card .lg-role-select{position:static;top:auto;left:auto;transform:none;width:100%;max-width:none;margin-bottom:12px}
   .xt-card .lg-role-select.lg-role-select-sub{top:auto}
   .xt-card .lg-role-select select{background:rgba(255,255,255,.05);border:1px solid var(--xt-panel-border);color:var(--xt-text)}
   .xt-card .lg-role-select select:hover,.xt-card .lg-role-select select:focus{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
   .xt-card .lg-field label{color:var(--xt-muted)}
   .xt-card .lg-field label b{color:var(--xt-accent-2)}
-  .xt-card .lg-shell{background:rgba(255,255,255,.05);border:1px solid var(--xt-panel-border)}
-  .xt-card .lg-shell.focus{background:rgba(255,255,255,.07);border-color:var(--xt-accent);box-shadow:0 0 0 3px rgba(239,68,68,.2)}
-  .xt-card .lg-row{background:transparent}
-  .xt-card .lg-shell.focus .lg-row{background:transparent}
-  .xt-card .lg-row>svg{color:var(--xt-muted-2)}
-  .xt-card #loginPass{color:var(--xt-text)}
-  .xt-card #loginPass::placeholder{color:var(--xt-muted-2)}
-  .xt-card .lg-peek{color:var(--xt-muted)}
-  .xt-card .lg-peek:hover{color:var(--xt-text)}
-  .xt-card .lg-heat i{background:rgba(255,255,255,.08)}
-  .xt-card .lg-heat i.on{background:linear-gradient(90deg,var(--xt-accent),var(--xt-accent-2));box-shadow:0 0 7px rgba(239,68,68,.55)}
   .xt-overlay .login-err{color:#FFAFAF;background:rgba(255,90,90,.09);border:1px solid rgba(255,90,90,.28)}
   .lg-unlock.xt-btn-primary{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border-radius:999px;box-shadow:0 16px 34px -14px rgba(239,68,68,.65);letter-spacing:1.2px}
   .lg-unlock.xt-btn-primary:hover{background:linear-gradient(135deg,#F87171,#991B1B)}
@@ -1904,51 +1904,47 @@
   </div>
   <div class="xt-hero">
     <div class="xt-glow"></div>
-    <div class="xt-badge"><span class="xt-badge-tag"><span class="lg-led"></span></span><span id="loginStatusTxt">System armed · awaiting passcode</span></div>
+    <div class="xt-badge"><span class="xt-badge-tag"><span class="lg-led"></span></span><span id="loginStatusTxt">System armed · select your portal</span></div>
     <h1 class="xt-headline">We Automate the Repetitive<br>and Staff You for the Rest.</h1>
-    <p class="xt-sub" id="loginFootTxt">Access is limited to approved LAVA Automation team members. Keep this passcode private.</p>
+    <p class="xt-sub" id="loginFootTxt">Access is limited to approved LAVA Automation team members.</p>
     <div class="xt-card">
-      <div class="lg-role-select">
-        <select id="loginRole" aria-label="Select your portal">
-          <option value="" disabled selected>Select your portal...</option>
-          <option value="account-directors">For account director/managers</option>
-          <option value="training">Training department</option>
-          <option value="fst">Fulfillment Service Team</option>
-          <option value="accounting">Accounting and Finance</option>
-          <option value="rd">R&amp;D</option>
-          <option value="sales">Sales</option>
-          <option value="it">IT</option>
-          <option value="phd">PH Director</option>
-          <option value="ft">Fulfillment Team</option>
-          <option value="hr">HR</option>
-          <option value="marketing">Marketing Team</option>
-          <option value="aatd">Agency Automate/TD</option>
-          <option value="dd">Department Directors</option>
-        </select>
-      </div>
-      <div class="lg-role-select lg-role-select-sub" id="trainingSubRoleWrap" style="display:none">
-        <select id="loginTrainingRole" aria-label="Select your training role">
-          <option value="" disabled selected>Select your role...</option>
-          <option value="training-manager">Training Manager</option>
-          <option value="training-team">Training Team</option>
-        </select>
-      </div>
-      <div class="lg-field" id="passcodeFieldWrap">
-        <label for="loginPass">Team passcode <b>*</b></label>
-        <div class="lg-shell" id="lgShell">
-          <div class="lg-row">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-            <input id="loginPass" type="password" placeholder="Enter your passcode" autocomplete="current-password" autocapitalize="none" spellcheck="false">
-            <button class="lg-peek" id="lgPeek" type="button" aria-label="Show passcode">
-              <svg id="lgPeekIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </div>
+      <!-- Collapsed by default (see .lg-fields below) — hidden until the
+           card is hovered/focus-within, so at rest the card shows only
+           the LOGIN button per the "hover expanding login" request.
+           The button itself sits outside this wrapper (always visible,
+           it's what triggers the reveal), and the error box also sits
+           outside it so a message typed while hovering doesn't vanish
+           the instant the mouse leaves. -->
+      <div class="lg-fields" id="lgFields">
+        <div class="lg-role-select">
+          <select id="loginRole" aria-label="Select your portal">
+            <option value="" disabled selected>Select your portal...</option>
+            <option value="account-directors">For account director/managers</option>
+            <option value="training">Training department</option>
+            <option value="fst">Fulfillment Service Team</option>
+            <option value="accounting">Accounting and Finance</option>
+            <option value="rd">R&amp;D</option>
+            <option value="sales">Sales</option>
+            <option value="it">IT</option>
+            <option value="phd">PH Director</option>
+            <option value="ft">Fulfillment Team</option>
+            <option value="hr">HR</option>
+            <option value="marketing">Marketing Team</option>
+            <option value="aatd">Agency Automate/TD</option>
+            <option value="dd">Department Directors</option>
+          </select>
         </div>
-        <div class="lg-heat" id="lgHeat"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      </div>
-      <div class="lg-field" id="googleLoginWrap" style="display:none">
-        <label>Sign in with your LAVA Automation Google account <b>*</b></label>
-        <div id="googleSignInBtn" style="margin-top:8px"></div>
+        <div class="lg-role-select lg-role-select-sub" id="trainingSubRoleWrap" style="display:none">
+          <select id="loginTrainingRole" aria-label="Select your training role">
+            <option value="" disabled selected>Select your role...</option>
+            <option value="training-manager">Training Manager</option>
+            <option value="training-team">Training Team</option>
+          </select>
+        </div>
+        <div class="lg-field" id="googleLoginWrap" style="display:none">
+          <label>Sign in with your LAVA Automation Google account <b>*</b></label>
+          <div id="googleSignInBtn" style="margin-top:8px"></div>
+        </div>
       </div>
       <div class="login-err" id="loginErr"></div>
       <button class="lg-unlock xt-btn-primary" id="unlockBtn">
@@ -3894,13 +3890,14 @@ function ensureSupa(){
 /* ============ login gate (shared team passcode) ============ */
 const AUTH_FLAG    = 'lava_auth_ok';
 let myEmail = ''; // the verified Google email of whoever is currently logged in — used to attribute "last viewed by"
-/* dbId maps a legacy passcode portal to its app_access row; those hashes
-   live only in Supabase and inside /api/login's server-side check (see
-   verifyPasscode) — never shipped to the browser. account-directors,
-   training-manager, training-team, AND team-leaders all sign in with
-   Google now (see initGoogleLogin/onGoogleCredential below) — dbId here
-   is only meaningful for whatever legacy passcode role, if any, still
-   uses it. */
+/* dbId maps a legacy passcode portal to its app_access row. account-
+   directors, training-manager, training-team, AND team-leaders all
+   sign in with Google now (see initGoogleLogin/onGoogleCredential
+   below); every other portal in #loginRole is a PLACEHOLDER_BRANCHES
+   redirect with no auth at all. There is no passcode-only role left in
+   this dropdown — unlock() below no longer has a passcode input to
+   read — so dbId is currently unused, kept only in case a legacy
+   passcode role gets reintroduced later. */
 const ROLE_CONFIG = {
   'training-manager': { dbId: 'training-manager', redirect: 'TrainingDept.html?role=manager' },
   'training-team': { dbId: 'training-team', redirect: 'TrainingDept.html?role=team' },
@@ -3971,20 +3968,6 @@ function sha256(ascii){
   return result;
 }
 window.lavaHash = sha256;
-/* Passcode checking used to happen entirely client-side: fetch every
-   role's hash from Supabase with the public anon key, hash whatever was
-   typed, compare locally. That meant anyone who copied the anon key out
-   of the page source could read every team's hash in one request and
-   crack it offline, with no rate limit, without ever touching this form.
-   /api/login now does that check server-side with a private key, so the
-   browser never sees any hash unless it already guessed correctly. */
-async function verifyPasscode(effectiveRole, pass){
-  try{
-    const r = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ role: effectiveRole, passcode: pass }) });
-    const data = await r.json().catch(()=>({}));
-    return data && data.ok ? data.hash : null;
-  }catch(e){ console.error('login check failed', e); return null; }
-}
 function showLoginError(msg){ const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); }
 function clearLoginError(){ const el=document.getElementById('loginErr'); el.textContent=''; el.classList.remove('show'); }
 function setBtnBusy(id,busy,labelBusy,labelIdle){
@@ -3993,7 +3976,7 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
   const lbl=b.querySelector('.lg-lbl');
   if(lbl) lbl.textContent=busy?labelBusy:labelIdle; else b.textContent=busy?labelBusy:labelIdle;
   const st=document.getElementById('loginStatusTxt');
-  if(st) st.textContent=busy?'Verifying credentials…':'System armed · awaiting passcode';
+  if(st) st.textContent=busy?'Verifying credentials…':'System armed · select your portal';
 }
 function unlock(){
   const role = document.getElementById('loginRole').value;
@@ -4007,22 +3990,12 @@ function unlock(){
     effectiveRole = sub;
   }
   if(effectiveRole==='training-manager' || effectiveRole==='training-team'){ showLoginError('Please sign in with Google above instead.'); return; }
-  const pass = document.getElementById('loginPass').value;
-  if(!pass){ showLoginError('Please enter the team passcode.'); return; }
-  clearLoginError();
-  setBtnBusy('unlockBtn',true,'Checking…','Login');
-  (async () => {
-    try{
-      const config = ROLE_CONFIG[effectiveRole];
-      const h = await verifyPasscode(effectiveRole, pass);
-      if(h){
-        if(config.redirect) { try{ localStorage.setItem('lava_auth_' + effectiveRole, h); }catch(e){} window.location.href = config.redirect; }
-        else { try{ localStorage.setItem(AUTH_FLAG, h); }catch(e){} enterApp(); }
-      }
-      else showLoginError('Incorrect passcode for the selected portal. Please try again.');
-    }catch(e){ console.error(e); showLoginError('Could not verify the passcode.'); }
-    finally{ setBtnBusy('unlockBtn',false,'Checking…','Login'); }
-  })();
+  // Every reachable role above either redirects (placeholder branches)
+  // or requires Google sign-in — there's no passcode-only role left, so
+  // reaching here means a role exists in #loginRole without a matching
+  // entry in PLACEHOLDER_BRANCHES/ROLE_CONFIG. That's a config gap, not
+  // something the person can fix, so say so plainly instead of guessing.
+  showLoginError("This portal doesn't have a sign-in method configured yet. Contact IT.");
 }
 /* ---- account-directors: Google sign-in instead of a passcode ---- */
 let _googleLoginRendered=false, _googleLoginRetries=0;
@@ -4149,8 +4122,6 @@ function enterApp(){
 }
 function showLogin(){
   document.getElementById('loginOverlay').classList.remove('hidden');
-  const i=document.getElementById('loginPass'); if(i) i.value='';
-  setTimeout(()=>{ const p=document.getElementById('loginPass'); if(p) p.focus(); },80);
 }
 function signOut(){
   try{ localStorage.removeItem(AUTH_FLAG); }catch(e){}
@@ -4189,24 +4160,6 @@ function loginUX(){
       e.style.setProperty('--sway',(Math.random()*60-30)+'px');
       wrap.appendChild(e);
     }
-  }
-  const pass=document.getElementById('loginPass');
-  const shell=document.getElementById('lgShell');
-  const heatBox=document.getElementById('lgHeat');
-  const heat=heatBox?heatBox.children:[];
-  if(pass && shell){ pass.addEventListener('focus',()=>shell.classList.add('focus')); pass.addEventListener('blur',()=>shell.classList.remove('focus')); }
-  if(pass && heat.length){ pass.addEventListener('input',()=>{ const n=Math.min(pass.value.length,heat.length); for(let i=0;i<heat.length;i++) heat[i].classList.toggle('on',i<n); }); }
-  const peek=document.getElementById('lgPeek');
-  if(peek && pass){
-    peek.addEventListener('click',()=>{
-      const show=pass.type==='password';
-      pass.type=show?'text':'password';
-      const ico=document.getElementById('lgPeekIcon');
-      if(ico) ico.innerHTML=show
-        ? '<path d="M9.9 4.2A9.5 9.5 0 0112 4c6.5 0 10 7 10 7a17 17 0 01-3.2 4M6.1 6.1A17 17 0 002 11s3.5 7 10 7a9.5 9.5 0 004-.9"/><path d="M3 3l18 18"/>'
-        : '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>';
-      pass.focus();
-    });
   }
 }
 function cloudConfigured(){
@@ -9365,7 +9318,7 @@ document.getElementById('staleCheckinBanner').onclick=openStaleCheckinModal;
 window.addEventListener('resize',()=>{ moveSeam(); syncTopScroll(); if(typeof appView!=='undefined' && appView==='sop') updateSopStickyOffsets(); });
 /* login wiring */
 document.getElementById('unlockBtn').onclick=unlock;
-document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
+document.getElementById('lgFields').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
 /* Training Manager, Training Team, and Team Lead all sign in with Google
    now too (each checked against Internal Data's Security Level — see
    teamlead-login.js/training-login.js) — only account-directors used to.
@@ -9383,7 +9336,6 @@ function applyLoginModeUI(){
   const isPlaceholder = !!PLACEHOLDER_BRANCHES[role];
   const isGoogle = role==='account-directors' || role==='team-leaders' || eff==='training-manager' || eff==='training-team';
   const pendingSubRole = role==='training' && !eff;
-  document.getElementById('passcodeFieldWrap').style.display = (isGoogle||pendingSubRole||isPlaceholder) ? 'none' : '';
   document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
   document.getElementById('unlockBtn').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
   const unlockLbl = document.querySelector('#unlockBtn .lg-lbl');
@@ -9392,7 +9344,7 @@ function applyLoginModeUI(){
     ? 'This portal is coming soon — no sign-in required yet.'
     : isGoogle
       ? 'Access is limited to approved LAVA Automation team Google accounts.'
-      : 'Access is limited to approved LAVA Automation team members. Keep this passcode private.';
+      : 'Access is limited to approved LAVA Automation team members.';
   if(isGoogle) initGoogleLogin();
 }
 document.getElementById('loginRole').addEventListener('change',function(){
