@@ -59,6 +59,18 @@
     --glass:rgba(255,255,255,.08);
     --glass-border:rgba(255,255,255,.16);
   }
+  /* Global scrollbar — "Frosted Glass": a soft, translucent thumb keyed
+     off --snow so it adapts to every theme automatically (light theme's
+     --snow is dark text, so the frost tints dark there instead of
+     staying hardcoded to the default theme's white). Left unscoped so
+     it's the app-wide default; a handful of specific rails (e.g.
+     .im-chip-rail) declare their own scrollbar rule with a class in the
+     selector, which is more specific and wins over this one there. */
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:color-mix(in srgb, var(--snow) 16%, transparent);border:1px solid color-mix(in srgb, var(--snow) 24%, transparent);border-radius:8px;background-clip:padding-box}
+  ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb, var(--snow) 26%, transparent)}
+  html{scrollbar-width:auto;scrollbar-color:color-mix(in srgb, var(--snow) 20%, transparent) transparent}
   /* The login screen always uses the default LAVA look, no matter what
      theme is selected inside the app (data-theme lives on <html>, so its
      variables would otherwise cascade straight into the login overlay
