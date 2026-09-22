@@ -549,45 +549,23 @@
   .lb-sidebar .brand--video .brand-txt span{font-size:10px;letter-spacing:3px}
   .lb-sidebar select.view-select{width:100%;margin-bottom:18px;background:var(--glass);border:1px solid var(--glass-border);border-radius:10px;padding:9px 10px}
   /* Light-gray card (var(--basalt-2)) behind the four primary record
-     views (.curved, set on those 4 buttons). The active row's own
-     region is cut out of that card edge-to-edge (left:-6px;right:-6px,
-     eating the card's own 6px padding on BOTH sides, not just the
-     right) and filled with var(--obsidian) — the exact same color as
-     the page itself, so it reads as a "hole" through the card down to
-     the plain background, not a separate colored highlight. Icon/text
-     there stay legible because they're already light (.tab.active /
-     .tab.active svg below) — this only had to change the fill color,
-     not who gets which text color.
-
-     #tabsNotchTopLeft/Right and #tabsNotchBottomLeft/Right sit at the
-     two seams (above and below the active row) and each paint a
-     var(--basalt-2) bite — the CARD's own color — over that corner of
-     the black cutout, so the card's edge visibly curves away on BOTH
-     sides instead of the cutout just being a square gap. When the
-     active row is the very first/last of the 4, there's no card above/
-     below it to curve away from, so moveTabPill() skips that pair of
-     notches and instead rounds the pill's own corner (.pill-first /
-     .pill-last) to match the card's own outer 16px radius directly. */
-  .lb-sidebar .tabs{display:flex;flex-direction:column;gap:3px;border-bottom:none;position:relative;background:var(--basalt-2);border-radius:16px;padding:6px}
-  .lb-sidebar .tab{position:relative;z-index:2;display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:13.5px;transition:background .1s ease,color .1s ease}
+     views (.curved, set on those 4 buttons). The active tab pops OUT
+     of that card entirely — its own outlined box, detached with a
+     visible gap above and below — rather than merging into a
+     continuous curved shape (an earlier version did that; this is a
+     deliberately different, simpler treatment per the user's own
+     reference screenshot). margin:-6px left/right cancels the card's
+     own 6px padding so the box still reaches the card's full width. */
+  .lb-sidebar .tabs{display:flex;flex-direction:column;gap:3px;border-bottom:none;background:var(--basalt-2);border-radius:16px;padding:6px}
+  .lb-sidebar .tab{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:13.5px;transition:background .1s ease,color .1s ease}
   .lb-sidebar .tab svg{width:16px;height:16px;flex:none;color:var(--ash-dim)}
   .lb-sidebar .tab span:not(.count){flex:1}
   .lb-sidebar .tab .count{background:var(--magma);color:#fff;border:0;font-weight:700}
   .lb-sidebar .tab:hover{background:var(--glass)}
   .lb-sidebar .tab.curved:hover{background:none}
   .lb-sidebar .tab.active{background:var(--glass);color:var(--snow)}
-  .lb-sidebar .tab.curved.active{background:none}
   .lb-sidebar .tab.active svg{color:var(--magma)}
-  .lb-sidebar .tabs-pill{position:absolute;left:-6px;right:-6px;height:0;background:var(--obsidian);border-radius:0;z-index:1;opacity:0;transition:top .22s cubic-bezier(.4,0,.2,1),opacity .15s ease;pointer-events:none}
-  .lb-sidebar .tabs-pill.show{opacity:1}
-  .lb-sidebar .tabs-pill.pill-first{border-top-left-radius:16px;border-top-right-radius:16px}
-  .lb-sidebar .tabs-pill.pill-last{border-bottom-left-radius:16px;border-bottom-right-radius:16px}
-  .lb-sidebar .tabs-notch{position:absolute;width:16px;height:16px;opacity:0;transition:top .22s cubic-bezier(.4,0,.2,1),opacity .15s ease;pointer-events:none;z-index:1}
-  .lb-sidebar .tabs-notch.show{opacity:1}
-  .lb-sidebar #tabsNotchTopLeft{left:-6px;background:radial-gradient(circle at bottom left,var(--basalt-2) 15.5px,transparent 16px)}
-  .lb-sidebar #tabsNotchTopRight{right:-6px;background:radial-gradient(circle at bottom right,var(--basalt-2) 15.5px,transparent 16px)}
-  .lb-sidebar #tabsNotchBottomLeft{left:-6px;background:radial-gradient(circle at top left,var(--basalt-2) 15.5px,transparent 16px)}
-  .lb-sidebar #tabsNotchBottomRight{right:-6px;background:radial-gradient(circle at top right,var(--basalt-2) 15.5px,transparent 16px)}
+  .lb-sidebar .tab.curved.active{background:transparent;margin:10px -6px 14px -6px;border:2px solid var(--snow);border-radius:14px}
   .lb-sidebar .seam{display:none}
   .lb-sidebar-foot{margin-top:auto;padding-top:16px;border-top:1px solid var(--glass-border);display:flex;align-items:center;gap:8px}
   .lb-sidebar-foot .who-chip{flex:1;min-width:0;background:var(--glass);border-color:var(--glass-border)}
@@ -2010,16 +1988,11 @@
         <option value="internal">Internal Data</option>
       </select>
       <div class="tabs" id="tabs">
-        <div class="tabs-pill" id="tabsPill"></div>
         <button class="tab curved active" data-tab="agency"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
         <button class="tab curved" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>Client Notes/Records</span><span class="count" id="cnt-notes">0</span></button>
         <button class="tab curved" data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Activity History</span><span class="count" id="cnt-activity">0</span></button>
         <button class="tab curved" data-tab="activity-calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Activity Calendar</span><span class="count" id="cnt-activity-calendar">0</span></button>
         <div class="seam" id="seam"></div>
-        <div class="tabs-notch" id="tabsNotchTopLeft"></div>
-        <div class="tabs-notch" id="tabsNotchTopRight"></div>
-        <div class="tabs-notch" id="tabsNotchBottomLeft"></div>
-        <div class="tabs-notch" id="tabsNotchBottomRight"></div>
       </div>
       <div class="lb-sidebar-foot">
         <span class="who-chip" id="whoami" title="Signed in"></span>
@@ -4149,7 +4122,7 @@ function enterApp(){
   if(!_dashStarted){
     _dashStarted=true;
     showPostLoginLoader();
-    setTab('agency'); renderAlerts(); moveSeam(); moveTabPill();
+    setTab('agency'); renderAlerts(); moveSeam();
     /* The percentage tracks boot()'s real Supabase fetches (see
        reloadAll's onProgress) rather than a fixed timer — but if that
        finishes almost instantly (e.g. running local-only with no cloud
@@ -4541,7 +4514,7 @@ function setTab(t){
   agencyVaViewMode='grouped'; agencyVaNameSort='default';
   toggleFiltersPanel(false);
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
-  moveSeam(); moveTabPill();
+  moveSeam();
   const isVaSc = (t === 'va-scorecard');
   const isActivity = (t === 'activity');
   const isActivityCalendar = (t === 'activity-calendar');
@@ -4575,35 +4548,6 @@ function moveSeam(){
   const el=document.querySelector('.tab.active');
   const seam=$('#seam');
   if(el && seam) { seam.style.left=el.offsetLeft+'px'; seam.style.width=el.offsetWidth+'px'; }
-}
-/* Positions the black "cutout" pill (#tabsPill) and the 4 corner
-   notches around whichever .curved tab is active — see the CSS
-   comment above .tabs for the full picture. Measured in JS (same
-   pattern as moveSeam() above) rather than hardcoded per-tab in CSS,
-   since it has to track the active tab's real offsetTop/offsetHeight
-   and its position within the 4 (first/last), not values that are
-   safe to assume fixed. Only the 4 .curved tabs get any of this; on
-   any other tab (e.g. va-scorecard, opened from outside this list)
-   everything just fades out in place. */
-function moveTabPill(){
-  const pill=document.getElementById('tabsPill');
-  const tl=document.getElementById('tabsNotchTopLeft'), tr=document.getElementById('tabsNotchTopRight');
-  const bl=document.getElementById('tabsNotchBottomLeft'), br=document.getElementById('tabsNotchBottomRight');
-  if(!pill || !tl || !tr || !bl || !br) return;
-  const el=document.querySelector('.tab.curved.active');
-  if(!el){ [pill,tl,tr,bl,br].forEach(n=>n.classList.remove('show')); return; }
-  const curved=[...document.querySelectorAll('.tab.curved')];
-  const idx=curved.indexOf(el);
-  const isFirst=idx===0, isLast=idx===curved.length-1;
-  pill.style.top=el.offsetTop+'px';
-  pill.style.height=el.offsetHeight+'px';
-  pill.classList.toggle('pill-first', isFirst);
-  pill.classList.toggle('pill-last', isLast);
-  pill.classList.add('show');
-  if(isFirst){ tl.classList.remove('show'); tr.classList.remove('show'); }
-  else { tl.style.top=tr.style.top=(el.offsetTop-16)+'px'; tl.classList.add('show'); tr.classList.add('show'); }
-  if(isLast){ bl.classList.remove('show'); br.classList.remove('show'); }
-  else { bl.style.top=br.style.top=(el.offsetTop+el.offsetHeight)+'px'; bl.classList.add('show'); br.classList.add('show'); }
 }
 /* ============ AM Hub ============ */
 let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='', amHubPocFilter='';
@@ -9408,7 +9352,7 @@ document.getElementById('staleCheckinBanner').onclick=openStaleCheckinModal;
     scroll.addEventListener('scroll',()=>{ if(lock)return; lock=true; top.scrollLeft=scroll.scrollLeft; lock=false; });
   }
 })();
-window.addEventListener('resize',()=>{ moveSeam(); moveTabPill(); syncTopScroll(); if(typeof appView!=='undefined' && appView==='sop') updateSopStickyOffsets(); });
+window.addEventListener('resize',()=>{ moveSeam(); syncTopScroll(); if(typeof appView!=='undefined' && appView==='sop') updateSopStickyOffsets(); });
 /* login wiring */
 document.getElementById('unlockBtn').onclick=unlock;
 document.getElementById('loginPass').addEventListener('keydown',e=>{ if(e.key==='Enter') unlock(); });
