@@ -1682,10 +1682,16 @@
      :hover/:focus-within (the latter so tabbing in with a keyboard
      reveals it too, not just a mouse). max-height rather than height
      since the fields' natural height varies (the training sub-select
-     and Google button only sometimes show); 260px comfortably covers
-     all of them at once with room to spare. */
+     and Google button only sometimes show); 300px comfortably covers
+     all of them plus the "Request for an Access" label-button at once,
+     with room to spare. */
   .xt-card .lg-fields{max-height:0;opacity:0;overflow:hidden;pointer-events:none;transition:max-height .32s cubic-bezier(.4,0,.2,1),opacity .22s ease,margin-bottom .32s ease;margin-bottom:0}
-  .xt-card:hover .lg-fields,.xt-card:focus-within .lg-fields{max-height:260px;opacity:1;pointer-events:auto;margin-bottom:14px}
+  .xt-card:hover .lg-fields,.xt-card:focus-within .lg-fields{max-height:300px;opacity:1;pointer-events:auto;margin-bottom:14px}
+  /* Label-only: no fill, no border — just text, so it reads as a quiet
+     secondary action next to the LOGIN button's solid primary one. Not
+     wired to anything yet (no destination/flow decided). */
+  .lg-request-access{display:block;width:100%;background:none;border:none;padding:2px 0 14px;margin:-6px 0 0;font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--xt-muted);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:color .15s ease,text-decoration-color .15s ease}
+  .lg-request-access:hover,.lg-request-access:focus-visible{color:var(--xt-accent-2);text-decoration-color:currentColor}
   @media (prefers-reduced-motion:reduce){.xt-card .lg-fields{transition:opacity .15s ease}}
   .xt-card .lg-role-select{position:static;top:auto;left:auto;transform:none;width:100%;max-width:none;margin-bottom:12px}
   .xt-card .lg-role-select.lg-role-select-sub{top:auto}
@@ -1999,6 +2005,7 @@
             <option value="dd">Department Directors</option>
           </select>
         </div>
+        <button type="button" class="lg-request-access" id="requestAccessBtn">Request for an Access</button>
         <div class="lg-role-select lg-role-select-sub" id="trainingSubRoleWrap" style="display:none">
           <select id="loginTrainingRole" aria-label="Select your training role">
             <option value="" disabled selected>Select your role...</option>
