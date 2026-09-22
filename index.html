@@ -1040,7 +1040,23 @@
      a labeled field grid, a notes block) so a Virtual Assistant reads as
      a scaled-down agency record instead of a mismatched dense table. */
   .va-card-list{display:flex;flex-direction:column;gap:10px}
-  .va-card{padding:14px 16px;border-radius:var(--r-sm);background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft)}
+  .va-card{display:flex;gap:14px;padding:14px 16px;border-radius:var(--r-sm);background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft)}
+  /* Profile photo box — sits to the left of the card so the rest of a
+     VA's details (name, check-in status, next check-in, …) shift right
+     to make room, per the reference screenshot. Click the box itself
+     or its small camera badge to upload; both open the same hidden
+     file input (see the delegated 'click'/'change' listeners near
+     vaCardHtml() — one set of handlers, shared by every place a VA
+     card renders: Agency Accountability, the Accounts Hub subtable,
+     and the Cancelled Accounts expandable row). */
+  .va-card-photo{flex:none;align-self:flex-start}
+  .va-photo-box{position:relative;width:52px;height:52px;border-radius:12px;overflow:hidden;background:var(--basalt-3,var(--basalt-2));border:1px solid var(--fissure-soft);cursor:pointer}
+  .va-photo-box img{width:100%;height:100%;object-fit:cover;display:block}
+  .va-photo-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:15px;color:#1a0d05;background:linear-gradient(135deg,var(--magma),var(--ember))}
+  .va-photo-upload-btn{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;background:var(--magma);border:2px solid var(--basalt-2);display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .va-photo-upload-btn svg{width:10px;height:10px;color:#fff}
+  .va-photo-input{display:none}
+  .va-card-main{flex:1;min-width:0}
   .va-card-top{display:flex;align-items:center;gap:10px}
   .va-card-name{font-family:var(--display);font-weight:700;font-size:13.5px;color:var(--snow);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .va-card-email{font-size:11.5px;color:var(--ash-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -6515,9 +6531,19 @@ function vaCardHtml(v, agencyId){
   const lastContactColorCls=vaLastContactColorClass(lastContactNote);
   const lastContactCell = lastContactColorCls ? `<span class="${lastContactColorCls}">${fmtDisp(lastContactNote.date)}</span>` : fmtDisp(lastContactNote?lastContactNote.date:'');
   const nextCheckinCell=inlineFieldHTML('va-nextCheckin', v.id, v.nextCheckin);
+  const photoInner = v.photoUrl
+    ? `<img src="${esc(v.photoUrl)}" alt="">`
+    : `<div class="va-photo-placeholder">${esc(orgChartInitials(v.name))}</div>`;
   return `<div class="va-card">
+    <div class="va-card-photo">
+      <div class="va-photo-box" data-va-photo-box="${esc(v.id)}" title="Click to upload a photo">
+        ${photoInner}
+        <span class="va-photo-upload-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/></svg></span>
+      </div>
+      <input type="file" accept="image/*" class="va-photo-input" data-va-photo-input="${esc(v.id)}">
+    </div>
+    <div class="va-card-main">
     <div class="va-card-top">
-      <span class="org-avatar" style="width:28px;height:28px;font-size:10.5px">${esc(orgChartInitials(v.name))}</span>
       <div style="flex-grow:1;min-width:0">
         <div class="va-card-name va-name-hover" data-va-profile="${esc(v.id)}" data-tip-title="${esc(v.name||'(unnamed VA)')+' — Tasks'}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'(unnamed VA)')}</div>
         <div class="va-card-email">${em}</div>
@@ -6539,6 +6565,7 @@ function vaCardHtml(v, agencyId){
       <span class="va-scorecard"><button type="button" class="sc-trigger" data-sc-type="weekly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Weekly</button><button type="button" class="sc-trigger" data-sc-type="monthly" data-sc-va="${esc(v.id)}" data-sc-agency="${esc(agencyId)}">Monthly</button></span>
       <div class="va-card-notes" title="${esc(v.notes||'')}">${esc(v.notes||'')}</div>
     </div>
+    </div>
   </div>`;
 }
 function renderVaSubtable(agency){
@@ -6550,6 +6577,59 @@ function renderVaSubtable(agency){
     <div class="va-head"><span>Virtual Assistants (${vas.length})</span><button class="btn primary va-add" data-va-add="${esc(agency.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add VA</button></div>
     ${body}
   </div>`;
+}
+/* Profile-photo upload for VA cards — delegated so one set of handlers
+   covers every place vaCardHtml() renders (Agency Accountability, the
+   Accounts Hub subtable, and the Cancelled Accounts expandable row)
+   without re-binding after each of those renders individually. Clicking
+   the box (or its camera badge, which is pointer-events:none so clicks
+   fall through to the box) opens the matching hidden file input; picking
+   a file downsizes it client-side (long edge capped, re-encoded as JPEG)
+   so a photo stays a few KB rather than bloating localStorage/the DB row,
+   then patches just that card's image in place instead of a full
+   re-render — same reasoning as selectAgencyDetail() above. */
+document.addEventListener('click', e=>{
+  const box=e.target.closest('[data-va-photo-box]');
+  if(box){
+    const input=box.parentElement.querySelector('[data-va-photo-input]');
+    if(input) input.click();
+  }
+});
+document.addEventListener('change', e=>{
+  const input=e.target.closest('[data-va-photo-input]');
+  if(!input) return;
+  const file=input.files && input.files[0];
+  if(!file) return;
+  const vaId=input.dataset.vaPhotoInput;
+  compressImageFile(file, 160, 0.82).then(dataUrl=>{
+    const rec=(store.vas||[]).find(v=>v.id===vaId); if(!rec) return;
+    inlineSaveVaField(rec, 'photoUrl', dataUrl);
+    document.querySelectorAll(`[data-va-photo-box="${vaId}"]`).forEach(box=>{
+      const old=box.querySelector('img,.va-photo-placeholder'); if(old) old.remove();
+      const img=document.createElement('img'); img.src=dataUrl; img.alt='';
+      box.insertBefore(img, box.firstChild);
+    });
+  }).catch(()=>toast('Could not read that image'));
+  input.value='';
+});
+function compressImageFile(file, maxSize, quality){
+  return new Promise((resolve, reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(reader.error);
+    reader.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error('bad image'));
+      img.onload=()=>{
+        const scale=Math.min(1, maxSize/Math.max(img.width, img.height));
+        const w=Math.max(1, Math.round(img.width*scale)), h=Math.max(1, Math.round(img.height*scale));
+        const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src=reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 /* ============ VA Scorecard tab ============ */
 let vaScSearch = '';
