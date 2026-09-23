@@ -6629,6 +6629,14 @@ function vaCardHtml(v, agencyId){
   const photoInner = v.photoUrl
     ? `<img src="${esc(v.photoUrl)}" alt="">`
     : `<div class="va-photo-placeholder">${esc(orgChartInitials(v.name))}</div>`;
+  /* Point-and-show: hovering Retention when it's Terminated/Resigned
+     shows the reason on file — the exact same VA.notes value the cancel
+     modal saved it into (commitVaRetention()) and that Reports > Accounts
+     Hub > Cancelled > VA Names Only already lists as that VA's "Notes"
+     column, just surfaced here too instead of only there. */
+  const retentionValAttrs = (v.retention==='Terminated' || v.retention==='Resigned')
+    ? `class="amd-field-val va-name-hover" data-tip-title="${esc((v.name||'VA')+' — Reason for '+(v.retention==='Terminated'?'Termination':'Resignation'))}" data-tip-items="${esc(JSON.stringify([v.notes||'No reason on file']))}"`
+    : `class="amd-field-val"`;
   return `<div class="va-card">
     <div class="va-card-photo">
       <div class="va-photo-box" data-va-photo-box="${esc(v.id)}" title="Click to upload a photo">
@@ -6653,7 +6661,7 @@ function vaCardHtml(v, agencyId){
       <div><div class="amd-field-label">Start Date</div><div class="amd-field-val mono">${startCell}</div></div>
       <div><div class="amd-field-label" title="Most recent Client Notes/Records entry for this VA">Last Contact</div><div class="amd-field-val mono va-name-hover" data-tip-title="${esc((v.name||'VA')+' — Last Contact')}" data-tip-items="${esc(JSON.stringify(vaLastContactTipItems(lastContactNote)))}">${lastContactCell}</div></div>
       <div><div class="amd-field-label">Next Check-in</div><div class="amd-field-val mono">${nextCheckinCell}</div></div>
-      <div><div class="amd-field-label">Retention</div><div class="amd-field-val">${ret}</div></div>
+      <div><div class="amd-field-label">Retention</div><div ${retentionValAttrs}>${ret}</div></div>
       <div><div class="amd-field-label">Status</div><div class="amd-field-val">${st}</div></div>
     </div>
     <div class="va-card-foot">
