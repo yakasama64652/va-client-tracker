@@ -1101,6 +1101,20 @@
   .photo-lightbox-img{display:block;max-width:min(70vw,560px);max-height:80vh;border-radius:14px;box-shadow:var(--shadow);border:1px solid var(--fissure)}
   .photo-lightbox-close{position:absolute;top:-16px;right:-16px;width:32px;height:32px;border-radius:50%;background:var(--basalt-2);border:1px solid var(--fissure);color:var(--snow);display:grid;place-items:center;cursor:pointer}
   .photo-lightbox-close svg{width:16px;height:16px}
+  /* Month-6 evaluation-email template — opens automatically once a note's
+     "Next Check-in" section is saved with Check-in Status = Month 6 and a
+     date chosen (see applyNoteNextCheckinToVa()). Same scrim+modal
+     convention as the other overlays in this file. */
+  .eval-email-scrim{position:fixed;inset:0;background:rgba(5,6,9,.65);backdrop-filter:blur(3px);z-index:95;display:none;align-items:center;justify-content:center;padding:24px}
+  .eval-email-scrim.open{display:flex}
+  .eval-email-modal{width:min(560px,94vw);max-height:88vh;background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .eval-email-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;border-bottom:1px solid var(--fissure-soft)}
+  .eval-email-head h3{margin:0;font-family:var(--display);font-size:15px;color:var(--snow)}
+  .eval-email-body{padding:16px 20px 20px;overflow-y:auto}
+  .eval-email-note{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,193,94,.08);border:1px solid rgba(255,193,94,.25);color:var(--gold);font-size:12px;line-height:1.5;margin-bottom:14px}
+  .eval-email-note svg{width:14px;height:14px;flex:none;margin-top:1px}
+  .eval-email-text{white-space:pre-wrap;font-size:13px;line-height:1.7;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:14px 16px;margin:0;font-family:var(--body)}
+  .eval-email-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--fissure-soft)}
   .va-card-main{flex:1;min-width:0}
   .va-card-top{display:flex;align-items:center;gap:10px}
   .va-card-name{font-family:var(--display);font-weight:700;font-size:13.5px;color:var(--snow);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2436,6 +2450,22 @@
       <img class="photo-lightbox-img" id="photoLightboxImg" alt="VA profile photo">
       <button type="button" class="photo-lightbox-close" id="photoLightboxClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
+  </div>
+  <div class="eval-email-scrim" id="evalEmailScrim">
+    <aside class="eval-email-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Evaluation Email Template" id="evalEmailModal">
+      <div class="eval-email-head">
+        <h3>Evaluation Email Template</h3>
+        <button type="button" class="icon-btn" id="evalEmailCloseX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="eval-email-body">
+        <div class="eval-email-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16v-4M12 8h.01M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg><span>Copy this message and send it to your client for performance evaluation report.</span></div>
+        <p class="eval-email-text" id="evalEmailText"></p>
+      </div>
+      <div class="eval-email-foot">
+        <button type="button" class="btn ghost" id="evalEmailCopyBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Copy Email</button>
+        <button type="button" class="btn primary" id="evalEmailDoneBtn">Done</button>
+      </div>
+    </aside>
   </div>
   <div class="rep-modal-scrim" id="ulEmbedScrim"></div>
   <aside class="ul-embed-modal" id="ulEmbedModal" role="dialog" aria-modal="true" aria-hidden="true">
@@ -9188,7 +9218,55 @@ async function applyNoteNextCheckinToVa(){
   else save();
   const changes=diffFields(VA_SCHEMA.fields, _before, v);
   if(changes.length) logActivity({type:'va-updated', entity:v.name||'(unnamed VA)', detail:`VA “${v.name||'—'}” (${ag.agency}) updated — ${changeSummary(changes)}`});
+  /* 90-day mark — Month 6 specifically, per the request — prompts the
+     performance-evaluation email template so it's never forgotten. Fires
+     here (still inside applyNoteNextCheckinToVa, before saveDrawer()'s
+     closeDrawer()) since this is the one place that already resolved
+     both the agency contact and the VA record. */
+  if(csVal==='Month 6' && dateVal) openEvalEmailModal(ag, v);
 }
+function evalEmailTemplate(contactName, vaName){
+  const name=(contactName||'').trim()||'there';
+  return `Hi ${name}.
+
+It’s hard to believe it’s already been more than 90 days since ${vaName} started working with you—time flies! As we do with all our Virtual Assistants, we wanted to check in to ensure that everything is going well and to offer our support if needed.
+
+If you could please take a few minutes to complete the evaluation form, we would greatly appreciate it.
+Evaluation Form
+
+I look forward to hearing from you.`;
+}
+function openEvalEmailModal(ag, v){
+  document.getElementById('evalEmailText').textContent = evalEmailTemplate(ag && ag.contact, (v && v.name) || 'this VA');
+  document.getElementById('evalEmailScrim').classList.add('open');
+  const modal=document.getElementById('evalEmailModal');
+  modal.setAttribute('aria-hidden','false');
+  a11yModalOpened(modal, '#evalEmailCopyBtn');
+}
+function closeEvalEmailModal(){
+  document.getElementById('evalEmailScrim').classList.remove('open');
+  document.getElementById('evalEmailModal').setAttribute('aria-hidden','true');
+  a11yModalClosed();
+}
+async function copyEvalEmail(){
+  const text=document.getElementById('evalEmailText').textContent||'';
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); }
+    else{
+      const ta=document.createElement('textarea');
+      ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    toast('Email copied');
+  }catch(e){ toast('Could not copy — try selecting the text manually.'); }
+}
+document.getElementById('evalEmailCopyBtn').onclick=copyEvalEmail;
+document.getElementById('evalEmailDoneBtn').onclick=closeEvalEmailModal;
+document.getElementById('evalEmailCloseX').onclick=closeEvalEmailModal;
+document.getElementById('evalEmailScrim').onclick=(e)=>{ if(e.target.id==='evalEmailScrim') closeEvalEmailModal(); };
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape' && document.getElementById('evalEmailScrim').classList.contains('open')) closeEvalEmailModal();
+});
 /* "Launch OB sheet" (Agency Account drawer, new or existing agency): saves
    whatever is currently in the form (same as Save record) so the agency has
    a real id, then opens the Top Carriers & Training modal for it in
