@@ -2753,7 +2753,7 @@
           const displayLinks = (s.links && s.links.length) ? s.links : [''];
           const linkRows = displayLinks.map((url,i)=>{
             const trimmed=(url||'').trim();
-            const openBtn = trimmed ? `<a href="${esc(trimmed)}" target="_blank" rel="noopener noreferrer" class="sop-icon-btn" title="Open SOP link">${tcSvg('openLink',14)}</a>` : '';
+            const openBtn = trimmed ? `<a href="${esc(safeHref(trimmed))}" target="_blank" rel="noopener noreferrer" class="sop-icon-btn" title="Open SOP link">${tcSvg('openLink',14)}</a>` : '';
             const removeBtn = s.links.length>1 ? `<button type="button" class="sop-icon-btn sop-del" data-sop-link-remove="${esc(v.id)}" data-link-idx="${i}" title="Remove link" onmousedown="event.preventDefault()">${tcSvg('trash',14)}</button>` : '';
             return `<div class="sop-link-row"><input type="url" class="input sop-input" data-sop-link="${esc(v.id)}" data-link-idx="${i}" placeholder="Paste SOP link…" value="${esc(url)}">${openBtn}${removeBtn}</div>`;
           }).join('');
@@ -3042,7 +3042,7 @@
       const rowspan = opts.rowspan ? ' rowspan="'+opts.rowspan+'"' : '';
       const cur = String(day)===String(activeDay) ? ' tc-current-col' : '';
       const empty = text === '' ? ' tc-empty' : '';
-      return '<td class="tc-editable'+empty+cur+'"'+rowspan+' data-tc-key="'+key+'" data-tc-day="Day '+day+'" data-tc-topic="'+esc(text).replace(/"/g,'&quot;')+'">'+text+'</td>';
+      return '<td class="tc-editable'+empty+cur+'"'+rowspan+' data-tc-key="'+key+'" data-tc-day="Day '+day+'" data-tc-topic="'+esc(text).replace(/"/g,'&quot;')+'">'+esc(text)+'</td>';
     }
     function tcRow1(ov, activeDay){
       return '<tr><td class="tc-cat-cell tc-cat-blue">'+tcSvg('users')+'<span>HR Contract Signing</span></td>'+
@@ -3873,6 +3873,18 @@
       return `24-hour window: ${hours}h ${minutes}m left`;
     }
 
+    /* esc() only entity-escapes text — it does nothing to stop a stored
+       "javascript:..." value from working as a real, clickable href. The
+       one SOP-link <a href> below runs the URL through this first: only
+       http(s)/mailto pass through untouched, anything else (no scheme
+       at all is fine) collapses to a dead '#' link instead of executing. */
+    function safeHref(url){
+      const s=String(url||'').trim();
+      if(!s) return '';
+      const m=/^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(s);
+      if(m && !['http','https','mailto'].includes(m[1].toLowerCase())) return '#';
+      return s;
+    }
     function esc(str=''){
       return String(str)
         .replace(/&/g,'&amp;')
@@ -5685,7 +5697,7 @@ Hint: ${error.hint}` : ''}`);
     /* ---------- directory ---------- */
     function vaCardHtml(v){
       const wah = wahInfo(v);
-      const av = v.photo ? `style="background-image:url('${v.photo}')"` : '';
+      const av = v.photo ? `style="background-image:url('${esc(v.photo)}')"` : '';
       const avTxt = v.photo ? '' : esc(initials(v.name));
       return `
         <div class="va-card" data-id="${v.id}">
@@ -6288,7 +6300,7 @@ Hint: ${error.hint}` : ''}`);
 
     function traineeCardHtml(t){
       const st=trStatus(t); const pct=trOverall(t); const att=trAttRate(t); const avg=trAvgScore(t);
-      const av=t.photo?`style="background-image:url('${t.photo}')"`:''; const avTxt=t.photo?'':esc(initials(t.name));
+      const av=t.photo?`style="background-image:url('${esc(t.photo)}')"`:''; const avTxt=t.photo?'':esc(initials(t.name));
       const overdue=traineeOverdueInfo(t);
       return `
         <div class="va-card" data-id="${t.id}">

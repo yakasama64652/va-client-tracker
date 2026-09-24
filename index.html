@@ -5145,7 +5145,7 @@ function usefulLinkRowHTML(r){
   if(isComplete && !usefulLinksEditing.has(r.id)){
     const embeddable = ulIsEmbeddable(trimmedUrl);
     return `<div class="ul-row ul-row-link">
-      <a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="ul-link"${embeddable?' data-ul-embeddable="1"':''} title="${esc(trimmedUrl)}${embeddable?' — opens inside this app':''}">${esc(trimmedName)}</a>
+      <a href="${esc(safeHref(trimmedUrl))}" target="_blank" rel="noopener noreferrer" class="ul-link"${embeddable?' data-ul-embeddable="1"':''} title="${esc(trimmedUrl)}${embeddable?' — opens inside this app':''}">${esc(trimmedName)}</a>
       <div class="ul-row-actions">
         <button type="button" class="icon-btn" data-ul-copy="${esc(r.id)}" title="Copy link">${ICON_COPY_SVG}</button>
         <button type="button" class="icon-btn" data-ul-edit="${esc(r.id)}" title="Edit">${ICON_EDIT_SVG}</button>
@@ -5153,7 +5153,7 @@ function usefulLinkRowHTML(r){
       </div>
     </div>`;
   }
-  const openBtn = trimmedUrl ? `<a href="${esc(trimmedUrl)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open link">${ICON_OPEN_SVG}</a>` : '';
+  const openBtn = trimmedUrl ? `<a href="${esc(safeHref(trimmedUrl))}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open link">${ICON_OPEN_SVG}</a>` : '';
   return `<div class="ul-row">
     <input type="text" class="ul-input" data-ul-name="${esc(r.id)}" placeholder="Name" value="${esc(r.name||'')}">
     <input type="url" class="ul-input" data-ul-url="${esc(r.id)}" placeholder="https://…" value="${esc(r.url||'')}">
@@ -7820,7 +7820,7 @@ function renderVaProfile(){
       ${(()=>{ const cc=sopContentCheckBadge(sop.contentCheck); return cc?`<button type="button" class="badge ${cc.cls}" id="vapSopDetailToggle" style="cursor:pointer;border:none">${cc.text} <span style="opacity:.7">▾</span></button>`:''; })()}
     </div>
     ${sop.contentCheck ? `<div id="vapSopDetail" style="display:none">${sopContentCheckDetailHTML(sop.contentCheck)}</div>` : ''}
-    ${sopLinks.length ? sopLinks.map(u=>`<div style="margin-bottom:4px"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;word-break:break-all">${esc(u)}</a></div>`).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No SOP link on file.</span>`}
+    ${sopLinks.length ? sopLinks.map(u=>`<div style="margin-bottom:4px"><a href="${esc(safeHref(u))}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-size:12.5px;word-break:break-all">${esc(u)}</a></div>`).join('') : `<span style="color:var(--ash-dim);font-size:12.5px">No SOP link on file.</span>`}
   </div>`;
 
   const agencyHtml=`<div class="amh-panel" style="margin-bottom:14px">
@@ -8357,6 +8357,20 @@ _chartTipEl.addEventListener('mouseenter', cancelChartTipHide);
 _chartTipEl.addEventListener('mouseleave', scheduleChartTipHide);
 /* ============ helpers ============ */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* esc() only entity-escapes text — it does nothing to stop a stored
+   "javascript:..." value from working as a real, clickable href. Every
+   place a saved link (Useful Links, SOP links) becomes an <a href>
+   should run the URL through this first: only http(s)/mailto pass
+   through untouched, anything else (no scheme at all is fine — the
+   browser treats it as a relative/http(s) URL) collapses to a dead
+   '#' link instead of executing. */
+function safeHref(url){
+  const s=String(url||'').trim();
+  if(!s) return '';
+  const m=/^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(s);
+  if(m && !['http','https','mailto'].includes(m[1].toLowerCase())) return '#';
+  return s;
+}
 /* Shared by every search box whose container gets fully rebuilt on each
    keystroke (AM Hub, Activity History, SOP, the Reports/Scorecard
    drill-downs, etc.) — debounces the actual filter+re-render so a fast
@@ -12176,7 +12190,7 @@ function renderSop(){
     const displayLinks = (s.links&&s.links.length) ? s.links : [''];
     const linkRows = displayLinks.map((url,i)=>{
       const trimmed=(url||'').trim();
-      const openBtn = trimmed ? `<a href="${esc(trimmed)}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open SOP link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
+      const openBtn = trimmed ? `<a href="${esc(safeHref(trimmed))}" target="_blank" rel="noopener noreferrer" class="icon-btn" title="Open SOP link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>` : '';
       const removeBtn = s.links.length>1 ? `<button type="button" class="icon-btn del" data-sop-link-remove="${esc(v.id)}" data-link-idx="${i}" title="Remove link" onmousedown="event.preventDefault()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>` : '';
       return `<div class="sop-link-row"><input type="url" class="sop-input" data-sop-link="${esc(v.id)}" data-link-idx="${i}" placeholder="Paste SOP link…" value="${esc(url)}">${openBtn}${removeBtn}</div>`;
     }).join('');
