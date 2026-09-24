@@ -1085,6 +1085,22 @@
   .va-photo-upload-btn{position:absolute;right:-4px;bottom:-4px;width:26px;height:26px;border-radius:50%;background:var(--magma);border:2px solid var(--basalt-2);display:flex;align-items:center;justify-content:center;pointer-events:none}
   .va-photo-upload-btn svg{width:13px;height:13px;color:#fff}
   .va-photo-input{display:none}
+  /* Photo options menu (View/Delete/Add-Replace) — reuses .inline-flyout's
+     positioning/dismiss behavior (see openPhotoMenu()), just with its own
+     icon+label rows instead of a plain option list. Only shown once a
+     photo actually exists; with no photo yet, clicking the box goes
+     straight to the file picker (nothing to view/delete). */
+  .photo-menu-row{display:flex;align-items:center;gap:9px}
+  .photo-menu-row svg{width:14px;height:14px;flex:none;color:var(--ash-dim)}
+  .photo-menu-row.danger{color:var(--red)}
+  .photo-menu-row.danger svg{color:var(--red)}
+  .photo-menu-row.danger:hover{background:rgba(255,77,94,.12)}
+  .photo-lightbox-scrim{position:fixed;inset:0;background:rgba(5,6,9,.75);z-index:200;display:none;align-items:center;justify-content:center;padding:30px}
+  .photo-lightbox-scrim.open{display:flex}
+  .photo-lightbox-wrap{position:relative;max-width:90vw;max-height:90vh}
+  .photo-lightbox-img{display:block;max-width:min(70vw,560px);max-height:80vh;border-radius:14px;box-shadow:var(--shadow);border:1px solid var(--fissure)}
+  .photo-lightbox-close{position:absolute;top:-16px;right:-16px;width:32px;height:32px;border-radius:50%;background:var(--basalt-2);border:1px solid var(--fissure);color:var(--snow);display:grid;place-items:center;cursor:pointer}
+  .photo-lightbox-close svg{width:16px;height:16px}
   .va-card-main{flex:1;min-width:0}
   .va-card-top{display:flex;align-items:center;gap:10px}
   .va-card-name{font-family:var(--display);font-weight:700;font-size:13.5px;color:var(--snow);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2415,6 +2431,12 @@
       <div class="guide-content" id="guideContent"></div>
     </div>
   </aside>
+  <div class="photo-lightbox-scrim" id="photoLightboxScrim">
+    <div class="photo-lightbox-wrap">
+      <img class="photo-lightbox-img" id="photoLightboxImg" alt="VA profile photo">
+      <button type="button" class="photo-lightbox-close" id="photoLightboxClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+  </div>
   <div class="rep-modal-scrim" id="ulEmbedScrim"></div>
   <aside class="ul-embed-modal" id="ulEmbedModal" role="dialog" aria-modal="true" aria-hidden="true">
     <div class="rep-modal-head">
@@ -6695,7 +6717,7 @@ function vaCardHtml(v, agencyId){
     : `class="amd-field-val"`;
   return `<div class="va-card">
     <div class="va-card-photo">
-      <div class="va-photo-box" data-va-photo-box="${esc(v.id)}" title="Click to upload a photo">
+      <div class="va-photo-box" data-va-photo-box="${esc(v.id)}" title="${v.photoUrl?'View, replace, or delete photo':'Click to upload a photo'}">
         ${photoInner}
         <span class="va-photo-upload-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/></svg></span>
       </div>
@@ -6750,9 +6772,62 @@ function renderVaSubtable(agency){
 document.addEventListener('click', e=>{
   const box=e.target.closest('[data-va-photo-box]');
   if(box){
-    const input=box.parentElement.querySelector('[data-va-photo-input]');
-    if(input) input.click();
+    const vaId=box.dataset.vaPhotoBox;
+    const rec=(store.vas||[]).find(v=>v.id===vaId);
+    if(rec && rec.photoUrl) openPhotoMenu(box, vaId);
+    else { const input=box.parentElement.querySelector('[data-va-photo-input]'); if(input) input.click(); }
   }
+});
+/* View/Delete/Add-Replace menu for a VA that already has a photo — see
+   the CSS comment above .photo-menu-row for why this only appears once
+   a photo exists. Same create-on-open/remove-on-close/outside-click
+   pattern as openInlineFlyout() above, just its own variable so the two
+   don't fight over which flyout is "the" open one. */
+let _photoMenuEl=null;
+function closePhotoMenu(){ if(_photoMenuEl){ _photoMenuEl.remove(); _photoMenuEl=null; } }
+function openPhotoMenu(box, vaId){
+  closePhotoMenu();
+  closeInlineFlyout();
+  const rec=(store.vas||[]).find(v=>v.id===vaId); if(!rec) return;
+  const menu=document.createElement('div');
+  menu.className='inline-flyout';
+  menu.setAttribute('role','menu');
+  menu.innerHTML=`
+    <div role="menuitem" class="photo-menu-row" data-photo-action="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>View Photo</div>
+    <div role="menuitem" class="photo-menu-row" data-photo-action="replace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/></svg>Add/Replace Photo</div>
+    <div role="menuitem" class="photo-menu-row danger" data-photo-action="delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>Delete Photo</div>
+  `;
+  document.body.appendChild(menu);
+  const r=box.getBoundingClientRect();
+  menu.style.left=Math.max(6,Math.min(r.left, window.innerWidth-menu.offsetWidth-6))+'px';
+  menu.style.top=Math.max(6,Math.min(r.bottom+6, window.innerHeight-menu.offsetHeight-6))+'px';
+  menu.querySelector('[data-photo-action="view"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); openPhotoLightbox(rec.photoUrl); };
+  menu.querySelector('[data-photo-action="replace"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); const input=box.parentElement.querySelector('[data-va-photo-input]'); if(input) input.click(); };
+  menu.querySelector('[data-photo-action="delete"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); deleteVaPhoto(vaId); };
+  _photoMenuEl=menu;
+}
+function deleteVaPhoto(vaId){
+  const rec=(store.vas||[]).find(v=>v.id===vaId); if(!rec) return;
+  inlineSaveVaField(rec, 'photoUrl', '');
+  document.querySelectorAll(`[data-va-photo-box="${vaId}"]`).forEach(box=>{
+    const old=box.querySelector('img,.va-photo-placeholder'); if(old) old.remove();
+    const ph=document.createElement('div'); ph.className='va-photo-placeholder'; ph.textContent=orgChartInitials(rec.name);
+    box.insertBefore(ph, box.firstChild);
+  });
+}
+function openPhotoLightbox(url){
+  if(!url) return;
+  document.getElementById('photoLightboxImg').src=url;
+  document.getElementById('photoLightboxScrim').classList.add('open');
+}
+function closePhotoLightbox(){ document.getElementById('photoLightboxScrim').classList.remove('open'); }
+document.getElementById('photoLightboxClose').onclick=closePhotoLightbox;
+document.getElementById('photoLightboxScrim').onclick=(e)=>{ if(e.target.id==='photoLightboxScrim') closePhotoLightbox(); };
+document.addEventListener('click', e=>{
+  if(_photoMenuEl && !e.target.closest('.inline-flyout') && !e.target.closest('[data-va-photo-box]')) closePhotoMenu();
+});
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ if(_photoMenuEl) closePhotoMenu(); closePhotoLightbox(); }
 });
 document.addEventListener('change', e=>{
   const input=e.target.closest('[data-va-photo-input]');
