@@ -1927,6 +1927,47 @@
   .rep-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--fissure-soft)}
   .rep-modal-head h3{font-family:var(--display);font-size:16px;margin:0;color:var(--snow)}
   .rep-modal-body{padding:8px 10px 12px;overflow:auto}
+  /* In-app App Guide — opened from the topbar's book icon. A modal (not a
+     view swap) on purpose: it should never disturb whatever agency/tab/
+     filters were open underneath, and closing it returns exactly there.
+     Same scrim+.open fade/scale convention as .rep-modal above, just its
+     own class since the guide's two-pane nav+content layout is wider and
+     taller than that modal's single-column one. */
+  .guide-scrim{position:fixed;inset:0;background:rgba(5,6,9,.62);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .22s;z-index:90}
+  .guide-scrim.open{opacity:1;pointer-events:auto}
+  .guide-modal{position:fixed;z-index:91;top:50%;left:50%;transform:translate(-50%,-50%) scale(.98);width:min(1080px,96vw);height:min(760px,88vh);display:flex;flex-direction:column;background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;overflow:hidden}
+  .guide-modal.open{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+  .guide-head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--fissure-soft);flex:none}
+  .guide-head h3{font-family:var(--display);font-size:16px;margin:0;color:var(--snow);display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .guide-head h3 svg{width:18px;height:18px;color:var(--magma)}
+  .guide-head .search{flex:1;max-width:360px}
+  .guide-body{flex:1;display:flex;min-height:0}
+  .guide-nav{width:250px;flex:none;overflow-y:auto;border-right:1px solid var(--fissure-soft);padding:12px 8px}
+  .guide-nav-title{font-family:var(--mono);font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);padding:12px 10px 6px}
+  .guide-nav-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:8px 10px;border-radius:8px;font-size:13px;color:var(--ash);background:none;border:0;cursor:pointer;font-family:inherit}
+  .guide-nav-item svg{width:15px;height:15px;flex:none;color:var(--ash-dim)}
+  .guide-nav-item:hover{background:var(--basalt-2);color:var(--snow)}
+  .guide-nav-item.active{background:var(--basalt-2);color:var(--snow)}
+  .guide-nav-item.active svg{color:var(--magma)}
+  .guide-nav-empty{padding:14px 10px;color:var(--ash-dim);font-size:12.5px}
+  .guide-content{flex:1;overflow-y:auto;padding:26px 32px 60px}
+  .guide-content h2{font-family:var(--display);font-size:21px;margin:0 0 6px;color:var(--snow)}
+  .guide-content .guide-kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);margin-bottom:8px}
+  .guide-content p{color:var(--ash);line-height:1.65;font-size:13.5px;max-width:660px}
+  .guide-content h4{font-family:var(--display);font-size:14.5px;color:var(--snow);margin:26px 0 10px}
+  .guide-content ul,.guide-content ol{color:var(--ash);line-height:1.7;font-size:13.5px;max-width:660px;padding-left:20px;margin:0 0 4px}
+  .guide-content li{margin-bottom:8px}
+  .guide-content li b{color:var(--snow)}
+  .guide-btn{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11.5px;color:var(--xt-accent,var(--magma));background:rgba(255,90,31,.08);border:1px solid var(--fissure-soft);border-radius:6px;padding:2px 8px;white-space:nowrap}
+  .guide-note{margin:16px 0;padding:11px 14px;border-radius:var(--r-sm);background:var(--basalt-2);border:1px solid var(--fissure-soft);border-left:3px solid var(--magma);color:var(--ash);font-size:12.5px;line-height:1.6;max-width:640px}
+  @media (max-width:760px){
+    .guide-modal{width:96vw;height:92vh}
+    .guide-head .search{display:none}
+    .guide-body{flex-direction:column}
+    .guide-nav{width:100%;max-height:130px;border-right:0;border-bottom:1px solid var(--fissure-soft);display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start}
+    .guide-nav-title{display:none}
+    .guide-nav-item{width:auto}
+  }
   /* Reuses .rep-modal-scrim/.rep-modal-head (same backdrop + header look)
      but sized for hosting a full external page rather than a details
      panel — HubSpot/Google Docs/Sheets links from Useful Links/Templates
@@ -2235,6 +2276,8 @@
         <input type="file" id="importFile" accept="application/json">
         <button class="lb-icon-btn" id="exportJson" title="Download full backup (JSON)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg></button>
+        <button class="lb-icon-btn" id="guideBtn" title="App Guide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M9 7h7M9 11h7"/></svg></button>
         <button class="lb-icon-btn" id="exportCsv" title="Export current view to CSV">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></button>
         <button class="lb-icon-btn danger" id="resetBtn" title="Restore original spreadsheet data">
@@ -2358,6 +2401,19 @@
       <button class="icon-btn" id="repModalClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="rep-modal-body" id="repModalBody"></div>
+  </aside>
+  <div class="guide-scrim" id="guideScrim"></div>
+  <aside class="guide-modal" id="guideModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="App Guide">
+    <div class="guide-head">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>App Guide</h3>
+      <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" id="guideSearchInput" placeholder="Search the guide…" autocomplete="off"></div>
+      <div style="flex:1"></div>
+      <button class="icon-btn" id="guideCloseBtn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="guide-body">
+      <nav class="guide-nav" id="guideNav"></nav>
+      <div class="guide-content" id="guideContent"></div>
+    </div>
   </aside>
   <div class="rep-modal-scrim" id="ulEmbedScrim"></div>
   <aside class="ul-embed-modal" id="ulEmbedModal" role="dialog" aria-modal="true" aria-hidden="true">
@@ -12382,6 +12438,195 @@ function cancelCarrierModal(){
     if(e.key==='Escape'){ const o=document.getElementById('cancelOverlay'); if(o && o.classList.contains('open')) closeCancelModal(true); }
   });
 })();
+/* ============ App Guide ============
+   In-app help, opened from the topbar's book icon (guideBtn) — a modal,
+   not a view swap, so it never disturbs whatever agency/tab/filters were
+   open underneath. Content is static authored copy (no store data), so
+   it's plain HTML strings here rather than a render-from-data function
+   like everything else in this file. */
+const GUIDE_ICONS = {
+  start:'<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>',
+  nav:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  agency:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  notes:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  activity:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  reports:'<path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/>',
+  hub:'<path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/>',
+  sop:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>',
+  internal:'<path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>',
+  teamlead:'<path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>',
+  backup:'<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+};
+function guideIcon(key){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${GUIDE_ICONS[key]||GUIDE_ICONS.start}</svg>`; }
+const GUIDE_SECTIONS = [
+  { key:'start', group:'Getting Started', title:'Signing In', icon:'start', keywords:['login','password','portal','google','request access'], html:`
+    <div class="guide-kicker">Getting Started</div>
+    <h2>Signing In</h2>
+    <p>Pick your portal from the dropdown on the login card. What happens next depends on which one:</p>
+    <ul>
+      <li><b>For account director/managers</b> — signs in with your LAVA Automation Google account. This is the main tracker (everything else in this guide).</li>
+      <li><b>Training department</b> — asks for your specific role, then also signs in with Google.</li>
+      <li>Every other department option is a stand-alone landing page for that team, not this tracker.</li>
+    </ul>
+    <p>"Request for an Access" below the dropdown is a placeholder for now — it isn't wired up to send a request yet.</p>
+    <div class="guide-note">There's no passcode field anymore — every reachable role either signs in with Google or needs no login at all.</div>
+  `},
+  { key:'nav', group:'Getting Started', title:'Sidebar & Top Bar', icon:'nav', keywords:['hamburger','search','command palette','ctrl k','theme','accent','export','import','backup','csv','reset','sign out','music','links','notification','bell','check-ins due'], html:`
+    <div class="guide-kicker">Getting Started</div>
+    <h2>Sidebar &amp; Top Bar</h2>
+    <h4>Sidebar (left)</h4>
+    <ul>
+      <li><span class="guide-btn">☰</span> in the top bar shows/hides the whole sidebar.</li>
+      <li>The <b>Main Dashboard</b> dropdown switches between the main tracker, <b>Reports</b>, <b>SOP</b>, <b>Internal Data</b>, and <b>Team Lead Performance</b> — see their own sections in this guide.</li>
+      <li>The four record tabs (<b>Agency Accountability</b>, <b>Client Notes/Records</b>, <b>Activity History</b>, <b>Activity Calendar</b>) only show while you're on Main Dashboard. Each tab's red badge is its record count.</li>
+      <li><b>Useful links/templates</b> — a shared list your whole team can add to (folders, links, HubSpot/spreadsheet shortcuts). Click the folder to expand it, <span class="guide-btn">+</span> to add a link inside it.</li>
+      <li><b>Music</b> — a shared YouTube-search mini player, mostly background/ambience while working.</li>
+      <li><b>Check-ins Due</b> — how many VA check-ins are overdue or due soon; the bell icon opens the same list as a floating panel.</li>
+    </ul>
+    <h4>Top bar (right)</h4>
+    <ul>
+      <li>The search box filters whatever table/list you're currently viewing by agency, contact, or VA name.</li>
+      <li><span class="guide-btn">Ctrl/⌘+K</span> (or the search icon next to it) opens the <b>Command Palette</b> — type to jump straight to any agency or VA record, create a new agency account, or jump to a Reports tab, without navigating there by hand.</li>
+      <li><b>Dark (Default)</b> and <b>Accent</b> — pick a color theme and a seasonal accent layered on top of it. Purely visual, saved per browser.</li>
+      <li><span class="guide-btn">↓ Import</span> restores a full backup from a JSON file you previously exported.</li>
+      <li><span class="guide-btn">↑ Export</span> downloads a complete JSON backup of everything (agencies, VAs, notes, activity).</li>
+      <li><span class="guide-btn">📄 CSV</span> exports whatever table you're currently looking at to a spreadsheet-friendly CSV file.</li>
+      <li><span class="guide-btn">↻ Reset</span> — <i>careful</i>: restores the original starting spreadsheet data, discarding anything changed since. Confirms before doing anything.</li>
+      <li>Your avatar in the corner shows who's signed in; <b>Sign out</b> is in the sidebar next to it.</li>
+    </ul>
+  `},
+  { key:'agency', group:'Main Dashboard', title:'Agency Accountability', icon:'agency', keywords:['va card','retention','terminated','resigned','photo','filters','add record','org chart','master detail','check-in','scorecard'], html:`
+    <div class="guide-kicker">Main Dashboard</div>
+    <h2>Agency Accountability</h2>
+    <p>The core of the tracker — every client agency and the Virtual Assistants placed there. Three ways to view it, via the toggle at the top:</p>
+    <ul>
+      <li><b>All Details</b> — a name list on the left, the full record (and its VAs) on the right when you click one.</li>
+      <li><b>VA Names Only</b> — the same idea, but the left list is VAs instead of agencies.</li>
+      <li><b>Org Chart</b> — every agency as a card with its VAs underneath, no list/detail split.</li>
+    </ul>
+    <h4>Working with a record</h4>
+    <ul>
+      <li><span class="guide-btn">Filters</span> narrows the list by status, retention, type of VA, or missing-info flags.</li>
+      <li><span class="guide-btn">+ Add record</span> opens a form for a brand-new agency account.</li>
+      <li>Colored badges (Status, Retention, Check-in Status, Type of VA, POC, etc.) are click-to-edit right where they're shown — no need to open the full edit form for a one-field change.</li>
+      <li>The pencil/trash icons on an agency or VA open the full edit form or delete it (with confirmation).</li>
+      <li>The envelope icon next to an agency's contact opens a quick email composer.</li>
+    </ul>
+    <h4>Virtual Assistants section</h4>
+    <ul>
+      <li>Click a VA's photo box (or the small camera badge) to upload a profile photo.</li>
+      <li><b>Hover the Retention badge</b> on any VA marked <b>Terminated</b> or <b>Resigned</b> to see the reason on file, without opening anything.</li>
+      <li><b>Weekly</b> / <b>Monthly</b> buttons on a VA card open that VA's scorecard for logging a new performance check-in.</li>
+      <li><span class="guide-btn">+ Add VA</span> adds a new Virtual Assistant under that agency.</li>
+    </ul>
+    <div class="guide-note">Setting a VA's Retention to Terminated/Resigned (or an agency's Status to Cancelled) always asks for a date and a reason first — that reason is what shows up later in the Retention hover tip and in Reports &gt; Accounts Hub &gt; Cancelled.</div>
+  `},
+  { key:'notes', group:'Main Dashboard', title:'Client Notes/Records', icon:'notes', keywords:['check-in note','meeting','show','no show','skip','rescheduled'], html:`
+    <div class="guide-kicker">Main Dashboard</div>
+    <h2>Client Notes/Records</h2>
+    <p>The check-in/meeting log for every agency — one row per note. Each note records which agency and VA it's about, the meeting type, and its outcome (<b>Show</b>, <b>No show</b>, <b>Skip</b>, or <b>Rescheduled</b>).</p>
+    <p>Filling in a note's own "Next Check-in" section also updates that VA's Check-in Status/Next Check-in Date directly on their Agency Accountability record — one entry instead of two.</p>
+  `},
+  { key:'activity', group:'Main Dashboard', title:'Activity History', icon:'activity', keywords:['audit trail','log','restore','time travel'], html:`
+    <div class="guide-kicker">Main Dashboard</div>
+    <h2>Activity History</h2>
+    <p>An audit trail — every account/VA/note change anyone makes, newest first, with what changed and who's affected. Where a change touched a specific field, a <b>Restore</b> action lets you time-travel that one field back to its previous value.</p>
+  `},
+  { key:'calendar', group:'Main Dashboard', title:'Activity Calendar', icon:'calendar', keywords:['today','weekly','monthly','schedule'], html:`
+    <div class="guide-kicker">Main Dashboard</div>
+    <h2>Activity Calendar</h2>
+    <p>The same check-ins and activity, laid out on a calendar instead of a list. Switch between <b>Today</b>, <b>Weekly</b>, and <b>Monthly</b> views to see what's coming up at a glance.</p>
+  `},
+  { key:'reports', group:'Reports', title:'Reports Overview', icon:'reports', keywords:['scorecard','show rate','overview'], html:`
+    <div class="guide-kicker">Reports</div>
+    <h2>Reports</h2>
+    <p>Switch to Reports from the Main Dashboard dropdown. Its own sidebar sub-nav has:</p>
+    <ul>
+      <li><b>Overview</b> — company-wide performance at a glance.</li>
+      <li><b>Scorecard</b> — every VA's logged performance history and health band (Great/Good/Watch/Risk).</li>
+      <li><b>Accounts Hub</b> — see the next section.</li>
+      <li><b>Show Rate Report</b> — weekly &amp; monthly check-in attendance.</li>
+    </ul>
+  `},
+  { key:'hub', group:'Reports', title:'Accounts Hub', icon:'hub', keywords:['cancelled','reason for cancellation','red flag','health','data quality','team reports'], html:`
+    <div class="guide-kicker">Reports</div>
+    <h2>Accounts Hub</h2>
+    <p>Account-health &amp; data-quality view of every agency, with its own tabs: <b>Accounts</b>, <b>Dashboard</b>, <b>Health</b>, <b>Data Quality</b>, <b>Team Reports</b>, and <b>Cancelled</b>.</p>
+    <h4>Cancelled</h4>
+    <p>Every agency/VA that's been cancelled, terminated, or resigned, with a <b>Cancellation/Resignation/Red Flag Notes</b> column showing the reason on file for each one — toggle between <b>Accounts</b> and <b>VA Names Only</b> to see it from either angle.</p>
+  `},
+  { key:'sop', group:'Other Sections', title:'SOP', icon:'sop', keywords:['standard operating procedure','portal','tracker'], html:`
+    <div class="guide-kicker">Other Sections</div>
+    <h2>SOP</h2>
+    <p>Switch to SOP from the Main Dashboard dropdown. <b>SOP Tracker</b> is one row per VA (auto-filled from Agency Accountability) tracking their SOP link/status/training session. <b>SOP Portal</b> embeds the separate Insurance SOP Search Portal app right inside this one.</p>
+  `},
+  { key:'internal', group:'Other Sections', title:'Internal Data', icon:'internal', keywords:['team directory','designation','staff','members'], html:`
+    <div class="guide-kicker">Other Sections</div>
+    <h2>Internal Data</h2>
+    <p>The company-wide staff directory, separate from Agency Accountability's own POC/Team Leader lists. Organized by team (Fulfillment Service, Customer Success, Accounting/Finance, R&amp;D, Sales, IT, PH Director, Marketing, and more) — each team has its own set of valid Designations. Search, expand a team, and add/edit/reassign/remove anyone from there.</p>
+  `},
+  { key:'teamlead', group:'Other Sections', title:'Team Lead Performance', icon:'teamlead', keywords:['retention','headcount','roster','rank'], html:`
+    <div class="guide-kicker">Other Sections</div>
+    <h2>Team Lead Performance</h2>
+    <p>Switch to it from the Main Dashboard dropdown. Groups every agency/VA by its "Team Leader" field to show headcount, retention %, and check-in completion per Team Lead, ranked against each other. <b>Team Overview</b> shows the ranked cards (click "View VA roster" on any card to expand it); <b>Raw Data</b> lists every VA in one flat, searchable table instead.</p>
+  `},
+  { key:'backup', group:'Getting Started', title:'Backup & Data Safety', icon:'backup', keywords:['export','import','csv','reset','restore'], html:`
+    <div class="guide-kicker">Getting Started</div>
+    <h2>Backup &amp; Data Safety</h2>
+    <p>The four icons on the right of the top bar (download/upload/document/circular-arrow) are your backup tools — see <b>Sidebar &amp; Top Bar</b> for what each one does. The short version: <b>Export</b> regularly, <b>Import</b> to restore from that backup, and only use <b>Reset</b> if you genuinely want to discard everything back to the original starting data.</p>
+  `},
+];
+function guideNavHTML(activeKey, query){
+  const q=(query||'').toLowerCase().trim();
+  const groups=[];
+  GUIDE_SECTIONS.forEach(s=>{
+    if(q && !s.title.toLowerCase().includes(q) && !(s.keywords||[]).some(k=>k.includes(q))) return;
+    let g=groups.find(g=>g.name===s.group);
+    if(!g){ g={name:s.group, items:[]}; groups.push(g); }
+    g.items.push(s);
+  });
+  if(!groups.length) return `<div class="guide-nav-empty">No sections match "${esc(query)}".</div>`;
+  return groups.map(g=>`<div class="guide-nav-title">${esc(g.name)}</div>` +
+    g.items.map(s=>`<button type="button" class="guide-nav-item${s.key===activeKey?' active':''}" data-guide-nav="${esc(s.key)}">${guideIcon(s.icon)}<span>${esc(s.title)}</span></button>`).join('')
+  ).join('');
+}
+let guideActiveKey='start';
+function renderGuide(){
+  const q=document.getElementById('guideSearchInput').value;
+  const visible=GUIDE_SECTIONS.filter(s=>{
+    const ql=q.toLowerCase().trim();
+    return !ql || s.title.toLowerCase().includes(ql) || (s.keywords||[]).some(k=>k.includes(ql));
+  });
+  if(visible.length && !visible.find(s=>s.key===guideActiveKey)) guideActiveKey=visible[0].key;
+  document.getElementById('guideNav').innerHTML=guideNavHTML(guideActiveKey, q);
+  document.getElementById('guideNav').querySelectorAll('[data-guide-nav]').forEach(b=>{
+    b.onclick=()=>{ guideActiveKey=b.dataset.guideNav; renderGuide(); document.getElementById('guideContent').scrollTop=0; };
+  });
+  const sec=GUIDE_SECTIONS.find(s=>s.key===guideActiveKey);
+  document.getElementById('guideContent').innerHTML = sec ? sec.html : '<div class="guide-nav-empty">Nothing here.</div>';
+}
+function openGuide(){
+  const scrim=document.getElementById('guideScrim'), modal=document.getElementById('guideModal');
+  scrim.classList.add('open'); modal.classList.add('open');
+  modal.setAttribute('aria-hidden','false');
+  document.getElementById('guideSearchInput').value='';
+  renderGuide();
+  a11yModalOpened(modal, '.guide-nav-item.active');
+}
+function closeGuide(){
+  const scrim=document.getElementById('guideScrim'), modal=document.getElementById('guideModal');
+  scrim.classList.remove('open'); modal.classList.remove('open');
+  modal.setAttribute('aria-hidden','true');
+  a11yModalClosed();
+}
+document.getElementById('guideBtn').onclick=openGuide;
+document.getElementById('guideCloseBtn').onclick=closeGuide;
+document.getElementById('guideScrim').onclick=closeGuide;
+document.getElementById('guideSearchInput').addEventListener('input', renderGuide);
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape' && document.getElementById('guideModal').classList.contains('open')) closeGuide();
+});
 /* ============ init ============ */
 loginUX();
 authInit();
