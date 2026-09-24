@@ -3008,7 +3008,14 @@
         agencyName: agency ? (agency.agency || '—') : '—',
         support: row.support || 'Commercial Lines',
         activeDay: String(row.active_day != null ? row.active_day : 1),
-        photo: row.photo_url || TC_FALLBACK_PHOTO,
+        /* Prefer a photo uploaded here on the calendar card itself; if
+           none, fall back to the same VA's photo from the account-
+           director (index.html) roster — va is already matched by the
+           exact va_id above, so va.photoUrl is the same field
+           Agency Accountability's own VA photo box writes to. Only
+           falls all the way to the generic placeholder if neither
+           exists. */
+        photo: row.photo_url || (va && va.photoUrl) || TC_FALLBACK_PHOTO,
         cellOverrides: row.cell_overrides || {},
       };
     }
