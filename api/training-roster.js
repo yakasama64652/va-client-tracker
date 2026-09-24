@@ -23,7 +23,7 @@ const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 // pull some unrelated table.
 const TABLE_SELECT = {
   agency_accountability: 'id,agency,teamLeader,poc',
-  agency_vas: 'id,name,agency_id,email,startDate,checkinStatus,typeOfVa,retention',
+  agency_vas: 'id,name,agency_id,email,startDate,checkinStatus,typeOfVa,retention,photoUrl',
   sops: '*'
 };
 
