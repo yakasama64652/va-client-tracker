@@ -4789,6 +4789,10 @@ function moveSeam(){
 /* ============ AM Hub ============ */
 let amHubMode='accounts', amHubView='cards', amHubSort='attention', amHubSearch='', amHubPocFilter='';
 let amhDueSoonPage=1; const AMH_DUESOON_PAGE_SIZE=10;
+/* Concerns tab's own filter row — separate from amHubPocFilter/amHubSearch
+   above since those are shared across other AM Hub tabs and get reset on
+   every tab switch; these four stay scoped to this one tab the same way. */
+let amHubConcernSeverityFilter='', amHubConcernResolvedFilter='', amHubConcernPocFilter='', amHubConcernDateFrom='', amHubConcernDateTo='';
 /* POC filter for the Health/Data Quality "worst first" grids — pulled from
    the same POC list the Agency drawer's own POC field uses, minus
    "Cancelled" (a real option there but not a POC to filter accounts by).
@@ -5919,15 +5923,58 @@ function amhCancelledVasHTML(viewToggle){
    this report itself (not the note drawer), via a plain <select> per
    row rather than the shared inline-edit-flyout system, since it's a
    simple one-off toggle with nowhere else it needs to appear. */
+/* POC filter here reads the AGENCY's POC (not a note field) — a concern is
+   filed against an agency, and "POC" always means whoever owns that
+   agency's account, same as everywhere else POC is filtered by in this app. */
+function amhConcernAgencyPoc(agencyName){
+  const ag=(store.agency||[]).find(a=>(a.agency||'')===agencyName);
+  return ag ? (ag.poc||'') : '';
+}
 function amhConcernRows(){
-  return (store.notes||[]).filter(n=>(n.isConcern||'')==='Yes')
-    .slice()
-    .sort((a,b)=>(parseAnyDate(b.date)?.getTime()||0)-(parseAnyDate(a.date)?.getTime()||0));
+  const from=amHubConcernDateFrom?parseAnyDate(amHubConcernDateFrom):null;
+  const to=amHubConcernDateTo?parseAnyDate(amHubConcernDateTo):null;
+  return (store.notes||[]).filter(n=>{
+    if((n.isConcern||'')!=='Yes') return false;
+    if(amHubConcernSeverityFilter && (n.severity||'')!==amHubConcernSeverityFilter) return false;
+    if(amHubConcernResolvedFilter && (n.resolved||'')!==amHubConcernResolvedFilter) return false;
+    if(amHubConcernPocFilter && amhConcernAgencyPoc(n.agency)!==amHubConcernPocFilter) return false;
+    if(from || to){
+      const d=parseAnyDate(n.date);
+      if(!d) return false;
+      if(from && d.getTime()<from.getTime()) return false;
+      if(to && d.getTime()>to.getTime()) return false;
+    }
+    return true;
+  }).slice().sort((a,b)=>(parseAnyDate(b.date)?.getTime()||0)-(parseAnyDate(a.date)?.getTime()||0));
+}
+function amhConcernFiltersActive(){
+  return !!(amHubConcernSeverityFilter || amHubConcernResolvedFilter || amHubConcernPocFilter || amHubConcernDateFrom || amHubConcernDateTo);
 }
 function amhConcernsHTML(){
   const rows=amhConcernRows();
-  const toolbar=`<div class="amhub-toolbar"><span style="color:var(--ash-dim);font-size:12px">${rows.length} concern${rows.length===1?'':'s'} on record</span></div>`;
-  if(!rows.length) return toolbar + `<div class="amhub-empty">No concerns on record. Set "Is this a concern?" to Yes on a Client Note/Record and it will appear here.</div>`;
+  const total=(store.notes||[]).filter(n=>(n.isConcern||'')==='Yes').length;
+  const toolbar=`<div class="amhub-toolbar">
+    <select class="filter" id="amHubConcernSeverityFilter">
+      <option value=""${amHubConcernSeverityFilter===''?' selected':''}>Severity: All</option>
+      <option value="High"${amHubConcernSeverityFilter==='High'?' selected':''}>Severity: High</option>
+      <option value="Medium"${amHubConcernSeverityFilter==='Medium'?' selected':''}>Severity: Medium</option>
+      <option value="Low"${amHubConcernSeverityFilter==='Low'?' selected':''}>Severity: Low</option>
+    </select>
+    <select class="filter" id="amHubConcernResolvedFilter">
+      <option value=""${amHubConcernResolvedFilter===''?' selected':''}>Resolved: All</option>
+      <option value="Yes"${amHubConcernResolvedFilter==='Yes'?' selected':''}>Resolved: Yes</option>
+      <option value="No"${amHubConcernResolvedFilter==='No'?' selected':''}>Resolved: No</option>
+    </select>
+    <select class="filter" id="amHubConcernPocFilter">
+      <option value=""${amHubConcernPocFilter===''?' selected':''}>POC: All</option>
+      ${amhPocOpts().map(o=>`<option value="${esc(o)}"${amHubConcernPocFilter===o?' selected':''}>POC: ${esc(o)}</option>`).join('')}
+    </select>
+    <input type="date" class="filter" id="amHubConcernDateFrom" value="${esc(amHubConcernDateFrom)}" title="From date">
+    <input type="date" class="filter" id="amHubConcernDateTo" value="${esc(amHubConcernDateTo)}" title="To date">
+    <span style="color:var(--ash-dim);font-size:12px">${rows.length}${amhConcernFiltersActive()?` of ${total}`:''} concern${total===1?'':'s'}${amhConcernFiltersActive()?' match':' on record'}</span>
+    <button type="button" class="btn ghost" id="amHubAddConcernBtn" style="margin-left:auto;white-space:nowrap">+ Add Concern</button>
+  </div>`;
+  if(!rows.length) return toolbar + `<div class="amhub-empty">${total?'No concerns match these filters.':'No concerns on record. Set "Is this a concern?" to Yes on a Client Note/Record (or use + Add Concern above) and it will appear here.'}</div>`;
   const body=rows.map(n=>{
     const sevBadge = n.severity ? `<span class="badge ${badgeClass.concernSeverity[n.severity]||'b-ash'}">${esc(n.severity)}</span>` : '<span style="color:var(--ash-dim)">—</span>';
     const resolved=n.resolved||'';
@@ -5935,15 +5982,17 @@ function amhConcernsHTML(){
       <td class="mono">${fmtDisp(n.date)}</td>
       <td class="primary">${esc(n.agency||'—')}</td>
       <td>${esc(n.va||'—')}</td>
+      <td class="note" title="${esc(n.concernDetails||'')}"><div class="clip">${esc(n.concernDetails||'')||'—'}</div></td>
       <td>${sevBadge}</td>
       <td><select class="filter" data-concern-resolved="${esc(n.id)}">
         <option value=""${resolved===''?' selected':''}>—</option>
         <option value="Yes"${resolved==='Yes'?' selected':''}>Yes</option>
         <option value="No"${resolved==='No'?' selected':''}>No</option>
       </select></td>
+      <td><button type="button" class="icon-btn del" data-concern-delete="${esc(n.id)}" title="Delete concern">${ICON_DELETE_SVG}</button></td>
     </tr>`;
   }).join('');
-  return toolbar + `<div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Agency</th><th>Virtual Assistant</th><th>Severity</th><th>Resolved?</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  return toolbar + `<div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Agency</th><th>Virtual Assistant</th><th>Notes</th><th>Severity</th><th>Resolved?</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function amhWireConcerns(){
   document.querySelectorAll('#amHubBody [data-concern-resolved]').forEach(sel=>{
@@ -5957,6 +6006,45 @@ function amhWireConcerns(){
       toast('Concern updated');
     };
   });
+  document.querySelectorAll('#amHubBody [data-concern-delete]').forEach(btn=>{
+    btn.onclick=(e)=>{
+      const id=btn.dataset.concernDelete;
+      const idx=(store.notes||[]).findIndex(n=>n.id===id); if(idx<0) return;
+      showConfirm(e, 'Delete this concern? This removes the underlying client note entirely.', async ()=>{
+        const rec=store.notes[idx];
+        store.notes.splice(idx,1);
+        if(CLOUD && supa){ try{ await dbFrom(TABLES.notes).delete().eq('id',id); }catch(err){ console.error(err); toast('Deleted locally — cloud sync failed'); save(); } }
+        else save();
+        toast('Concern deleted');
+        logActivity({type:'note-deleted', entity:(rec.agency||rec.va||'Client note'), detail:`Client note deleted${rec.agency?` for ${rec.agency}`:''}`});
+        renderAmHubBody();
+      });
+    };
+  });
+  ['amHubConcernSeverityFilter','amHubConcernResolvedFilter','amHubConcernPocFilter','amHubConcernDateFrom','amHubConcernDateTo'].forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.onchange=()=>{
+      amHubConcernSeverityFilter=document.getElementById('amHubConcernSeverityFilter').value;
+      amHubConcernResolvedFilter=document.getElementById('amHubConcernResolvedFilter').value;
+      amHubConcernPocFilter=document.getElementById('amHubConcernPocFilter').value;
+      amHubConcernDateFrom=document.getElementById('amHubConcernDateFrom').value;
+      amHubConcernDateTo=document.getElementById('amHubConcernDateTo').value;
+      renderAmHubBody();
+    };
+  });
+  const addBtn=document.getElementById('amHubAddConcernBtn');
+  if(addBtn) addBtn.onclick=openAddConcernFromAmHub;
+}
+/* "+ Add Concern" opens the normal Client Note/Record drawer prefilled with
+   "Is this a concern?" = Yes, the same borrow-`tab`-for-the-drawer pattern
+   openQuickNoteFromScorecard() already uses — saving goes through the exact
+   same saveDrawer()/Supabase path as adding a note anywhere else, and
+   refreshUI() re-renders this Concerns tab afterward without navigating the
+   Accounts Hub away from where the user already was. */
+function openAddConcernFromAmHub(){
+  _quickNoteReturnTab = tab;
+  tab = 'notes';
+  openDrawer(null, { date: scTodayISO(), isConcern:'Yes' });
 }
 function amhCancelledHTML(){
   const viewToggle=`<span class="amhub-seg" id="amHubCancelledViewSeg">
@@ -6007,7 +6095,7 @@ function renderAmHub(){
   document.querySelectorAll('#amHubNav .amhub-tab').forEach(b=>b.classList.toggle('active', b.dataset.am===amHubMode));
   renderAmHubBody();
 }
-document.getElementById('amHubNav').querySelectorAll('.amhub-tab').forEach(b=>b.onclick=()=>{ amHubMode=b.dataset.am; amHubSearch=''; amHubPocFilter=''; amhDueSoonPage=1; renderAmHub(); });
+document.getElementById('amHubNav').querySelectorAll('.amhub-tab').forEach(b=>b.onclick=()=>{ amHubMode=b.dataset.am; amHubSearch=''; amHubPocFilter=''; amhDueSoonPage=1; amHubConcernSeverityFilter=''; amHubConcernResolvedFilter=''; amHubConcernPocFilter=''; amHubConcernDateFrom=''; amHubConcernDateTo=''; renderAmHub(); });
 function distinct(key){
   const s=new Set();
   store[tab].forEach(r=>{ const v=(r[key]||'').trim(); if(v) s.add(v); });
