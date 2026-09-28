@@ -11551,7 +11551,7 @@ function renderScrResults(){
    all that week (no divide-by-zero). Skip/Rescheduled notes are
    attendance-neutral (mirrors renderLbWidgets()'s 8-week chart) and are
    excluded from both the show/no-show counts and the "total" figure. */
-let showRateWeekKey='', showRateAmFilter='';
+let showRateWeekKey='', showRateAmFilter='', showRateCadenceFilter='';
 // Notes only store the agency's NAME (see SCHEMA.notes), not its POC, so
 // filtering by Account Manager means joining each note back to its agency
 // record by name to read that agency's own poc field.
@@ -11596,8 +11596,11 @@ function showRatePanelHTML(title, b){
       : `<div class="empty" style="padding:18px 0"><div>No Show / No-show check-ins recorded for this week yet.</div></div>`}
   </div>`;
 }
-function showRateTableHTML(stats){
-  const rows=[...stats.weekly.rows, ...stats.monthly.rows]
+function showRateTableHTML(stats, cadenceFilter){
+  const rows=[
+      ...(cadenceFilter==='monthly' ? [] : stats.weekly.rows),
+      ...(cadenceFilter==='weekly' ? [] : stats.monthly.rows),
+    ]
     .slice()
     .sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
   if(!rows.length) return `<div class="panel" style="margin-top:16px"><div class="empty"><div>No check-in notes recorded for this week.</div></div></div>`;
@@ -11630,24 +11633,34 @@ function renderShowRateReportPage(){
       <span class="rep-filters-lbl">Week</span>
       <select class="filter" id="srWeekSel">${weeks.length ? weeks.map(w=>`<option value="${esc(w.key)}"${w.key===showRateWeekKey?' selected':''}>${esc(w.label)}</option>`).join('') : '<option value="">No check-in notes yet</option>'}</select>
       <select class="filter" id="srAmSel"><option value="">AM: All</option>${picklists.accountManager.map(a=>`<option value="${esc(a)}"${a===showRateAmFilter?' selected':''}>AM: ${esc(a)}</option>`).join('')}</select>
+      <select class="filter" id="srCadenceSel">
+        <option value=""${showRateCadenceFilter===''?' selected':''}>Cadence: All</option>
+        <option value="weekly"${showRateCadenceFilter==='weekly'?' selected':''}>Cadence: Weekly</option>
+        <option value="monthly"${showRateCadenceFilter==='monthly'?' selected':''}>Cadence: Monthly</option>
+      </select>
     </div>
     <div id="srBody"></div>`;
   const sel=document.getElementById('srWeekSel');
   if(sel) sel.onchange=()=>{ showRateWeekKey=sel.value; renderShowRateBody(); };
   const amSel=document.getElementById('srAmSel');
   if(amSel) amSel.onchange=()=>{ showRateAmFilter=amSel.value; renderShowRateBody(); };
+  const cadenceSel=document.getElementById('srCadenceSel');
+  if(cadenceSel) cadenceSel.onchange=()=>{ showRateCadenceFilter=cadenceSel.value; renderShowRateBody(); };
   renderShowRateBody();
 }
 function renderShowRateBody(){
   const body=document.getElementById('srBody'); if(!body) return;
   if(!showRateWeekKey){ body.innerHTML=`<div class="panel"><div class="empty"><div>No check-in notes on record yet — add some in Client Notes/Records first.</div></div></div>`; return; }
   const stats=showRateStatsFor(showRateWeekKey, showRateAmFilter);
+  const panels=[
+    showRateCadenceFilter==='monthly' ? '' : showRatePanelHTML('Weekly check-ins', stats.weekly),
+    showRateCadenceFilter==='weekly' ? '' : showRatePanelHTML('Monthly check-ins', stats.monthly),
+  ].filter(Boolean);
   body.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
-      ${showRatePanelHTML('Weekly check-ins', stats.weekly)}
-      ${showRatePanelHTML('Monthly check-ins', stats.monthly)}
+      ${panels.join('')}
     </div>
-    ${showRateTableHTML(stats)}`;
+    ${showRateTableHTML(stats, showRateCadenceFilter)}`;
 }
 function repDetailData(kind){
   const {agencies, vas, cards, vaHealth}=repView;
