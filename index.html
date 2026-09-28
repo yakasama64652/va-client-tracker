@@ -2373,6 +2373,7 @@
         <button class="amhub-tab" data-am="health">Health</button>
         <button class="amhub-tab" data-am="quality">Data Quality</button>
         <button class="amhub-tab" data-am="reports">Team Reports</button>
+        <button class="amhub-tab" data-am="concerns">Concerns</button>
         <button class="amhub-tab" data-am="cancelled">Cancelled</button>
       </div>
       <div id="amHubBody"></div>
@@ -2866,6 +2867,12 @@ const SCHEMA = {
       {k:'channel',label:'Channel',type:'select',opts:['','E-mail','Zoom','Phone Call'],badge:'channel'},
       {k:'score',label:'Score',mono:true},
       {k:'status',label:'Status',type:'select',opts:['','Show','No show','Skip','Rescheduled'],badge:'noteStatus'},
+      /* Concern flag: Severity/Concern Details only matter (and only show
+         in the drawer — see openDrawer) once this is "Yes". Surfaced in
+         aggregate later by Reports > Accounts Hub > Concerns. */
+      {k:'isConcern',label:'Is this a concern?',type:'select',opts:['','Yes','No']},
+      {k:'severity',label:'Severity',type:'select',opts:['','High','Medium','Low'],badge:'concernSeverity'},
+      {k:'concernDetails',label:'Concern Details',type:'textarea'},
     ],
     /* CHANNEL DROPDOWN (added): 'channel' column placed between 'checkinType' and 'score' */
     cols:['date','agency','va','accountManager','notes','checkinType','channel','score','status'],
@@ -2882,6 +2889,7 @@ const badgeClass = {
   accountManager:{Alicia:'b-poc',Niccole:'b-poc',Karla:'b-poc'},
   /* CHANNEL DROPDOWN (added): pill colors for the Channel values */
   channel:{'E-mail':'b-blue','Zoom':'b-green','Phone Call':'b-amber'},
+  concernSeverity:{High:'b-red',Medium:'b-amber',Low:'b-blue'},
 };
 const colLabel = (tab,k)=> SCHEMA[tab].fields.find(f=>f.k===k).label;
 const VA_SCHEMA = {
@@ -5904,6 +5912,52 @@ function amhCancelledVasHTML(viewToggle){
   }).join('');
   return toolbar + `<div class="tbl-scroll"><table><thead><tr><th>VA Name</th><th>Agency</th><th>Status</th><th>Resignation / Termination Date</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
+/* Every Client Note/Record with "Is this a concern?" = Yes — the data
+   this report reads is entirely produced by that field (and Severity/
+   Concern Details) on the note drawer; nothing here duplicates or
+   re-collects it. "Resolved?" is the one thing actually edited from
+   this report itself (not the note drawer), via a plain <select> per
+   row rather than the shared inline-edit-flyout system, since it's a
+   simple one-off toggle with nowhere else it needs to appear. */
+function amhConcernRows(){
+  return (store.notes||[]).filter(n=>(n.isConcern||'')==='Yes')
+    .slice()
+    .sort((a,b)=>(parseAnyDate(b.date)?.getTime()||0)-(parseAnyDate(a.date)?.getTime()||0));
+}
+function amhConcernsHTML(){
+  const rows=amhConcernRows();
+  const toolbar=`<div class="amhub-toolbar"><span style="color:var(--ash-dim);font-size:12px">${rows.length} concern${rows.length===1?'':'s'} on record</span></div>`;
+  if(!rows.length) return toolbar + `<div class="amhub-empty">No concerns on record. Set "Is this a concern?" to Yes on a Client Note/Record and it will appear here.</div>`;
+  const body=rows.map(n=>{
+    const sevBadge = n.severity ? `<span class="badge ${badgeClass.concernSeverity[n.severity]||'b-ash'}">${esc(n.severity)}</span>` : '<span style="color:var(--ash-dim)">—</span>';
+    const resolved=n.resolved||'';
+    return `<tr>
+      <td class="mono">${fmtDisp(n.date)}</td>
+      <td class="primary">${esc(n.agency||'—')}</td>
+      <td>${esc(n.va||'—')}</td>
+      <td>${sevBadge}</td>
+      <td><select class="filter" data-concern-resolved="${esc(n.id)}">
+        <option value=""${resolved===''?' selected':''}>—</option>
+        <option value="Yes"${resolved==='Yes'?' selected':''}>Yes</option>
+        <option value="No"${resolved==='No'?' selected':''}>No</option>
+      </select></td>
+    </tr>`;
+  }).join('');
+  return toolbar + `<div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Agency</th><th>Virtual Assistant</th><th>Severity</th><th>Resolved?</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function amhWireConcerns(){
+  document.querySelectorAll('#amHubBody [data-concern-resolved]').forEach(sel=>{
+    sel.onchange=async ()=>{
+      const id=sel.dataset.concernResolved;
+      const rec=(store.notes||[]).find(n=>n.id===id); if(!rec) return;
+      const newVal=sel.value;
+      rec.resolved=newVal;
+      if(CLOUD && supa){ try{ await dbFrom(TABLES.notes).update({resolved:newVal}).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
+      else save();
+      toast('Concern updated');
+    };
+  });
+}
 function amhCancelledHTML(){
   const viewToggle=`<span class="amhub-seg" id="amHubCancelledViewSeg">
     <button type="button" data-v="accounts" class="${amhCancelledViewMode==='accounts'?'on':''}">Accounts</button>
@@ -5946,6 +6000,7 @@ function renderAmHubBody(){
   else if(amHubMode==='health'){ body.innerHTML=amhHealthHTML(); amhWireHealth(); }
   else if(amHubMode==='quality'){ body.innerHTML=amhCompletenessHTML(); amhWireCompleteness(); }
   else if(amHubMode==='reports'){ body.innerHTML=amhReportsHTML(); }
+  else if(amHubMode==='concerns'){ body.innerHTML=amhConcernsHTML(); amhWireConcerns(); }
   else { body.innerHTML=amhCancelledHTML(); amhWireCancelled(); }
 }
 function renderAmHub(){
@@ -8994,7 +9049,9 @@ function openDrawer(index, prefill){
   document.getElementById('drawerTitle').textContent = SCHEMA[tab].label;
   document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>{
     const taskHidden = (tab==='notes' && f.k==='tasks' && rec.checkinType!=='Onboarding');
-    return `<div class="field" data-field-key="${f.k}"${taskHidden?' style="display:none"':''}><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k], rec)}</div>`;
+    const concernHidden = (tab==='notes' && (f.k==='severity'||f.k==='concernDetails') && rec.isConcern!=='Yes');
+    const hidden = taskHidden || concernHidden;
+    return `<div class="field" data-field-key="${f.k}"${hidden?' style="display:none"':''}><label>${esc(f.label)}</label>${fieldInputHTML(f, rec[f.k], rec)}</div>`;
   }).join('')
     + (tab==='notes' ? nextCheckinSectionHTML() : '');
   if(tab==='notes'){
@@ -9002,6 +9059,19 @@ function openDrawer(index, prefill){
     const vaSel = document.querySelector('#drawerBody select[data-va-dependent="1"]');
     if(agencySel && vaSel){
       agencySel.addEventListener('change', ()=>{ rebuildVaDropdown(vaSel, agencySel.value, ''); });
+    }
+    /* Severity/Concern Details only make sense once "Is this a concern?"
+       is Yes — same live-toggle pattern as the checkinType->tasks field
+       right below. */
+    const concernSel = document.querySelector('#drawerBody select[data-k="isConcern"]');
+    const severityField = document.querySelector('#drawerBody [data-field-key="severity"]');
+    const concernDetailsField = document.querySelector('#drawerBody [data-field-key="concernDetails"]');
+    if(concernSel){
+      concernSel.addEventListener('change', ()=>{
+        const show = concernSel.value==='Yes';
+        if(severityField) severityField.style.display = show ? '' : 'none';
+        if(concernDetailsField) concernDetailsField.style.display = show ? '' : 'none';
+      });
     }
     const checkinSel = document.querySelector('#drawerBody select[data-k="checkinType"]');
     const taskField = document.querySelector('#drawerBody [data-field-key="tasks"]');
