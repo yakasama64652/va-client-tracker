@@ -556,11 +556,58 @@
   .wrap--lb{padding-top:22px;padding-bottom:0;height:100vh;box-sizing:border-box;overflow:hidden}
   .lb-shell{display:flex;align-items:stretch;gap:0;height:100%}
   .lb-sidebar{width:250px;flex:none;display:flex;flex-direction:column;padding:2px 14px 20px 2px;overflow-y:auto;transition:width .2s ease,opacity .15s ease,padding .2s ease}
-  /* Hamburger toggle (#sidebarToggleBtn, in .lb-topbar) hides/shows the
-     main nav sidebar. Collapsing to width:0 rather than display:none lets
-     .lb-main (flex:1 in the same row) expand to fill the freed space with
-     a transition instead of an instant jump. */
-  body.sidebar-collapsed .lb-sidebar{width:0;padding-left:0;padding-right:0;opacity:0;overflow:hidden;pointer-events:none}
+  /* Hamburger toggle (#sidebarToggleBtn, in .lb-topbar) shrinks the main
+     nav sidebar down to a slim icon-only rail rather than hiding it
+     completely — every section keeps a way in: the tab/subnav buttons
+     already carry their own icon (their label <span> just hides here, see
+     below), and the four sections that don't already reduce to one icon
+     (View, Useful Links, Music, Dashboard Stats) get a dedicated
+     .sidebar-rail-btn that opens that section's real content in
+     #sidebarRailFlyout beside the rail — see openSidebarRailFlyout().
+     Desktop-only (min-width:981px, matching the max-width:980px mobile
+     breakpoint below): under 981px the sidebar already stacks full-width
+     above the main content rather than sitting beside it, where a narrow
+     rail has nowhere sensible to sit — mobile keeps the original
+     collapse-to-nothing behavior instead (see the max-width:980px block). */
+  @media (min-width:981px){
+    body.sidebar-collapsed .lb-sidebar{width:64px;padding:2px 10px 16px;overflow:visible}
+    body.sidebar-collapsed .lb-sidebar .brand-txt,
+    body.sidebar-collapsed .lb-sidebar .tab span,
+    body.sidebar-collapsed .lb-sidebar .reports-subnav span,
+    body.sidebar-collapsed .lb-sidebar .sop-subnav span,
+    body.sidebar-collapsed .lb-sidebar .lb-sidebar-foot .lbl-txt,
+    body.sidebar-collapsed .lb-sidebar .who-chip{display:none}
+    body.sidebar-collapsed .lb-sidebar > .view-select,
+    body.sidebar-collapsed .lb-sidebar > .lb-card.ul-card,
+    body.sidebar-collapsed .lb-sidebar > .lb-card.music-card{display:none}
+    /* !important: setTab() sets #lbWidgets' display via inline style
+       (grid/none) on every tab switch, which otherwise always wins over a
+       plain class rule. */
+    body.sidebar-collapsed .lb-sidebar > .lb-widgets{display:none!important}
+    body.sidebar-collapsed .lb-sidebar .tabs,
+    body.sidebar-collapsed .lb-sidebar .reports-subnav,
+    body.sidebar-collapsed .lb-sidebar .sop-subnav{align-items:center}
+    body.sidebar-collapsed .lb-sidebar .tab,
+    body.sidebar-collapsed .lb-sidebar .reports-subnav button,
+    body.sidebar-collapsed .lb-sidebar .sop-subnav button{width:40px;justify-content:center;padding-left:0;padding-right:0}
+    body.sidebar-collapsed .lb-sidebar .seam{display:none}
+    body.sidebar-collapsed .lb-sidebar .lb-sidebar-foot{justify-content:center}
+    /* .lb-icon-btn.sidebar-rail-btn (2 classes), not just .sidebar-rail-btn,
+       so this reliably beats .lb-icon-btn's own display:grid regardless of
+       which rule happens to come later in the stylesheet — two single-class
+       selectors of equal specificity resolve by source order, not intent. */
+    body.sidebar-collapsed .lb-sidebar .lb-icon-btn.sidebar-rail-btn{display:grid}
+  }
+  .lb-icon-btn.sidebar-rail-btn{display:none;flex:none;align-self:center;margin:6px 0}
+  .sidebar-rail-btn.active{background:var(--basalt-3);color:var(--magma)}
+  .sidebar-rail-flyout{position:fixed;z-index:70;top:0;left:0;width:280px;max-height:min(560px,80vh);background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(-6px);transition:opacity .14s,transform .14s}
+  .sidebar-rail-flyout.open{opacity:1;pointer-events:auto;transform:translateX(0)}
+  .sidebar-rail-flyout-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--fissure-soft);font-family:var(--display);font-size:13.5px;color:var(--snow);flex:none}
+  .sidebar-rail-flyout-body{flex:1;min-height:0;overflow-y:auto;padding:12px 14px}
+  .sidebar-rail-flyout-body .view-select{width:100%}
+  .sidebar-rail-flyout-body .lb-card{border:0;padding:0;background:none}
+  .sidebar-rail-flyout-body .lb-widgets{margin-top:0}
+  .sidebar-rail-flyout-body .music-card>.lb-card-title{display:none}
   .lb-sidebar .brand{padding:2px 6px 20px}
   .lb-sidebar .brand--video{flex-direction:column;align-items:center;gap:8px;text-align:center}
   .sidebar-media{position:relative;width:100%;max-width:190px}
@@ -668,6 +715,11 @@
     .wrap--lb{height:auto;overflow:visible;padding-bottom:80px}
     .lb-shell{flex-direction:column;height:auto}
     .lb-sidebar{width:100%;position:static;max-height:none;overflow-y:visible}
+    /* Mobile keeps the pre-existing collapse-to-nothing behavior (see the
+       min-width:981px icon-rail block above) — the sidebar stacks full-width
+       above the main content here rather than sitting beside it in a row,
+       so a narrow icon rail has no sensible place to sit. */
+    body.sidebar-collapsed .lb-sidebar{width:100%;max-height:0;padding-top:0;padding-bottom:0;opacity:0;overflow:hidden;pointer-events:none}
     /* In row layout, flex:1 + min-width:0 on .lb-main correctly caps it to
        the remaining row width so its wide tables scroll internally
        (.tbl-scroll already handles that). Switching to flex-direction:column
@@ -2203,6 +2255,7 @@
           <span>Tracker Console</span>
         </div>
       </div>
+      <button type="button" class="lb-icon-btn sidebar-rail-btn" id="railViewBtn" data-rail="view" title="Switch view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></button>
       <select class="view-select" id="viewSelect" title="Switch view">
         <option value="dashboard">Main Dashboard</option>
         <option value="reports">Reports</option>
@@ -2211,10 +2264,10 @@
         <option value="team-lead">Team Lead Performance</option>
       </select>
       <div class="tabs" id="tabs">
-        <button class="tab curved active" data-tab="agency"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
-        <button class="tab curved" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>Client Notes/Records</span><span class="count" id="cnt-notes">0</span></button>
-        <button class="tab curved" data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Activity History</span><span class="count" id="cnt-activity">0</span></button>
-        <button class="tab curved" data-tab="activity-calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Activity Calendar</span><span class="count" id="cnt-activity-calendar">0</span></button>
+        <button class="tab curved active" data-tab="agency" title="Agency Accountability"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
+        <button class="tab curved" data-tab="notes" title="Client Notes/Records"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>Client Notes/Records</span><span class="count" id="cnt-notes">0</span></button>
+        <button class="tab curved" data-tab="activity" title="Activity History"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Activity History</span><span class="count" id="cnt-activity">0</span></button>
+        <button class="tab curved" data-tab="activity-calendar" title="Activity Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Activity Calendar</span><span class="count" id="cnt-activity-calendar">0</span></button>
         <div class="seam" id="seam"></div>
       </div>
       <div class="lb-sidebar-foot">
@@ -2223,6 +2276,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
           <span class="lbl-txt">Sign out</span></button>
       </div>
+      <button type="button" class="lb-icon-btn sidebar-rail-btn" id="railLinksBtn" data-rail="links" title="Useful links/templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.07 0l1.93-1.93a5 5 0 00-7.07-7.07L10.5 5.5"/><path d="M14 11a5 5 0 00-7.07 0L5 12.93a5 5 0 007.07 7.07L13.5 18.5"/></svg></button>
       <div class="lb-card ul-card">
         <div class="lb-card-title" style="display:flex;justify-content:space-between;align-items:center">
           <span>Useful links/templates</span>
@@ -2233,6 +2287,7 @@
         </div>
         <div id="usefulLinksBody"></div>
       </div>
+      <button type="button" class="lb-icon-btn sidebar-rail-btn" id="railMusicBtn" data-rail="music" title="Music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
       <div class="lb-card music-card">
         <div class="lb-card-title"><span>Music</span></div>
         <div class="music-search-row">
@@ -2244,20 +2299,25 @@
         <div id="musicYtHost" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden"></div>
       </div>
       <div class="reports-subnav" id="reportsSubnav" style="display:none">
-        <button type="button" data-repsub="overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Overview</span></button>
-        <button type="button" data-repsub="scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Scorecard</span></button>
-        <button type="button" data-repsub="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Accounts Hub</span></button>
-        <button type="button" data-repsub="showrate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg><span>Show Rate Report</span></button>
+        <button type="button" data-repsub="overview" class="active" title="Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Overview</span></button>
+        <button type="button" data-repsub="scorecard" title="Scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Scorecard</span></button>
+        <button type="button" data-repsub="accounts" title="Accounts Hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Accounts Hub</span></button>
+        <button type="button" data-repsub="showrate" title="Show Rate Report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg><span>Show Rate Report</span></button>
       </div>
       <div class="sop-subnav" id="sopSubnav" style="display:none">
-        <button type="button" data-sopsub="tracker" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>SOP Tracker</span></button>
-        <button type="button" data-sopsub="portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a15.3 15.3 0 010 20"/><path d="M12 2a15.3 15.3 0 000 20"/><path d="M2 12h20"/><circle cx="12" cy="12" r="10"/></svg><span>SOP Portal</span></button>
+        <button type="button" data-sopsub="tracker" class="active" title="SOP Tracker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>SOP Tracker</span></button>
+        <button type="button" data-sopsub="portal" title="SOP Portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a15.3 15.3 0 010 20"/><path d="M12 2a15.3 15.3 0 000 20"/><path d="M2 12h20"/><circle cx="12" cy="12" r="10"/></svg><span>SOP Portal</span></button>
       </div>
       <div class="reports-subnav" id="teamLeadSubnav" style="display:none">
-        <button type="button" data-tlsub="overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Team Overview</span></button>
-        <button type="button" data-tlsub="raw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>Raw Data (All VAs)</span></button>
+        <button type="button" data-tlsub="overview" class="active" title="Team Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Team Overview</span></button>
+        <button type="button" data-tlsub="raw" title="Raw Data (All VAs)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>Raw Data (All VAs)</span></button>
       </div>
+      <button type="button" class="lb-icon-btn sidebar-rail-btn" id="railStatsBtn" data-rail="stats" title="Dashboard Stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></button>
       <div class="lb-widgets" id="lbWidgets"></div>
+      <div class="sidebar-rail-flyout" id="sidebarRailFlyout">
+        <div class="sidebar-rail-flyout-head"><span id="sidebarRailFlyoutTitle"></span><button type="button" class="icon-btn" id="sidebarRailFlyoutClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+        <div class="sidebar-rail-flyout-body" id="sidebarRailFlyoutBody"></div>
+      </div>
     </aside>
     <div class="lb-main">
       <div class="lb-topbar">
@@ -10028,7 +10088,9 @@ function applySeasonalAccent(key){
   applySeasonalAccent(saved);
   if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; applySeasonalAccent(v); try{ localStorage.setItem('lava_accent',v); }catch(e){} }; }
 })();
-/* Sidebar hide/show toggle (hamburger icon in .lb-topbar) */
+/* Sidebar hide/show toggle (hamburger icon in .lb-topbar) — collapses the
+   sidebar down to a slim icon rail (see the sidebar-collapsed CSS above)
+   rather than hiding it outright. */
 (function(){
   const btn=document.getElementById('sidebarToggleBtn');
   let collapsed=false; try{ collapsed=localStorage.getItem('lava_sidebar_collapsed')==='1'; }catch(e){}
@@ -10037,8 +10099,62 @@ function applySeasonalAccent(key){
     collapsed=!collapsed;
     document.body.classList.toggle('sidebar-collapsed', collapsed);
     try{ localStorage.setItem('lava_sidebar_collapsed', collapsed?'1':'0'); }catch(e){}
+    closeSidebarRailFlyout();
   };
 })();
+/* Icon rail flyouts: the four sidebar sections that don't already reduce to
+   one icon (View switcher, Useful Links, Music, Dashboard Stats) each get a
+   .sidebar-rail-btn (only visible while collapsed — see CSS). Clicking one
+   MOVES that section's real DOM node into #sidebarRailFlyout instead of
+   copying it, so every id-based lookup elsewhere (usefulLinksBody,
+   musicSearchInput, lbWidgets, viewSelect, …) keeps working untouched —
+   closing the flyout moves the node right back to where it started. */
+const RAIL_FLYOUT_TITLES = { view:'Switch view', links:'Useful links/templates', music:'Music', stats:'Dashboard Stats' };
+function railFlyoutSection(key){
+  if(key==='view') return document.getElementById('viewSelect');
+  if(key==='links') return document.querySelector('.lb-sidebar > .lb-card.ul-card');
+  if(key==='music') return document.querySelector('.lb-sidebar > .lb-card.music-card');
+  if(key==='stats') return document.getElementById('lbWidgets');
+  return null;
+}
+let _railFlyoutOpen=null, _railFlyoutEl=null, _railFlyoutHome=null;
+function openSidebarRailFlyout(key, btn){
+  if(_railFlyoutOpen===key){ closeSidebarRailFlyout(); return; }
+  closeSidebarRailFlyout();
+  const el=railFlyoutSection(key); if(!el) return;
+  // Captured by reference, not re-looked-up on close — once the node moves
+  // into the flyout it's no longer a `.lb-sidebar > …` direct child, so a
+  // selector-based re-lookup at close time would find nothing.
+  _railFlyoutHome={parent:el.parentElement, next:el.nextSibling};
+  _railFlyoutEl=el;
+  document.getElementById('sidebarRailFlyoutTitle').textContent=RAIL_FLYOUT_TITLES[key]||'';
+  document.getElementById('sidebarRailFlyoutBody').appendChild(el);
+  const flyout=document.getElementById('sidebarRailFlyout');
+  const r=btn.getBoundingClientRect();
+  flyout.style.display='flex';
+  const top=Math.min(Math.max(8, r.top), window.innerHeight-Math.min(560,flyout.offsetHeight||400)-8);
+  flyout.style.top=top+'px';
+  flyout.style.left=(r.right+10)+'px';
+  requestAnimationFrame(()=>flyout.classList.add('open'));
+  document.querySelectorAll('.sidebar-rail-btn').forEach(b=>b.classList.toggle('active', b===btn));
+  _railFlyoutOpen=key;
+}
+function closeSidebarRailFlyout(){
+  if(!_railFlyoutOpen) return;
+  if(_railFlyoutEl && _railFlyoutHome){
+    if(_railFlyoutHome.next) _railFlyoutHome.parent.insertBefore(_railFlyoutEl, _railFlyoutHome.next);
+    else _railFlyoutHome.parent.appendChild(_railFlyoutEl);
+  }
+  document.getElementById('sidebarRailFlyout').classList.remove('open');
+  document.querySelectorAll('.sidebar-rail-btn').forEach(b=>b.classList.remove('active'));
+  _railFlyoutOpen=null; _railFlyoutHome=null; _railFlyoutEl=null;
+}
+document.querySelectorAll('.sidebar-rail-btn').forEach(b=>{ b.onclick=()=>openSidebarRailFlyout(b.dataset.rail, b); });
+document.getElementById('sidebarRailFlyoutClose').onclick=closeSidebarRailFlyout;
+document.addEventListener('click', e=>{
+  if(_railFlyoutOpen && !e.target.closest('#sidebarRailFlyout') && !e.target.closest('.sidebar-rail-btn')) closeSidebarRailFlyout();
+});
+window.addEventListener('resize', closeSidebarRailFlyout);
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
 let reportsSubView='overview'; // 'overview' | 'scorecard' | 'accounts' | 'showrate' — only meaningful while appView==='reports'
