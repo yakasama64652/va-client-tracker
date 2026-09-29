@@ -656,7 +656,24 @@
   .reports-subnav button:hover,.sop-subnav button:hover{background:var(--glass)}
   .reports-subnav button.active,.sop-subnav button.active{background:var(--glass);color:var(--snow)}
   .reports-subnav button.active svg,.sop-subnav button.active svg{color:var(--magma)}
-  .lb-main{flex:1;min-width:0;padding:2px 4px 40px 26px;overflow-y:auto}
+  .lb-main{flex:1;min-width:0;padding:2px 4px 40px 26px;overflow-y:auto;position:relative;transition:opacity .2s cubic-bezier(.4,0,.2,1),transform .2s cubic-bezier(.4,0,.2,1)}
+  /* Switching the view-select dropdown (Main Dashboard/Reports/SOP/Internal
+     Data/Team Lead Performance) briefly fades+settles .lb-main out then
+     back in, with a magma/ember beam sweeping across the top — see the
+     viewSelect onchange handler, which toggles these classes around the
+     actual setView() swap. setView() itself stays untouched and fully
+     synchronous: many other call sites (goToVaScorecard, "View full
+     history", etc.) call setView() then immediately act on the now-visible
+     DOM, and delaying that would break them. */
+  .lb-main.view-fade{opacity:0;transform:scale(.985) translateY(4px)}
+  .view-transition-beam{position:absolute;top:0;left:0;height:2px;width:0;z-index:6;border-radius:2px;background:linear-gradient(90deg,transparent,var(--magma),var(--gold),transparent);box-shadow:0 0 12px 1px rgba(255,90,31,.55);pointer-events:none;opacity:0}
+  .view-transition-beam.run{animation:viewBeamSweep .5s cubic-bezier(.65,0,.35,1) forwards}
+  @keyframes viewBeamSweep{0%{width:0;opacity:1}55%{width:100%;opacity:1}100%{width:100%;opacity:0}}
+  @media (prefers-reduced-motion:reduce){
+    .lb-main{transition:none}
+    .lb-main.view-fade{opacity:1;transform:none}
+    .view-transition-beam.run{animation:none;opacity:0}
+  }
   /* flex-wrap used to be mobile-only (see the max-width:980px block below)
      on the assumption the row always fits on desktop — true until the
      topbar music widget added ~290px of fixed-width content, which
@@ -2320,6 +2337,7 @@
       </div>
     </aside>
     <div class="lb-main">
+      <div class="view-transition-beam" id="viewTransitionBeam"></div>
       <div class="lb-topbar">
         <button type="button" class="lb-icon-btn" id="sidebarToggleBtn" title="Show/hide sidebar" aria-label="Toggle sidebar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -11906,7 +11924,23 @@ const _repMScrim=document.getElementById('repModalScrim'); if(_repMScrim) _repMS
 const _ulEmbedClose=document.getElementById('ulEmbedClose'); if(_ulEmbedClose) _ulEmbedClose.onclick=closeUlEmbed;
 const _ulEmbedScrim=document.getElementById('ulEmbedScrim'); if(_ulEmbedScrim) _ulEmbedScrim.onclick=closeUlEmbed;
 const _viewSelEl=document.getElementById('viewSelect');
-if(_viewSelEl) _viewSelEl.onchange=(e)=>setView(e.target.value);
+if(_viewSelEl) _viewSelEl.onchange=(e)=>{
+  const v=e.target.value;
+  const main=document.querySelector('.lb-main');
+  if(!main){ setView(v); return; }
+  const beam=document.getElementById('viewTransitionBeam');
+  if(beam){
+    // Restart the sweep animation even if a previous one is still running
+    // (rapid dropdown changes) — remove the class, force a reflow so the
+    // browser forgets the animation was already applied, then re-add it.
+    beam.classList.remove('run'); void beam.offsetWidth; beam.classList.add('run');
+  }
+  main.classList.add('view-fade');
+  setTimeout(()=>{
+    setView(v);
+    requestAnimationFrame(()=>main.classList.remove('view-fade'));
+  }, 170);
+};
 document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=()=>{
   reportsSubView=b.dataset.repsub;
   scrDetailVaId=null;
