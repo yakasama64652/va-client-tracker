@@ -39,7 +39,10 @@ module.exports = async function run() {
     });
     await page.waitForTimeout(300);
     await page.click('.amd-list-item');
-    await page.waitForTimeout(150);
+    // Selecting a row now runs through the scoped Ember Beam transition
+    // (runAmdDetailTransition()) — a ~170ms delay before the detail panel
+    // actually updates.
+    await page.waitForTimeout(220);
 
     const rows = await page.evaluate(() => {
       const cells = {};

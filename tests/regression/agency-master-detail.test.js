@@ -55,8 +55,12 @@ module.exports = async function run() {
     assert(!initial.hasCloseBtn, 'Expected no Close icon while nothing is selected (nothing to close)');
     assert(initial.vaCountOnFirstItem === '1 VA', 'Expected the VA count badge on the list item, got: ' + initial.vaCountOnFirstItem);
 
-    // Clicking an agency in the list opens its record.
+    // Clicking an agency in the list opens its record. Selecting a row now
+    // runs through the scoped Ember Beam transition (runAmdDetailTransition())
+    // — a ~170ms delay before the detail panel actually updates — so give it
+    // a moment before checking.
     await page.evaluate(() => { [...document.querySelectorAll('.amd-list-item')].find(el => el.textContent.includes('Sutkay')).click(); });
+    await page.waitForTimeout(220);
     const afterFirstClick = await page.evaluate(() => ({
       detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
       hasCloseBtn: !!document.getElementById('amdCloseBtn'),
@@ -66,6 +70,7 @@ module.exports = async function run() {
 
     // The Close ("X") icon returns to the same placeholder as a fresh load.
     await page.click('#amdCloseBtn');
+    await page.waitForTimeout(220);
     const afterClose = await page.evaluate(() => ({
       detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
       hasEmptyState: !!document.querySelector('.amd-empty-state'),
@@ -76,6 +81,7 @@ module.exports = async function run() {
 
     // Clicking a different agency in the list updates the detail panel.
     await page.evaluate(() => { [...document.querySelectorAll('.amd-list-item')].find(el => el.textContent.includes('Northbridge')).click(); });
+    await page.waitForTimeout(220);
     const afterSelect = await page.evaluate(() => ({
       detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
       selectedName: document.querySelector('.amd-list-item.on .amd-list-name')?.textContent,
@@ -111,6 +117,7 @@ module.exports = async function run() {
     assert(!searched.detailTitle && searched.hasEmptyState, 'Expected the detail panel to revert to the placeholder once the selected agency is filtered out, got detailTitle=' + searched.detailTitle);
     await page.evaluate(() => { search = ''; render(); });
     await page.evaluate(() => { [...document.querySelectorAll('.amd-list-item')].find(el => el.textContent.includes('Sutkay')).click(); });
+    await page.waitForTimeout(220);
 
     // Edit / Delete icons still wire to the exact same functions the old
     // wide table used — stub them to confirm the correct record index is

@@ -1114,7 +1114,15 @@
   .amd-list-item.on .amd-list-name{font-weight:700}
   .amd-list-va{font-size:10.5px;color:var(--ash-dim);flex:none;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .badge-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
-  .amd-detail{flex-grow:1;overflow-y:auto;padding:22px 26px;background:var(--basalt-3,var(--basalt-2))}
+  .amd-detail{flex-grow:1;overflow-y:auto;padding:22px 26px;background:var(--basalt-3,var(--basalt-2));position:relative;transition:opacity .2s cubic-bezier(.4,0,.2,1),transform .2s cubic-bezier(.4,0,.2,1)}
+  /* Ember Beam, scoped to just this panel — picking a different agency in
+     the master-detail list (selectAgencyDetail(), see runAmdDetailTransition())
+     fades+settles only the detail pane, not the list beside it. */
+  .amd-detail.view-fade{opacity:0;transform:scale(.985) translateY(4px)}
+  @media (prefers-reduced-motion:reduce){
+    .amd-detail{transition:none}
+    .amd-detail.view-fade{opacity:1;transform:none}
+  }
   .amd-detail-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--fissure-soft)}
   .amd-detail-head h2{margin:0;font-family:var(--display);font-size:19px;color:var(--snow)}
   .amd-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 22px;margin-top:18px}
@@ -6861,7 +6869,7 @@ function amdBuildDetailHtml(sel){
   `;
 }
 function amdBindDetailHandlers(container){
-  const closeBtn=container.querySelector('#amdCloseBtn'); if(closeBtn) closeBtn.onclick=()=>selectAgencyDetail(null);
+  const closeBtn=container.querySelector('#amdCloseBtn'); if(closeBtn) closeBtn.onclick=()=>runAmdDetailTransition(()=>selectAgencyDetail(null));
   container.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openDrawer(+b.dataset.edit));
   container.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>confirmDelete(+b.dataset.del,e));
   container.querySelectorAll('.mail-trigger').forEach(b=>b.onclick=()=>openCompose(b.dataset.mailTo));
@@ -6874,6 +6882,36 @@ function amdBindDetailHandlers(container){
    plays — a freshly re-rendered node can't animate from a state it
    never had) and swaps just the .amd-detail pane, instead of re-running
    the full list+detail render on every click. */
+/* Scoped Ember Beam for the Agency Accountability master-detail view: only
+   the .amd-detail pane fades+settles (with its own beam sweep) when a
+   different agency is picked — the .amd-list beside it, and its own
+   on-selected-row CSS transition (see the comment above selectAgencyDetail),
+   are untouched. Kept separate from runEmberBeamTransition() (used by the
+   view dropdown/tabs/sub-navs) rather than generalizing that one, since its
+   target is always .lb-main + a single fixed beam element and this needs a
+   different, per-click target — safer than adding branching to an
+   already-shipped function. Shares the same _viewTransitionGen counter, so
+   clicking a second agency (or navigating away) while one is still pending
+   correctly supersedes it instead of both landing out of order. */
+function runAmdDetailTransition(apply){
+  const detail=document.querySelector('.amd-detail');
+  if(!detail){ apply(); return; }
+  const gen=++_viewTransitionGen;
+  detail.classList.add('view-fade');
+  setTimeout(()=>{
+    if(_viewTransitionGen!==gen){ detail.classList.remove('view-fade'); return; }
+    apply();
+    const freshDetail=document.querySelector('.amd-detail');
+    if(freshDetail){
+      const beam=document.createElement('div');
+      beam.className='view-transition-beam';
+      freshDetail.insertBefore(beam, freshDetail.firstChild);
+      requestAnimationFrame(()=>beam.classList.add('run'));
+      setTimeout(()=>beam.remove(), 600);
+      requestAnimationFrame(()=>freshDetail.classList.remove('view-fade'));
+    }
+  }, 170);
+}
 function selectAgencyDetail(id){
   amdSelectedId=id;
   const data=rows();
@@ -6928,7 +6966,7 @@ function renderAgencyMasterDetail(){
   </div></td></tr>`;
 
   tbody.querySelectorAll('[data-amd-select]').forEach(el=>{
-    el.onclick=()=>selectAgencyDetail(el.dataset.amdSelect);
+    el.onclick=()=>runAmdDetailTransition(()=>selectAgencyDetail(el.dataset.amdSelect));
   });
   amdBindDetailHandlers(tbody);
   syncTopScroll();
