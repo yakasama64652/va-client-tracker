@@ -4825,6 +4825,7 @@ function renderAgencyTicker(){
   wrap.style.display='block';
 }
 function setTab(t){
+  _viewTransitionGen++; // invalidates any still-pending Ember Beam transition — see runEmberBeamTransition()
   tab=t; sortKey=null; search=''; filters={}; notesPage=1; agencyPage=1;
   agencyVaViewMode='grouped'; agencyVaNameSort='default';
   toggleFiltersPanel(false);
@@ -10244,6 +10245,7 @@ function renderSopArea(){
   }
 }
 function setView(v){
+  _viewTransitionGen++; // invalidates any still-pending Ember Beam transition — see runEmberBeamTransition()
   appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : (v==='internal') ? 'internal' : (v==='team-lead') ? 'team-lead' : 'dashboard';
   const isRep = appView==='reports';
   const isSop = appView==='sop';
@@ -11932,9 +11934,17 @@ const _viewSelEl=document.getElementById('viewSelect');
    stay synchronous, since other call sites (cmdPaletteGoToTab, "View full
    history", openDrawer right after setTab, etc.) call them and immediately
    act on the now-visible DOM; delaying that would break them. */
+/* Bumped by setTab()/setView() themselves (every call, direct or via this
+   transition) so a still-pending transition below can tell it's gone stale.
+   Without this, clicking e.g. "SOP Portal" and then navigating away (by any
+   path — another click, the command palette, "View full history", etc.)
+   before the 170ms delay elapses let the stale apply() fire afterward and
+   silently switch back to the view the user just left. */
+let _viewTransitionGen = 0;
 function runEmberBeamTransition(apply){
   const main=document.querySelector('.lb-main');
   if(!main){ apply(); return; }
+  const gen = ++_viewTransitionGen;
   const beam=document.getElementById('viewTransitionBeam');
   if(beam){
     // Restart the sweep animation even if a previous one is still running
@@ -11944,29 +11954,37 @@ function runEmberBeamTransition(apply){
   }
   main.classList.add('view-fade');
   setTimeout(()=>{
+    if(_viewTransitionGen!==gen){
+      // Superseded by a newer switch (another click, or a direct setView()/
+      // setTab() call from elsewhere) — skip this stale apply() so it can't
+      // clobber whatever that newer switch already put on screen, but still
+      // clear the fade class so .lb-main doesn't stay stuck invisible.
+      main.classList.remove('view-fade');
+      return;
+    }
     apply();
     requestAnimationFrame(()=>main.classList.remove('view-fade'));
   }, 170);
 }
 if(_viewSelEl) _viewSelEl.onchange=(e)=>runEmberBeamTransition(()=>setView(e.target.value));
-document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=()=>{
+document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=()=>runEmberBeamTransition(()=>{
   reportsSubView=b.dataset.repsub;
   scrDetailVaId=null;
   updateReportsSubnav();
   renderLbPageTitle(reportsSubView==='scorecard' ? 'scorecard-report' : reportsSubView==='accounts' ? 'accounts-hub' : reportsSubView==='showrate' ? 'showrate-report' : 'reports');
   renderReportsArea();
-});
-document.querySelectorAll('#sopSubnav [data-sopsub]').forEach(b=>b.onclick=()=>{
+}));
+document.querySelectorAll('#sopSubnav [data-sopsub]').forEach(b=>b.onclick=()=>runEmberBeamTransition(()=>{
   sopSubView=b.dataset.sopsub;
   updateSopSubnav();
   renderLbPageTitle(sopSubView==='portal' ? 'sop-portal' : 'sop');
   renderSopArea();
-});
-document.querySelectorAll('#teamLeadSubnav [data-tlsub]').forEach(b=>b.onclick=()=>{
+}));
+document.querySelectorAll('#teamLeadSubnav [data-tlsub]').forEach(b=>b.onclick=()=>runEmberBeamTransition(()=>{
   teamLeadSubView=b.dataset.tlsub;
   updateTeamLeadSubnav();
   renderTeamLeadArea();
-});
+}));
 /* ===================== Team Lead Performance view =====================
    Folded in from the old standalone TeamLead.html (a separate page Team
    Leads used to reach via their own Google-sign-in branch). That branch
