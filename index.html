@@ -1567,6 +1567,7 @@
   .amh-card-right{display:flex;align-items:center;gap:8px;flex:none}
   .amh-card-open{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:var(--ash-dim);cursor:pointer;transition:color .15s,background .15s}
   .amh-card-open:hover{color:var(--snow);background:rgba(255,255,255,.08)}
+  .amh-card-open.del:hover{color:var(--red);background:rgba(255,77,94,.12)}
   .amh-card-open svg{width:13px;height:13px}
   .amh-card-subtable{margin-top:14px;border-top:1px solid var(--fissure-soft);padding-top:12px}
   .amh-card-subtable .va-wrap{padding:0}
@@ -5442,7 +5443,7 @@ function healthTrendPanelHTML(){
    stays in sync across all three) instead of always leaving the tab. A
    small separate "open" icon still jumps to Agency Accountability
    directly, for editing the agency's own fields. */
-function amhCardHeaderHTML(agency, scoreBadgeHTML){
+function amhCardHeaderHTML(agency, scoreBadgeHTML, extraActionHTML){
   const open=expandedAgencies.has(agency.id);
   return `<div class="amh-health-top">
     <span class="amh-health-name amh-card-toggle" data-toggle-agency="${esc(agency.id)}" title="${esc(agency.agency||'(unnamed agency)')}">
@@ -5454,6 +5455,7 @@ function amhCardHeaderHTML(agency, scoreBadgeHTML){
       <span class="amh-card-open" data-agency="${esc(agency.id)}" title="Open in Agency Accountability">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
       </span>
+      ${extraActionHTML||''}
     </span>
   </div>`;
 }
@@ -5889,7 +5891,7 @@ function amhCompletenessHTML(){
     const missingLine = missingBits.length ? `Missing: ${missingBits.join(', ')}` : 'All tracked fields filled in.';
     const expanded=expandedAgencies.has(a.id);
     return `<div class="amh-health-card${expanded?' expanded':''}" data-agency-card="${esc(a.id)}">
-      ${amhCardHeaderHTML(a, `<span class="badge ${band.cls}">${c.score}%</span>`)}
+      ${amhCardHeaderHTML(a, `<span class="badge ${band.cls}">${c.score}%</span>`, `<span class="amh-card-open del" data-quality-agency-delete="${esc(a.id)}" title="Delete agency">${ICON_DELETE_SVG}</span>`)}
       <div class="amh-health-bars">
         <div class="amh-health-bar-row" title="Agency fields: ${c.agencyPct}%">
           <span class="amh-health-bar-lbl">Agency info</span>
@@ -5925,6 +5927,29 @@ function amhWireCompleteness(){
   wireDebouncedSearch('amHubSearchInput', v=>{ amHubSearch=v; renderAmHubBody(); });
   amhWireCardExpand();
   amhWirePocFilter('amHubQualityPocFilter');
+  document.querySelectorAll('#amHubBody [data-quality-agency-delete]').forEach(el=>{
+    el.onclick=(e)=>{ e.stopPropagation(); amhDeleteAgency(el.dataset.qualityAgencyDelete, e); };
+  });
+}
+/* Deletes the agency itself (same store.agency the Main Dashboard's own
+   Agency Accountability tab reads), so removing it here also removes it
+   there — a single shared list, not a copy. Written as its own small
+   function rather than reusing the Main Dashboard's confirmDelete(index,e)
+   — that one keys off the currently-active `tab`/`store[tab]` globals,
+   which can't be relied on to still be 'agency' from inside Reports >
+   Accounts Hub. No VA cascade, same as every other agency-delete entry
+   point in the app (Agency Master-Detail's own Delete icon included). */
+function amhDeleteAgency(agencyId, e){
+  const idx=(store.agency||[]).findIndex(a=>a.id===agencyId); if(idx<0) return;
+  const rec=store.agency[idx];
+  showConfirm(e, 'Delete this agency account? This also removes it from Agency Accountability.', async ()=>{
+    store.agency.splice(idx,1);
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.agency).delete().eq('id',rec.id); }catch(err){ console.error(err); toast('Deleted locally — cloud sync failed'); save(); } }
+    else save();
+    toast('Agency deleted');
+    logActivity({type:'account-deleted', entity:rec.agency||'(unnamed agency)', detail:`Agency account “${rec.agency||'—'}” deleted`});
+    renderAmHubBody();
+  });
 }
 function amhBarPanel(title, entries){
   const max=Math.max(1,...entries.map(e=>e[1]));
