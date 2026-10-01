@@ -10520,6 +10520,11 @@ function setView(v){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     renderLbPageTitle('internal');
     if(!internalTeamLoaded) loadInternalTeam(); else renderInternalDataArea();
+    // Re-checked on every visit (unlike internalTeamMembers, which only
+    // loads once per session) — a new request can arrive from someone
+    // else entirely while this tab's already open elsewhere, so showing
+    // whatever was cached from the first visit would silently hide it.
+    loadAccessRequests();
   } else if(isTeamLead){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     teamLeadSubView='overview';
@@ -10596,7 +10601,6 @@ async function loadInternalTeam(){
   }catch(e){ console.warn('Optional table internal_team_members unavailable; using local copy.', e); }
   internalTeamLoaded=true;
   renderInternalDataArea();
-  loadAccessRequests();
 }
 /* ---------- Access Requests (from the login page's "Request for an
    Access" panel) ---------- */
