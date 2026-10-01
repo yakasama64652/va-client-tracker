@@ -1872,6 +1872,7 @@
      secondary action next to the LOGIN button's solid primary one. Not
      wired to anything yet (no destination/flow decided). */
   .lg-request-access{display:block;width:100%;background:none;border:none;padding:2px 0 14px;margin:-6px 0 0;font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--xt-muted);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:color .15s ease,text-decoration-color .15s ease}
+  .lg-va-dashboard-link{margin-top:-10px}
   .lg-request-access:hover,.lg-request-access:focus-visible{color:var(--xt-accent-2);text-decoration-color:currentColor}
   @media (prefers-reduced-motion:reduce){.xt-card .lg-fields{transition:opacity .15s ease}}
   .xt-card .lg-role-select{position:static;top:auto;left:auto;transform:none;width:100%;max-width:none;margin-bottom:12px}
@@ -2276,6 +2277,7 @@
           </select>
         </div>
         <button type="button" class="lg-request-access" id="requestAccessBtn">Request for an Access</button>
+        <a href="VADashboard.html" class="lg-request-access lg-va-dashboard-link">VA Dashboard Login</a>
         <div class="lg-role-select lg-role-select-sub" id="trainingSubRoleWrap" style="display:none">
           <select id="loginTrainingRole" aria-label="Select your training role">
             <option value="" disabled selected>Select your role...</option>
@@ -3563,7 +3565,7 @@ function changeSummary(changes){
 /* ============ Supabase cloud sync ============ */
 const SUPABASE_URL      = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
-const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas', notes:'client_notes', scorecards:'scorecards', activity:'activity_log', healthTrend:'agency_health_snapshots', usefulLinks:'useful_links', internalTeam:'internal_team_members', accessRequests:'access_requests' };
+const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas', notes:'client_notes', scorecards:'scorecards', activity:'activity_log', healthTrend:'agency_health_snapshots', usefulLinks:'useful_links', internalTeam:'internal_team_members', accessRequests:'access_requests', vaAccounts:'va_accounts' };
 function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.random().toString(36).slice(2)+Date.now().toString(36); } }
 /* Every INSERT/UPDATE/DELETE/UPSERT the app makes goes through /api/write
    instead of straight to Supabase — reads still use the real `supa` client
@@ -10525,6 +10527,7 @@ function setView(v){
     // else entirely while this tab's already open elsewhere, so showing
     // whatever was cached from the first visit would silently hide it.
     loadAccessRequests();
+    loadVaAccounts();
   } else if(isTeamLead){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     teamLeadSubView='overview';
@@ -10671,6 +10674,74 @@ function denyAccessRequest(id, e){
     toast('Request denied');
   });
 }
+/* ---------- VA Accounts (from VADashboard.html's "Sign Up") ----------
+   Separate from Internal Data's own staff directory — a VA isn't LAVA
+   Automation staff — so accepting one only flips va_accounts.status to
+   'approved' (checked by api/_session.js's vaAccountApproved() on every
+   VA sign-in/verify) rather than creating any internal_team_members row.
+   Reuses the exact same .arq-* panel/row CSS as Access Requests above —
+   same review-list shape, different data and no team/designation fields. */
+let vaAccounts=[];
+let vaAccountsLoaded=false;
+function normalizeVaAccountRow(row){
+  return { id:row.id, name:row.name||'', email:row.email||'', status:row.status||'pending', createdAt:row.created_at||'' };
+}
+async function loadVaAccounts(){
+  if(!(CLOUD && supa)){ vaAccountsLoaded=true; renderVaAccountsPanel(); return; }
+  try{
+    const {data,error}=await supa.from(TABLES.vaAccounts).select('*').eq('status','pending').order('created_at',{ascending:false});
+    if(error) throw error;
+    vaAccounts=(data||[]).map(normalizeVaAccountRow);
+  }catch(e){ console.warn('Optional table va_accounts unavailable.', e); }
+  vaAccountsLoaded=true;
+  renderVaAccountsPanel();
+}
+function vaAccountRowHTML(r){
+  return `<div class="arq-row" data-vaq-row="${esc(r.id)}">
+    <div class="im-avatar">${esc(internalInitials(r.name||'VA'))}</div>
+    <div class="arq-main">
+      <div class="arq-name">${esc(r.name||'(unnamed)')}</div>
+      <div class="arq-meta">${esc(r.email||'—')}</div>
+    </div>
+    <div class="arq-actions">
+      <button type="button" class="btn ghost" data-vaq-deny="${esc(r.id)}">Deny</button>
+      <button type="button" class="btn" data-vaq-accept="${esc(r.id)}">Accept</button>
+    </div>
+  </div>`;
+}
+function renderVaAccountsPanel(){
+  const host=document.getElementById('vaqPanelHost'); if(!host) return;
+  if(!vaAccountsLoaded){ host.innerHTML=''; return; }
+  const n=vaAccounts.length;
+  host.innerHTML = n
+    ? `<div class="panel arq-panel">
+        <div class="arq-head"><h4>VA Accounts</h4><span class="arq-badge">${n} pending</span></div>
+        <div class="arq-list">${vaAccounts.map(vaAccountRowHTML).join('')}</div>
+      </div>`
+    : `<div class="panel arq-panel arq-panel-empty">
+        <div class="arq-head"><h4>VA Accounts</h4><span class="arq-badge arq-badge-zero">0 pending</span></div>
+      </div>`;
+  host.querySelectorAll('[data-vaq-accept]').forEach(b=>{ b.onclick=(e)=>acceptVaAccount(b.dataset.vaqAccept, e); });
+  host.querySelectorAll('[data-vaq-deny]').forEach(b=>{ b.onclick=(e)=>denyVaAccount(b.dataset.vaqDeny, e); });
+}
+function acceptVaAccount(id, e){
+  const r=vaAccounts.find(x=>x.id===id); if(!r) return;
+  showConfirm(e, `Approve ${r.name||'this VA'} for VA Dashboard access?`, async ()=>{
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.vaAccounts).update({status:'approved', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    vaAccounts=vaAccounts.filter(x=>x.id!==id);
+    renderVaAccountsPanel();
+    toast(r.name+' approved for VA Dashboard access');
+  });
+}
+function denyVaAccount(id, e){
+  const r=vaAccounts.find(x=>x.id===id); if(!r) return;
+  showConfirm(e, `Deny ${r.name||'this VA'}'s request?`, async ()=>{
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.vaAccounts).update({status:'denied', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    vaAccounts=vaAccounts.filter(x=>x.id!==id);
+    renderVaAccountsPanel();
+    toast('Request denied');
+  });
+}
 function internalMemberCloudSync(row){
   if(!(CLOUD && supa)) return;
   dbFrom(TABLES.internalTeam).upsert({ id:row.id, team:row.team, name:row.name||'', email:row.email||'', designation:row.designation||'', designation_other:row.designationOther||'', ea_for:row.eaFor||'', pos:row.pos||0, security_level:row.securityLevel||0, allowed_branches:row.allowedBranches||[] }, {onConflict:'id'})
@@ -10805,6 +10876,7 @@ function renderInternalDataArea(){
       <p>Company-wide staff directory, by team. Search, expand a team, and add, edit, reassign, or remove anyone below.</p>
     </div>
     <div id="arqPanelHost"></div>
+    <div id="vaqPanelHost"></div>
     <div class="stats">
       <div class="stat"><div class="num">${total}</div><div class="lbl">Team Members</div></div>
       <div class="stat g2"><div class="num">${INTERNAL_TEAMS.length}</div><div class="lbl">Teams</div></div>
@@ -10887,6 +10959,7 @@ function renderInternalDataArea(){
   searchInput.addEventListener('input', applyInternalSearch);
   searchClear.addEventListener('click', ()=>{ searchInput.value=''; applyInternalSearch(); searchInput.focus(); });
   renderAccessRequestsPanel();
+  renderVaAccountsPanel();
 }
 function confirmDeleteInternalMember(id, e){
   const rec=internalTeamMembers.find(r=>r.id===id); if(!rec) return;

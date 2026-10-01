@@ -6707,7 +6707,7 @@ Hint: ${error.hint}` : ''}`);
       let token=null; try{ token=localStorage.getItem(key); }catch(e){}
       if(!token) return null;
       try{
-        const r = await fetch('/api/verify-training-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token }) });
+        const r = await fetch('/api/training-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'verify', token }) });
         const data = await r.json().catch(()=>({}));
         if(data && data.ok) return data;
       }catch(e){ console.error('training session check failed', e); }
