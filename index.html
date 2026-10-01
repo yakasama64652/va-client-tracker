@@ -9885,10 +9885,21 @@ async function saveVa(){
 /* ============ delete (with small confirm popover) ============ */
 let _confirmEl=null;
 function removeConfirm(){ if(_confirmEl){ _confirmEl.remove(); _confirmEl=null; } }
-function showConfirm(e, message, onYes){
+/* `opts` is optional — every pre-existing call site (agency/VA/internal
+   member/concern/link deletes, etc.) omits it and keeps getting the
+   original Cancel/Delete red-ghost-button wording, unchanged. Only
+   non-destructive yes-or-no confirmations (Accept/Deny on Access Requests
+   and VA Accounts) pass {confirmLabel:'Yes', cancelLabel:'No', danger:false}
+   — "Delete" as the button label on an Accept action read as if it would
+   delete something, not approve it. */
+function showConfirm(e, message, onYes, opts){
   removeConfirm();
+  const o=opts||{};
+  const confirmLabel=o.confirmLabel||'Delete';
+  const cancelLabel=o.cancelLabel||'Cancel';
+  const dangerCls=(o.danger===false)?'':'danger';
   const el=document.createElement('div'); el.className='confirm';
-  el.innerHTML=`<p>${esc(message)}</p><div class="row"><button class="btn ghost" data-no>Cancel</button><button class="btn danger" data-yes>Delete</button></div>`;
+  el.innerHTML=`<p>${esc(message)}</p><div class="row"><button class="btn ghost" data-no>${esc(cancelLabel)}</button><button class="btn ${dangerCls}" data-yes>${esc(confirmLabel)}</button></div>`;
   document.body.appendChild(el);
   const x=Math.min(e.clientX, window.innerWidth-230), y=Math.min(e.clientY, window.innerHeight-90);
   el.style.left=Math.max(8,x)+'px'; el.style.top=Math.max(8,y)+'px';
@@ -10663,7 +10674,7 @@ function acceptAccessRequest(id, e){
     accessRequests=accessRequests.filter(x=>x.id!==id);
     renderInternalDataArea();
     toast(accessRequestFullName(r)+' added to Internal Data with Level 1 access');
-  });
+  }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
 }
 function denyAccessRequest(id, e){
   const r=accessRequests.find(x=>x.id===id); if(!r) return;
@@ -10672,7 +10683,7 @@ function denyAccessRequest(id, e){
     accessRequests=accessRequests.filter(x=>x.id!==id);
     renderAccessRequestsPanel();
     toast('Request denied');
-  });
+  }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
 }
 /* ---------- VA Accounts (from VADashboard.html's "Sign Up") ----------
    Separate from Internal Data's own staff directory — a VA isn't LAVA
@@ -10731,7 +10742,7 @@ function acceptVaAccount(id, e){
     vaAccounts=vaAccounts.filter(x=>x.id!==id);
     renderVaAccountsPanel();
     toast(r.name+' approved for VA Dashboard access');
-  });
+  }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
 }
 function denyVaAccount(id, e){
   const r=vaAccounts.find(x=>x.id===id); if(!r) return;
@@ -10740,7 +10751,7 @@ function denyVaAccount(id, e){
     vaAccounts=vaAccounts.filter(x=>x.id!==id);
     renderVaAccountsPanel();
     toast('Request denied');
-  });
+  }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
 }
 function internalMemberCloudSync(row){
   if(!(CLOUD && supa)) return;
