@@ -4587,7 +4587,7 @@ async function authInit(){
   let saved=''; try{ saved=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
   if(!saved){ showLogin(); return; }
   try{
-    const r = await fetch('/api/verify-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: saved }) });
+    const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'verify', token: saved }) });
     const data = await r.json().catch(()=>({}));
     if(data && data.ok){ myEmail = data.email||''; enterApp(); }
     else { try{ localStorage.removeItem(AUTH_FLAG); }catch(e){} showLogin(); }

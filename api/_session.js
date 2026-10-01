@@ -1,4 +1,4 @@
-/* Shared by google-login.js, verify-session.js, write.js, and every other
+/* Shared by google-login.js, write.js, and every other
    api/*.js file that gates on a session token. Not a route itself —
    Vercel excludes anything under api/ that starts with "_" from routing,
    so this file is only ever require()'d, never requested directly.

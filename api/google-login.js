@@ -1,11 +1,23 @@
-/* Verifies a Google "Sign In With Google" ID token for the
-   account-directors portal (index.html's login screen). The browser gets
-   this token straight from Google — this endpoint checks with Google that
-   it's genuine and actually issued for THIS app (not some token from a
-   different site the same person happens to be signed into), then checks
-   the verified email against Internal Data's Security Level before
-   minting a session token. */
-const { mintToken, emailAllowedForBranch } = require('./_session');
+/* Combined login + session-verification endpoint for the
+   account-directors portal (index.html's login screen) — one file
+   covering both actions, same reasoning (and the same pattern) as
+   teamlead-session.js: Vercel's Hobby plan caps this project at 12
+   serverless functions per deployment, and adding request-access.js
+   pushed it to 13. Rather than add yet another function, this merges
+   in what used to be the separate verify-session.js.
+
+   POST body `{ credential }` (no `action` key — the original shape,
+   unchanged so nothing else calling this needs to change): verifies a
+   fresh Google ID token straight from Google — checks it's genuine and
+   actually issued for THIS app (not some token from a different site
+   the same person happens to be signed into), then checks the verified
+   email against Internal Data's Security Level before minting a
+   session token.
+   POST body `{ action: 'verify', token }`: re-checks a previously
+   minted token (signature + still currently granted) — this is what
+   index.html calls on every reload, so revoking access in Internal
+   Data takes effect immediately rather than only at next sign-in. */
+const { mintToken, verifyToken, emailAllowedForBranch } = require('./_session');
 
 // Same OAuth client already used for Gmail compose in index.html — a
 // Google client ID can back both an access-token flow (send email) and an
@@ -17,11 +29,19 @@ module.exports = async function handler(req, res) {
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }
+  const body = req.body || {};
+
+  if (body.action === 'verify') {
+    const email = await verifyToken(body.token);
+    res.status(200).json({ ok: !!email, email: email || null });
+    return;
+  }
+
   if (!process.env.SESSION_SECRET) {
     res.status(500).json({ error: 'SESSION_SECRET is not configured yet on the server.' });
     return;
   }
-  const credential = req.body && req.body.credential;
+  const credential = body.credential;
   if (!credential) { res.status(400).json({ ok: false, error: 'Missing Google credential.' }); return; }
 
   try {
