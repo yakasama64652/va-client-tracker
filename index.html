@@ -1788,7 +1788,7 @@
   .lg-spin{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:lgRot .7s linear infinite}
   @keyframes lgRot{to{transform:rotate(360deg)}}
   .lg-unlock.busy .lg-spin{display:block}
-  .lg-unlock.busy .lg-lbl,.lg-unlock.busy .lg-lockico{display:none}
+  .lg-unlock.busy .lg-lbl,.lg-unlock.busy .lg-lockico,.lg-unlock.busy .ar-submit-lbl{display:none}
   .login-foot{margin-top:22px;font-size:11px;color:#9a9ea8;line-height:1.55}
   .lg-ember{position:absolute;bottom:-12px;border-radius:50%;background:radial-gradient(circle,#ffd98a,#ff7a33);box-shadow:0 0 8px 1px rgba(255,180,90,.7);animation:lgRise linear infinite;opacity:0}
   @keyframes lgRise{0%{transform:translateY(0) translateX(0) scale(.6);opacity:0}12%{opacity:.9}80%{opacity:.7}100%{transform:translateY(-360px) translateX(var(--sway,14px)) scale(1.15);opacity:0}}
@@ -1883,6 +1883,37 @@
   .xt-overlay .login-err{color:#FFAFAF;background:rgba(255,90,90,.09);border:1px solid rgba(255,90,90,.28)}
   .lg-unlock.xt-btn-primary{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border-radius:999px;box-shadow:0 16px 34px -14px rgba(45,212,255,.65);letter-spacing:1.2px}
   .lg-unlock.xt-btn-primary:hover{background:linear-gradient(135deg,#7DD8FF,#075985)}
+  /* ---------- "Request for an Access" slide-in panel ---------- */
+  .ar-scrim{position:fixed;inset:0;z-index:40;background:rgba(3,4,8,.55);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .28s ease}
+  .ar-scrim.open{opacity:1;pointer-events:auto}
+  .ar-panel{position:fixed;top:0;right:0;bottom:0;z-index:41;width:min(420px,100vw);display:flex;flex-direction:column;
+    background:linear-gradient(180deg,#0B0C14,#07070C);border-left:1px solid var(--xt-panel-border);
+    box-shadow:-30px 0 80px -30px rgba(0,0,0,.8);padding:26px 24px 24px;
+    transform:translateX(100%);transition:transform .34s cubic-bezier(.2,.7,.2,1);overflow-y:auto}
+  .ar-panel.open{transform:translateX(0)}
+  .ar-panel .xt-corner{border-color:var(--xt-accent)}
+  .ar-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .ar-head h3{margin:0;font-family:var(--display);font-size:18px;color:var(--xt-text)}
+  .ar-head .icon-btn{color:var(--xt-muted)}
+  .ar-head .icon-btn:hover{color:var(--xt-text);background:rgba(255,255,255,.08)}
+  .ar-sub{margin:0 0 22px;font-size:12.5px;line-height:1.6;color:var(--xt-muted)}
+  .ar-body{display:flex;flex-direction:column;gap:14px}
+  .ar-row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .ar-panel .lg-field label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--xt-muted);margin-bottom:6px}
+  .ar-panel .lg-field input,.ar-panel .lg-field select{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--xt-panel-border);border-radius:10px;color:var(--xt-text);font-family:var(--body);font-size:13.5px;padding:10px 12px;transition:background .15s,border-color .15s}
+  .ar-panel .lg-field input:hover,.ar-panel .lg-field select:hover,.ar-panel .lg-field input:focus,.ar-panel .lg-field select:focus{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);outline:none}
+  .ar-panel .lg-field select:disabled{opacity:.5;cursor:not-allowed}
+  .ar-err{display:none;margin-top:4px}
+  .ar-err.show{display:block}
+  .ar-submit{width:100%;margin-top:18px;flex:none}
+  .ar-submit[disabled]{opacity:.65;pointer-events:none}
+  .ar-success{display:none;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:30px 6px 10px}
+  .ar-success svg{width:40px;height:40px;color:var(--xt-accent)}
+  .ar-success h4{margin:4px 0 0;font-family:var(--display);font-size:16px;color:var(--xt-text)}
+  .ar-success p{margin:0;font-size:12.5px;line-height:1.6;color:var(--xt-muted);max-width:280px}
+  .ar-success .btn{margin-top:10px}
+  @media (max-width:480px){ .ar-panel{width:100vw;padding:22px 18px 20px} .ar-row-2{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .ar-panel{transition:opacity .2s ease} .ar-scrim{transition:opacity .2s ease} }
   @media (max-width:560px){
     .xt-hero{padding:104px 18px 48px}
     .xt-topbar{padding:20px 20px}
@@ -1942,6 +1973,23 @@
   .rep-clickable{cursor:pointer}
   .scr-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   .scr-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:520px}
+  /* Internal Data > Access Requests — pending signups from the login
+     page's "Request for an Access" panel, surfaced right at the top since
+     they need prompt action (same reasoning as Data Quality's "Possible
+     duplicates" panel). Empty state shows a quiet "0 pending" rather than
+     disappearing, so it's clear the feature exists even with nothing to do. */
+  .arq-panel{margin-bottom:18px;border-color:rgba(255,90,31,.3)}
+  .arq-panel-empty{opacity:.75}
+  .arq-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .arq-head h4{margin:0}
+  .arq-badge{font-family:var(--mono);font-size:11px;font-weight:700;color:#fff;background:var(--magma);border-radius:20px;padding:2px 10px}
+  .arq-badge-zero{background:var(--basalt-3);color:var(--ash-dim)}
+  .arq-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .arq-row{display:flex;align-items:center;gap:12px;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:12px;padding:11px 13px}
+  .arq-main{flex:1;min-width:0}
+  .arq-name{font-weight:600;font-size:13.5px;color:var(--snow)}
+  .arq-meta{font-size:11.5px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .arq-actions{display:flex;gap:8px;flex:none}
   .sop-portal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   .sop-portal-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:560px}
   .sop-portal-frame-wrap{position:relative;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 260px);min-height:420px}
@@ -2248,6 +2296,56 @@
       </button>
     </div>
   </div>
+  <div class="ar-scrim" id="arScrim"></div>
+  <aside class="ar-panel" id="arPanel" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Request for an Access">
+    <span class="xt-corner xt-corner-tl" aria-hidden="true"></span>
+    <span class="xt-corner xt-corner-bl" aria-hidden="true"></span>
+    <div class="ar-head">
+      <h3>Request for an Access</h3>
+      <button type="button" class="icon-btn" id="arCloseBtn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <p class="ar-sub">Fill this in and an LAVA Automation admin will review it before you're granted access.</p>
+    <div class="ar-body" id="arBody">
+      <div class="ar-row-2">
+        <div class="lg-field"><label>First Name <b>*</b></label><input type="text" id="arFirstName" maxlength="80" autocomplete="given-name"></div>
+        <div class="lg-field"><label>Last Name <b>*</b></label><input type="text" id="arLastName" maxlength="80" autocomplete="family-name"></div>
+      </div>
+      <div class="lg-field"><label>Suffix</label><input type="text" id="arSuffix" maxlength="20" placeholder="Jr., Sr., III…"></div>
+      <div class="lg-field"><label>Team <b>*</b></label>
+        <select id="arTeam">
+          <option value="" disabled selected>Select a team...</option>
+          <option value="account-directors">For account director/managers</option>
+          <option value="training">Training department</option>
+          <option value="fst">Fulfillment Service Team</option>
+          <option value="accounting">Accounting and Finance</option>
+          <option value="rd">R&amp;D</option>
+          <option value="sales">Sales</option>
+          <option value="it">IT</option>
+          <option value="phd">PH Director</option>
+          <option value="ft">Fulfillment Team</option>
+          <option value="hr">HR</option>
+          <option value="marketing">Marketing Team</option>
+          <option value="aatd">Agency Automate/TD</option>
+          <option value="dd">Department Directors</option>
+        </select>
+      </div>
+      <div class="lg-field"><label>Designation <b>*</b></label>
+        <select id="arDesignation" disabled><option value="" disabled selected>Select a team first...</option></select>
+      </div>
+      <div class="lg-field"><label>Work Email Address <b>*</b></label><input type="email" id="arEmail" maxlength="150" autocomplete="email" placeholder="you@lavaautomation.com"></div>
+      <div class="login-err ar-err" id="arErr"></div>
+    </div>
+    <button class="lg-unlock xt-btn-primary ar-submit" id="arSubmitBtn">
+      <span class="lg-spin" id="arSpin"></span>
+      <span class="ar-submit-lbl" id="arSubmitLbl">Submit</span>
+    </button>
+    <div class="ar-success" id="arSuccess">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+      <h4>Request sent</h4>
+      <p>An admin will review your request before you're granted access.</p>
+      <button type="button" class="btn ghost" id="arDoneBtn">Close</button>
+    </div>
+  </aside>
 </div>
 <div class="post-login-loader" id="postLoginLoader" hidden aria-hidden="true">
   <div class="pll-inner">
@@ -3465,7 +3563,7 @@ function changeSummary(changes){
 /* ============ Supabase cloud sync ============ */
 const SUPABASE_URL      = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
-const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas', notes:'client_notes', scorecards:'scorecards', activity:'activity_log', healthTrend:'agency_health_snapshots', usefulLinks:'useful_links', internalTeam:'internal_team_members' };
+const TABLES = { client:'client_check_ins', agency:'agency_accountability', vas:'agency_vas', notes:'client_notes', scorecards:'scorecards', activity:'activity_log', healthTrend:'agency_health_snapshots', usefulLinks:'useful_links', internalTeam:'internal_team_members', accessRequests:'access_requests' };
 function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.random().toString(36).slice(2)+Date.now().toString(36); } }
 /* Every INSERT/UPDATE/DELETE/UPSERT the app makes goes through /api/write
    instead of straight to Supabase — reads still use the real `supa` client
@@ -10137,6 +10235,78 @@ document.getElementById('loginTrainingRole').addEventListener('change',function(
   clearLoginError();
   applyLoginModeUI();
 });
+/* ---------- "Request for an Access" slide-in panel ---------- */
+function openAccessRequestPanel(){
+  document.getElementById('arScrim').classList.add('open');
+  document.getElementById('arPanel').classList.add('open');
+  document.getElementById('arPanel').setAttribute('aria-hidden','false');
+  setTimeout(()=>{ const f=document.getElementById('arFirstName'); if(f) f.focus(); }, 320);
+}
+function closeAccessRequestPanel(){
+  document.getElementById('arScrim').classList.remove('open');
+  document.getElementById('arPanel').classList.remove('open');
+  document.getElementById('arPanel').setAttribute('aria-hidden','true');
+}
+function resetAccessRequestForm(){
+  ['arFirstName','arLastName','arSuffix','arEmail'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  const teamSel=document.getElementById('arTeam'); if(teamSel) teamSel.value='';
+  const desigSel=document.getElementById('arDesignation');
+  if(desigSel){ desigSel.innerHTML='<option value="" disabled selected>Select a team first...</option>'; desigSel.disabled=true; }
+  const err=document.getElementById('arErr'); if(err){ err.textContent=''; err.classList.remove('show'); }
+  document.getElementById('arBody').style.display='';
+  document.getElementById('arSubmitBtn').style.display='';
+  document.getElementById('arSuccess').style.display='none';
+}
+function showAccessRequestError(msg){
+  const err=document.getElementById('arErr');
+  if(!err) return;
+  err.textContent=msg;
+  err.classList.add('show');
+}
+document.getElementById('requestAccessBtn').onclick=openAccessRequestPanel;
+document.getElementById('arCloseBtn').onclick=closeAccessRequestPanel;
+document.getElementById('arScrim').onclick=closeAccessRequestPanel;
+document.getElementById('arDoneBtn').onclick=()=>{ closeAccessRequestPanel(); resetAccessRequestForm(); };
+document.getElementById('arTeam').addEventListener('change',function(){
+  const desigSel=document.getElementById('arDesignation');
+  const internalKey=ACCESS_REQUEST_TEAM_TO_INTERNAL_KEY[this.value];
+  const def=internalKey?internalTeamDef(internalKey):null;
+  if(!def){ desigSel.innerHTML='<option value="" disabled selected>Select a team first...</option>'; desigSel.disabled=true; return; }
+  desigSel.disabled=false;
+  desigSel.innerHTML='<option value="" disabled selected>Select a designation...</option>'
+    + def.designations.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
+});
+async function submitAccessRequest(){
+  const firstName=document.getElementById('arFirstName').value.trim();
+  const lastName=document.getElementById('arLastName').value.trim();
+  const suffix=document.getElementById('arSuffix').value.trim();
+  const team=document.getElementById('arTeam').value;
+  const designation=document.getElementById('arDesignation').value;
+  const email=document.getElementById('arEmail').value.trim();
+  const err=document.getElementById('arErr'); err.classList.remove('show');
+  if(!firstName || !lastName || !team || !designation || !email){ showAccessRequestError('Please fill in all required fields.'); return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showAccessRequestError('Please enter a valid email address.'); return; }
+  const btn=document.getElementById('arSubmitBtn'); btn.disabled=true; btn.classList.add('busy');
+  try{
+    const r=await fetch('/api/request-access', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ firstName, lastName, suffix, team, designation, email })
+    });
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok || data.error){ showAccessRequestError(data.error || 'Could not submit your request.'); return; }
+    document.getElementById('arBody').style.display='none';
+    btn.style.display='none';
+    document.getElementById('arSuccess').style.display='flex';
+  } catch(e){
+    console.error(e);
+    showAccessRequestError('Could not submit your request — please check your connection and try again.');
+  } finally {
+    btn.disabled=false;
+    btn.classList.remove('busy');
+  }
+}
+document.getElementById('arSubmitBtn').onclick=submitAccessRequest;
+document.getElementById('arBody').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); submitAccessRequest(); } });
 /* theme */
 (function(){
   const sel=document.getElementById('themeSelect');
@@ -10384,6 +10554,27 @@ const INTERNAL_TEAMS=[
   {key:'directors', label:'Department Directors', addLabel:'Add Department Directors', designations:['Department Directors','CEO, Owner','Customer Success Director','Fulfillment Director','IT Director','Sales Director','Admin and Finance Director','R&D','HR Director','Marketing Director','PH Director']},
 ];
 function internalTeamDef(key){ return INTERNAL_TEAMS.find(t=>t.key===key); }
+/* The "Request for an Access" panel's Team field (and access_requests.team)
+   uses the SAME 13 portal/branch keys as #loginRole and
+   api/_session.js's SECURITY_BRANCHES — not INTERNAL_TEAMS' own keys —
+   since that's what determines the single branch a Level 1 approval grants
+   (see amhAcceptAccessRequest()). This maps each one to the INTERNAL_TEAMS
+   key that owns its designations list, for populating the Designation
+   dropdown and for building the internal_team_members record on Accept
+   (see acceptAccessRequest()). account-directors/training both point at
+   customerSuccess (POC/Team Lead vs Training Manager/Team are both
+   designations on that one team). */
+const ACCESS_REQUEST_TEAM_LABELS = {
+  'account-directors':'For account director/managers', 'training':'Training department',
+  'fst':'Fulfillment Service Team', 'accounting':'Accounting and Finance', 'rd':'R&D',
+  'sales':'Sales', 'it':'IT', 'phd':'PH Director', 'ft':'Fulfillment Team', 'hr':'HR',
+  'marketing':'Marketing Team', 'aatd':'Agency Automate/TD', 'dd':'Department Directors'
+};
+const ACCESS_REQUEST_TEAM_TO_INTERNAL_KEY = {
+  'account-directors':'customerSuccess', 'training':'customerSuccess', 'fst':'fulfillmentService',
+  'accounting':'accountingFinance', 'rd':'rnd', 'sales':'sales', 'it':'it', 'phd':'phDirector',
+  'ft':'fulfillment', 'hr':'hr', 'marketing':'marketing', 'aatd':'agencyAutomate', 'dd':'directors'
+};
 const INTERNAL_TEAM_KEY='lava_internal_team_v1';
 function loadInternalTeamLocal(){ try{ const a=JSON.parse(localStorage.getItem(INTERNAL_TEAM_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function saveInternalTeamLocal(){ try{ localStorage.setItem(INTERNAL_TEAM_KEY, JSON.stringify(internalTeamMembers)); }catch(e){} }
@@ -10405,6 +10596,76 @@ async function loadInternalTeam(){
   }catch(e){ console.warn('Optional table internal_team_members unavailable; using local copy.', e); }
   internalTeamLoaded=true;
   renderInternalDataArea();
+  loadAccessRequests();
+}
+/* ---------- Access Requests (from the login page's "Request for an
+   Access" panel) ---------- */
+let accessRequests=[];
+let accessRequestsLoaded=false;
+function normalizeAccessRequestRow(row){
+  return { id:row.id, firstName:row.first_name||'', lastName:row.last_name||'', suffix:row.suffix||'', team:row.team||'', designation:row.designation||'', email:row.email||'', status:row.status||'pending', createdAt:row.created_at||'' };
+}
+async function loadAccessRequests(){
+  if(!(CLOUD && supa)){ accessRequestsLoaded=true; renderAccessRequestsPanel(); return; }
+  try{
+    const {data,error}=await supa.from(TABLES.accessRequests).select('*').eq('status','pending').order('created_at',{ascending:false});
+    if(error) throw error;
+    accessRequests=(data||[]).map(normalizeAccessRequestRow);
+  }catch(e){ console.warn('Optional table access_requests unavailable.', e); }
+  accessRequestsLoaded=true;
+  renderAccessRequestsPanel();
+}
+function accessRequestFullName(r){ return [r.firstName,r.lastName,r.suffix].filter(Boolean).join(' ')||'(unnamed)'; }
+function accessRequestRowHTML(r){
+  const teamLabel=ACCESS_REQUEST_TEAM_LABELS[r.team]||r.team||'—';
+  return `<div class="arq-row" data-arq-row="${esc(r.id)}">
+    <div class="im-avatar">${esc(internalInitials(accessRequestFullName(r)))}</div>
+    <div class="arq-main">
+      <div class="arq-name">${esc(accessRequestFullName(r))}</div>
+      <div class="arq-meta">${esc(teamLabel)} · ${esc(r.designation||'—')}</div>
+      <div class="arq-meta">${esc(r.email||'—')}</div>
+    </div>
+    <div class="arq-actions">
+      <button type="button" class="btn ghost" data-arq-deny="${esc(r.id)}">Deny</button>
+      <button type="button" class="btn" data-arq-accept="${esc(r.id)}">Accept</button>
+    </div>
+  </div>`;
+}
+function renderAccessRequestsPanel(){
+  const host=document.getElementById('arqPanelHost'); if(!host) return;
+  if(!accessRequestsLoaded){ host.innerHTML=''; return; }
+  const n=accessRequests.length;
+  host.innerHTML = n
+    ? `<div class="panel arq-panel">
+        <div class="arq-head"><h4>Access Requests</h4><span class="arq-badge">${n} pending</span></div>
+        <div class="arq-list">${accessRequests.map(accessRequestRowHTML).join('')}</div>
+      </div>`
+    : `<div class="panel arq-panel arq-panel-empty">
+        <div class="arq-head"><h4>Access Requests</h4><span class="arq-badge arq-badge-zero">0 pending</span></div>
+      </div>`;
+  host.querySelectorAll('[data-arq-accept]').forEach(b=>{ b.onclick=(e)=>acceptAccessRequest(b.dataset.arqAccept, e); });
+  host.querySelectorAll('[data-arq-deny]').forEach(b=>{ b.onclick=(e)=>denyAccessRequest(b.dataset.arqDeny, e); });
+}
+function acceptAccessRequest(id, e){
+  const r=accessRequests.find(x=>x.id===id); if(!r) return;
+  const teamLabel=ACCESS_REQUEST_TEAM_LABELS[r.team]||r.team;
+  showConfirm(e, `Grant ${accessRequestFullName(r)} Level 1 access to ${teamLabel}?`, async ()=>{
+    const internalKey=ACCESS_REQUEST_TEAM_TO_INTERNAL_KEY[r.team]||'';
+    internalMemberAdd({ team:internalKey, name:accessRequestFullName(r), email:r.email, designation:r.designation, securityLevel:1, allowedBranches:[r.team] });
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.accessRequests).update({status:'approved', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    accessRequests=accessRequests.filter(x=>x.id!==id);
+    renderInternalDataArea();
+    toast(accessRequestFullName(r)+' added to Internal Data with Level 1 access');
+  });
+}
+function denyAccessRequest(id, e){
+  const r=accessRequests.find(x=>x.id===id); if(!r) return;
+  showConfirm(e, `Deny ${accessRequestFullName(r)}'s request?`, async ()=>{
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.accessRequests).update({status:'denied', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    accessRequests=accessRequests.filter(x=>x.id!==id);
+    renderAccessRequestsPanel();
+    toast('Request denied');
+  });
 }
 function internalMemberCloudSync(row){
   if(!(CLOUD && supa)) return;
@@ -10539,6 +10800,7 @@ function renderInternalDataArea(){
     <div class="scr-header">
       <p>Company-wide staff directory, by team. Search, expand a team, and add, edit, reassign, or remove anyone below.</p>
     </div>
+    <div id="arqPanelHost"></div>
     <div class="stats">
       <div class="stat"><div class="num">${total}</div><div class="lbl">Team Members</div></div>
       <div class="stat g2"><div class="num">${INTERNAL_TEAMS.length}</div><div class="lbl">Teams</div></div>
@@ -10620,6 +10882,7 @@ function renderInternalDataArea(){
   }
   searchInput.addEventListener('input', applyInternalSearch);
   searchClear.addEventListener('click', ()=>{ searchInput.value=''; applyInternalSearch(); searchInput.focus(); });
+  renderAccessRequestsPanel();
 }
 function confirmDeleteInternalMember(id, e){
   const rec=internalTeamMembers.find(r=>r.id===id); if(!rec) return;

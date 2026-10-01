@@ -24,7 +24,7 @@ const WRITER_ROLE = 'account-directors';
 const ALLOWED_TABLES = new Set([
   'client_check_ins', 'agency_accountability', 'agency_vas', 'client_notes',
   'scorecards', 'activity_log', 'sops', 'agency_carriers', 'agency_health_snapshots',
-  'useful_links', 'internal_team_members'
+  'useful_links', 'internal_team_members', 'access_requests'
 ]);
 
 // Postgres functions this endpoint may invoke via PostgREST's /rpc/ route —
