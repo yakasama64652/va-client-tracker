@@ -13,42 +13,47 @@
     --display:'Space Grotesk',sans-serif; --body:'Inter',sans-serif; --mono:'JetBrains Mono',monospace;
     --xt-bg:#07070C; --xt-bg-2:#0D0D16; --xt-panel:rgba(255,255,255,.045); --xt-panel-border:rgba(255,255,255,.09);
     --xt-text:#F4F2FB; --xt-muted:#9A96B5; --xt-muted-2:#6E6A87;
-    --xt-accent:#FF5A1F; --xt-accent-2:#FF8A3D; --xt-accent-deep:#B8360F;
+    --xt-accent:#22D3EE; --xt-accent-2:#67E8F9; --xt-accent-deep:#0A3D40;
     --green:#3DDC84; --red:#FF5A5A;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;height:100%}
+  /* "Molten Aurora — Teal Cyan": a slow diagonal drift between deep teal
+     and bright cyan, picked from the 10-colorway comparison. */
   body{
     font-family:var(--body);color:var(--xt-text);
-    background:radial-gradient(120% 70% at 50% -10%, #2A0F05 0%, var(--xt-bg) 55%);
+    background:linear-gradient(120deg,#061314 0%,#0a3d40 25%,#22d3ee 48%,#0a3d40 70%,#061314 100%);
+    background-size:280% 280%;
+    animation:auroraShift 14s ease-in-out infinite;
     min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
     padding:60px 20px;position:relative;overflow-x:hidden;
   }
+  @keyframes auroraShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
   .stars{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.8;background-repeat:no-repeat;
     background-image:
-      radial-gradient(1.5px 1.5px at 8% 22%, rgba(255,160,100,.9), transparent),
+      radial-gradient(1.5px 1.5px at 8% 22%, rgba(130,235,245,.9), transparent),
       radial-gradient(1px 1px at 22% 68%, rgba(255,255,255,.7), transparent),
-      radial-gradient(1.5px 1.5px at 38% 12%, rgba(255,160,100,.8), transparent),
+      radial-gradient(1.5px 1.5px at 38% 12%, rgba(130,235,245,.8), transparent),
       radial-gradient(1px 1px at 55% 82%, rgba(255,255,255,.6), transparent),
-      radial-gradient(1.5px 1.5px at 68% 34%, rgba(255,160,100,.85), transparent),
+      radial-gradient(1.5px 1.5px at 68% 34%, rgba(130,235,245,.85), transparent),
       radial-gradient(1px 1px at 78% 58%, rgba(255,255,255,.65), transparent),
-      radial-gradient(1.5px 1.5px at 88% 18%, rgba(255,160,100,.8), transparent),
+      radial-gradient(1.5px 1.5px at 88% 18%, rgba(130,235,245,.8), transparent),
       radial-gradient(1px 1px at 92% 76%, rgba(255,255,255,.6), transparent),
       radial-gradient(1.5px 1.5px at 14% 88%, rgba(255,255,255,.7), transparent),
-      radial-gradient(1px 1px at 46% 46%, rgba(255,160,100,.75), transparent);
+      radial-gradient(1px 1px at 46% 46%, rgba(130,235,245,.75), transparent);
   }
   .topbar{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:26px 32px}
   .brand{display:inline-flex;align-items:center;gap:10px}
   .brand img{width:26px;height:26px;object-fit:contain;display:block}
   .brand span{font-family:var(--mono);font-size:11px;letter-spacing:2.5px;color:var(--xt-muted);font-weight:600}
   .back-link{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--xt-text);text-decoration:none;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--xt-panel-border);transition:background .15s,border-color .15s,color .15s}
-  .back-link:hover{color:#fff;background:rgba(255,90,31,.18);border-color:rgba(255,90,31,.45)}
+  .back-link:hover{color:#fff;background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.45)}
   .back-link svg{width:13px;height:13px;stroke:var(--xt-accent-2)}
   .hero{position:relative;z-index:1;width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;animation:fadeUp .7s cubic-bezier(.2,.7,.2,1) both}
   @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
   .media{position:relative;width:120px;height:120px;margin-bottom:18px;overflow:hidden;border-radius:16px}
   .media video,.media img{width:100%;height:100%;display:block;object-fit:cover;border-radius:16px}
-  .glow{position:absolute;top:-30px;left:50%;transform:translateX(-50%);width:480px;height:300px;max-width:120vw;background:radial-gradient(circle,rgba(255,90,31,.3),transparent 70%);filter:blur(10px);z-index:-1;pointer-events:none}
+  .glow{position:absolute;top:-30px;left:50%;transform:translateX(-50%);width:480px;height:300px;max-width:120vw;background:radial-gradient(circle,rgba(34,211,238,.3),transparent 70%);filter:blur(10px);z-index:-1;pointer-events:none}
   h1{font-family:var(--display);font-weight:700;font-size:clamp(22px,4vw,28px);line-height:1.2;letter-spacing:-.01em;margin:0 0 8px;text-align:center}
   .sub{font-size:13.5px;line-height:1.6;color:var(--xt-muted);text-align:center;max-width:360px;margin:0 0 28px}
   .card{position:relative;width:100%;background:var(--xt-panel);border:1px solid var(--xt-panel-border);border-radius:20px;padding:10px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 30px 80px -30px rgba(0,0,0,.75)}
@@ -66,7 +71,7 @@
   .msg{margin-top:16px;padding:11px 14px;border-radius:10px;font-size:12.5px;line-height:1.6;display:none}
   .msg.show{display:block}
   .msg.err{color:#FFB4B4;background:rgba(255,90,90,.1);border:1px solid rgba(255,90,90,.28)}
-  .msg.info{color:var(--xt-accent-2);background:rgba(255,90,31,.08);border:1px solid rgba(255,90,31,.25)}
+  .msg.info{color:var(--xt-accent-2);background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.25)}
   .msg.pending{color:#FFD08A;background:rgba(255,193,94,.08);border:1px solid rgba(255,193,94,.28)}
   .trust-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:22px;max-width:380px}
   .trust-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--xt-panel-border);font-family:var(--mono);font-size:9.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--xt-muted)}
@@ -87,7 +92,7 @@
   .spinner{width:26px;height:26px;border:3px solid rgba(255,255,255,.15);border-top-color:var(--xt-accent);border-radius:50%;animation:spin .7s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (max-width:480px){ .topbar{padding:18px 18px} .card-inner{padding:18px 16px 20px} }
-  @media (prefers-reduced-motion:reduce){ .hero,.dash{animation:none} .spinner{animation:spin 1.4s linear infinite} }
+  @media (prefers-reduced-motion:reduce){ .hero,.dash,body{animation:none} .spinner{animation:spin 1.4s linear infinite} }
 </style>
 </head>
 <body>
