@@ -2044,8 +2044,22 @@
   .im-card:hover{border-color:var(--ash-dim);transform:translateY(-2px);background:var(--basalt-3)}
   .im-card.no-match{display:none}
   .im-avatar{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:13px;color:#1a0d05;background:linear-gradient(135deg, var(--c,var(--magma)), color-mix(in srgb, var(--c,var(--magma)) 60%, #000))}
+  /* Internal team cards get the same click-to-upload photo box as a VA
+     card's .va-photo-box, just scaled to this card's compact size —
+     .im-avatar stays the plain initials circle for places that don't
+     own a real member record yet (Access Requests / VA Accounts review
+     rows), while .im-photo-box (always paired with .im-avatar on an
+     actual team member card) adds the upload affordance on top. */
+  .im-avatar.im-photo-box{position:relative;overflow:hidden;cursor:pointer;display:block;padding:0}
+  .im-avatar.im-photo-box img{width:100%;height:100%;object-fit:cover;display:block}
+  .im-photo-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:13px;color:#1a0d05}
+  .im-photo-upload-btn{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:var(--c,var(--magma));border:2px solid var(--basalt-2);display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .im-photo-upload-btn svg{width:8px;height:8px;color:#fff}
+  .im-photo-input{display:none}
   .im-card-body{min-width:0;flex:1}
-  .im-card-name{font-weight:600;font-size:13.5px;color:var(--snow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .im-card-name-row{display:flex;align-items:center;gap:6px;min-width:0}
+  .im-card-name-row .im-card-name{flex:0 1 auto}
+  .im-card-name{font-weight:600;font-size:13.5px;color:var(--snow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .im-card-email{font-family:var(--mono);font-size:11px;color:var(--ash-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
   .im-card-body .badge{margin-top:7px}
   .im-card-actions{position:absolute;top:9px;right:9px;display:flex;gap:2px;opacity:0;transform:translateY(-2px);transition:opacity .15s,transform .15s}
@@ -7269,7 +7283,7 @@ function closePhotoLightbox(){ document.getElementById('photoLightboxScrim').cla
 document.getElementById('photoLightboxClose').onclick=closePhotoLightbox;
 document.getElementById('photoLightboxScrim').onclick=(e)=>{ if(e.target.id==='photoLightboxScrim') closePhotoLightbox(); };
 document.addEventListener('click', e=>{
-  if(_photoMenuEl && !e.target.closest('.inline-flyout') && !e.target.closest('[data-va-photo-box]')) closePhotoMenu();
+  if(_photoMenuEl && !e.target.closest('.inline-flyout') && !e.target.closest('[data-va-photo-box]') && !e.target.closest('[data-im-photo-box]')) closePhotoMenu();
 });
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape'){ if(_photoMenuEl) closePhotoMenu(); closePhotoLightbox(); }
@@ -7285,6 +7299,69 @@ document.addEventListener('change', e=>{
     inlineSaveVaField(rec, 'photoUrl', dataUrl);
     document.querySelectorAll(`[data-va-photo-box="${vaId}"]`).forEach(box=>{
       const old=box.querySelector('img,.va-photo-placeholder'); if(old) old.remove();
+      const img=document.createElement('img'); img.src=dataUrl; img.alt='';
+      box.insertBefore(img, box.firstChild);
+    });
+  }).catch(()=>toast('Could not read that image'));
+  input.value='';
+});
+/* Same click-to-upload photo box as VA cards above, just for Internal
+   Data's own team-member cards (internalCardHTML()) — shares the
+   compressImageFile() helper and the .inline-flyout/_photoMenuEl/
+   openPhotoLightbox() machinery with the VA version rather than
+   duplicating it, since only the box's own data source differs
+   (internalTeamMembers + internalMemberSet() instead of store.vas +
+   inlineSaveVaField()). */
+document.addEventListener('click', e=>{
+  const box=e.target.closest('[data-im-photo-box]');
+  if(box){
+    const id=box.dataset.imPhotoBox;
+    const rec=internalTeamMembers.find(m=>m.id===id);
+    if(rec && rec.photoUrl) openImPhotoMenu(box, id);
+    else { const input=box.parentElement.querySelector('[data-im-photo-input]'); if(input) input.click(); }
+  }
+});
+function openImPhotoMenu(box, id){
+  closePhotoMenu();
+  closeInlineFlyout();
+  const rec=internalTeamMembers.find(m=>m.id===id); if(!rec) return;
+  const menu=document.createElement('div');
+  menu.className='inline-flyout';
+  menu.setAttribute('role','menu');
+  menu.innerHTML=`
+    <div role="menuitem" class="photo-menu-row" data-photo-action="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>View Photo</div>
+    <div role="menuitem" class="photo-menu-row" data-photo-action="replace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/></svg>Add/Replace Photo</div>
+    <div role="menuitem" class="photo-menu-row danger" data-photo-action="delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>Delete Photo</div>
+  `;
+  document.body.appendChild(menu);
+  const r=box.getBoundingClientRect();
+  menu.style.left=Math.max(6,Math.min(r.left, window.innerWidth-menu.offsetWidth-6))+'px';
+  menu.style.top=Math.max(6,Math.min(r.bottom+6, window.innerHeight-menu.offsetHeight-6))+'px';
+  menu.querySelector('[data-photo-action="view"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); openPhotoLightbox(rec.photoUrl); };
+  menu.querySelector('[data-photo-action="replace"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); const input=box.parentElement.querySelector('[data-im-photo-input]'); if(input) input.click(); };
+  menu.querySelector('[data-photo-action="delete"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); deleteImPhoto(id); };
+  _photoMenuEl=menu;
+}
+function deleteImPhoto(id){
+  const rec=internalTeamMembers.find(m=>m.id===id); if(!rec) return;
+  internalMemberSet(id, {photoUrl:''});
+  document.querySelectorAll(`[data-im-photo-box="${id}"]`).forEach(box=>{
+    const old=box.querySelector('img,.im-photo-placeholder'); if(old) old.remove();
+    const ph=document.createElement('div'); ph.className='im-photo-placeholder'; ph.textContent=internalInitials(rec.name);
+    box.insertBefore(ph, box.firstChild);
+  });
+}
+document.addEventListener('change', e=>{
+  const input=e.target.closest('[data-im-photo-input]');
+  if(!input) return;
+  const file=input.files && input.files[0];
+  if(!file) return;
+  const id=input.dataset.imPhotoInput;
+  compressImageFile(file, 220, 0.82).then(dataUrl=>{
+    const rec=internalTeamMembers.find(m=>m.id===id); if(!rec) return;
+    internalMemberSet(id, {photoUrl:dataUrl});
+    document.querySelectorAll(`[data-im-photo-box="${id}"]`).forEach(box=>{
+      const old=box.querySelector('img,.im-photo-placeholder'); if(old) old.remove();
       const img=document.createElement('img'); img.src=dataUrl; img.alt='';
       box.insertBefore(img, box.firstChild);
     });
@@ -10632,7 +10709,7 @@ function saveInternalTeamLocal(){ try{ localStorage.setItem(INTERNAL_TEAM_KEY, J
 let internalTeamMembers=loadInternalTeamLocal();
 let internalTeamLoaded=false;
 function normalizeInternalTeamRow(row){
-  return { id:row.id, team:row.team||'', name:row.name||'', email:row.email||'', designation:row.designation||'', designationOther:row.designation_other||'', eaFor:row.ea_for||'', pos:row.pos||0, securityLevel:row.security_level||0, allowedBranches:Array.isArray(row.allowed_branches)?row.allowed_branches:[] };
+  return { id:row.id, team:row.team||'', name:row.name||'', email:row.email||'', designation:row.designation||'', designationOther:row.designation_other||'', eaFor:row.ea_for||'', pos:row.pos||0, securityLevel:row.security_level||0, allowedBranches:Array.isArray(row.allowed_branches)?row.allowed_branches:[], photoUrl:row.photo_url||'' };
 }
 async function loadInternalTeam(){
   if(!(CLOUD && supa)){ internalTeamLoaded=true; renderInternalDataArea(); return; }
@@ -10803,7 +10880,7 @@ function denyVaAccount(id, e){
 }
 function internalMemberCloudSync(row){
   if(!(CLOUD && supa)) return;
-  dbFrom(TABLES.internalTeam).upsert({ id:row.id, team:row.team, name:row.name||'', email:row.email||'', designation:row.designation||'', designation_other:row.designationOther||'', ea_for:row.eaFor||'', pos:row.pos||0, security_level:row.securityLevel||0, allowed_branches:row.allowedBranches||[] }, {onConflict:'id'})
+  dbFrom(TABLES.internalTeam).upsert({ id:row.id, team:row.team, name:row.name||'', email:row.email||'', designation:row.designation||'', designation_other:row.designationOther||'', ea_for:row.eaFor||'', pos:row.pos||0, security_level:row.securityLevel||0, allowed_branches:row.allowedBranches||[], photo_url:row.photoUrl||'' }, {onConflict:'id'})
     .catch(err=>{ console.warn('Internal team member cloud sync failed — saved locally only.', err); toast('⚠ "'+(row.name||'This member')+'" saved locally, but could not sync to the cloud yet.'); });
 }
 function internalMemberAdd(rec){
@@ -10892,10 +10969,20 @@ function securityLevelBadgeHTML(m){
 function internalCardHTML(m){
   const desigText = m.designation==='Others' ? (m.designationOther||'Others') : m.designation;
   const eaNote = (m.designation==='Executive Assistant' && m.eaFor) ? `<div class="im-ea-note">Supports ${esc(m.eaFor)}</div>` : '';
+  const photoInner = m.photoUrl
+    ? `<img src="${esc(m.photoUrl)}" alt="">`
+    : `<div class="im-photo-placeholder">${esc(internalInitials(m.name))}</div>`;
   return `<div class="im-card" data-name="${esc((m.name||'').toLowerCase())}" data-email="${esc((m.email||'').toLowerCase())}" data-desig="${esc((desigText||'').toLowerCase())}">
-    <div class="im-avatar">${esc(internalInitials(m.name))}</div>
+    <div class="im-avatar im-photo-box" data-im-photo-box="${esc(m.id)}" title="${m.photoUrl?'View, replace, or delete photo':'Click to upload a photo'}">
+      ${photoInner}
+      <span class="im-photo-upload-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/></svg></span>
+    </div>
+    <input type="file" accept="image/*" class="im-photo-input" data-im-photo-input="${esc(m.id)}">
     <div class="im-card-body">
-      <div class="im-card-name" title="${esc(m.name||'')}">${esc(m.name||'—')}</div>
+      <div class="im-card-name-row">
+        <div class="im-card-name" title="${esc(m.name||'')}">${esc(m.name||'—')}</div>
+        ${vaDashAccountStatusHTML(m)}
+      </div>
       <div class="im-card-email" title="${esc(m.email||'')}">${esc(m.email||'—')}</div>
       ${desigText?`<span class="badge b-general">${esc(desigText)}</span>`:''}
       ${securityLevelBadgeHTML(m)}
