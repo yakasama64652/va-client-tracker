@@ -19,12 +19,14 @@
    worth knowing if this ever needs to be hardened further.
 
    POST body `{ action: 'requestCode', mode: 'signup'|'login', email }`:
-   checks the e-mail against agency_vas (the main dashboard's own Virtual
-   Assistants records) first — only an e-mail that's actually on file as
-   a tracked VA can request a code; anyone else gets told to contact the
-   LAVA team instead (see findMainVaByEmail()). For 'login' mode also
-   requires an existing va_accounts row; for 'signup' mode rejects if one
-   already exists (same pending/approved/denied messaging as before).
+   checks the e-mail's eligibility first (see checkVaEligibility()) — an
+   @lavaautomation.com address (LAVA Automation's own staff) is checked
+   against Internal Data's team directory, every other address against
+   agency_vas (the main dashboard's own Virtual Assistants records); only
+   a match can request a code, anyone else gets a rejection message
+   tailored to which directory they should have been in. For 'login' mode
+   also requires an existing va_accounts row; for 'signup' mode rejects if
+   one already exists (same pending/approved/denied messaging as before).
    Once those checks pass, e-mails the current code to that address.
 
    POST body `{ action: 'verifyCode', mode: 'signup'|'login', email, code }`:
@@ -55,6 +57,7 @@ const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const ANDY_EMAIL = 'andy@lavaautomation.com';
 const CODE_STEP_MS = 10 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const INTERNAL_DOMAIN = '@lavaautomation.com';
 
 function escHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -100,6 +103,39 @@ async function findMainVaByEmail(serviceKey, email) {
   if (!r.ok) return null;
   const rows = await r.json();
   return Array.isArray(rows) && rows.length ? rows[0] : null;
+}
+
+// An @lavaautomation.com address belongs to LAVA Automation's own staff,
+// not a VA, so it's never going to be in agency_vas — checked against
+// Internal Data's own team directory instead.
+async function findInternalTeamMemberByEmail(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(email)}&select=id,name&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length ? rows[0] : null;
+}
+
+// Gates every requestCode/verifyCode call (both signup and login): an
+// @lavaautomation.com e-mail is checked against Internal Data's team
+// directory (with its own rejection message, since "not on file as a
+// Virtual Assistant" would be confusing for LAVA's own staff), every
+// other e-mail is checked against agency_vas as before. Returns the name
+// on file either way, for the new va_accounts row on signup.
+async function checkVaEligibility(serviceKey, email) {
+  if (email.endsWith(INTERNAL_DOMAIN)) {
+    const member = await findInternalTeamMemberByEmail(serviceKey, email);
+    if (!member) {
+      return { ok: false, error: 'This e-mail isn’t on file as one of LAVA Internal Teams. Please reach out to the LAVA team admin for assistance.' };
+    }
+    return { ok: true, name: member.name || '' };
+  }
+  const va = await findMainVaByEmail(serviceKey, email);
+  if (!va) {
+    return { ok: false, error: 'This e-mail isn’t on file as one of LAVA Automation’s Virtual Assistants. Please reach out to the LAVA team for assistance.' };
+  }
+  return { ok: true, name: va.name || '' };
 }
 
 // Full profile for the VA Dashboard homepage — the same Agency
@@ -168,9 +204,9 @@ module.exports = async function handler(req, res) {
 
   if (body.action === 'requestCode') {
     try {
-      const mainVa = await findMainVaByEmail(serviceKey, email);
-      if (!mainVa) {
-        res.status(200).json({ ok: false, notFound: true, error: 'This e-mail isn’t on file as one of LAVA Automation’s Virtual Assistants. Please reach out to the LAVA team for assistance.' });
+      const eligibility = await checkVaEligibility(serviceKey, email);
+      if (!eligibility.ok) {
+        res.status(200).json({ ok: false, notFound: true, error: eligibility.error });
         return;
       }
       const existing = await findVaAccount(serviceKey, email);
@@ -211,9 +247,9 @@ module.exports = async function handler(req, res) {
 
     if (mode === 'signup') {
       try {
-        const mainVa = await findMainVaByEmail(serviceKey, email);
-        if (!mainVa) {
-          res.status(200).json({ ok: false, notFound: true, error: 'This e-mail isn’t on file as one of LAVA Automation’s Virtual Assistants. Please reach out to the LAVA team for assistance.' });
+        const eligibility = await checkVaEligibility(serviceKey, email);
+        if (!eligibility.ok) {
+          res.status(200).json({ ok: false, notFound: true, error: eligibility.error });
           return;
         }
         const existing = await findVaAccount(serviceKey, email);
@@ -224,7 +260,7 @@ module.exports = async function handler(req, res) {
           res.status(200).json({ ok: false, pending: true, error: 'You already have a pending request — an admin will review it soon.' });
           return;
         }
-        const name = mainVa.name || '';
+        const name = eligibility.name || '';
         const id = crypto.randomUUID();
         const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts`, {
           method: 'POST',
