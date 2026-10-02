@@ -1974,11 +1974,12 @@
   .rep-clickable{cursor:pointer}
   .scr-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   .scr-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:520px}
-  /* Internal Data > Access Requests — pending signups from the login
-     page's "Request for an Access" panel, surfaced right at the top since
-     they need prompt action (same reasoning as Data Quality's "Possible
-     duplicates" panel). Empty state shows a quiet "0 pending" rather than
-     disappearing, so it's clear the feature exists even with nothing to do. */
+  /* Main Dashboard > Access Requests — pending signups from the login
+     page's "Request for an Access" panel, surfaced right above Agency
+     Accountability since they need prompt action (same reasoning as Data
+     Quality's "Possible duplicates" panel). Empty state shows a quiet
+     "0 pending" rather than disappearing, so it's clear the feature exists
+     even with nothing to do. */
   .arq-panel{margin-bottom:18px;border-color:rgba(255,90,31,.3)}
   .arq-panel-empty{opacity:.75}
   .arq-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
@@ -2511,6 +2512,8 @@
         </div>
         <div class="lb-avatar" id="lbAvatar" title="Signed in">LA</div>
       </div>
+      <div id="arqPanelHost"></div>
+      <div id="vaqPanelHost"></div>
       <div class="lb-page-title" id="lbPageTitle">
         <h2>Agency Accountability <span>Team Performance</span></h2>
       </div>
@@ -4556,6 +4559,8 @@ function enterApp(){
     _dashStarted=true;
     showPostLoginLoader();
     setTab('agency'); renderAlerts(); moveSeam();
+    loadAccessRequests();
+    loadVaAccounts();
     /* The percentage tracks boot()'s real Supabase fetches (see
        reloadAll's onProgress) rather than a fixed timer — but if that
        finishes almost instantly (e.g. running local-only with no cloud
@@ -10517,35 +10522,36 @@ function setView(v){
   const tlv=document.getElementById('teamLeadView'); if(tlv) tlv.style.display=isTeamLead?'block':'none';
   const tlsn=document.getElementById('teamLeadSubnav'); if(tlsn) tlsn.style.display=isTeamLead?'flex':'none';
   if(isRep){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard','arqPanelHost','vaqPanelHost'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     reportsSubView='overview';
     scrDetailVaId=null;
     updateReportsSubnav();
     renderLbPageTitle('reports');
     renderReportsArea();
   } else if(isSop){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard','arqPanelHost','vaqPanelHost'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     sopSubView='tracker';
     updateSopSubnav();
     renderLbPageTitle('sop');
     renderSopArea();
   } else if(isInternal){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard','arqPanelHost','vaqPanelHost'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     renderLbPageTitle('internal');
     if(!internalTeamLoaded) loadInternalTeam(); else renderInternalDataArea();
+  } else if(isTeamLead){
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard','arqPanelHost','vaqPanelHost'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    teamLeadSubView='overview';
+    updateTeamLeadSubnav();
+    renderLbPageTitle('team-lead');
+    renderTeamLeadArea();
+  } else {
+    ['arqPanelHost','vaqPanelHost'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=''; });
     // Re-checked on every visit (unlike internalTeamMembers, which only
     // loads once per session) — a new request can arrive from someone
     // else entirely while this tab's already open elsewhere, so showing
     // whatever was cached from the first visit would silently hide it.
     loadAccessRequests();
     loadVaAccounts();
-  } else if(isTeamLead){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
-    teamLeadSubView='overview';
-    updateTeamLeadSubnav();
-    renderLbPageTitle('team-lead');
-    renderTeamLeadArea();
-  } else {
     setTab(tab);
   }
 }
@@ -10886,8 +10892,6 @@ function renderInternalDataArea(){
     <div class="scr-header">
       <p>Company-wide staff directory, by team. Search, expand a team, and add, edit, reassign, or remove anyone below.</p>
     </div>
-    <div id="arqPanelHost"></div>
-    <div id="vaqPanelHost"></div>
     <div class="stats">
       <div class="stat"><div class="num">${total}</div><div class="lbl">Team Members</div></div>
       <div class="stat g2"><div class="num">${INTERNAL_TEAMS.length}</div><div class="lbl">Teams</div></div>
