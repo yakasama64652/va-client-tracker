@@ -7083,6 +7083,15 @@ function selectAgencyDetail(id){
     detailEl.innerHTML=amdBuildDetailHtml(sel);
     amdBindDetailHandlers(detailEl);
   }
+  // Same reasoning as the Internal Data visit in setView(): this VA list
+  // relies on vaAccountEmailSet for its green/red icon, and that Set only
+  // gets (re)fetched reliably once per place that's known to show it —
+  // relying solely on whatever fetch ran earlier (at login, or whenever
+  // Main Dashboard was last entered) left a real gap if this selection
+  // happens before that fetch resolves. loadVaAccountEmails()'s own
+  // refresh-on-success logic re-renders this exact panel once the data
+  // is in, via the unconditional render() call it already makes.
+  if(sel && typeof loadVaAccountEmails==='function') loadVaAccountEmails();
 }
 function renderAgencyMasterDetail(){
   const data=rows();
@@ -10642,6 +10651,16 @@ function setView(v){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard','arqPanelHost','vaqPanelHost'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     renderLbPageTitle('internal');
     if(!internalTeamLoaded) loadInternalTeam(); else renderInternalDataArea();
+    // Re-fetched on every visit rather than relying on the one-time
+    // fetch from enterApp() — that original fetch is async and has no
+    // guaranteed finish time, so a visit to Internal Data that happens
+    // to land before it resolves would otherwise show every account-
+    // status icon as red (confirmed live: the Set and the icon's own
+    // logic were both already correct, the card had just never been
+    // told to redraw once they were). This call's own refresh-on-success
+    // logic (see loadVaAccountEmails()) fires with appView already set
+    // to 'internal', so it reliably catches this view every time.
+    loadVaAccountEmails();
   } else if(isTeamLead){
     ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard','arqPanelHost','vaqPanelHost'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     teamLeadSubView='overview';
