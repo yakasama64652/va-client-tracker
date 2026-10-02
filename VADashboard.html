@@ -15,6 +15,11 @@
     --xt-text:#F4F2FB; --xt-muted:#9A96B5; --xt-muted-2:#6E6A87;
     --xt-accent:#C9304A; --xt-accent-2:#F2A6B0; --xt-accent-deep:#5C131D;
     --green:#3DDC84; --red:#FF5A5A;
+    /* Light, static palette for the signed-in homepage — see
+       body.dashboard-mode below for why it's deliberately not the
+       login page's dark animated backdrop. */
+    --dash-bg:#F2F1F6; --dash-surface:#FFFFFF; --dash-border:#E4E1EC;
+    --dash-text:#17131F; --dash-muted:#6E6980;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;height:100%}
@@ -35,6 +40,15 @@
     padding:60px 20px;position:relative;overflow-x:hidden;
   }
   @keyframes auroraShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+  /* Once signed in, the page should read as "you're in your dashboard
+     now" rather than "still on the login screen" — so the drifting red
+     gradient, the star field, and the login topbar all turn off here;
+     the signed-in homepage below (.dash) supplies its own light,
+     static, social-dashboard-style background and its own brand/sign-out
+     in the sidebar instead. */
+  body.dashboard-mode{background:var(--dash-bg);animation:none;padding:0;align-items:stretch;justify-content:flex-start}
+  body.dashboard-mode .stars{display:none}
+  body.dashboard-mode .topbar{display:none}
   .stars{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.8;background-repeat:no-repeat;
     background-image:
       radial-gradient(1.5px 1.5px at 8% 22%, rgba(255,214,218,.9), transparent),
@@ -98,17 +112,69 @@
   .trust-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:22px;max-width:380px}
   .trust-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--xt-panel-border);font-family:var(--mono);font-size:9.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--xt-muted)}
   .trust-badge svg{width:12px;height:12px;stroke:var(--xt-accent);flex:none}
-  /* ---- signed-in placeholder dashboard ---- */
-  .dash{display:none;position:relative;z-index:1;width:100%;max-width:560px;flex-direction:column;align-items:center;text-align:center;animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) both}
-  .dash.show{display:flex}
-  .dash-avatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:22px;color:#1a0d05;margin-bottom:18px}
-  .dash h2{font-family:var(--display);font-size:24px;margin:0 0 8px}
-  .dash p{font-size:13.5px;color:var(--xt-muted);line-height:1.6;max-width:380px;margin:0 0 26px}
-  .dash-card{width:100%;background:var(--xt-panel);border:1px solid var(--xt-panel-border);border-radius:16px;padding:26px;margin-bottom:22px}
-  .dash-card h3{font-family:var(--display);font-size:14px;margin:0 0 6px;color:var(--xt-text)}
-  .dash-card p{margin:0;font-size:12.5px;color:var(--xt-muted)}
-  .signout-btn{background:none;border:1px solid var(--xt-panel-border);color:var(--xt-muted);font-family:var(--body);font-size:12.5px;font-weight:600;padding:10px 22px;border-radius:999px;cursor:pointer;transition:color .15s,border-color .15s}
-  .signout-btn:hover{color:var(--xt-text);border-color:rgba(255,255,255,.25)}
+  /* ---- signed-in homepage: a social-dashboard layout (left nav
+     sidebar, center profile, right info rail) in light, static colors —
+     deliberately not the login page's dark animated backdrop (see
+     body.dashboard-mode above). The avatar is the SAME photo uploaded
+     for this VA in Agency Accountability on the main dashboard
+     (va.photoUrl from the /api/va-session 'profile' action) — falls
+     back to initials, same as every VA card there, when no photo is on
+     file. Check-ins/Schedule/Scorecard are real nav destinations once
+     those features exist; for now they show an honest "coming soon"
+     panel rather than fabricated data. */
+  .dash{display:none;width:100%;min-height:100vh;box-sizing:border-box;padding:28px 24px;gap:24px;grid-template-columns:220px minmax(0,560px) 260px;justify-content:center;align-items:start;align-content:start;color:var(--dash-text);animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) both}
+  .dash.show{display:grid}
+  .dash-sidebar{position:sticky;top:28px;display:flex;flex-direction:column;gap:18px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:18px 14px;box-shadow:0 10px 30px -18px rgba(23,19,31,.12)}
+  .dash-brand{display:flex;align-items:center;gap:9px;padding:0 6px}
+  .dash-brand img{width:24px;height:24px;object-fit:contain;display:block}
+  .dash-brand span{font-family:var(--mono);font-size:10.5px;letter-spacing:1.6px;color:var(--dash-muted);font-weight:700}
+  .dash-nav{display:flex;flex-direction:column;gap:2px}
+  .dash-nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:none;border:0;font-family:var(--body);font-size:14px;font-weight:600;color:var(--dash-text);cursor:pointer;text-align:left;transition:background .15s,color .15s}
+  .dash-nav-item svg{width:19px;height:19px;stroke:currentColor;flex:none}
+  .dash-nav-item:hover{background:rgba(201,48,74,.08)}
+  .dash-nav-item.active{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));color:#fff}
+  .dash-main{min-width:0;display:flex;flex-direction:column}
+  .dash-rail{position:sticky;top:28px;display:flex;flex-direction:column;gap:16px}
+  .rail-card{background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px -18px rgba(23,19,31,.12)}
+  .rail-card h3{font-family:var(--display);font-size:13.5px;margin:0 0 12px;color:var(--dash-text)}
+  .rail-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;font-size:12.5px}
+  .rail-row span:first-child{color:var(--dash-muted)}
+  .rail-row span:last-child{font-weight:700;color:var(--dash-text);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rail-pill{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(61,220,132,.16);color:#1E9A5B;font-weight:700!important}
+  .rail-card p{margin:0;font-size:12.5px;color:var(--dash-muted);line-height:1.6}
+  .coming-soon{background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:52px 28px;text-align:center;box-shadow:0 10px 30px -18px rgba(23,19,31,.12)}
+  .coming-soon svg{width:32px;height:32px;stroke:var(--xt-accent);margin-bottom:14px}
+  .coming-soon h3{font-family:var(--display);font-size:17px;margin:0 0 8px;color:var(--dash-text)}
+  .coming-soon p{margin:0 auto;font-size:13px;color:var(--dash-muted);max-width:320px}
+  .profile-card{position:relative;width:100%;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:20px;padding:0 24px 24px;box-shadow:0 10px 30px -18px rgba(23,19,31,.12);text-align:center;overflow:hidden}
+  .profile-cover{height:86px;margin:0 -24px;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep))}
+  .profile-avatar{width:92px;height:92px;border-radius:50%;border:4px solid var(--dash-surface);background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:var(--display);font-weight:700;font-size:26px;color:#fff;margin:-46px auto 12px}
+  .profile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .profile-card h2{font-family:var(--display);font-size:21px;margin:0 0 4px;text-wrap:balance;color:var(--dash-text)}
+  .profile-sub{font-size:12.5px;color:var(--dash-muted);margin:0 0 20px}
+  .profile-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:18px}
+  .profile-chip{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 14px;border-radius:12px;background:var(--dash-bg);border:1px solid var(--dash-border);min-width:84px}
+  .profile-chip-label{font-family:var(--mono);font-size:8.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dash-muted)}
+  .profile-chip-val{font-family:var(--body);font-size:12.5px;font-weight:700;color:var(--dash-text)}
+  .profile-info-card{width:100%;background:var(--dash-bg);border:1px solid var(--dash-border);border-radius:14px;padding:4px 18px;text-align:left}
+  .profile-info-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--dash-border);font-size:12.5px}
+  .profile-info-row:last-child{border-bottom:none}
+  .profile-info-row .lbl{color:var(--dash-muted);font-family:var(--mono);font-size:10px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
+  .profile-info-row .val{color:var(--dash-text);font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dash .signout-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;background:none;border:1px solid var(--dash-border);color:var(--dash-muted);font-family:var(--body);font-size:12.5px;font-weight:600;padding:10px 0;border-radius:10px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+  .dash .signout-btn svg{width:16px;height:16px;stroke:currentColor;flex:none}
+  .dash .signout-btn:hover{color:var(--dash-text);border-color:#cfc9da;background:var(--dash-bg)}
+  @media (max-width:980px){
+    .dash{grid-template-columns:1fr;max-width:560px;margin:0 auto;padding:16px}
+    .dash-rail{display:none}
+    .dash-sidebar{position:sticky;top:0;z-index:5;flex-direction:row;align-items:center;border-radius:14px;padding:10px 12px;gap:10px;overflow-x:auto}
+    .dash-brand{display:none}
+    .dash-nav{flex-direction:row;gap:4px}
+    .dash-nav-item span{display:none}
+    .dash-nav-item{padding:9px}
+    .dash .signout-btn{margin-left:auto;margin-top:0;width:auto;padding:9px 14px;flex:none}
+    .dash .signout-btn span{display:none}
+  }
   .loading-state{display:none;flex-direction:column;align-items:center;gap:14px;padding:40px 0}
   .loading-state.show{display:flex}
   .spinner{width:26px;height:26px;border:3px solid rgba(255,255,255,.15);border-top-color:var(--xt-accent);border-radius:50%;animation:spin .7s linear infinite}
@@ -180,14 +246,48 @@
 </div>
 
 <div class="dash" id="dashView">
-  <div class="dash-avatar" id="dashAvatar">VA</div>
-  <h2 id="dashWelcome">Welcome</h2>
-  <p>You're signed in to the VA Dashboard. Real dashboard features (your check-ins, schedule, and scorecard history) are coming soon — this is just confirming your account works.</p>
-  <div class="dash-card">
-    <h3>Signed in as</h3>
-    <p id="dashEmail">—</p>
-  </div>
-  <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
+  <aside class="dash-sidebar">
+    <div class="dash-brand">
+      <img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'">
+      <span>LAVA AUTOMATION</span>
+    </div>
+    <nav class="dash-nav">
+      <button type="button" class="dash-nav-item active" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></button>
+      <button type="button" class="dash-nav-item" data-nav="checkins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Check-ins</span></button>
+      <button type="button" class="dash-nav-item" data-nav="schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Schedule</span></button>
+      <button type="button" class="dash-nav-item" data-nav="scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="13" width="3" height="5"/><rect x="12" y="9" width="3" height="9"/><rect x="17" y="5" width="3" height="13"/></svg><span>Scorecard</span></button>
+      <button type="button" class="dash-nav-item" data-nav="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg><span>Profile</span></button>
+    </nav>
+    <button type="button" class="signout-btn" id="signOutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Sign out</span></button>
+  </aside>
+
+  <main class="dash-main">
+    <div class="profile-card" id="profileCard">
+      <div class="profile-cover"></div>
+      <div class="profile-avatar" id="profileAvatar">VA</div>
+      <h2 id="profileName">—</h2>
+      <p class="profile-sub" id="profileSub">Virtual Assistant</p>
+      <div class="profile-stats" id="profileStats"></div>
+      <div class="profile-info-card" id="profileInfoCard"></div>
+    </div>
+    <div class="coming-soon" id="comingSoonPanel" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 8v5l3 2"/></svg>
+      <h3 id="comingSoonTitle">Coming soon</h3>
+      <p id="comingSoonText">This section isn't built yet.</p>
+    </div>
+  </main>
+
+  <aside class="dash-rail">
+    <div class="rail-card">
+      <h3>Account</h3>
+      <div class="rail-row"><span>Status</span><span class="rail-pill">Approved</span></div>
+      <div class="rail-row"><span>Signed in as</span><span id="railEmail">—</span></div>
+    </div>
+    <div class="rail-card">
+      <h3>Need help?</h3>
+      <p>Contact your LAVA Automation admin for anything about your account or check-ins.</p>
+    </div>
+  </aside>
 </div>
 
 <script>
@@ -248,14 +348,80 @@
     if(!parts.length) return 'VA';
     return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
   }
+  function escHtml(s){
+    return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function chipHTML(label, val){
+    if(!val) return '';
+    return `<div class="profile-chip"><span class="profile-chip-label">${escHtml(label)}</span><span class="profile-chip-val">${escHtml(val)}</span></div>`;
+  }
+  function infoRowHTML(label, val){
+    return `<div class="profile-info-row"><span class="lbl">${escHtml(label)}</span><span class="val" title="${escHtml(val||'')}">${escHtml(val||'—')}</span></div>`;
+  }
 
-  function showDashboard(email, name){
+  // Renders what's known so far — called once immediately with just the
+  // e-mail (so the page isn't blank while the real profile loads), then
+  // again once /api/va-session's 'profile' action returns the actual
+  // Agency Accountability record for this VA (name, photo, check-in
+  // status, etc.). va may be null either while loading or if no matching
+  // record was found.
+  function renderProfile(email, va){
+    const name = (va && va.name) || '';
+    const avatarEl = $('profileAvatar');
+    if(va && va.photoUrl){
+      avatarEl.innerHTML = `<img src="${escHtml(va.photoUrl)}" alt="">`;
+    } else {
+      avatarEl.textContent = initialsOf(name || email);
+    }
+    $('profileName').textContent = name || email || 'Welcome';
+    $('profileSub').textContent = 'Virtual Assistant' + (va && va.agencyName ? ' · ' + va.agencyName : '');
+    $('profileStats').innerHTML = [
+      chipHTML('Check-in', va && va.checkinStatus),
+      chipHTML('Type', va && va.typeOfVa),
+      chipHTML('Status', va && va.status),
+    ].join('');
+    $('profileInfoCard').innerHTML = [
+      infoRowHTML('E-mail', email),
+      infoRowHTML('Start Date', va && va.startDate),
+      infoRowHTML('Next Check-in', va && va.nextCheckin),
+      infoRowHTML('Retention', va && va.retention),
+    ].join('');
+    $('railEmail').textContent = email || '—';
+  }
+
+  // Check-ins/Schedule/Scorecard are real nav destinations, just not
+  // built yet — this swaps in an honest "coming soon" panel instead of
+  // either hiding the nav item or faking data for it.
+  const COMING_SOON_COPY = {
+    checkins: ['Check-ins', 'Your check-in history and status will show up here.'],
+    schedule: ['Schedule', 'Your schedule and upcoming sessions will show up here.'],
+    scorecard: ['Scorecard', 'Your weekly and monthly scorecard history will show up here.'],
+  };
+  function setActiveNav(key){
+    document.querySelectorAll('.dash-nav-item').forEach(b=>b.classList.toggle('active', b.dataset.nav===key));
+    const isProfile = key==='home' || key==='profile';
+    $('profileCard').style.display = isProfile ? '' : 'none';
+    $('comingSoonPanel').style.display = isProfile ? 'none' : '';
+    if(!isProfile){
+      const copy = COMING_SOON_COPY[key] || ['Coming soon', 'This section isn\'t built yet.'];
+      $('comingSoonTitle').textContent = copy[0] + ' is coming soon';
+      $('comingSoonText').textContent = copy[1];
+    }
+  }
+  document.querySelectorAll('.dash-nav-item').forEach(b => b.onclick = () => setActiveNav(b.dataset.nav));
+
+  async function showDashboard(email, token){
     $('authHero').style.display = 'none';
     $('loadingState').classList.remove('show');
-    $('dashAvatar').textContent = initialsOf(name || email);
-    $('dashWelcome').textContent = 'Welcome' + (name ? ', ' + name.split(' ')[0] : '');
-    $('dashEmail').textContent = email || '—';
+    document.body.classList.add('dashboard-mode');
     $('dashView').classList.add('show');
+    renderProfile(email, null);
+    if(!token) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok) renderProfile(data.email || email, data.va);
+    }catch(e){ console.error('VA profile fetch failed', e); }
   }
 
   async function requestCode(email, isResend){
@@ -321,7 +487,7 @@
       // login
       if(data && data.ok){
         try{ localStorage.setItem(VA_AUTH_FLAG, data.token); }catch(e){}
-        showDashboard(data.email, data.name);
+        showDashboard(data.email, data.token);
         return;
       }
       if(data && data.notSignedUp){ showMsg('info', data.error); setMode('signup'); return; }
@@ -337,8 +503,10 @@
 
   $('signOutBtn').onclick = () => {
     try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){}
+    document.body.classList.remove('dashboard-mode');
     $('dashView').classList.remove('show');
     $('authHero').style.display = '';
+    setActiveNav('home');
     setMode('login');
   };
 
@@ -350,7 +518,7 @@
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'verify', token: saved }) });
       const data = await r.json().catch(()=>({}));
-      if(data && data.ok){ showDashboard(data.email, ''); return; }
+      if(data && data.ok){ showDashboard(data.email, saved); return; }
     }catch(e){ console.error('VA session check failed', e); }
     try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){}
     $('loadingState').classList.remove('show');

@@ -37,6 +37,12 @@
    on the Main Dashboard. 'login' checks va_accounts for that email's
    current status before minting a session token.
 
+   POST body `{ action: 'profile', token }`: returns the signed-in VA's
+   own Agency Accountability record (name, photo, check-in status, etc.)
+   for the post-login homepage — see findVaProfile(). The photo shown
+   there is the exact same one an admin uploads for this VA on the main
+   dashboard, not a separate upload of its own.
+
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token (signature + still currently 'approved') — called on every
    VADashboard.html load, so a later Deny takes effect immediately rather
@@ -96,6 +102,34 @@ async function findMainVaByEmail(serviceKey, email) {
   return Array.isArray(rows) && rows.length ? rows[0] : null;
 }
 
+// Full profile for the VA Dashboard homepage — the same Agency
+// Accountability record findMainVaByEmail() checks against, just with
+// every field that page actually displays, including photoUrl (so a VA
+// sees the exact same photo an admin uploaded for them on the main
+// dashboard) and the owning agency's name (a separate lookup, since
+// agency_vas only stores agency_id).
+async function findVaProfile(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(email)}&select=name,photoUrl,checkinStatus,typeOfVa,startDate,nextCheckin,retention,status,agency_id&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const va = rows[0];
+  let agencyName = '';
+  if (va.agency_id) {
+    const ar = await fetch(`${SUPABASE_URL}/rest/v1/agency_accountability?id=eq.${encodeURIComponent(va.agency_id)}&select=agency`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    });
+    if (ar.ok) {
+      const arows = await ar.json();
+      if (Array.isArray(arows) && arows.length) agencyName = arows[0].agency || '';
+    }
+  }
+  delete va.agency_id;
+  return { ...va, agencyName };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -106,6 +140,21 @@ module.exports = async function handler(req, res) {
   if (body.action === 'verify') {
     const email = await verifyVaToken(body.token);
     res.status(200).json({ ok: !!email, email: email || null });
+    return;
+  }
+
+  if (body.action === 'profile') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const va = await findVaProfile(serviceKey, email);
+      res.status(200).json({ ok: true, email, va });
+    } catch (e) {
+      console.error('VA profile fetch failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load your profile right now.' });
+    }
     return;
   }
 
