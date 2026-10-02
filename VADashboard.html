@@ -192,7 +192,7 @@
     $('tabSignIn').classList.toggle('active', mode==='login');
     $('tabSignUp').classList.toggle('active', mode==='signup');
     $('panelCopy').textContent = mode==='signup'
-      ? 'Sign up with your Google account — an admin reviews every new request before it\'s active.'
+      ? 'Sign up with your work Google account — an admin reviews every new request before it\'s active.'
       : 'Use the Google account on file for your VA work.';
   }
   $('tabSignIn').onclick = () => setMode('login');
@@ -239,6 +239,7 @@
         if(data && data.ok){ showMsg('pending', 'Thanks! Your request is now pending admin approval. You\'ll be able to sign in once it\'s approved.'); return; }
         if(data && data.alreadyApproved){ showMsg('info', data.error); setMode('login'); return; }
         if(data && data.pending){ showMsg('pending', data.error); return; }
+        if(data && data.notFound){ showMsg('err', data.error); return; }
         showMsg('err', (data && data.error) || 'Could not submit your signup.');
         return;
       }

@@ -1196,6 +1196,15 @@
   .va-card-top{display:flex;align-items:center;gap:10px}
   .va-card-name{font-family:var(--display);font-weight:700;font-size:13.5px;color:var(--snow);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .va-card-email{font-size:11.5px;color:var(--ash-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* VA Dashboard account indicator — green when this VA's e-mail already
+     has a va_accounts row (signed up/approved), red when it doesn't. A
+     quiet at-a-glance check so no one has to cross-reference the VA
+     Accounts review panel by hand. */
+  .va-card-name-row{display:flex;align-items:center;gap:6px;min-width:0}
+  .va-card-name-row .va-card-name{flex:1;min-width:0}
+  .va-dash-status{flex:none;width:14px;height:14px}
+  .va-dash-status.yes{color:var(--green)}
+  .va-dash-status.no{color:var(--red)}
   .va-card-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px;margin-top:12px}
   .va-card-foot{display:flex;align-items:center;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--fissure-soft)}
   .va-card-notes{flex-grow:1;font-size:12px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -4561,6 +4570,7 @@ function enterApp(){
     setTab('agency'); renderAlerts(); moveSeam();
     loadAccessRequests();
     loadVaAccounts();
+    loadVaAccountEmails();
     /* The percentage tracks boot()'s real Supabase fetches (see
        reloadAll's onProgress) rather than a fixed timer — but if that
        finishes almost instantly (e.g. running local-only with no cloud
@@ -7101,6 +7111,18 @@ function renderAgencyMasterDetail(){
   amdBindDetailHandlers(tbody);
   syncTopScroll();
 }
+/* Green/red human icon next to a VA card's name — whether this VA's
+   e-mail currently has ANY row in va_accounts (pending, approved, or
+   denied all count as "already signed up"), sourced from
+   vaAccountEmailSet (see loadVaAccountEmails() in the VA Accounts
+   section further down). No e-mail on file is treated the same as "not
+   signed up" since there's nothing to match against. */
+function vaDashAccountStatusHTML(v){
+  const email=String(v.email||'').trim().toLowerCase();
+  const hasAccount=!!(email && vaAccountEmailSet.has(email));
+  const title=!email ? 'No e-mail on file for this VA' : hasAccount ? 'Has a VA Dashboard account' : 'Has not signed up for the VA Dashboard yet';
+  return `<svg class="va-dash-status ${hasAccount?'yes':'no'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><title>${esc(title)}</title><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>`;
+}
 /* One Virtual Assistant, as a card instead of a dense 13-column table
    row — used only inside the Agency Accountability detail panel
    (renderVaSubtable() below), so it can echo that panel's own card
@@ -7146,7 +7168,10 @@ function vaCardHtml(v, agencyId){
     <div class="va-card-main">
     <div class="va-card-top">
       <div style="flex-grow:1;min-width:0">
-        <div class="va-card-name va-name-hover" data-va-profile="${esc(v.id)}" data-tip-title="${esc(v.name||'(unnamed VA)')+' — Tasks'}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'(unnamed VA)')}</div>
+        <div class="va-card-name-row">
+          <div class="va-card-name va-name-hover" data-va-profile="${esc(v.id)}" data-tip-title="${esc(v.name||'(unnamed VA)')+' — Tasks'}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'(unnamed VA)')}</div>
+          ${vaDashAccountStatusHTML(v)}
+        </div>
         <div class="va-card-email">${em}</div>
       </div>
       ${vaWfhRingHTML(v)}
@@ -10552,6 +10577,7 @@ function setView(v){
     // whatever was cached from the first visit would silently hide it.
     loadAccessRequests();
     loadVaAccounts();
+    loadVaAccountEmails();
     setTab(tab);
   }
 }
@@ -10712,6 +10738,22 @@ async function loadVaAccounts(){
   }catch(e){ console.warn('Optional table va_accounts unavailable.', e); }
   vaAccountsLoaded=true;
   renderVaAccountsPanel();
+}
+/* Every e-mail with ANY va_accounts row (pending, approved, or denied —
+   all count as "already signed up"), separate from vaAccounts above
+   (which only tracks the pending ones for the review panel). Powers the
+   green/red human icon on each VA card — see vaDashAccountStatusHTML(). */
+let vaAccountEmailSet=new Set();
+async function loadVaAccountEmails(){
+  if(!(CLOUD && supa)) return;
+  try{
+    const {data,error}=await supa.from(TABLES.vaAccounts).select('email');
+    if(error) throw error;
+    vaAccountEmailSet=new Set((data||[]).map(r=>String(r.email||'').trim().toLowerCase()).filter(Boolean));
+  }catch(e){ console.warn('Optional table va_accounts unavailable.', e); return; }
+  // Refresh the currently-open VA card list in place, if any, so the icon
+  // doesn't wait for some unrelated re-render to pick up the fresh data.
+  if(typeof amdSelectedId!=='undefined' && amdSelectedId) selectAgencyDetail(amdSelectedId);
 }
 function vaAccountRowHTML(r){
   return `<div class="arq-row" data-vaq-row="${esc(r.id)}">

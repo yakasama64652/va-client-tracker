@@ -6,11 +6,16 @@
    auth lifecycle lives in one file instead of three.
 
    POST body `{ action: 'signup', credential }`: verifies a fresh Google
-   ID token, then inserts a 'pending' row into va_accounts for that email
-   if one doesn't already exist, and emails andy@lavaautomation.com so the
-   signup doesn't go unnoticed — mirrors request-access.js's "pending,
-   needs a human to approve" flow, but for VAs rather than LAVA Automation
-   staff, and reviewed from its own panel rather than Internal Data.
+   ID token, then checks the e-mail against agency_vas (the main
+   dashboard's own Virtual Assistants records) before doing anything
+   else — only an e-mail that's actually on file as a tracked VA can
+   request access; anyone else gets told to contact the LAVA team instead
+   (see isKnownVaEmail()). Once that passes, inserts a 'pending' row into
+   va_accounts for that email if one doesn't already exist, and emails
+   andy@lavaautomation.com so the signup doesn't go unnoticed — mirrors
+   request-access.js's "pending, needs a human to approve" flow, but for
+   VAs rather than LAVA Automation staff, and reviewed from its own panel
+   rather than Internal Data.
    POST body `{ action: 'login', credential }` (also the default when no
    action is given): verifies a fresh Google ID token, then checks
    va_accounts for that email's current status before minting a session
@@ -49,6 +54,19 @@ async function findVaAccount(serviceKey, email) {
   return r.json();
 }
 
+// Signup is only open to VAs the main dashboard already tracks (the
+// agency_vas table, one row per VA under an agency in Agency
+// Accountability) — otherwise anyone with a Google account could request
+// access. Checked by e-mail only, same ilike match style as findVaAccount.
+async function isKnownVaEmail(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(email)}&select=id&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return false;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length > 0;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -82,6 +100,11 @@ module.exports = async function handler(req, res) {
 
   if (body.action === 'signup') {
     try {
+      const knownVa = await isKnownVaEmail(serviceKey, email);
+      if (!knownVa) {
+        res.status(200).json({ ok: false, notFound: true, error: 'This e-mail isn’t on file as one of LAVA Automation’s Virtual Assistants. Please reach out to the LAVA team for assistance.' });
+        return;
+      }
       const existing = await findVaAccount(serviceKey, email);
       if (existing.length) {
         const status = existing[0].status;
