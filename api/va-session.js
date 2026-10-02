@@ -39,11 +39,14 @@
    on the Main Dashboard. 'login' checks va_accounts for that email's
    current status before minting a session token.
 
-   POST body `{ action: 'profile', token }`: returns the signed-in VA's
-   own Agency Accountability record (name, photo, check-in status, etc.)
-   for the post-login homepage — see findVaProfile(). The photo shown
-   there is the exact same one an admin uploads for this VA on the main
-   dashboard, not a separate upload of its own.
+   POST body `{ action: 'profile', token }`: returns the signed-in
+   account's own record for the post-login homepage — an
+   @lavaautomation.com sign-in gets their Internal Data record (name,
+   photo, designation) via findInternalProfile(), everyone else gets
+   their Agency Accountability record (name, photo, check-in status,
+   etc.) via findVaProfile(). Either way the photo shown is the exact
+   same one an admin uploads for them elsewhere in the app, not a
+   separate upload of its own.
 
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token (signature + still currently 'approved') — called on every
@@ -163,7 +166,26 @@ async function findVaProfile(serviceKey, email) {
     }
   }
   delete va.agency_id;
-  return { ...va, agencyName };
+  return { kind: 'va', ...va, agencyName };
+}
+
+// Profile for an @lavaautomation.com sign-in — LAVA Automation's own
+// staff, not a VA, so their homepage pulls from Internal Data's own
+// record instead of agency_vas: the same photo an admin uploads for them
+// there, and their designation as their "position" (Others falls back to
+// its own free-text designation_other, same as Internal Data's own card
+// does). kind:'internal' tells the front end to render the simpler
+// name/e-mail/position layout instead of the VA one.
+async function findInternalProfile(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(email)}&select=name,photo_url,designation,designation_other&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const row = rows[0];
+  const position = row.designation === 'Others' ? (row.designation_other || 'Others') : (row.designation || '');
+  return { kind: 'internal', name: row.name || '', photoUrl: row.photo_url || '', position };
 }
 
 module.exports = async function handler(req, res) {
@@ -185,7 +207,9 @@ module.exports = async function handler(req, res) {
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
-      const va = await findVaProfile(serviceKey, email);
+      const va = email.endsWith(INTERNAL_DOMAIN)
+        ? await findInternalProfile(serviceKey, email)
+        : await findVaProfile(serviceKey, email);
       res.status(200).json({ ok: true, email, va });
     } catch (e) {
       console.error('VA profile fetch failed', e);
