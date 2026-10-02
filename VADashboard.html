@@ -79,7 +79,17 @@
   .tab-btn{flex:1;background:none;border:0;border-radius:999px;padding:9px 0;font-family:var(--body);font-size:13px;font-weight:600;color:var(--xt-muted);cursor:pointer;transition:background .18s,color .18s}
   .tab-btn.active{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));color:#fff}
   .panel-copy{font-size:12.5px;line-height:1.6;color:var(--xt-muted);margin:0 0 18px;text-align:center}
-  .google-btn-host{display:flex;justify-content:center;min-height:44px}
+  .field-label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--xt-muted);margin-bottom:6px}
+  .text-input{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--xt-panel-border);border-radius:10px;padding:11px 14px;font-family:var(--body);font-size:14px;color:var(--xt-text);margin-bottom:14px;transition:border-color .15s,background .15s}
+  .text-input:focus{outline:none;border-color:var(--xt-accent);background:rgba(255,255,255,.08)}
+  .text-input::placeholder{color:var(--xt-muted-2)}
+  .btn-primary{width:100%;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;border-radius:999px;padding:12px 0;font-family:var(--body);font-size:14px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .15s;box-shadow:0 14px 30px -14px rgba(201,48,74,.65)}
+  .btn-primary:hover{opacity:.92}
+  .btn-primary:disabled{opacity:.5;cursor:default}
+  .code-actions{display:flex;justify-content:space-between;margin-top:12px}
+  .link-btn{background:none;border:0;padding:0;font-family:var(--body);font-size:12px;font-weight:600;color:var(--xt-muted);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:color .15s,text-decoration-color .15s}
+  .link-btn:hover:not(:disabled){color:var(--xt-accent-2);text-decoration-color:currentColor}
+  .link-btn:disabled{opacity:.5;cursor:default;text-decoration-color:transparent}
   .msg{margin-top:16px;padding:11px 14px;border-radius:10px;font-size:12.5px;line-height:1.6;display:none}
   .msg.show{display:block}
   .msg.err{color:#FFB4B4;background:rgba(255,90,90,.1);border:1px solid rgba(255,90,90,.28)}
@@ -131,7 +141,7 @@
     </video>
   </div>
   <h1>VA Dashboard</h1>
-  <p class="sub">Sign in with your Google account, or sign up if this is your first time here.</p>
+  <p class="sub">Sign in with your work e-mail, or sign up if this is your first time here.</p>
 
   <div class="card">
     <span class="corner corner-tl" aria-hidden="true"></span>
@@ -143,15 +153,28 @@
         <button type="button" class="tab-btn active" id="tabSignIn">Sign In</button>
         <button type="button" class="tab-btn" id="tabSignUp">Sign Up</button>
       </div>
-      <p class="panel-copy" id="panelCopy">Use the Google account on file for your VA work.</p>
-      <div class="google-btn-host" id="googleBtnHost"></div>
+      <p class="panel-copy" id="panelCopy">Use the work e-mail on file for your VA work.</p>
+      <form id="emailForm" autocomplete="off">
+        <label class="field-label" for="emailInput">Work e-mail</label>
+        <input type="email" id="emailInput" class="text-input" placeholder="you@company.com" autocomplete="email" required>
+        <button type="submit" class="btn-primary" id="sendCodeBtn">Send code</button>
+      </form>
+      <form id="codeForm" autocomplete="off" style="display:none">
+        <label class="field-label" for="codeInput">6-digit code</label>
+        <input type="text" id="codeInput" class="text-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
+        <button type="submit" class="btn-primary" id="verifyCodeBtn">Verify &amp; continue</button>
+        <div class="code-actions">
+          <button type="button" class="link-btn" id="resendCodeBtn">Resend code</button>
+          <button type="button" class="link-btn" id="changeEmailBtn">Use a different e-mail</button>
+        </div>
+      </form>
       <div class="msg" id="authMsg"></div>
     </div>
   </div>
 
   <div class="trust-row">
     <span class="trust-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 11V7a7 7 0 0114 0"/><rect x="3" y="11" width="18" height="11" rx="2"/></svg>TLS Encrypted</span>
-    <span class="trust-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15 10"/></svg>Google-Verified Sign-In</span>
+    <span class="trust-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15 10"/></svg>E-mail-Verified Sign-In</span>
     <span class="trust-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg>Admin-Reviewed Access</span>
   </div>
 </div>
@@ -167,12 +190,10 @@
   <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
 </div>
 
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-  const GOOGLE_CLIENT_ID = '19332665965-4la6j8r45uvdrnitglc6bodr3bo7fcnc.apps.googleusercontent.com';
   const VA_AUTH_FLAG = 'lava_va_auth_token';
-  let vaAuthMode = 'login'; // 'login' | 'signup' — which action the shared Google button performs
-  let googleRendered = false, googleRetries = 0;
+  let vaAuthMode = 'login'; // 'login' | 'signup' — which action the e-mail/code form performs
+  let pendingEmail = '';
 
   function $(id){ return document.getElementById(id); }
   function showMsg(kind, text){
@@ -181,19 +202,43 @@
     el.textContent = text;
   }
   function clearMsg(){ const el = $('authMsg'); el.className = 'msg'; el.textContent = ''; }
-  function setBusy(busy){
-    $('googleBtnHost').style.opacity = busy ? '.5' : '1';
-    $('googleBtnHost').style.pointerEvents = busy ? 'none' : 'auto';
+  function setFormBusy(busy){
+    ['sendCodeBtn','verifyCodeBtn'].forEach(id=>{ const el=$(id); if(el) el.disabled = busy; });
+  }
+  function showEmailStep(){
+    $('codeForm').style.display = 'none';
+    $('emailForm').style.display = '';
+    $('codeInput').value = '';
+  }
+  function showCodeStep(email){
+    pendingEmail = email;
+    $('emailForm').style.display = 'none';
+    $('codeForm').style.display = '';
+    $('codeInput').value = '';
+    $('codeInput').focus();
+  }
+  function startResendCooldown(seconds){
+    const btn = $('resendCodeBtn');
+    let remaining = seconds;
+    btn.disabled = true;
+    btn.textContent = `Resend code (${remaining}s)`;
+    const t = setInterval(()=>{
+      remaining--;
+      if(remaining<=0){ clearInterval(t); btn.disabled=false; btn.textContent='Resend code'; }
+      else btn.textContent = `Resend code (${remaining}s)`;
+    }, 1000);
   }
 
   function setMode(mode){
     vaAuthMode = mode;
     clearMsg();
+    showEmailStep();
+    $('emailInput').value = '';
     $('tabSignIn').classList.toggle('active', mode==='login');
     $('tabSignUp').classList.toggle('active', mode==='signup');
     $('panelCopy').textContent = mode==='signup'
-      ? 'Sign up with your work Google account — an admin reviews every new request before it\'s active.'
-      : 'Use the Google account on file for your VA work.';
+      ? 'Sign up with your work e-mail — an admin reviews every new request before it\'s active.'
+      : 'Use the work e-mail on file for your VA work.';
   }
   $('tabSignIn').onclick = () => setMode('login');
   $('tabSignUp').onclick = () => setMode('signup');
@@ -213,29 +258,58 @@
     $('dashView').classList.add('show');
   }
 
-  async function initGoogleButton(){
-    if(googleRendered) return;
-    if(!(window.google && google.accounts && google.accounts.id)){
-      if(googleRetries++ < 40) setTimeout(initGoogleButton, 150);
-      return;
-    }
-    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential });
-    google.accounts.id.renderButton($('googleBtnHost'), { theme:'filled_black', size:'large', shape:'pill', text:'continue_with', width:280 });
-    googleRendered = true;
-  }
-
-  async function onGoogleCredential(response){
+  async function requestCode(email, isResend){
     clearMsg();
-    setBusy(true);
+    setFormBusy(true);
     try{
-      const action = vaAuthMode === 'signup' ? 'signup' : 'login';
+      const mode = vaAuthMode === 'signup' ? 'signup' : 'login';
       const r = await fetch('/api/va-session', {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ action, credential: response.credential })
+        body: JSON.stringify({ action:'requestCode', mode, email })
+      });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        showMsg('pending', (isResend ? 'Sent a new code to ' : 'We emailed a 6-digit code to ') + email + '. It expires in about 10 minutes.');
+        showCodeStep(email);
+        startResendCooldown(30);
+        return;
+      }
+      if(data && data.notFound){ showMsg('err', data.error); return; }
+      if(data && data.notSignedUp){ showMsg('info', data.error); setMode('signup'); return; }
+      if(data && data.pending){ showMsg('pending', data.error); return; }
+      if(data && data.alreadyApproved){ showMsg('info', data.error); setMode('login'); return; }
+      showMsg('err', (data && data.error) || 'Could not send a code right now.');
+    }catch(e){
+      console.error(e);
+      showMsg('err', 'Could not reach the server right now — please check your connection and try again.');
+    }finally{
+      setFormBusy(false);
+    }
+  }
+
+  $('emailForm').onsubmit = (e) => {
+    e.preventDefault();
+    const email = $('emailInput').value.trim();
+    if(email) requestCode(email, false);
+  };
+  $('resendCodeBtn').onclick = () => { if(pendingEmail) requestCode(pendingEmail, true); };
+  $('changeEmailBtn').onclick = () => { clearMsg(); showEmailStep(); };
+
+  $('codeForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const code = $('codeInput').value.trim();
+    if(!code) return;
+    clearMsg();
+    setFormBusy(true);
+    try{
+      const mode = vaAuthMode === 'signup' ? 'signup' : 'login';
+      const r = await fetch('/api/va-session', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ action:'verifyCode', mode, email: pendingEmail, code })
       });
       const data = await r.json().catch(()=>({}));
 
-      if(action === 'signup'){
+      if(mode === 'signup'){
         if(data && data.ok){ showMsg('pending', 'Thanks! Your request is now pending admin approval. You\'ll be able to sign in once it\'s approved.'); return; }
         if(data && data.alreadyApproved){ showMsg('info', data.error); setMode('login'); return; }
         if(data && data.pending){ showMsg('pending', data.error); return; }
@@ -252,28 +326,25 @@
       }
       if(data && data.notSignedUp){ showMsg('info', data.error); setMode('signup'); return; }
       if(data && data.pending){ showMsg('pending', data.error); return; }
-      showMsg('err', (data && data.error) || 'Could not sign you in with that Google account.');
+      showMsg('err', (data && data.error) || 'That code didn\'t work — please try again.');
     }catch(e){
       console.error(e);
-      showMsg('err', 'Could not verify sign-in right now — please check your connection and try again.');
+      showMsg('err', 'Could not verify that code right now — please check your connection and try again.');
     }finally{
-      setBusy(false);
+      setFormBusy(false);
     }
-  }
+  };
 
   $('signOutBtn').onclick = () => {
     try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){}
-    try{ if(window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); }catch(e){}
     $('dashView').classList.remove('show');
     $('authHero').style.display = '';
-    googleRendered = false;
-    $('googleBtnHost').innerHTML = '';
-    initGoogleButton();
+    setMode('login');
   };
 
   async function authInit(){
     let saved = ''; try{ saved = localStorage.getItem(VA_AUTH_FLAG) || ''; }catch(e){}
-    if(!saved){ initGoogleButton(); return; }
+    if(!saved) return;
     $('loadingState').classList.add('show');
     $('authHero').style.display = 'none';
     try{
@@ -284,7 +355,6 @@
     try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){}
     $('loadingState').classList.remove('show');
     $('authHero').style.display = '';
-    initGoogleButton();
   }
   authInit();
 </script>

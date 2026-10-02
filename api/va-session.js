@@ -1,49 +1,76 @@
 /* Combined signup + login + session-verification endpoint for the VA
-   Dashboard portal (VADashboard.html) — one file covering all three
-   actions, same function-conservation pattern as teamlead-session.js /
+   Dashboard portal (VADashboard.html) — one file covering all actions,
+   same function-conservation pattern as teamlead-session.js /
    google-login.js / training-login.js: Vercel's Hobby plan caps this
    project at 12 serverless functions per deployment, so a VA's whole
-   auth lifecycle lives in one file instead of three.
+   auth lifecycle lives in one file instead of several.
 
-   POST body `{ action: 'signup', credential }`: verifies a fresh Google
-   ID token, then checks the e-mail against agency_vas (the main
-   dashboard's own Virtual Assistants records) before doing anything
-   else — only an e-mail that's actually on file as a tracked VA can
-   request access; anyone else gets told to contact the LAVA team instead
-   (see isKnownVaEmail()). Once that passes, inserts a 'pending' row into
-   va_accounts for that email if one doesn't already exist, and emails
+   Unlike every other portal in this app, VAs do NOT sign in with Google —
+   many VAs' work e-mail isn't a Google account at all (e.g. a Microsoft
+   365 mailbox), so Google Sign-In would lock them out entirely. Instead
+   this is a stateless 6-digit e-mail code: the VA types their work
+   e-mail, gets a code, and types it back. The code itself is never
+   stored anywhere — it's an HMAC of (e-mail + current 10-minute time
+   window) keyed by SESSION_SECRET, recomputed and compared on verify
+   (see codeForWindow()/isValidCode()). That avoids needing any new
+   database table just to hold short-lived codes, at the cost of no
+   server-side attempt-rate-limiting beyond the 10-minute (plus one
+   window of grace) expiry — acceptable for this internal tool, but
+   worth knowing if this ever needs to be hardened further.
+
+   POST body `{ action: 'requestCode', mode: 'signup'|'login', email }`:
+   checks the e-mail against agency_vas (the main dashboard's own Virtual
+   Assistants records) first — only an e-mail that's actually on file as
+   a tracked VA can request a code; anyone else gets told to contact the
+   LAVA team instead (see findMainVaByEmail()). For 'login' mode also
+   requires an existing va_accounts row; for 'signup' mode rejects if one
+   already exists (same pending/approved/denied messaging as before).
+   Once those checks pass, e-mails the current code to that address.
+
+   POST body `{ action: 'verifyCode', mode: 'signup'|'login', email, code }`:
+   recomputes the expected code and compares it (timingSafeEqual) against
+   what was submitted. On success, 'signup' inserts a 'pending' row into
+   va_accounts if one doesn't already exist and emails
    andy@lavaautomation.com so the signup doesn't go unnoticed — mirrors
    request-access.js's "pending, needs a human to approve" flow, but for
    VAs rather than LAVA Automation staff, and reviewed from its own panel
-   rather than Internal Data.
-   POST body `{ action: 'login', credential }` (also the default when no
-   action is given): verifies a fresh Google ID token, then checks
-   va_accounts for that email's current status before minting a session
-   token — same shape as google-login.js, just checking va_accounts
-   instead of Internal Data's Security Level.
+   on the Main Dashboard. 'login' checks va_accounts for that email's
+   current status before minting a session token.
+
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token (signature + still currently 'approved') — called on every
    VADashboard.html load, so a later Deny takes effect immediately rather
    than only at next sign-in. */
+const crypto = require('crypto');
 const { mintVaToken, verifyVaToken } = require('./_session');
 const { sendMail } = require('./_mail');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const ANDY_EMAIL = 'andy@lavaautomation.com';
-// Same OAuth client already used for every other Google-gated portal here.
-const GOOGLE_CLIENT_ID = '19332665965-4la6j8r45uvdrnitglc6bodr3bo7fcnc.apps.googleusercontent.com';
+const CODE_STEP_MS = 10 * 60 * 1000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function escHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-async function verifyGoogleCredential(credential) {
-  const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
-  if (!r.ok) return null;
-  const info = await r.json();
-  if (info.aud !== GOOGLE_CLIENT_ID) return null;
-  if (info.email_verified !== 'true' && info.email_verified !== true) return null;
-  return { email: String(info.email || '').trim().toLowerCase(), name: String(info.name || '').trim() };
+function codeForWindow(email, windowIndex) {
+  const h = crypto.createHmac('sha256', process.env.SESSION_SECRET).update(`${email}:${windowIndex}`).digest();
+  return String(h.readUInt32BE(0) % 1000000).padStart(6, '0');
+}
+function currentCode(email) {
+  return codeForWindow(email, Math.floor(Date.now() / CODE_STEP_MS));
+}
+// Accepts the current window plus the previous one, so a code e-mailed
+// right before a 10-minute boundary still has a full 10 minutes of
+// real-world validity instead of sometimes expiring in a few seconds.
+function isValidCode(email, submitted) {
+  const sub = Buffer.from(String(submitted || '').trim());
+  const w = Math.floor(Date.now() / CODE_STEP_MS);
+  return [w, w - 1].some(windowIndex => {
+    const buf = Buffer.from(codeForWindow(email, windowIndex));
+    return buf.length === sub.length && crypto.timingSafeEqual(buf, sub);
+  });
 }
 
 async function findVaAccount(serviceKey, email) {
@@ -54,17 +81,19 @@ async function findVaAccount(serviceKey, email) {
   return r.json();
 }
 
-// Signup is only open to VAs the main dashboard already tracks (the
-// agency_vas table, one row per VA under an agency in Agency
-// Accountability) — otherwise anyone with a Google account could request
-// access. Checked by e-mail only, same ilike match style as findVaAccount.
-async function isKnownVaEmail(serviceKey, email) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(email)}&select=id&limit=1`, {
+// Access (both requesting a code and completing signup/login with one) is
+// only open to VAs the main dashboard already tracks (the agency_vas
+// table, one row per VA under an agency in Agency Accountability) —
+// otherwise anyone could type in an arbitrary e-mail and request a code.
+// Checked by e-mail only, and also used to pull the VA's on-file name for
+// the new va_accounts row (so signup no longer needs to ask for it).
+async function findMainVaByEmail(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(email)}&select=id,name&limit=1`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
-  if (!r.ok) return false;
+  if (!r.ok) return null;
   const rows = await r.json();
-  return Array.isArray(rows) && rows.length > 0;
+  return Array.isArray(rows) && rows.length ? rows[0] : null;
 }
 
 module.exports = async function handler(req, res) {
@@ -84,79 +113,117 @@ module.exports = async function handler(req, res) {
   if (!serviceKey) { res.status(500).json({ error: 'Server is not configured yet.' }); return; }
   if (!process.env.SESSION_SECRET) { res.status(500).json({ error: 'SESSION_SECRET is not configured yet on the server.' }); return; }
 
-  const credential = body.credential;
-  if (!credential) { res.status(400).json({ ok: false, error: 'Missing Google credential.' }); return; }
+  const email = String(body.email || '').trim().toLowerCase();
+  const mode = body.mode === 'signup' ? 'signup' : 'login';
+  if (!email || !EMAIL_RE.test(email)) { res.status(400).json({ ok: false, error: 'Please enter a valid e-mail address.' }); return; }
 
-  let identity;
-  try {
-    identity = await verifyGoogleCredential(credential);
-  } catch (e) {
-    console.error('VA google credential verification failed', e);
-    res.status(500).json({ ok: false, error: 'Could not verify sign-in right now.' });
-    return;
-  }
-  if (!identity) { res.status(200).json({ ok: false, error: 'Could not verify this Google sign-in.' }); return; }
-  const { email, name } = identity;
-
-  if (body.action === 'signup') {
+  if (body.action === 'requestCode') {
     try {
-      const knownVa = await isKnownVaEmail(serviceKey, email);
-      if (!knownVa) {
+      const mainVa = await findMainVaByEmail(serviceKey, email);
+      if (!mainVa) {
         res.status(200).json({ ok: false, notFound: true, error: 'This e-mail isn’t on file as one of LAVA Automation’s Virtual Assistants. Please reach out to the LAVA team for assistance.' });
         return;
       }
       const existing = await findVaAccount(serviceKey, email);
-      if (existing.length) {
+      if (mode === 'login') {
+        if (!existing.length) { res.status(200).json({ ok: false, notSignedUp: true, error: 'No account found for this e-mail — please sign up first.' }); return; }
+        const status = existing[0].status;
+        if (status === 'pending') { res.status(200).json({ ok: false, pending: true, error: 'Your account is still pending admin approval.' }); return; }
+        if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your signup request was denied. Contact your admin if you believe this is a mistake.' }); return; }
+      } else if (existing.length) {
         const status = existing[0].status;
         if (status === 'approved') { res.status(200).json({ ok: false, alreadyApproved: true, error: 'You already have an approved account — just sign in instead.' }); return; }
         if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your previous request was denied. Contact your admin if you believe this is a mistake.' }); return; }
         res.status(200).json({ ok: false, pending: true, error: 'You already have a pending request — an admin will review it soon.' });
         return;
       }
-      const id = require('crypto').randomUUID();
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts`, {
-        method: 'POST',
-        headers: {
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=representation'
-        },
-        body: JSON.stringify([{ id, name, email, status: 'pending' }])
-      });
-      const text = await r.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!r.ok) {
-        res.status(500).json({ ok: false, error: (data && (data.message || JSON.stringify(data))) || 'Could not submit your signup.' });
-        return;
-      }
 
+      const code = currentCode(email);
       const emailBody = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
-        + '<p>A VA signed up for VA Dashboard access.</p>'
-        + '<p style="margin:6px 0"><b>Name:</b> ' + escHtml(name) + '<br>'
-        + '<b>Email:</b> ' + escHtml(email) + '</p>'
-        + '<p>Review and accept or deny this request from Internal Data &gt; VA Accounts in the app.</p>'
+        + '<p>Your VA Dashboard sign-in code is:</p>'
+        + '<p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:14px 0">' + code + '</p>'
+        + '<p>This code expires in about 10 minutes. If you didn’t request this, you can ignore this e-mail.</p>'
         + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Automation Tracker Console.</p></div>';
-      await sendMail(ANDY_EMAIL, 'New VA Dashboard signup: ' + name, emailBody);
-
-      res.status(200).json({ ok: true, pending: true });
+      const sent = await sendMail(email, 'Your VA Dashboard sign-in code', emailBody);
+      if (!sent) { res.status(500).json({ ok: false, error: 'Could not send a code right now — please try again shortly.' }); return; }
+      res.status(200).json({ ok: true });
     } catch (e) {
-      console.error('VA signup failed', e);
-      res.status(500).json({ ok: false, error: 'Could not submit your signup right now.' });
+      console.error('VA requestCode failed', e);
+      res.status(500).json({ ok: false, error: 'Could not send a code right now.' });
     }
     return;
   }
 
-  // Default / explicit action: 'login'.
-  try {
-    const existing = await findVaAccount(serviceKey, email);
-    if (!existing.length) { res.status(200).json({ ok: false, notSignedUp: true, error: 'No account found for this Google account — please sign up first.' }); return; }
-    const status = existing[0].status;
-    if (status === 'pending') { res.status(200).json({ ok: false, pending: true, error: 'Your account is still pending admin approval.' }); return; }
-    if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your signup request was denied. Contact your admin if you believe this is a mistake.' }); return; }
-    res.status(200).json({ ok: true, email, name: existing[0].name || name, token: mintVaToken(email) });
-  } catch (e) {
-    console.error('VA login failed', e);
-    res.status(500).json({ ok: false, error: 'Could not sign you in right now.' });
+  if (body.action === 'verifyCode') {
+    if (!isValidCode(email, body.code)) {
+      res.status(200).json({ ok: false, error: 'That code is incorrect or has expired. Please request a new one.' });
+      return;
+    }
+
+    if (mode === 'signup') {
+      try {
+        const mainVa = await findMainVaByEmail(serviceKey, email);
+        if (!mainVa) {
+          res.status(200).json({ ok: false, notFound: true, error: 'This e-mail isn’t on file as one of LAVA Automation’s Virtual Assistants. Please reach out to the LAVA team for assistance.' });
+          return;
+        }
+        const existing = await findVaAccount(serviceKey, email);
+        if (existing.length) {
+          const status = existing[0].status;
+          if (status === 'approved') { res.status(200).json({ ok: false, alreadyApproved: true, error: 'You already have an approved account — just sign in instead.' }); return; }
+          if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your previous request was denied. Contact your admin if you believe this is a mistake.' }); return; }
+          res.status(200).json({ ok: false, pending: true, error: 'You already have a pending request — an admin will review it soon.' });
+          return;
+        }
+        const name = mainVa.name || '';
+        const id = crypto.randomUUID();
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts`, {
+          method: 'POST',
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify([{ id, name, email, status: 'pending' }])
+        });
+        const text = await r.text();
+        const data = text ? JSON.parse(text) : null;
+        if (!r.ok) {
+          res.status(500).json({ ok: false, error: (data && (data.message || JSON.stringify(data))) || 'Could not submit your signup.' });
+          return;
+        }
+
+        const emailBody = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
+          + '<p>A VA signed up for VA Dashboard access.</p>'
+          + '<p style="margin:6px 0"><b>Name:</b> ' + escHtml(name) + '<br>'
+          + '<b>Email:</b> ' + escHtml(email) + '</p>'
+          + '<p>Review and accept or deny this request from Main Dashboard &gt; VA Accounts in the app.</p>'
+          + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Automation Tracker Console.</p></div>';
+        await sendMail(ANDY_EMAIL, 'New VA Dashboard signup: ' + (name || email), emailBody);
+
+        res.status(200).json({ ok: true, pending: true });
+      } catch (e) {
+        console.error('VA signup failed', e);
+        res.status(500).json({ ok: false, error: 'Could not submit your signup right now.' });
+      }
+      return;
+    }
+
+    // mode === 'login'
+    try {
+      const existing = await findVaAccount(serviceKey, email);
+      if (!existing.length) { res.status(200).json({ ok: false, notSignedUp: true, error: 'No account found for this e-mail — please sign up first.' }); return; }
+      const status = existing[0].status;
+      if (status === 'pending') { res.status(200).json({ ok: false, pending: true, error: 'Your account is still pending admin approval.' }); return; }
+      if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your signup request was denied. Contact your admin if you believe this is a mistake.' }); return; }
+      res.status(200).json({ ok: true, email, name: existing[0].name || '', token: mintVaToken(email) });
+    } catch (e) {
+      console.error('VA login failed', e);
+      res.status(500).json({ ok: false, error: 'Could not sign you in right now.' });
+    }
+    return;
   }
+
+  res.status(400).json({ ok: false, error: 'Unknown action.' });
 };
