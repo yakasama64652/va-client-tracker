@@ -4764,6 +4764,8 @@ function subscribeRealtime(){
     .on('postgres_changes',{event:'*',schema:'public',table:SOP_TABLE}, onSopRemote)
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.usefulLinks}, onUsefulLinksRemote)
     .on('postgres_changes',{event:'*',schema:'public',table:TABLES.internalTeam}, onInternalTeamRemote)
+    .on('postgres_changes',{event:'*',schema:'public',table:TABLES.accessRequests}, onAccessRequestsRemote)
+    .on('postgres_changes',{event:'*',schema:'public',table:TABLES.vaAccounts}, onVaAccountsRemote)
     .subscribe();
 }
 /* One-time migration: push any scorecards that exist only in this browser's
@@ -10794,6 +10796,28 @@ function denyAccessRequest(id, e){
     toast('Request denied');
   }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
 }
+/* Without this, a new request only ever showed up the next time someone
+   navigated into (or reloaded) Main Dashboard — loadAccessRequests() was
+   only called on entry, so the e-mail notification (sent the instant the
+   request lands) always beat the in-app panel by however long it took
+   before the next visit. Realtime pushes the row the moment it's
+   written, so the panel now updates immediately even while already
+   sitting on Main Dashboard — arqPanelHost is part of that view's static
+   markup regardless of which view is actually showing, so this is safe
+   to run unconditionally. */
+function onAccessRequestsRemote(payload){
+  if(!payload) return;
+  if(payload.eventType==='DELETE'){
+    const oldId=payload.old && payload.old.id;
+    if(oldId) accessRequests=accessRequests.filter(r=>r.id!==oldId);
+  } else if(payload.new){
+    const normalized=normalizeAccessRequestRow(payload.new);
+    accessRequests=accessRequests.filter(r=>r.id!==normalized.id);
+    if(normalized.status==='pending') accessRequests.push(normalized);
+    accessRequests.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  }
+  renderAccessRequestsPanel();
+}
 /* ---------- VA Accounts (from VADashboard.html's "Sign Up") ----------
    Separate from Internal Data's own staff directory — a VA isn't LAVA
    Automation staff — so accepting one only flips va_accounts.status to
@@ -10877,6 +10901,26 @@ function denyVaAccount(id, e){
     renderVaAccountsPanel();
     toast('Request denied');
   }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
+}
+/* Same reasoning as onAccessRequestsRemote() above — without this, a new
+   VA signup only showed up on the next visit to Main Dashboard, well
+   after its e-mail notification. Also keeps vaAccountEmailSet (the
+   green/red account-status icon on VA/Internal Data cards) in sync the
+   instant a signup lands, since any status row counts as "has signed
+   up" there — never removed on update/delete, only ever added. */
+function onVaAccountsRemote(payload){
+  if(!payload) return;
+  if(payload.eventType==='DELETE'){
+    const oldId=payload.old && payload.old.id;
+    if(oldId) vaAccounts=vaAccounts.filter(r=>r.id!==oldId);
+  } else if(payload.new){
+    const normalized=normalizeVaAccountRow(payload.new);
+    vaAccounts=vaAccounts.filter(r=>r.id!==normalized.id);
+    if(normalized.status==='pending') vaAccounts.push(normalized);
+    vaAccounts.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+    if(payload.new.email) vaAccountEmailSet.add(String(payload.new.email).trim().toLowerCase());
+  }
+  renderVaAccountsPanel();
 }
 function internalMemberCloudSync(row){
   if(!(CLOUD && supa)) return;
