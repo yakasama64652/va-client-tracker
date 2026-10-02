@@ -10852,9 +10852,19 @@ async function loadVaAccountEmails(){
     if(error) throw error;
     vaAccountEmailSet=new Set((data||[]).map(r=>String(r.email||'').trim().toLowerCase()).filter(Boolean));
   }catch(e){ console.warn('Optional table va_accounts unavailable.', e); return; }
-  // Refresh the currently-open VA card list in place, if any, so the icon
-  // doesn't wait for some unrelated re-render to pick up the fresh data.
-  if(typeof amdSelectedId!=='undefined' && amdSelectedId) selectAgencyDetail(amdSelectedId);
+  // This fetch is async and almost always resolves AFTER the first
+  // render of whatever page loaded it — enterApp() calls setTab('agency')
+  // synchronously right before this, so by the time the real Set arrives
+  // the VA/Internal Data cards have usually already drawn with the
+  // (empty) default Set, leaving every icon stuck red until something
+  // else happened to re-render that card. That's exactly why this looked
+  // like a "different device" bug: it only ever looked right on a
+  // session where an agency happened to already be selected (the old,
+  // narrower fix below) or Internal Data had already been visited once
+  // the fetch caught up — never guaranteed on a fresh load. Re-render
+  // both places outright instead of guessing whether they need it.
+  if(typeof appView!=='undefined' && appView==='internal' && internalTeamLoaded) renderInternalDataArea();
+  if(typeof render==='function') render();
 }
 function vaAccountRowHTML(r){
   return `<div class="arq-row" data-vaq-row="${esc(r.id)}">
