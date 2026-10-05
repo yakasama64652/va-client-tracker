@@ -136,7 +136,16 @@
      file. Check-ins/Schedule/Scorecard are real nav destinations once
      those features exist; for now they show an honest "coming soon"
      panel rather than fabricated data. */
-  .dash{display:none;width:100%;min-height:100vh;box-sizing:border-box;padding:28px 24px;gap:24px;grid-template-columns:220px minmax(0,560px) 260px;justify-content:center;align-items:start;align-content:start;color:var(--dash-text);animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) both}
+  .dash{display:none;width:100%;min-height:100vh;box-sizing:border-box;padding:28px 24px;gap:24px;grid-template-columns:220px minmax(0,560px) 260px;justify-content:center;align-items:start;align-content:start;color:var(--dash-text);animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) both;transition:grid-template-columns .52s cubic-bezier(.34,1.56,.64,1)}
+  /* "Elastic Overshoot" — the middle column widens past its target width
+     and settles back, paired with the revealed panel (SOP/game) doing the
+     same gentle overshoot a beat later so it reads as one motion rather
+     than two things moving independently. */
+  @keyframes panelReveal{
+    from{ opacity:0; transform:scale(.95); }
+    to{ opacity:1; transform:none; }
+  }
+  .mini-browser.panel-enter{ animation:panelReveal .46s cubic-bezier(.34,1.56,.64,1) .04s both; }
   /* Submit an SOP needs real working width for the embedded portal —
      the center column becomes a flexible 1fr track instead of a fixed
      560px cap, so it fills whatever room is actually on screen and the
@@ -761,6 +770,20 @@
     $('gamePortalUrl').textContent = src;
     $('gamePortalOpen').href = src;
   }
+  // Shows/hides a mini-browser panel (SOP or a game), replaying its
+  // panelReveal entrance animation every time it's shown — not just the
+  // first time — by removing then re-adding the class around a reflow.
+  function revealPanel(el, show){
+    if(show){
+      el.style.display = '';
+      el.classList.remove('panel-enter');
+      void el.offsetWidth;
+      el.classList.add('panel-enter');
+    } else {
+      el.style.display = 'none';
+      el.classList.remove('panel-enter');
+    }
+  }
   // Same embeddability check the main dashboard's own SOP Portal tab
   // uses (shared /api/check-sop-portal) — a browser gives no error event
   // when the target silently blocks being framed, so this asks the
@@ -795,8 +818,8 @@
     $('statusComposer').style.display = isProfile ? '' : 'none';
     $('profileOwnPosts').style.display = 'none';
     if(isProfile){ closeNicknameEdit(); renderOwnPosts(); }
-    $('sopPortalPanel').style.display = isSopSubmit ? '' : 'none';
-    $('gamePortalPanel').style.display = gameSlug ? '' : 'none';
+    revealPanel($('sopPortalPanel'), isSopSubmit);
+    revealPanel($('gamePortalPanel'), !!gameSlug);
     $('comingSoonPanel').style.display = (isHome || isProfile || isSopSubmit || gameSlug) ? 'none' : '';
     document.querySelector('.dash').classList.toggle('wide-main', isSopSubmit || !!gameSlug);
     if(isSopSubmit) ensureSopPortalEmbeddable();
