@@ -57,14 +57,18 @@
 
    POST body `{ action: 'homeFeed', token }`: returns the company feed
    shown on the VA Dashboard homepage (va_home_posts, newest first) —
-   any signed-in account can read it.
+   any signed-in account can read it. Each post carries the author's
+   e-mail (so a viewer's own posts can be picked out for their Profile
+   tab) and a snapshot of their photo at post time, alongside the name.
 
    POST body `{ action: 'createPost', token, body }`: publishes a new
    post to that same feed — but only if the token belongs to
    andy@lavaautomation.com, the one admin account for this dashboard.
    Everyone else gets a plain rejection; there's no table of admins, just
    this one hardcoded address (see ANDY_EMAIL), same as every other
-   admin-only check already in this file.
+   admin-only check already in this file. The post stores a snapshot of
+   the admin's current name/nickname and photo rather than looking them
+   up live on every read.
 
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token (signature + still currently 'approved') — called on every
@@ -237,7 +241,7 @@ async function saveNickname(serviceKey, email, nickname) {
 // through this server with the service-role key, never a direct client
 // Supabase connection, so there's nothing for a policy to gate.
 async function fetchHomePosts(serviceKey) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_name,body,created_at&order=created_at.desc&limit=50`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,body,created_at&order=created_at.desc&limit=50`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
@@ -246,6 +250,7 @@ async function fetchHomePosts(serviceKey) {
 async function createHomePost(serviceKey, email, text) {
   const profile = await findInternalProfile(serviceKey, email);
   const authorName = (profile && (profile.nickname || profile.name)) || 'LAVA Automation';
+  const authorPhoto = (profile && profile.photoUrl) || null;
   const id = crypto.randomUUID();
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts`, {
     method: 'POST',
@@ -255,13 +260,13 @@ async function createHomePost(serviceKey, email, text) {
       'Content-Type': 'application/json',
       Prefer: 'return=representation'
     },
-    body: JSON.stringify([{ id, author_email: email, author_name: authorName, body: text }])
+    body: JSON.stringify([{ id, author_email: email, author_name: authorName, author_photo: authorPhoto, body: text }])
   });
   const responseText = await r.text();
   const data = responseText ? JSON.parse(responseText) : null;
   if (!r.ok) throw new Error((data && (data.message || JSON.stringify(data))) || 'Could not save post.');
   const row = Array.isArray(data) ? data[0] : data;
-  return { id: row.id, authorName: row.author_name, body: row.body, createdAt: row.created_at };
+  return { id: row.id, authorEmail: row.author_email, authorName: row.author_name, authorPhoto: row.author_photo, body: row.body, createdAt: row.created_at };
 }
 
 module.exports = async function handler(req, res) {
@@ -301,7 +306,7 @@ module.exports = async function handler(req, res) {
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
       const rows = await fetchHomePosts(serviceKey);
-      const posts = rows.map(r => ({ id: r.id, authorName: r.author_name, body: r.body, createdAt: r.created_at }));
+      const posts = rows.map(r => ({ id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo, body: r.body, createdAt: r.created_at }));
       res.status(200).json({ ok: true, posts });
     } catch (e) {
       console.error('VA home feed fetch failed', e);
