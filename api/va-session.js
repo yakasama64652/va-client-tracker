@@ -48,6 +48,17 @@
    same one an admin uploads for them elsewhere in the app, not a
    separate upload of its own.
 
+   POST body `{ action: 'homeFeed', token }`: returns the company feed
+   shown on the VA Dashboard homepage (va_home_posts, newest first) —
+   any signed-in account can read it.
+
+   POST body `{ action: 'createPost', token, body }`: publishes a new
+   post to that same feed — but only if the token belongs to
+   andy@lavaautomation.com, the one admin account for this dashboard.
+   Everyone else gets a plain rejection; there's no table of admins, just
+   this one hardcoded address (see ANDY_EMAIL), same as every other
+   admin-only check already in this file.
+
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token (signature + still currently 'approved') — called on every
    VADashboard.html load, so a later Deny takes effect immediately rather
@@ -188,6 +199,42 @@ async function findInternalProfile(serviceKey, email) {
   return { kind: 'internal', name: row.name || '', photoUrl: row.photo_url || '', position };
 }
 
+// Home feed — company announcements any signed-in account can read, but
+// only ANDY_EMAIL (the one LAVA Automation admin account for this
+// dashboard) can write to. There's no table of "admins", just this one
+// hardcoded address, matching how this whole file already treats
+// ANDY_EMAIL as the one human who gets signup notifications. RLS on
+// va_home_posts has no policies at all — every read and write here goes
+// through this server with the service-role key, never a direct client
+// Supabase connection, so there's nothing for a policy to gate.
+async function fetchHomePosts(serviceKey) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_name,body,created_at&order=created_at.desc&limit=50`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  return r.json();
+}
+async function createHomePost(serviceKey, email, text) {
+  const profile = await findInternalProfile(serviceKey, email);
+  const authorName = (profile && profile.name) || 'LAVA Automation';
+  const id = crypto.randomUUID();
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    },
+    body: JSON.stringify([{ id, author_email: email, author_name: authorName, body: text }])
+  });
+  const responseText = await r.text();
+  const data = responseText ? JSON.parse(responseText) : null;
+  if (!r.ok) throw new Error((data && (data.message || JSON.stringify(data))) || 'Could not save post.');
+  const row = Array.isArray(data) ? data[0] : data;
+  return { id: row.id, authorName: row.author_name, body: row.body, createdAt: row.created_at };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -214,6 +261,40 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA profile fetch failed', e);
       res.status(500).json({ ok: false, error: 'Could not load your profile right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'homeFeed') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const rows = await fetchHomePosts(serviceKey);
+      const posts = rows.map(r => ({ id: r.id, authorName: r.author_name, body: r.body, createdAt: r.created_at }));
+      res.status(200).json({ ok: true, posts });
+    } catch (e) {
+      console.error('VA home feed fetch failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load the feed right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'createPost') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    if (email !== ANDY_EMAIL) { res.status(200).json({ ok: false, error: 'Only an admin can post to the company feed.' }); return; }
+    const text = String(body.body || '').trim().slice(0, 2000);
+    if (!text) { res.status(400).json({ ok: false, error: 'Post cannot be empty.' }); return; }
+    try {
+      const post = await createHomePost(serviceKey, email, text);
+      res.status(200).json({ ok: true, post });
+    } catch (e) {
+      console.error('VA createPost failed', e);
+      res.status(500).json({ ok: false, error: 'Could not publish your post right now.' });
     }
     return;
   }

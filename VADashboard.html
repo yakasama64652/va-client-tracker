@@ -410,6 +410,7 @@
           <p>More updates will start showing up here soon. Thanks for being part of the team!</p>
         </div>
       </div>
+      <div id="feedPostsDynamic"></div>
     </div>
     <div class="profile-card" id="profileCard" style="display:none">
       <div class="profile-cover"></div>
@@ -480,8 +481,16 @@
 
 <script>
   const VA_AUTH_FLAG = 'lava_va_auth_token';
+  // The one admin account for this dashboard — only this e-mail's posts
+  // ever reach other users' Home feed. The server (api/va-session.js)
+  // independently enforces the exact same check on every createPost
+  // call, so this constant only ever decides the UI's own behavior
+  // (which confirmation message to show), never actual permission.
+  const ADMIN_EMAIL = 'andy@lavaautomation.com';
   let vaAuthMode = 'login'; // 'login' | 'signup' — which action the e-mail/code form performs
   let pendingEmail = '';
+  let currentVaEmail = '';
+  let currentVaToken = '';
 
   function $(id){ return document.getElementById(id); }
 
@@ -564,6 +573,36 @@
   }
   function infoRowHTML(label, val){
     return `<div class="profile-info-row"><span class="lbl">${escHtml(label)}</span><span class="val" title="${escHtml(val||'')}">${escHtml(val||'—')}</span></div>`;
+  }
+  function postDateLabel(iso){
+    if(!iso) return '';
+    const d = new Date(iso);
+    if(isNaN(d)) return '';
+    return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }) + ' · ' + d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
+  }
+  function feedPostHTML(post){
+    return `<div class="feed-post">
+      <div class="feed-post-head">
+        <div class="feed-post-avatar"><img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'"></div>
+        <div class="feed-post-headtext">
+          <div class="feed-post-author">${escHtml(post.authorName || 'LAVA Automation')}</div>
+          <div class="feed-post-meta">${escHtml(postDateLabel(post.createdAt))}</div>
+        </div>
+      </div>
+      <div class="feed-post-body"><p>${escHtml(post.body || '')}</p></div>
+    </div>`;
+  }
+  // The pinned welcome post (static HTML above #feedPostsDynamic) always
+  // stays first; real admin posts render below it, newest first.
+  async function loadHomeFeed(token){
+    if(!token) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'homeFeed', token }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && Array.isArray(data.posts)){
+        $('feedPostsDynamic').innerHTML = data.posts.map(feedPostHTML).join('');
+      }
+    }catch(e){ console.error('VA home feed fetch failed', e); }
   }
 
   // Renders what's known so far — called once immediately with just the
@@ -714,31 +753,60 @@
     $('gamesToggleBtn').classList.toggle('open', isOpen);
   };
 
-  // No backend exists to save a status post yet, so this just clears the
-  // box and says so honestly, rather than pretending it was saved.
+  // Only the admin's posts actually publish anywhere (to every signed-in
+  // user's Home feed, via /api/va-session's createPost action) — anyone
+  // else's "status" has nowhere to be saved yet, so it just clears the
+  // box and says so honestly rather than pretending it went somewhere.
   let _statusNoteTimer = null;
   $('statusInput').addEventListener('input', function(){
     this.style.height = 'auto';
     this.style.height = Math.min(this.scrollHeight, 120) + 'px';
   });
-  $('statusPostBtn').onclick = () => {
+  function showStatusNote(text){
+    const note = $('statusNote');
+    note.textContent = text;
+    clearTimeout(_statusNoteTimer);
+    _statusNoteTimer = setTimeout(()=>{ note.textContent = ''; }, 4000);
+  }
+  $('statusPostBtn').onclick = async () => {
     const input = $('statusInput');
     const val = input.value.trim();
     if(!val) return;
-    input.value = '';
-    input.style.height = 'auto';
-    const note = $('statusNote');
-    note.textContent = 'Status updates aren\'t saved yet — this feature is coming soon!';
-    clearTimeout(_statusNoteTimer);
-    _statusNoteTimer = setTimeout(()=>{ note.textContent = ''; }, 4000);
+    if(currentVaEmail !== ADMIN_EMAIL){
+      input.value = '';
+      input.style.height = 'auto';
+      showStatusNote('Status updates aren\'t saved yet — this feature is coming soon!');
+      return;
+    }
+    $('statusPostBtn').disabled = true;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'createPost', token: currentVaToken, body: val }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        input.value = '';
+        input.style.height = 'auto';
+        showStatusNote('Posted! Everyone will see this on their Home feed.');
+        loadHomeFeed(currentVaToken);
+      } else {
+        showStatusNote((data && data.error) || 'Could not publish that post right now.');
+      }
+    }catch(e){
+      console.error('VA createPost failed', e);
+      showStatusNote('Could not reach the server right now — please try again.');
+    }finally{
+      $('statusPostBtn').disabled = false;
+    }
   };
 
   async function showDashboard(email, token){
+    currentVaEmail = email || '';
+    currentVaToken = token || '';
     $('authHero').style.display = 'none';
     $('loadingState').classList.remove('show');
     document.body.classList.add('dashboard-mode');
     $('dashView').classList.add('show');
     renderProfile(email, null);
+    loadHomeFeed(token);
     if(!token) return;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });
