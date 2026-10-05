@@ -235,6 +235,19 @@
   .status-note{font-size:11.5px;color:var(--dash-muted);font-style:italic}
   .status-post-btn{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;border-radius:999px;padding:8px 22px;font-family:var(--body);font-size:13px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .15s}
   .status-post-btn:hover{opacity:.92}
+  /* A general Profile setting, not admin-only — any signed-in account
+     can set one. It only visibly matters for the admin today, since
+     createPost() on the server prefers it over the real name, and only
+     the admin's posts show anywhere. */
+  .nickname-box{width:100%;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:14px 16px;margin-top:16px;box-shadow:0 10px 30px -18px var(--dash-shadow)}
+  .field-label-sm{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dash-muted);margin-bottom:8px}
+  .nickname-row{display:flex;gap:10px}
+  .nickname-input{flex:1;background:var(--dash-bg);border:1px solid var(--dash-border);border-radius:10px;padding:9px 14px;font-family:var(--body);font-size:13.5px;color:var(--dash-text)}
+  .nickname-input:focus{outline:2px solid var(--xt-accent);outline-offset:-1px}
+  .nickname-input::placeholder{color:var(--dash-muted)}
+  .nickname-save-btn{flex:none;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;border-radius:10px;padding:9px 20px;font-family:var(--body);font-size:13px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .15s}
+  .nickname-save-btn:hover{opacity:.92}
+  .nickname-hint{margin:9px 0 0;font-size:11.5px;color:var(--dash-muted);line-height:1.5}
   /* "Submit an SOP" — an inline embedded frame styled like a small
      browser window (toy traffic-light dots + a read-only address bar),
      deliberately part of the normal page layout rather than a floating/
@@ -420,6 +433,14 @@
       <span class="profile-role" id="profileRole" style="display:none"></span>
       <div class="profile-stats" id="profileStats"></div>
       <div class="profile-info-card" id="profileInfoCard"></div>
+    </div>
+    <div class="nickname-box" id="nicknameBox" style="display:none">
+      <label class="field-label-sm" for="nicknameInput">Nickname</label>
+      <div class="nickname-row">
+        <input type="text" id="nicknameInput" class="nickname-input" placeholder="e.g. Andy" maxlength="40">
+        <button type="button" class="nickname-save-btn" id="nicknameSaveBtn">Save</button>
+      </div>
+      <p class="nickname-hint" id="nicknameHint">This is the name other people see for you instead of your full name, like on Home feed posts.</p>
     </div>
     <div class="status-composer" id="statusComposer" style="display:none">
       <div class="status-row">
@@ -632,6 +653,7 @@
     $('sidebarProfileRole').textContent = position;
     $('profileName').textContent = name || email || 'Welcome';
     $('railEmail').textContent = email || '—';
+    $('nicknameInput').value = (va && va.nickname) || '';
 
     const subEl = $('profileSub');
     const roleEl = $('profileRole');
@@ -724,6 +746,7 @@
     const gameSlug = key && key.indexOf('game-')===0 ? key.slice(5) : null;
     $('feedPanel').style.display = isHome ? '' : 'none';
     $('profileCard').style.display = isProfile ? '' : 'none';
+    $('nicknameBox').style.display = isProfile ? '' : 'none';
     $('statusComposer').style.display = isProfile ? '' : 'none';
     $('sopPortalPanel').style.display = isSopSubmit ? '' : 'none';
     $('gamePortalPanel').style.display = gameSlug ? '' : 'none';
@@ -795,6 +818,32 @@
       showStatusNote('Could not reach the server right now — please try again.');
     }finally{
       $('statusPostBtn').disabled = false;
+    }
+  };
+
+  let _nicknameHintTimer = null;
+  function showNicknameHint(text){
+    const hint = $('nicknameHint');
+    hint.textContent = text;
+    clearTimeout(_nicknameHintTimer);
+    _nicknameHintTimer = setTimeout(()=>{ hint.textContent = 'This is the name other people see for you instead of your full name, like on Home feed posts.'; }, 4000);
+  }
+  $('nicknameSaveBtn').onclick = async () => {
+    const nickname = $('nicknameInput').value.trim();
+    $('nicknameSaveBtn').disabled = true;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'updateNickname', token: currentVaToken, nickname }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        showNicknameHint(nickname ? 'Saved!' : 'Nickname cleared — your full name will show instead.');
+      } else {
+        showNicknameHint((data && data.error) || 'Could not save that nickname right now.');
+      }
+    }catch(e){
+      console.error('VA updateNickname failed', e);
+      showNicknameHint('Could not reach the server right now — please try again.');
+    }finally{
+      $('nicknameSaveBtn').disabled = false;
     }
   };
 

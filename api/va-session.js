@@ -48,6 +48,13 @@
    same one an admin uploads for them elsewhere in the app, not a
    separate upload of its own.
 
+   POST body `{ action: 'updateNickname', token, nickname }`: any
+   signed-in account can set/clear their own nickname (saved to
+   internal_team_members or agency_vas, whichever this account's profile
+   actually comes from — see saveNickname()). Only matters for the admin
+   in practice today, since createPost() prefers it over their real name
+   when it's set, and only the admin's posts show anywhere.
+
    POST body `{ action: 'homeFeed', token }`: returns the company feed
    shown on the VA Dashboard homepage (va_home_posts, newest first) —
    any signed-in account can read it.
@@ -159,7 +166,7 @@ async function checkVaEligibility(serviceKey, email) {
 // dashboard) and the owning agency's name (a separate lookup, since
 // agency_vas only stores agency_id).
 async function findVaProfile(serviceKey, email) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(email)}&select=name,photoUrl,checkinStatus,typeOfVa,startDate,nextCheckin,retention,status,agency_id&limit=1`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(email)}&select=name,photoUrl,nickname,checkinStatus,typeOfVa,startDate,nextCheckin,retention,status,agency_id&limit=1`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return null;
@@ -188,7 +195,7 @@ async function findVaProfile(serviceKey, email) {
 // does). kind:'internal' tells the front end to render the simpler
 // name/e-mail/position layout instead of the VA one.
 async function findInternalProfile(serviceKey, email) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(email)}&select=name,photo_url,designation,designation_other&limit=1`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(email)}&select=name,photo_url,nickname,designation,designation_other&limit=1`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return null;
@@ -196,7 +203,29 @@ async function findInternalProfile(serviceKey, email) {
   if (!Array.isArray(rows) || !rows.length) return null;
   const row = rows[0];
   const position = row.designation === 'Others' ? (row.designation_other || 'Others') : (row.designation || '');
-  return { kind: 'internal', name: row.name || '', photoUrl: row.photo_url || '', position };
+  return { kind: 'internal', name: row.name || '', photoUrl: row.photo_url || '', nickname: row.nickname || '', position };
+}
+
+// Saves a nickname to whichever table this account's profile actually
+// comes from — internal_team_members for @lavaautomation.com,
+// agency_vas for everyone else — same domain split used throughout this
+// file. An empty string clears it back to showing the real name.
+async function saveNickname(serviceKey, email, nickname) {
+  const table = email.endsWith(INTERNAL_DOMAIN) ? 'internal_team_members' : 'agency_vas';
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?email=ilike.${encodeURIComponent(email)}`, {
+    method: 'PATCH',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal'
+    },
+    body: JSON.stringify({ nickname })
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    throw new Error(text || 'Could not save nickname.');
+  }
 }
 
 // Home feed — company announcements any signed-in account can read, but
@@ -216,7 +245,7 @@ async function fetchHomePosts(serviceKey) {
 }
 async function createHomePost(serviceKey, email, text) {
   const profile = await findInternalProfile(serviceKey, email);
-  const authorName = (profile && profile.name) || 'LAVA Automation';
+  const authorName = (profile && (profile.nickname || profile.name)) || 'LAVA Automation';
   const id = crypto.randomUUID();
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts`, {
     method: 'POST',
@@ -295,6 +324,22 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA createPost failed', e);
       res.status(500).json({ ok: false, error: 'Could not publish your post right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'updateNickname') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const nickname = String(body.nickname || '').trim().slice(0, 40);
+    try {
+      await saveNickname(serviceKey, email, nickname);
+      res.status(200).json({ ok: true, nickname });
+    } catch (e) {
+      console.error('VA updateNickname failed', e);
+      res.status(500).json({ ok: false, error: 'Could not save that nickname right now.' });
     }
     return;
   }
