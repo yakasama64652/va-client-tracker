@@ -228,12 +228,18 @@ module.exports = async function handler(req, res) {
 
   if (body.action === 'requestCode') {
     try {
-      const eligibility = await checkVaEligibility(serviceKey, email);
+      // These two reads don't depend on each other, so run them
+      // concurrently instead of back to back — the e-mail step below
+      // (an external mail relay) is already the slow part of this
+      // request; no reason to also pay two round trips in sequence here.
+      const [eligibility, existing] = await Promise.all([
+        checkVaEligibility(serviceKey, email),
+        findVaAccount(serviceKey, email),
+      ]);
       if (!eligibility.ok) {
         res.status(200).json({ ok: false, notFound: true, error: eligibility.error });
         return;
       }
-      const existing = await findVaAccount(serviceKey, email);
       if (mode === 'login') {
         if (!existing.length) { res.status(200).json({ ok: false, notSignedUp: true, error: 'No account found for this e-mail — please sign up first.' }); return; }
         const status = existing[0].status;
@@ -271,12 +277,14 @@ module.exports = async function handler(req, res) {
 
     if (mode === 'signup') {
       try {
-        const eligibility = await checkVaEligibility(serviceKey, email);
+        const [eligibility, existing] = await Promise.all([
+          checkVaEligibility(serviceKey, email),
+          findVaAccount(serviceKey, email),
+        ]);
         if (!eligibility.ok) {
           res.status(200).json({ ok: false, notFound: true, error: eligibility.error });
           return;
         }
-        const existing = await findVaAccount(serviceKey, email);
         if (existing.length) {
           const status = existing[0].status;
           if (status === 'approved') { res.status(200).json({ ok: false, alreadyApproved: true, error: 'You already have an approved account — just sign in instead.' }); return; }

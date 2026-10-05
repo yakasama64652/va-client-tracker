@@ -97,9 +97,16 @@
   .text-input{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--xt-panel-border);border-radius:10px;padding:11px 14px;font-family:var(--body);font-size:14px;color:var(--xt-text);margin-bottom:14px;transition:border-color .15s,background .15s}
   .text-input:focus{outline:none;border-color:var(--xt-accent);background:rgba(255,255,255,.08)}
   .text-input::placeholder{color:var(--xt-muted-2)}
-  .btn-primary{width:100%;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;border-radius:999px;padding:12px 0;font-family:var(--body);font-size:14px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .15s;box-shadow:0 14px 30px -14px rgba(201,48,74,.65)}
+  .btn-primary{position:relative;width:100%;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;border-radius:999px;padding:12px 0;font-family:var(--body);font-size:14px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .15s;box-shadow:0 14px 30px -14px rgba(201,48,74,.65)}
   .btn-primary:hover{opacity:.92}
   .btn-primary:disabled{opacity:.5;cursor:default}
+  /* A disabled button with no other feedback reads as "stuck" rather
+     than "working" — this swaps the label for a spinner while the
+     request (which includes an external mail send, the slowest part of
+     it) is in flight, so there's always a visible sign of progress. */
+  .btn-spinner{display:none;position:absolute;top:50%;left:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+  .btn-primary.busy .btn-label{visibility:hidden}
+  .btn-primary.busy .btn-spinner{display:block}
   .code-actions{display:flex;justify-content:space-between;margin-top:12px}
   .link-btn{background:none;border:0;padding:0;font-family:var(--body);font-size:12px;font-weight:600;color:var(--xt-muted);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:color .15s,text-decoration-color .15s}
   .link-btn:hover:not(:disabled){color:var(--xt-accent-2);text-decoration-color:currentColor}
@@ -133,10 +140,13 @@
   .dash-nav-item svg{width:19px;height:19px;stroke:currentColor;flex:none}
   .dash-nav-item:hover{background:rgba(201,48,74,.08)}
   .dash-nav-item.active{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));color:#fff}
-  /* "SOP" is a group label, not a clickable nav item itself — its two
-     real destinations (Submit an SOP / SOP submitted) sit indented
-     underneath it, same icon+label shape as every other nav item. */
-  .dash-nav-label{display:block;padding:12px 12px 4px;font-family:var(--mono);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--dash-muted)}
+  /* "SOP" is a clickable group toggle, not a content destination itself
+     — clicking it just expands/collapses its two real destinations
+     (Submit an SOP / SOP submitted), which stay collapsed by default. */
+  .dash-nav-toggle .dash-nav-chevron{width:14px!important;height:14px!important;margin-left:auto;transition:transform .2s ease}
+  .dash-nav-toggle.open .dash-nav-chevron{transform:rotate(180deg)}
+  .dash-nav-subgroup{display:none;flex-direction:column;gap:2px}
+  .dash-nav-subgroup.open{display:flex}
   .dash-nav-item.dash-nav-sub{padding-left:30px}
   .dash-main{min-width:0;display:flex;flex-direction:column}
   .dash-rail{position:sticky;top:28px;display:flex;flex-direction:column;gap:16px}
@@ -218,10 +228,11 @@
     .dash-rail{display:none}
     .dash-sidebar{position:sticky;top:0;z-index:5;flex-direction:row;align-items:center;border-radius:14px;padding:10px 12px;gap:10px;overflow-x:auto}
     .dash-brand{display:none}
-    .dash-nav-label{display:none}
     .dash-nav{flex-direction:row;gap:4px}
     .dash-nav-item span{display:none}
     .dash-nav-item{padding:9px}
+    .dash-nav-toggle .dash-nav-chevron{display:none}
+    .dash-nav-subgroup.open{flex-direction:row}
     .dash-nav-item.dash-nav-sub{padding-left:9px}
     .dash .signout-btn{margin-left:auto;margin-top:0;width:auto;padding:9px 14px;flex:none}
     .dash .signout-btn span{display:none}
@@ -274,12 +285,12 @@
       <form id="emailForm" autocomplete="off">
         <label class="field-label" for="emailInput">Work e-mail</label>
         <input type="email" id="emailInput" class="text-input" placeholder="you@company.com" autocomplete="email" required>
-        <button type="submit" class="btn-primary" id="sendCodeBtn">Send code</button>
+        <button type="submit" class="btn-primary" id="sendCodeBtn"><span class="btn-label">Send code</span><span class="btn-spinner" aria-hidden="true"></span></button>
       </form>
       <form id="codeForm" autocomplete="off" style="display:none">
         <label class="field-label" for="codeInput">6-digit code</label>
         <input type="text" id="codeInput" class="text-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
-        <button type="submit" class="btn-primary" id="verifyCodeBtn">Verify &amp; continue</button>
+        <button type="submit" class="btn-primary" id="verifyCodeBtn"><span class="btn-label">Verify &amp; continue</span><span class="btn-spinner" aria-hidden="true"></span></button>
         <div class="code-actions">
           <button type="button" class="link-btn" id="resendCodeBtn">Resend code</button>
           <button type="button" class="link-btn" id="changeEmailBtn">Use a different e-mail</button>
@@ -308,9 +319,11 @@
       <button type="button" class="dash-nav-item" data-nav="checkins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Check-ins</span></button>
       <button type="button" class="dash-nav-item" data-nav="schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Schedule</span></button>
       <button type="button" class="dash-nav-item" data-nav="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6 11h4M8 9v4"/><circle cx="15" cy="10.5" r="1"/><circle cx="18" cy="13.5" r="1"/></svg><span>Insurance Games</span></button>
-      <span class="dash-nav-label">SOP</span>
-      <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span>Submit an SOP</span></button>
-      <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submitted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>SOP submitted</span></button>
+      <button type="button" class="dash-nav-item dash-nav-toggle" id="sopToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg><span>SOP</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="dash-nav-subgroup" id="sopSubgroup">
+        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span>Submit an SOP</span></button>
+        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submitted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>SOP submitted</span></button>
+      </div>
       <button type="button" class="dash-nav-item" data-nav="pto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg><span>PTO</span></button>
     </nav>
     <button type="button" class="signout-btn" id="signOutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Sign out</span></button>
@@ -385,7 +398,7 @@
   }
   function clearMsg(){ const el = $('authMsg'); el.className = 'msg'; el.textContent = ''; }
   function setFormBusy(busy){
-    ['sendCodeBtn','verifyCodeBtn'].forEach(id=>{ const el=$(id); if(el) el.disabled = busy; });
+    ['sendCodeBtn','verifyCodeBtn'].forEach(id=>{ const el=$(id); if(el){ el.disabled = busy; el.classList.toggle('busy', busy); } });
   }
   function showEmailStep(){
     $('codeForm').style.display = 'none';
@@ -544,7 +557,13 @@
       $('comingSoonText').textContent = copy[1];
     }
   }
-  document.querySelectorAll('.dash-nav-item').forEach(b => b.onclick = () => setActiveNav(b.dataset.nav));
+  document.querySelectorAll('.dash-nav-item:not(.dash-nav-toggle)').forEach(b => b.onclick = () => setActiveNav(b.dataset.nav));
+  // "SOP" itself isn't a content destination — it just expands/collapses
+  // its two real sub-sections, which stay collapsed until clicked.
+  $('sopToggleBtn').onclick = () => {
+    const isOpen = $('sopSubgroup').classList.toggle('open');
+    $('sopToggleBtn').classList.toggle('open', isOpen);
+  };
 
   // No backend exists to save a status post yet, so this just clears the
   // box and says so honestly, rather than pretending it was saved.
@@ -582,6 +601,11 @@
   async function requestCode(email, isResend){
     clearMsg();
     setFormBusy(true);
+    // Shown immediately, before the request even finishes — e-mailing
+    // the code (via an external relay) is the slowest step here, so this
+    // is the difference between "the button looks stuck" and "it's
+    // working, just give it a moment."
+    showMsg('pending', 'Sending your code — this can take a few seconds…');
     try{
       const mode = vaAuthMode === 'signup' ? 'signup' : 'login';
       const r = await fetch('/api/va-session', {
