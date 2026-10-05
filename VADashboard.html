@@ -149,6 +149,16 @@
   .dash-brand{display:flex;align-items:center;gap:9px;padding:0 6px}
   .dash-brand img{width:24px;height:24px;object-fit:contain;display:block}
   .dash-brand span{font-family:var(--mono);font-size:10.5px;letter-spacing:1.6px;color:var(--dash-muted);font-weight:700}
+  /* A compact "it's you" row above the nav — same idea as Facebook's own
+     sidebar profile shortcut. Clicking it jumps to the Profile tab;
+     populated by renderProfile() alongside the full profile card. */
+  .sidebar-profile{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:10px;padding:8px;margin:2px 0 6px;cursor:pointer;text-align:left;transition:background .15s}
+  .sidebar-profile:hover{background:rgba(201,48,74,.08)}
+  .sidebar-profile-avatar{width:40px;height:40px;border-radius:50%;flex:none;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:var(--display);font-weight:700;font-size:13px;color:#fff}
+  .sidebar-profile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .sidebar-profile-info{min-width:0}
+  .sidebar-profile-name{font-family:var(--body);font-size:13.5px;font-weight:700;color:var(--dash-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sidebar-profile-role{font-size:11px;color:var(--dash-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dash-nav{display:flex;flex-direction:column;gap:2px}
   .dash-nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:none;border:0;font-family:var(--body);font-size:14px;font-weight:600;color:var(--dash-text);cursor:pointer;text-align:left;transition:background .15s,color .15s}
   .dash-nav-item svg{width:19px;height:19px;stroke:currentColor;flex:none}
@@ -175,6 +185,20 @@
   .coming-soon svg{width:32px;height:32px;stroke:var(--xt-accent);margin-bottom:14px}
   .coming-soon h3{font-family:var(--display);font-size:17px;margin:0 0 8px;color:var(--dash-text)}
   .coming-soon p{margin:0 auto;font-size:13px;color:var(--dash-muted);max-width:320px}
+  /* Home — a company feed (announcements from LAVA Automation), not the
+     profile page; that moved to its own Profile tab, with a compact
+     version always pinned in the sidebar above. No backend exists to
+     post/store these yet, so this is one fixed welcome post standing in
+     for what a real feed will look like once that's built. */
+  .feed-wrap{display:flex;flex-direction:column;gap:16px}
+  .feed-post{background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px -18px var(--dash-shadow);text-align:left}
+  .feed-post-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .feed-post-avatar{width:40px;height:40px;border-radius:50%;flex:none;overflow:hidden;background:var(--dash-bg);border:1px solid var(--dash-border);display:flex;align-items:center;justify-content:center}
+  .feed-post-avatar img{width:100%;height:100%;object-fit:contain;padding:6px;display:block}
+  .feed-post-author{font-family:var(--display);font-weight:700;font-size:14px;color:var(--dash-text)}
+  .feed-post-meta{font-size:11px;color:var(--dash-muted);margin-top:1px}
+  .feed-post-body p{margin:0 0 10px;font-size:13.5px;line-height:1.6;color:var(--dash-text)}
+  .feed-post-body p:last-child{margin-bottom:0}
   .profile-card{position:relative;width:100%;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:20px;padding:0 24px 24px;box-shadow:0 10px 30px -18px var(--dash-shadow);text-align:center;overflow:hidden}
   .profile-cover{height:86px;margin:0 -24px;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep))}
   .profile-avatar{width:92px;height:92px;border-radius:50%;border:4px solid var(--dash-surface);background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:var(--display);font-weight:700;font-size:26px;color:#fff;margin:-46px auto 12px}
@@ -228,12 +252,12 @@
   .mini-browser-open{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;color:var(--dash-muted);transition:background .15s,color .15s}
   .mini-browser-open:hover{background:var(--dash-surface);color:var(--dash-text)}
   .mini-browser-open svg{width:14px;height:14px;stroke:currentColor}
-  .mini-browser-body{position:relative;height:560px}
+  .mini-browser-body{position:relative;height:720px}
   .mini-browser-body iframe{width:100%;height:100%;border:0;display:block;background:var(--dash-bg)}
   .mini-browser-blocked{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:40px;background:var(--dash-surface)}
   .mini-browser-blocked svg{width:30px;height:30px;stroke:var(--xt-accent)}
   .mini-browser-blocked p{margin:0;font-size:13px;color:var(--dash-muted);max-width:320px}
-  @media (max-width:980px){ .mini-browser-body{height:420px} }
+  @media (max-width:980px){ .mini-browser-body{height:540px} }
   .dash .signout-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;background:none;border:1px solid var(--dash-border);color:var(--dash-muted);font-family:var(--body);font-size:12.5px;font-weight:600;padding:10px 0;border-radius:10px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .dash .signout-btn svg{width:16px;height:16px;stroke:currentColor;flex:none}
   .dash .signout-btn:hover{color:var(--dash-text);border-color:#cfc9da;background:var(--dash-bg)}
@@ -249,6 +273,7 @@
     .dash-rail{display:none}
     .dash-sidebar{position:sticky;top:0;z-index:5;flex-direction:row;align-items:center;border-radius:14px;padding:10px 12px;gap:10px;overflow-x:auto}
     .dash-brand{display:none}
+    .sidebar-profile{display:none}
     .dash-nav{flex-direction:row;gap:4px}
     .dash-nav-item span{display:none}
     .dash-nav-item{padding:9px}
@@ -334,6 +359,13 @@
       <img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'">
       <span>LAVA AUTOMATION</span>
     </div>
+    <button type="button" class="sidebar-profile" id="sidebarProfileBtn">
+      <div class="sidebar-profile-avatar" id="sidebarProfileAvatar">VA</div>
+      <div class="sidebar-profile-info">
+        <div class="sidebar-profile-name" id="sidebarProfileName">—</div>
+        <div class="sidebar-profile-role" id="sidebarProfileRole"></div>
+      </div>
+    </button>
     <nav class="dash-nav">
       <button type="button" class="dash-nav-item active" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></button>
       <button type="button" class="dash-nav-item" data-nav="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg><span>Profile</span></button>
@@ -356,7 +388,22 @@
   </aside>
 
   <main class="dash-main">
-    <div class="profile-card" id="profileCard">
+    <div class="feed-wrap" id="feedPanel">
+      <div class="feed-post">
+        <div class="feed-post-head">
+          <div class="feed-post-avatar"><img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'"></div>
+          <div class="feed-post-headtext">
+            <div class="feed-post-author">LAVA Automation</div>
+            <div class="feed-post-meta">Company Update · Pinned</div>
+          </div>
+        </div>
+        <div class="feed-post-body">
+          <p>Welcome to your new VA Dashboard homepage! This is where you'll see announcements and updates from the LAVA Automation team — new SOPs, schedule changes, company news, and more.</p>
+          <p>More updates will start showing up here soon. Thanks for being part of the team!</p>
+        </div>
+      </div>
+    </div>
+    <div class="profile-card" id="profileCard" style="display:none">
       <div class="profile-cover"></div>
       <div class="profile-avatar" id="profileAvatar">VA</div>
       <h2 id="profileName">—</h2>
@@ -510,15 +557,20 @@
   function renderProfile(email, va){
     const isInternal = va && va.kind === 'internal';
     const name = (va && va.name) || '';
+    const position = isInternal ? (va.position || '') : ('Virtual Assistant' + (va && va.agencyName ? ' · ' + va.agencyName : ''));
     const avatarEl = $('profileAvatar');
     if(va && va.photoUrl){
       avatarEl.innerHTML = `<img src="${escHtml(va.photoUrl)}" alt="">`;
     } else {
       avatarEl.textContent = initialsOf(name || email);
     }
-    // The status composer's own small avatar always mirrors this one —
-    // no separate photo for it.
+    // The status composer and the compact sidebar shortcut both mirror
+    // this same photo/name/position — one source of truth, no separate
+    // upload or copy for either.
     $('statusAvatar').innerHTML = avatarEl.innerHTML;
+    $('sidebarProfileAvatar').innerHTML = avatarEl.innerHTML;
+    $('sidebarProfileName').textContent = name || email || 'Welcome';
+    $('sidebarProfileRole').textContent = position;
     $('profileName').textContent = name || email || 'Welcome';
     $('railEmail').textContent = email || '—';
 
@@ -540,7 +592,7 @@
     roleEl.style.display = 'none';
     infoEl.style.display = '';
     subEl.style.display = '';
-    subEl.textContent = 'Virtual Assistant' + (va && va.agencyName ? ' · ' + va.agencyName : '');
+    subEl.textContent = position;
     $('profileStats').innerHTML = [
       chipHTML('Check-in', va && va.checkinStatus),
       chipHTML('Type', va && va.typeOfVa),
@@ -589,21 +641,26 @@
   }
   function setActiveNav(key){
     document.querySelectorAll('.dash-nav-item').forEach(b=>b.classList.toggle('active', b.dataset.nav===key));
-    const isProfile = key==='home' || key==='profile';
+    const isHome = key==='home';
+    const isProfile = key==='profile';
     const isSopSubmit = key==='sop-submit';
+    $('feedPanel').style.display = isHome ? '' : 'none';
     $('profileCard').style.display = isProfile ? '' : 'none';
-    $('statusComposer').style.display = key==='profile' ? '' : 'none';
+    $('statusComposer').style.display = isProfile ? '' : 'none';
     $('sopPortalPanel').style.display = isSopSubmit ? '' : 'none';
-    $('comingSoonPanel').style.display = (isProfile || isSopSubmit) ? 'none' : '';
+    $('comingSoonPanel').style.display = (isHome || isProfile || isSopSubmit) ? 'none' : '';
     document.querySelector('.dash').classList.toggle('wide-main', isSopSubmit);
     if(isSopSubmit) ensureSopPortalEmbeddable();
-    if(!isProfile && !isSopSubmit){
+    if(!isHome && !isProfile && !isSopSubmit){
       const copy = COMING_SOON_COPY[key] || ['Coming soon', 'This section isn\'t built yet.'];
       $('comingSoonTitle').textContent = copy[0] + ' is coming soon';
       $('comingSoonText').textContent = copy[1];
     }
   }
   document.querySelectorAll('.dash-nav-item:not(.dash-nav-toggle)').forEach(b => b.onclick = () => setActiveNav(b.dataset.nav));
+  // The sidebar's own compact profile shortcut jumps straight to Profile
+  // — same idea as clicking your own name/photo in Facebook's sidebar.
+  $('sidebarProfileBtn').onclick = () => setActiveNav('profile');
   // "SOP" itself isn't a content destination — it just expands/collapses
   // its two real sub-sections, which stay collapsed until clicked.
   $('sopToggleBtn').onclick = () => {
