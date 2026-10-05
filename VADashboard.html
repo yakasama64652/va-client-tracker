@@ -130,6 +130,13 @@
      those features exist; for now they show an honest "coming soon"
      panel rather than fabricated data. */
   .dash{display:none;width:100%;min-height:100vh;box-sizing:border-box;padding:28px 24px;gap:24px;grid-template-columns:220px minmax(0,560px) 260px;justify-content:center;align-items:start;align-content:start;color:var(--dash-text);animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) both}
+  /* Submit an SOP needs real working width for the embedded portal —
+     the center column becomes a flexible 1fr track instead of a fixed
+     560px cap, so it fills whatever room is actually on screen and the
+     right rail (still a fixed 260px) sits flush against the right edge
+     instead of floating in from the center with empty space past it.
+     Toggled in setActiveNav(), only for that one section. */
+  @media (min-width:981px){ .dash.wide-main{grid-template-columns:220px minmax(0,1fr) 260px} }
   .dash.show{display:grid}
   .dash-sidebar{position:sticky;top:28px;display:flex;flex-direction:column;gap:18px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:18px 14px;box-shadow:0 10px 30px -18px rgba(23,19,31,.12)}
   .dash-brand{display:flex;align-items:center;gap:9px;padding:0 6px}
@@ -550,6 +557,7 @@
     $('statusComposer').style.display = key==='profile' ? '' : 'none';
     $('sopPortalPanel').style.display = isSopSubmit ? '' : 'none';
     $('comingSoonPanel').style.display = (isProfile || isSopSubmit) ? 'none' : '';
+    document.querySelector('.dash').classList.toggle('wide-main', isSopSubmit);
     if(isSopSubmit) ensureSopPortalEmbeddable();
     if(!isProfile && !isSopSubmit){
       const copy = COMING_SOON_COPY[key] || ['Coming soon', 'This section isn\'t built yet.'];
