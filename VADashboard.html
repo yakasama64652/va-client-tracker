@@ -984,12 +984,29 @@
     'peril-defender': { label: 'Peril Defender', file: 'peril_defender.html' },
     'underwriter': { label: 'Underwriter', file: 'underwriter.html' },
   };
+  // Tracks which game the iframe currently has loaded so re-opening the
+  // *same* game (e.g. Home then back to the same game) can be told apart
+  // from loading a different one — setting <iframe>.src to a value it
+  // already has is a no-op in every browser (no reload, no re-run of the
+  // game's own init-time requestLeaderboard() call), which otherwise
+  // left a reopened game stuck showing whatever leaderboard snapshot it
+  // last had, forever, even after other players had since submitted new
+  // scores. See the isRevisit branch below for the fix.
+  let currentLoadedGameSlug = null;
   function loadGame(slug){
     const game = GAMES[slug]; if(!game) return;
     const src = 'games/' + encodeURIComponent(game.file);
-    $('gamePortalFrame').src = src;
+    const frame = $('gamePortalFrame');
+    const isRevisit = currentLoadedGameSlug === slug;
+    frame.src = src;
     $('gamePortalUrl').textContent = src;
     $('gamePortalOpen').href = src;
+    currentLoadedGameSlug = slug;
+    if(isRevisit){
+      fetchGameLeaderboardData(slug).then(result => {
+        if(result) frame.contentWindow.postMessage({ source:'lava-dashboard', type:'leaderboard', game:slug, entries:result.entries, myScore:result.myScore }, window.location.origin);
+      });
+    }
   }
   // Leaderboard bridge — a game file has no Supabase access or auth
   // token of its own (same-origin static HTML, nothing more), so it
@@ -997,13 +1014,16 @@
   // /api/va-session directly. Both directions are scoped to
   // window.location.origin — these are same-origin games, so there's
   // never a legitimate cross-origin sender/target here.
+  // Both helpers return null (not an empty board) on any failure, so a
+  // transient network/server error never gets relayed to the game as a
+  // false "no scores yet" — see the `if(result)` gate below.
   async function fetchGameLeaderboardData(game){
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'gameLeaderboard', token: currentVaToken, game }) });
       const data = await r.json().catch(()=>({}));
       if(data && data.ok) return { entries: data.entries || [], myScore: data.myScore };
     }catch(e){ console.error('VA gameLeaderboard fetch failed', e); }
-    return { entries: [], myScore: null };
+    return null;
   }
   async function submitGameScoreData(game, score){
     try{
@@ -1011,7 +1031,7 @@
       const data = await r.json().catch(()=>({}));
       if(data && data.ok) return { entries: data.entries || [], myScore: data.improved ? score : data.best };
     }catch(e){ console.error('VA submitGameScore failed', e); }
-    return { entries: [], myScore: null };
+    return null;
   }
   window.addEventListener('message', async (e) => {
     if(e.origin !== window.location.origin) return;
