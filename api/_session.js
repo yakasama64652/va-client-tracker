@@ -177,9 +177,13 @@ function mintVaToken(email) {
   return `${encoded}.${sign(payload)}`;
 }
 
-// Returns the email if the token is genuine, unaltered, and the account is
-// still currently 'approved' in va_accounts; null otherwise.
-async function verifyVaToken(token) {
+// Just the signature/shape check, with no approval-status opinion — the
+// email inside a token that's merely pending (not yet approved) is just
+// as genuine as an approved one, and va-session.js's 'verify' action
+// needs to tell those two apart (keep the token and show a "still
+// waiting" screen vs. clear it and go back to login) rather than
+// treating them identically the way verifyVaToken() below does.
+function verifyVaTokenSignature(token) {
   if (!process.env.SESSION_SECRET || !token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
@@ -192,6 +196,17 @@ async function verifyVaToken(token) {
   const a = Buffer.from(sig, 'utf8'), b = Buffer.from(expected, 'utf8');
   if (a.length !== b.length) return null;
   if (!crypto.timingSafeEqual(a, b)) return null;
+  return email;
+}
+
+// Returns the email if the token is genuine, unaltered, and the account is
+// still currently 'approved' in va_accounts; null otherwise. This is what
+// actually gates every real VA Dashboard feature (profile, homeFeed,
+// games, etc.) — a pending or denied account never gets past this,
+// regardless of what 'verify' itself tells the frontend to display.
+async function verifyVaToken(token) {
+  const email = verifyVaTokenSignature(token);
+  if (!email) return null;
   if (!(await vaAccountApproved(email))) return null;
   return email;
 }
@@ -200,6 +215,6 @@ module.exports = {
   mintToken, verifyToken,
   TRAINING_ROLES, mintTrainingToken, verifyTrainingToken,
   mintTeamLeadToken, verifyTeamLeadToken,
-  mintVaToken, verifyVaToken, vaAccountApproved,
+  mintVaToken, verifyVaToken, verifyVaTokenSignature, vaAccountApproved,
   emailAllowedForBranch
 };

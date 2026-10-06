@@ -123,6 +123,11 @@
   .msg.err{color:#FFB4B4;background:rgba(255,90,90,.1);border:1px solid rgba(255,90,90,.28)}
   .msg.info{color:var(--xt-accent-2);background:rgba(201,48,74,.1);border:1px solid rgba(201,48,74,.3)}
   .msg.pending{color:#FFD08A;background:rgba(255,193,94,.08);border:1px solid rgba(255,193,94,.28)}
+  .pending-step{display:none;flex-direction:column;align-items:center;text-align:center;gap:4px}
+  .pending-step .pending-icon{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,193,94,.1);border:1px solid rgba(255,193,94,.28);color:#FFD08A;margin-bottom:6px}
+  .pending-step .pending-icon svg{width:19px;height:19px}
+  .pending-step .pending-text{margin:0 0 14px;font-size:13px;line-height:1.6;color:var(--xt-muted)}
+  .pending-step .btn-primary{margin-bottom:10px}
   .trust-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:22px;max-width:380px}
   .trust-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--xt-panel-border);font-family:var(--mono);font-size:9.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--xt-muted)}
   .trust-badge svg{width:12px;height:12px;stroke:var(--xt-accent);flex:none}
@@ -412,6 +417,12 @@
           <button type="button" class="link-btn" id="changeEmailBtn">Use a different e-mail</button>
         </div>
       </form>
+      <div class="pending-step" id="pendingPanel" style="display:none">
+        <div class="pending-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+        <p class="pending-text">Your request is pending admin approval. Once it's approved, just come back to this page — no new code needed.</p>
+        <button type="button" class="btn-primary" id="checkApprovalBtn"><span class="btn-label">Check again</span><span class="btn-spinner" aria-hidden="true"></span></button>
+        <button type="button" class="link-btn" id="pendingSignOutBtn">Use a different e-mail</button>
+      </div>
       <div class="msg" id="authMsg"></div>
     </div>
   </div>
@@ -628,15 +639,28 @@
   }
   function showEmailStep(){
     $('codeForm').style.display = 'none';
+    $('pendingPanel').style.display = 'none';
     $('emailForm').style.display = '';
     $('codeInput').value = '';
   }
   function showCodeStep(email){
     pendingEmail = email;
     $('emailForm').style.display = 'none';
+    $('pendingPanel').style.display = 'none';
     $('codeForm').style.display = '';
     $('codeInput').value = '';
     $('codeInput').focus();
+  }
+  // Shown right after a signup's code is verified (token already saved —
+  // see the signup branch of codeForm's submit handler below), and again
+  // on every later page load while that account is still pending (see
+  // authInit()). "Check again" re-runs the exact same verify check a
+  // fresh page load would, without the VA needing a second code at all.
+  function showPendingStep(){
+    $('emailForm').style.display = 'none';
+    $('codeForm').style.display = 'none';
+    $('pendingPanel').style.display = 'flex';
+    clearMsg();
   }
   function startResendCooldown(seconds){
     const btn = $('resendCodeBtn');
@@ -1283,6 +1307,18 @@
   };
   $('resendCodeBtn').onclick = () => { if(pendingEmail) requestCode(pendingEmail, true); };
   $('changeEmailBtn').onclick = () => { clearMsg(); showEmailStep(); };
+  $('checkApprovalBtn').onclick = async () => {
+    let saved = ''; try{ saved = localStorage.getItem(VA_AUTH_FLAG) || ''; }catch(e){}
+    if(!saved){ showEmailStep(); return; }
+    const btn = $('checkApprovalBtn');
+    btn.disabled = true; btn.classList.add('busy');
+    const result = await checkVaSession(saved);
+    btn.disabled = false; btn.classList.remove('busy');
+    if(result === 'pending') showMsg('pending', 'Still pending — try again in a bit, or check back later.');
+    else if(result === 'rejected'){ showEmailStep(); showMsg('err', 'That request is no longer valid. Please sign in or sign up again.'); }
+    // 'approved' already took them to the dashboard inside checkVaSession().
+  };
+  $('pendingSignOutBtn').onclick = () => { try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){} setMode('signup'); };
 
   $('codeForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -1299,7 +1335,11 @@
       const data = await r.json().catch(()=>({}));
 
       if(mode === 'signup'){
-        if(data && data.ok){ showMsg('pending', 'Thanks! Your request is now pending admin approval. You\'ll be able to sign in once it\'s approved.'); return; }
+        if(data && data.ok){
+          if(data.token){ try{ localStorage.setItem(VA_AUTH_FLAG, data.token); }catch(e){} }
+          showPendingStep();
+          return;
+        }
         if(data && data.alreadyApproved){ showMsg('info', data.error); setMode('login'); return; }
         if(data && data.pending){ showMsg('pending', data.error); return; }
         if(data && data.notFound){ showMsg('err', data.error); return; }
@@ -1338,19 +1378,32 @@
     setMode('login');
   };
 
+  // Shared by authInit() (every page load) and the pending screen's
+  // "Check again" button (a manual recheck) — both branch on the exact
+  // same three outcomes the 'verify' action can report. Clears the
+  // saved token for anything other than 'approved'/'pending', since
+  // those are the only two cases where keeping it still means something
+  // (an active session, or a signup still worth waiting on).
+  async function checkVaSession(token){
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'verify', token }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){ showDashboard(data.email, token); return 'approved'; }
+      if(data && data.pending) return 'pending';
+    }catch(e){ console.error('VA session check failed', e); }
+    try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){}
+    return 'rejected';
+  }
   async function authInit(){
     let saved = ''; try{ saved = localStorage.getItem(VA_AUTH_FLAG) || ''; }catch(e){}
     if(!saved) return;
     $('loadingState').classList.add('show');
     $('authHero').style.display = 'none';
-    try{
-      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'verify', token: saved }) });
-      const data = await r.json().catch(()=>({}));
-      if(data && data.ok){ showDashboard(data.email, saved); return; }
-    }catch(e){ console.error('VA session check failed', e); }
-    try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){}
+    const result = await checkVaSession(saved);
+    if(result === 'approved') return;
     $('loadingState').classList.remove('show');
     $('authHero').style.display = '';
+    if(result === 'pending') showPendingStep();
   }
   authInit();
 </script>

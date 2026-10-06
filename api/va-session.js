@@ -36,8 +36,12 @@
    andy@lavaautomation.com so the signup doesn't go unnoticed — mirrors
    request-access.js's "pending, needs a human to approve" flow, but for
    VAs rather than LAVA Automation staff, and reviewed from its own panel
-   on the Main Dashboard. 'login' checks va_accounts for that email's
-   current status before minting a session token.
+   on the Main Dashboard. It also mints and returns a token immediately
+   (before approval), so VADashboard.html can save it and pick this
+   account up automatically via 'verify' the next time they open the
+   page once an admin approves it — no second separate login code
+   needed. 'login' checks va_accounts for that email's current status
+   before minting a session token the same way.
 
    POST body `{ action: 'profile', token }`: returns the signed-in
    account's own record for the post-login homepage — an
@@ -126,11 +130,18 @@
    each game's logic just to verify.
 
    POST body `{ action: 'verify', token }`: re-checks a previously minted
-   token (signature + still currently 'approved') — called on every
-   VADashboard.html load, so a later Deny takes effect immediately rather
-   than only at next sign-in. */
+   token's signature and that account's *current* va_accounts status —
+   called on every VADashboard.html load, so a later Deny takes effect
+   immediately rather than only at next sign-in. Replies one of three
+   ways: `{ok:true, email}` once approved; `{ok:false, pending:true}`
+   for a still-pending signup (the frontend keeps the token and shows a
+   waiting screen instead of signing out); or plain `{ok:false}` for
+   anything else (denied, no account, bad signature — token cleared,
+   back to the sign-in form). Only the first of these ever grants real
+   access; every other action still independently re-checks via
+   verifyVaToken(). */
 const crypto = require('crypto');
-const { mintVaToken, verifyVaToken, emailAllowedForBranch } = require('./_session');
+const { mintVaToken, verifyVaToken, verifyVaTokenSignature, emailAllowedForBranch } = require('./_session');
 const { sendMail } = require('./_mail');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
@@ -545,8 +556,27 @@ module.exports = async function handler(req, res) {
   const body = req.body || {};
 
   if (body.action === 'verify') {
-    const email = await verifyVaToken(body.token);
-    res.status(200).json({ ok: !!email, email: email || null });
+    // Distinguishes "not yet approved" from "truly invalid/denied" so
+    // VADashboard.html can keep a pending signup's token and show a
+    // waiting screen instead of bouncing them back through signup/login
+    // once more — see authInit()'s handling of `pending` below. This
+    // never grants any actual access on its own: every other action
+    // still gates through verifyVaToken(), which only ever succeeds for
+    // a currently-'approved' account regardless of what this reports.
+    const email = verifyVaTokenSignature(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(200).json({ ok: false }); return; }
+    try {
+      const existing = await findVaAccount(serviceKey, email);
+      const status = existing.length ? existing[0].status : null;
+      if (status === 'approved') { res.status(200).json({ ok: true, email }); return; }
+      if (status === 'pending') { res.status(200).json({ ok: false, pending: true }); return; }
+      res.status(200).json({ ok: false }); // denied, or no account at all — clear the token client-side
+    } catch (e) {
+      console.error('VA verify failed', e);
+      res.status(200).json({ ok: false });
+    }
     return;
   }
 
@@ -846,7 +876,14 @@ module.exports = async function handler(req, res) {
           + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Automation Tracker Console.</p></div>';
         await sendMail(ANDY_EMAIL, 'New VA Dashboard signup: ' + (name || email), emailBody);
 
-        res.status(200).json({ ok: true, pending: true });
+        // Minted now, not just after a later separate login code — lets
+        // VADashboard.html save it immediately and pick this account up
+        // automatically (via 'verify', above) the next time they open
+        // the page, once an admin approves it, with no second code
+        // needed. Grants nothing on its own: every real feature still
+        // goes through verifyVaToken(), which keeps rejecting this
+        // account until its status is actually 'approved'.
+        res.status(200).json({ ok: true, pending: true, token: mintVaToken(email) });
       } catch (e) {
         console.error('VA signup failed', e);
         res.status(500).json({ ok: false, error: 'Could not submit your signup right now.' });
