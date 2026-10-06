@@ -345,6 +345,88 @@
             to { transform: translateY(-50%) scale(1.25) rotate(8deg); }
         }
 
+        /* Start overlay (gates gameplay until the player clicks Start) */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(42, 35, 80, 0.55);
+            backdrop-filter: blur(6px);
+        }
+        .overlay[hidden] { display: none !important; }
+        .start-card {
+            width: min(560px, 94%);
+            max-height: 90vh;
+            overflow-y: auto;
+            background: var(--paper);
+            border: 3px solid var(--ink);
+            border-radius: 24px;
+            padding: 34px 32px;
+            text-align: center;
+            box-shadow: 10px 10px 0 rgba(42, 35, 80, 0.85);
+        }
+        .start-card .kicker {
+            font-family: var(--font-head);
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--grape);
+            font-size: 0.78rem;
+        }
+        .start-card h2 {
+            font-family: var(--font-head);
+            font-weight: 700;
+            font-size: 1.7rem;
+            margin: 8px 0 10px;
+            color: var(--ink);
+            line-height: 1.15;
+        }
+        .start-card h2 .accent { color: var(--coral); }
+        .start-card p {
+            color: var(--ink-soft);
+            font-weight: 700;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            margin: 0 0 18px;
+        }
+
+        /* Leaderboard */
+        .leaderboard {
+            margin-top: 20px;
+            text-align: left;
+            background: var(--tray);
+            border: 2px solid var(--ink);
+            border-radius: 14px;
+            padding: 14px 16px;
+        }
+        .leaderboard .lb-title {
+            font-family: var(--font-head);
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--grape);
+            font-size: 0.75rem;
+            margin-bottom: 8px;
+        }
+        .lb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; max-height: 160px; overflow-y: auto; }
+        .lb-list li { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 700; padding: 4px 2px; color: var(--ink); }
+        .lb-list li .lb-rank { font-family: var(--font-head); color: var(--ink-soft); width: 1.4em; flex: none; }
+        .lb-list li .lb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .lb-list li .lb-score { font-family: var(--font-head); font-weight: 800; color: var(--coral); }
+        .lb-list li.lb-empty, .lb-list li.lb-note { color: var(--ink-soft); font-size: 0.8rem; font-weight: 700; }
+
+        /* Leaderboard nested inside the win banner needs light text to read on the teal/grape gradient */
+        #win-message .leaderboard { text-align: left; background: rgba(255, 255, 255, 0.18); border: 2px solid rgba(255, 255, 255, 0.7); margin-top: 16px; }
+        #win-message .leaderboard .lb-title { color: #fff; }
+        #win-message .lb-list li { color: #fff; }
+        #win-message .lb-list li .lb-rank { color: rgba(255, 255, 255, 0.7); }
+        #win-message .lb-list li .lb-score { color: var(--sun); }
+        #win-message .lb-list li.lb-empty, #win-message .lb-list li.lb-note { color: rgba(255, 255, 255, 0.85); }
+
         @media (max-width: 600px) {
             :root { --cell-size: 30px; }
             .game-container { padding: 20px; gap: 24px; }
@@ -360,6 +442,19 @@
         <span class="blob b3">🛡️</span>
         <span class="blob b4">⭐</span>
         <span class="blob b5">💡</span>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+        <div class="start-card">
+            <div class="kicker">Virtual Assistant Training Sim</div>
+            <h2>P&amp;C Insurance <span class="accent">Crossword</span> 🧩</h2>
+            <p>Fill in the grid using the Across and Down clues to test your Property &amp; Casualty insurance knowledge. Solve it correctly — without revealing letters — to post a real score.</p>
+            <button id="btn-start">▶ Start Puzzle</button>
+            <div class="leaderboard">
+                <div class="lb-title">🏆 Leaderboard</div>
+                <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+            </div>
+        </div>
     </div>
 
     <header>
@@ -389,7 +484,13 @@
             <button id="btn-reset" class="secondary">↺ Reset</button>
         </div>
         
-        <div id="win-message">🎉 Congratulations! You solved the crossword flawlessly!</div>
+        <div id="win-message">
+            <div class="win-text">🎉 Congratulations! You solved the crossword flawlessly!</div>
+            <div class="leaderboard">
+                <div class="lb-title">🏆 Leaderboard</div>
+                <ol class="lb-list" id="lbListWin"><li class="lb-empty">Loading…</li></ol>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -427,6 +528,10 @@
         const rows = 11;
         const cols = 11;
         const gridEl = document.getElementById('grid');
+
+        // ---- Scoring / start-gate state ----
+        let startTime = null;   // set when the player clicks Start; used to compute elapsed solve time
+        let usedReveal = false; // true once Reveal Letters is used — disqualifies the run from scoring
 
         // Standard crossword numbering: scan top-to-bottom, left-to-right and number any
         // cell that begins an across word and/or a down word. This guarantees the numbers
@@ -556,10 +661,17 @@
 
             if (allCorrect && Array.from(inputs).every(i => i.value !== "")) {
                 document.getElementById('win-message').style.display = 'block';
+                // Only a genuine solve (no reveal-cheat) counts toward the leaderboard.
+                if (!usedReveal) {
+                    const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+                    const score = Math.max(100, 1000 - elapsedSec * 5);
+                    saveHighScore(score);
+                }
             }
         });
 
         document.getElementById('btn-reveal').addEventListener('click', () => {
+            usedReveal = true; // reveal is a cheat/assist path — disqualifies this run from scoring
             const inputs = document.querySelectorAll('.cell:not(.wall) input');
             inputs.forEach(input => {
                 input.value = input.dataset.answer;
@@ -576,11 +688,59 @@
                 input.parentElement.classList.remove('correct-flash', 'wrong-flash');
             });
             document.getElementById('win-message').style.display = 'none';
+            // Give the player a fair, un-cheated run and a fresh clock after a reset.
+            usedReveal = false;
+            startTime = Date.now();
         });
 
-        // Initialize App Execution Entry Points
-        createGrid();
-        renderClues();
+        // ---- Start gate: the puzzle doesn't begin (and the timer doesn't start) until clicked ----
+        document.getElementById('btn-start').addEventListener('click', () => {
+            document.getElementById('startOverlay').hidden = true;
+            usedReveal = false;
+            startTime = Date.now();
+            createGrid();
+            renderClues();
+        });
+
+        /* Reports the final score to the VA Dashboard (the parent page this file
+           is framed inside of) over postMessage — this file has no Supabase
+           access or auth token of its own. Opened standalone (outside the
+           dashboard) window.parent === window, so the message just goes
+           nowhere; requestLeaderboard()'s own timeout covers that case. */
+        const GAME_SLUG = 'insurance-crossword';
+        function saveHighScore(score) {
+            try { window.parent.postMessage({ source: 'lava-game', type: 'gameOver', game: GAME_SLUG, score: Math.max(0, Math.round(score)) }, window.location.origin); } catch (e) {}
+        }
+        function requestLeaderboard() {
+            renderLeaderboard(null); // show "Loading…" / reset before the (possibly never-arriving) response
+            try { window.parent.postMessage({ source: 'lava-game', type: 'requestLeaderboard', game: GAME_SLUG }, window.location.origin); } catch (e) {}
+            clearTimeout(requestLeaderboard._t);
+            requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+        }
+        // entries: array of {name,score} | null (loading) | undefined (timed out, e.g. opened outside the dashboard)
+        function renderLeaderboard(entries) {
+            const lists = [document.getElementById('lbListStart'), document.getElementById('lbListWin')];
+            let html;
+            if (entries === null) {
+                html = '<li class="lb-empty">Loading…</li>';
+            } else if (entries === undefined) {
+                html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>';
+            } else if (!entries.length) {
+                html = '<li class="lb-empty">No scores yet — be the first!</li>';
+            } else {
+                html = entries.map((e, i) => `<li><span class="lb-rank">${i + 1}.</span><span class="lb-name">${escLb(e.name)}</span><span class="lb-score">${e.score}</span></li>`).join('');
+            }
+            lists.forEach(el => { if (el) el.innerHTML = html; });
+        }
+        function escLb(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+        window.addEventListener('message', (e) => {
+            if (e.origin !== window.location.origin) return;
+            const data = e.data;
+            if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+            clearTimeout(requestLeaderboard._t);
+            renderLeaderboard(data.entries || []);
+        });
+        requestLeaderboard();
     </script>
 </body>
 </html>

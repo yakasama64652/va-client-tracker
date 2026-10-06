@@ -269,6 +269,57 @@
             0%, 100% { transform: translateY(0); }
             50% { transform: translateY(-5px); }
         }
+
+        /* Leaderboard (start overlay + end-of-round modal) */
+        .leaderboard {
+            background: #000;
+            border: 3px solid var(--pixel-blue);
+            padding: 12px;
+            margin-top: 20px;
+            text-align: left;
+        }
+        .leaderboard .lb-title {
+            font-size: 10px;
+            color: var(--pixel-yellow);
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+        .lb-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 160px;
+            overflow-y: auto;
+            font-size: 10px;
+        }
+        .lb-list li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .lb-list li .lb-rank {
+            color: #888;
+            width: 1.6em;
+            flex: none;
+        }
+        .lb-list li .lb-name {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: #fff;
+        }
+        .lb-list li .lb-score {
+            color: var(--pixel-green);
+            font-weight: bold;
+        }
+        .lb-list li.lb-empty, .lb-list li.lb-note {
+            color: #888;
+        }
     </style>
 </head>
 <body>
@@ -300,11 +351,30 @@
             </div>
     </div>
 
+    <div class="modal" id="start-modal" style="display:flex;">
+        <div class="modal-content" id="start-content-box">
+            <div class="modal-title" style="color:var(--pixel-blue);">INSURANCE GLOSSARY HERO</div>
+            <div class="modal-body">
+                Guess the insurance term one letter at a time before you run out of lives!<br><br>
+                Click a key (or use your keyboard) to guess a letter. Read the mission hint for clues.
+            </div>
+            <button class="action-btn" id="start-btn-main">&#9654; START GAME</button>
+            <div class="leaderboard">
+                <div class="lb-title">&#127942; TOP SCORES</div>
+                <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading&hellip;</li></ol>
+            </div>
+        </div>
+    </div>
+
     <div class="modal" id="game-modal">
         <div class="modal-content" id="modal-content-box">
             <div id="modal-status" class="modal-title">SYSTEM ERROR</div>
             <div id="modal-details" class="modal-body">Details go here.</div>
             <button class="action-btn" onclick="startNewGame()">NEXT LEVEL</button>
+            <div class="leaderboard">
+                <div class="lb-title">&#127942; TOP SCORES</div>
+                <ol class="lb-list" id="lbListModal"><li class="lb-empty">Loading&hellip;</li></ol>
+            </div>
         </div>
     </div>
 
@@ -501,6 +571,11 @@
 
             modal.style.display = "flex";
 
+            // Report the current running score to the VA Dashboard after every round
+            // (win or lose) — runningScore never resets, so reporting here naturally
+            // captures the player's highest-ever cumulative total for this session.
+            saveHighScore(runningScore);
+
             if (isWin) {
                 box.style.borderColor = "var(--pixel-green)";
                 box.style.boxShadow = "0 0 20px var(--pixel-green)";
@@ -527,8 +602,56 @@
             }
         });
 
-        // Initialize execution setup on load
-        window.onload = startNewGame;
+        /* Reports the running score to the VA Dashboard (the parent page this file is
+           framed inside of) over postMessage — this file has no Supabase access or auth
+           token of its own. Opened standalone (outside the dashboard) window.parent ===
+           window, so the message just goes nowhere; requestLeaderboard()'s own timeout
+           (see below) covers that case instead of this ever needing a feature check. */
+        const GAME_SLUG = 'insurance-hangman';
+        const $ = id => document.getElementById(id);
+        function saveHighScore(score){
+            try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+        }
+        function requestLeaderboard(){
+            renderLeaderboard(null);
+            try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+            clearTimeout(requestLeaderboard._t);
+            requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+        }
+        // entries: array of {name,score} | null (loading) | undefined (timed out, e.g. opened outside the dashboard)
+        function renderLeaderboard(entries){
+            const lists = [$('lbListStart'), $('lbListModal')];
+            let html;
+            if(entries === null){
+                html = '<li class="lb-empty">Loading&hellip;</li>';
+            } else if(entries === undefined){
+                html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>';
+            } else if(!entries.length){
+                html = '<li class="lb-empty">No scores yet — be the first!</li>';
+            } else {
+                html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escLb(e.name)}</span><span class="lb-score">${e.score}</span></li>`).join('');
+            }
+            lists.forEach(el => { if(el) el.innerHTML = html; });
+        }
+        function escLb(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+        window.addEventListener('message', (e) => {
+            if(e.origin !== window.location.origin) return;
+            const data = e.data;
+            if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+            clearTimeout(requestLeaderboard._t);
+            renderLeaderboard(data.entries || []);
+        });
+        requestLeaderboard();
+
+        // Gate the very first round behind the Start overlay's button.
+        document.getElementById("start-btn-main").addEventListener("click", () => {
+            document.getElementById("start-modal").style.display = "none";
+            startNewGame();
+        });
+
+        // Initialize execution setup on load (the Start overlay is already visible via
+        // inline markup — gameplay begins only once the player clicks Start, above).
+        window.onload = () => { /* overlay shown by default; wait for Start button */ };
     </script>
 </body>
 </html>

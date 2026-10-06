@@ -168,6 +168,15 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
 .final-stats{display:flex; justify-content:center; gap:34px; margin:18px 0 6px;}
 .final-stats .fs label{font-family:var(--font-m); font-size:.6rem; letter-spacing:1.5px; color:var(--faint); text-transform:uppercase; display:block;}
 .final-stats .fs b{font-family:var(--font-m); font-size:1.9rem;}
+.leaderboard{margin-top:22px; text-align:left; background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:13px; padding:14px 16px;}
+.leaderboard .lb-title{font-family:var(--font-m); font-size:.66rem; letter-spacing:2px; text-transform:uppercase; color:var(--amber); margin-bottom:8px;}
+.lb-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; max-height:180px; overflow-y:auto;}
+.lb-list li{display:flex; align-items:center; gap:10px; font-size:.82rem; padding:4px 2px;}
+.lb-list li .lb-rank{font-family:var(--font-m); color:var(--faint); width:1.4em; flex:none;}
+.lb-list li .lb-name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.lb-list li .lb-score{font-family:var(--font-m); font-weight:700; color:var(--cyan);}
+.lb-list li.lb-me{color:var(--lime);}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--muted); font-size:.78rem;}
 
 /* guide */
 .guide-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; text-align:left; max-height:48vh; overflow-y:auto; padding-right:6px;}
@@ -244,6 +253,10 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
       </div>
       <button class="btn" id="startBtn">Start Shift ▸</button>
       <button class="btn ghost" id="guideBtn2">📘 Field Guide</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard</div>
+        <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+      </div>
     </div>
   </div>
 
@@ -270,6 +283,10 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
       <p id="overMsg"></p>
       <button class="btn" id="restartBtn">Run It Back ▸</button>
       <button class="btn ghost" id="guideBtn3">📘 Field Guide</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard</div>
+        <ol class="lb-list" id="lbListOver"><li class="lb-empty">Loading…</li></ol>
+      </div>
     </div>
   </div>
 </div>
@@ -620,9 +637,46 @@ function togglePause(){
   if(S.paused) flashBanner('⏸ Paused');
 }
 
-/* Hook: wire this to your Supabase va_data.games_data like the other LAVA games.
-   Left as a no-op so the file is fully standalone. */
-function saveHighScore(score){ /* e.g. supabase upsert games_data.perilDefender.highScore */ }
+/* Reports the final score to the VA Dashboard (the parent page this file
+   is framed inside of) over postMessage — this file has no Supabase
+   access or auth token of its own. Opened standalone (outside the
+   dashboard) window.parent === window, so the message just goes
+   nowhere; requestLeaderboard()'s own timeout (see below) covers that
+   case instead of this ever needing a feature check. */
+const GAME_SLUG = 'peril-defender';
+function saveHighScore(score){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null); // show "Loading…" / reset before the (possibly never-arriving) response
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+// entries: array of {name,score} | null (loading) | undefined (timed out, e.g. opened outside the dashboard)
+function renderLeaderboard(entries){
+  const lists = [$('lbListStart'), $('lbListOver')];
+  let html;
+  if(entries === null){
+    html = '<li class="lb-empty">Loading…</li>';
+  } else if(entries === undefined){
+    html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>';
+  } else if(!entries.length){
+    html = '<li class="lb-empty">No scores yet — be the first!</li>';
+  } else {
+    html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escLb(e.name)}</span><span class="lb-score">${e.score}</span></li>`).join('');
+  }
+  lists.forEach(el => { if(el) el.innerHTML = html; });
+}
+function escLb(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+window.addEventListener('message', (e) => {
+  if(e.origin !== window.location.origin) return;
+  const data = e.data;
+  if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+  clearTimeout(requestLeaderboard._t);
+  renderLeaderboard(data.entries || []);
+});
+requestLeaderboard();
 
 // ---- Events ----
 $('startBtn').addEventListener('click', startGame);

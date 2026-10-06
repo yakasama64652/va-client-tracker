@@ -103,6 +103,28 @@
    dashboard knows whether to show the real posting flow or the "coming
    soon" placeholder for this account.
 
+   POST body `{ action: 'gameLeaderboard', token, game }`: returns the
+   top 10 scores for one of the Insurance Games (va_game_scores, one row
+   per (game, player) — their personal best, not a full attempt history)
+   plus this viewer's own best (`myScore`, null if they haven't played).
+   `game` must be one of GAME_SLUGS — the same slugs VADashboard.html's
+   own GAMES object uses. The games themselves run in a sandboxed
+   same-origin iframe with no Supabase access or auth token of their
+   own, so VADashboard.html relays this over postMessage (see its
+   'message' listener) rather than the game calling this API directly.
+
+   POST body `{ action: 'submitGameScore', token, game, score }`: records
+   a finished playthrough — but only overwrites that (game, player)'s row
+   if `score` beats their existing best (see submitGameScore()), so the
+   leaderboard always reflects everyone's best run, never a worse retry.
+   Returns the refreshed top-10 alongside the usual `ok`, so
+   VADashboard.html can relay one response back to the iframe covering
+   both "did this count as a new best" and "here's the current board."
+   Self-reported by client-side game code, same trust model as every
+   other "the frontend says so" value in this app — acceptable for an
+   internal morale feature, not something worth a server-side replay of
+   each game's logic just to verify.
+
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token (signature + still currently 'approved') — called on every
    VADashboard.html load, so a later Deny takes effect immediately rather
@@ -467,6 +489,54 @@ async function markNotificationsRead(serviceKey, email) {
   });
 }
 
+// Insurance Games leaderboard — must match VADashboard.html's own GAMES
+// object keys exactly, since that's the slug each game reports itself
+// as over postMessage.
+const GAME_SLUGS = new Set([
+  'compliant-communicator', 'fraud-buster', 'insurance-crossword',
+  'insurance-hangman', 'peril-defender', 'underwriter'
+]);
+async function fetchGameLeaderboard(serviceKey, game) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_game_scores?game=eq.${encodeURIComponent(game)}&select=player_name,score&order=score.desc&limit=10`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  return r.json();
+}
+async function fetchMyGameScore(serviceKey, game, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_game_scores?game=eq.${encodeURIComponent(game)}&player_email=eq.${encodeURIComponent(email)}&select=score&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length ? rows[0].score : null;
+}
+// One row per (game, player) — their personal best — not a full attempt
+// history, so a worse retry never overwrites a better earlier run and
+// the leaderboard never needs de-duping by player. The unique(game,
+// player_email) constraint is what makes the on_conflict upsert below
+// replace rather than duplicate.
+async function submitGameScore(serviceKey, email, game, score) {
+  const existing = await fetchMyGameScore(serviceKey, game, email);
+  if (existing !== null && score <= existing) return { improved: false, best: existing };
+  const name = await displayNameFor(serviceKey, email);
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_game_scores?on_conflict=game,player_email`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    },
+    body: JSON.stringify([{ game, player_email: email, player_name: name, score, updated_at: new Date().toISOString() }])
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    throw new Error(text || 'Could not save that score.');
+  }
+  return { improved: true, best: score };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -617,6 +687,44 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA markNotificationsRead failed', e);
       res.status(500).json({ ok: false, error: 'Could not update notifications right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'gameLeaderboard') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const game = String(body.game || '');
+    if (!GAME_SLUGS.has(game)) { res.status(400).json({ ok: false, error: 'Unknown game.' }); return; }
+    try {
+      const rows = await fetchGameLeaderboard(serviceKey, game);
+      const myScore = await fetchMyGameScore(serviceKey, game, email);
+      res.status(200).json({ ok: true, entries: rows.map(r => ({ name: r.player_name, score: r.score })), myScore });
+    } catch (e) {
+      console.error('VA gameLeaderboard fetch failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load the leaderboard right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'submitGameScore') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const game = String(body.game || '');
+    const score = Math.round(Number(body.score));
+    if (!GAME_SLUGS.has(game)) { res.status(400).json({ ok: false, error: 'Unknown game.' }); return; }
+    if (!Number.isFinite(score) || score < 0 || score > 1000000) { res.status(400).json({ ok: false, error: 'Invalid score.' }); return; }
+    try {
+      const result = await submitGameScore(serviceKey, email, game, score);
+      const rows = await fetchGameLeaderboard(serviceKey, game);
+      res.status(200).json({ ok: true, ...result, entries: rows.map(r => ({ name: r.player_name, score: r.score })) });
+    } catch (e) {
+      console.error('VA submitGameScore failed', e);
+      res.status(500).json({ ok: false, error: 'Could not save your score right now.' });
     }
     return;
   }

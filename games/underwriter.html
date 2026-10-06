@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LAVA Arcade | Underwriter's Ledger XL</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
         :root { 
@@ -187,9 +186,7 @@
 </div>
 
 <script>
-    const _supabaseUrl = 'https://esjxzcmfxtestkettdyp.supabase.co';
-    const _supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
-    const _supabase = supabase.createClient(_supabaseUrl, _supabaseKey);
+    const GAME_SLUG = 'underwriter';
 
     let score = 0;
     let timeLeft = 30;
@@ -197,7 +194,6 @@
     let currentCase = {};
     let combo = 0;
     let caseCount = 1;
-    let vaDataRef = null;
 
     const cases = [
         { name: "JOHN DOE", age: 28, health: "EXCELLENT", occupation: "CPA", correct: "approve" },
@@ -208,39 +204,6 @@
         { name: "JANE FOSTER", age: 25, health: "PERFECT", occupation: "PHYSICIST", correct: "approve" },
         { name: "WILLIE NELSON", age: 88, health: "SMOKER", occupation: "MUSICIAN", correct: "deny" }
     ];
-
-    async function loadVAData() {
-        const { data: { session } } = await _supabase.auth.getSession();
-        if (!session) {
-            fetchGlobalLeaderboard(); // Still load global LB if not logged in
-            return;
-        }
-        const { data } = await _supabase.from('va_data').select('*').eq('user_id', session.user.id).single();
-        if (data) {
-            vaDataRef = data;
-            const hs = data.games_data?.underwriter?.highScore || 0;
-            document.getElementById('high-score-display').innerText = `PERSONAL HI-SCORE: ${hs.toString().padStart(5, '0')}`;
-        }
-        fetchGlobalLeaderboard();
-    }
-
-    async function fetchGlobalLeaderboard() {
-        const { data, error } = await _supabase
-            .from('underwriter_leaderboard')
-            .select('player_name, score')
-            .order('score', { ascending: false })
-            .limit(5);
-
-        if (!error && data) {
-            const lbBody = document.getElementById('leaderboard-body');
-            lbBody.innerHTML = data.map((entry, index) => `
-                <tr>
-                    <td>${index + 1}. ${entry.player_name.substring(0,10)}</td>
-                    <td class="score-cell">${entry.score.toString().padStart(5, '0')}</td>
-                </tr>
-            `).join('');
-        }
-    }
 
     function startGame() {
         score = 0;
@@ -290,35 +253,55 @@
         nextCase();
     }
 
-    async function endGame() {
+    function endGame() {
         clearInterval(timer);
-        const playerName = prompt(`GAME OVER\nSCORE: ${score}\nEnter your name for the Global Leaderboard:`, "AGENT");
-        
-        if (playerName) {
-            await _supabase.from('underwriter_leaderboard').insert([{ player_name: playerName, score: score }]);
-        }
-
-        await saveHighScore(score);
-        location.reload();
+        saveHighScore(score);
+        document.getElementById('menu-overlay').style.display = 'flex';
     }
 
-    async function saveHighScore(finalScore) {
-        if (!vaDataRef) return;
-        const oldHS = vaDataRef.games_data?.underwriter?.highScore || 0;
-        if (finalScore > oldHS) {
-            const updatedGames = {
-                ...vaDataRef.games_data,
-                underwriter: { highScore: finalScore, lastPlayed: new Date() }
-            };
-            await _supabase.from('va_data').upsert({
-                user_id: vaDataRef.user_id,
-                games_data: updatedGames,
-                updated_at: new Date()
-            }, { onConflict: 'user_id' });
-        }
+    function saveHighScore(finalScore){
+        try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(finalScore)) }, window.location.origin); }catch(e){}
     }
 
-    loadVAData();
+    function requestLeaderboard(){
+        renderLeaderboard(null); // show "LOADING..." / reset before the (possibly never-arriving) response
+        try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+        clearTimeout(requestLeaderboard._t);
+        requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+    }
+
+    function renderLeaderboard(entries){
+        const lbBody = document.getElementById('leaderboard-body');
+        let html;
+        if(entries === null){ html = '<tr><td colspan="2" style="text-align:center">LOADING...</td></tr>'; }
+        else if(entries === undefined){ html = '<tr><td colspan="2" style="text-align:center">LEADERBOARD ONLY LOADS INSIDE VA DASHBOARD</td></tr>'; }
+        else if(!entries.length){ html = '<tr><td colspan="2" style="text-align:center">NO SCORES YET - BE THE FIRST!</td></tr>'; }
+        else {
+            html = entries.map((e, index) => `
+                <tr>
+                    <td>${index + 1}. ${escLb(e.name).substring(0,10)}</td>
+                    <td class="score-cell">${(e.score || 0).toString().padStart(5, '0')}</td>
+                </tr>
+            `).join('');
+        }
+        if(lbBody) lbBody.innerHTML = html;
+    }
+
+    function escLb(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    window.addEventListener('message', (e) => {
+        if(e.origin !== window.location.origin) return;
+        const data = e.data;
+        if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+        clearTimeout(requestLeaderboard._t);
+        renderLeaderboard(data.entries || []);
+        const hsEl = document.getElementById('high-score-display');
+        if(hsEl){
+            hsEl.innerText = (typeof data.myScore === 'number') ? `PERSONAL HI-SCORE: ${data.myScore.toString().padStart(5, '0')}` : '';
+        }
+    });
+
+    requestLeaderboard();
 </script>
 </body>
 </html>

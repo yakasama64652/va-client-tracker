@@ -991,6 +991,39 @@
     $('gamePortalUrl').textContent = src;
     $('gamePortalOpen').href = src;
   }
+  // Leaderboard bridge — a game file has no Supabase access or auth
+  // token of its own (same-origin static HTML, nothing more), so it
+  // asks its parent (this page) over postMessage instead of calling
+  // /api/va-session directly. Both directions are scoped to
+  // window.location.origin — these are same-origin games, so there's
+  // never a legitimate cross-origin sender/target here.
+  async function fetchGameLeaderboardData(game){
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'gameLeaderboard', token: currentVaToken, game }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok) return { entries: data.entries || [], myScore: data.myScore };
+    }catch(e){ console.error('VA gameLeaderboard fetch failed', e); }
+    return { entries: [], myScore: null };
+  }
+  async function submitGameScoreData(game, score){
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'submitGameScore', token: currentVaToken, game, score }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok) return { entries: data.entries || [], myScore: data.improved ? score : data.best };
+    }catch(e){ console.error('VA submitGameScore failed', e); }
+    return { entries: [], myScore: null };
+  }
+  window.addEventListener('message', async (e) => {
+    if(e.origin !== window.location.origin) return;
+    const data = e.data;
+    if(!data || data.source !== 'lava-game' || !GAMES[data.game]) return;
+    const frame = $('gamePortalFrame');
+    if(!frame || e.source !== frame.contentWindow) return;
+    let result = null;
+    if(data.type === 'requestLeaderboard') result = await fetchGameLeaderboardData(data.game);
+    else if(data.type === 'gameOver') result = await submitGameScoreData(data.game, data.score);
+    if(result) frame.contentWindow.postMessage({ source:'lava-dashboard', type:'leaderboard', game:data.game, entries:result.entries, myScore:result.myScore }, window.location.origin);
+  });
   // Shows/hides a mini-browser panel (SOP or a game), replaying its
   // panelReveal entrance animation every time it's shown — not just the
   // first time — by removing then re-adding the class around a reflow.
