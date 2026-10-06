@@ -155,9 +155,32 @@
   @media (min-width:981px){ .dash.wide-main{grid-template-columns:220px minmax(0,1fr) 260px} }
   .dash.show{display:grid}
   .dash-sidebar{position:sticky;top:28px;display:flex;flex-direction:column;gap:18px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:18px 14px;box-shadow:0 10px 30px -18px var(--dash-shadow)}
+  .dash-top-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .dash-brand{display:flex;align-items:center;gap:9px;padding:0 6px}
   .dash-brand img{width:24px;height:24px;object-fit:contain;display:block}
   .dash-brand span{font-family:var(--mono);font-size:10.5px;letter-spacing:1.6px;color:var(--dash-muted);font-weight:700}
+  /* Notification bell — independent of the brand row so it stays visible
+     when .dash-brand itself hides on mobile (see the max-width:980px
+     block below); .dash-sidebar's own row layout there just picks it up
+     as another flex item alongside the nav. */
+  .notif-bell-wrap{position:relative;flex:none}
+  .notif-bell-btn{position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:none;border:1px solid transparent;color:var(--dash-muted);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+  .notif-bell-btn:hover{color:var(--dash-text);border-color:var(--dash-border);background:var(--dash-bg)}
+  .notif-bell-btn svg{width:18px;height:18px;stroke:currentColor}
+  .notif-badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:var(--xt-accent);color:#fff;font-family:var(--mono);font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1}
+  .notif-panel{position:absolute;top:calc(100% + 8px);left:0;width:320px;max-width:calc(100vw - 32px);max-height:420px;overflow-y:auto;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:14px;box-shadow:0 20px 50px -20px var(--dash-shadow);z-index:20;display:none}
+  .notif-panel.open{display:block}
+  .notif-panel-head{padding:12px 16px;border-bottom:1px solid var(--dash-border);font-family:var(--display);font-weight:700;font-size:13px;color:var(--dash-text)}
+  .notif-item{display:flex;gap:10px;padding:12px 16px;border-bottom:1px solid var(--dash-border)}
+  .notif-item:last-child{border-bottom:0}
+  .notif-item.unread{background:rgba(201,48,74,.06)}
+  .notif-item-icon{flex:none;width:30px;height:30px;border-radius:50%;background:var(--dash-bg);border:1px solid var(--dash-border);display:flex;align-items:center;justify-content:center;color:var(--xt-accent)}
+  .notif-item-icon svg{width:15px;height:15px;fill:currentColor;stroke:currentColor}
+  .notif-item-text{font-size:12.5px;color:var(--dash-text);line-height:1.5}
+  .notif-item-text b{font-weight:700}
+  .notif-item-time{font-size:10.5px;color:var(--dash-muted);margin-top:2px}
+  .notif-empty{padding:28px 16px;text-align:center;font-size:12.5px;color:var(--dash-muted)}
+  @media (max-width:980px){ .notif-panel{left:auto;right:0} }
   /* A compact "it's you" row above the nav — same idea as Facebook's own
      sidebar profile shortcut. Clicking it jumps to the Profile tab;
      populated by renderProfile() alongside the full profile card. */
@@ -196,9 +219,10 @@
   .coming-soon p{margin:0 auto;font-size:13px;color:var(--dash-muted);max-width:320px}
   /* Home — a company feed (announcements from LAVA Automation), not the
      profile page; that moved to its own Profile tab, with a compact
-     version always pinned in the sidebar above. No backend exists to
-     post/store these yet, so this is one fixed welcome post standing in
-     for what a real feed will look like once that's built. */
+     version always pinned in the sidebar above. Real posts come from
+     va_home_posts via homeFeed/createPost/updatePost/deletePost — only
+     the pinned welcome post below is still fixed HTML, since it has no
+     row of its own to edit/delete/react to. */
   .feed-wrap{display:flex;flex-direction:column;gap:16px}
   .feed-post{background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px -18px var(--dash-shadow);text-align:left}
   .feed-post-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -206,10 +230,21 @@
   .feed-post-avatar img{width:100%;height:100%;object-fit:contain;padding:6px;display:block}
   .feed-post-avatar-fallback{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border-color:transparent}
   .feed-post-avatar-initials{font-family:var(--display);font-weight:700;font-size:13px;color:#fff}
+  .feed-post-headtext{flex:1;min-width:0}
   .feed-post-author{font-family:var(--display);font-weight:700;font-size:14px;color:var(--dash-text)}
   .feed-post-meta{font-size:11px;color:var(--dash-muted);margin-top:1px}
-  .feed-post-body p{margin:0 0 10px;font-size:13.5px;line-height:1.6;color:var(--dash-text)}
+  .feed-post-owner-actions{flex:none;display:flex;gap:6px}
+  .feed-post-body p{margin:0 0 10px;font-size:13.5px;line-height:1.6;color:var(--dash-text);white-space:pre-wrap}
   .feed-post-body p:last-child{margin-bottom:0}
+  .feed-edit-textarea{width:100%;min-height:70px;resize:vertical;background:var(--dash-bg);border:1px solid var(--dash-border);border-radius:10px;padding:9px 12px;font-family:var(--body);font-size:13.5px;color:var(--dash-text);line-height:1.5}
+  .feed-edit-textarea:focus{outline:2px solid var(--xt-accent);outline-offset:-1px}
+  .feed-edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+  .feed-post-foot{display:flex;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--dash-border)}
+  .feed-heart-btn{display:flex;align-items:center;gap:6px;background:none;border:0;padding:4px 8px;margin:-4px -8px;border-radius:8px;font-family:var(--body);font-size:12.5px;font-weight:700;color:var(--dash-muted);cursor:pointer;transition:color .15s,background .15s}
+  .feed-heart-btn:hover{background:var(--dash-bg);color:var(--dash-text)}
+  .feed-heart-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;transition:fill .15s,stroke .15s}
+  .feed-heart-btn.active{color:var(--xt-accent)}
+  .feed-heart-btn.active svg{fill:var(--xt-accent);stroke:var(--xt-accent)}
   .profile-card{position:relative;width:100%;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:20px;padding:0 24px 24px;box-shadow:0 10px 30px -18px var(--dash-shadow);text-align:center;overflow:hidden}
   .profile-cover{position:relative;height:128px;margin:0 -24px;overflow:hidden;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep))}
   .profile-cover-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -390,9 +425,21 @@
 
 <div class="dash" id="dashView">
   <aside class="dash-sidebar">
-    <div class="dash-brand">
-      <img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'">
-      <span>LAVA AUTOMATION</span>
+    <div class="dash-top-row">
+      <div class="dash-brand">
+        <img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'">
+        <span>LAVA AUTOMATION</span>
+      </div>
+      <div class="notif-bell-wrap">
+        <button type="button" class="notif-bell-btn" id="notifBellBtn" title="Notifications" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+          <span class="notif-badge" id="notifBadge" style="display:none">0</span>
+        </button>
+        <div class="notif-panel" id="notifPanel">
+          <div class="notif-panel-head">Notifications</div>
+          <div id="notifList"></div>
+        </div>
+      </div>
     </div>
     <button type="button" class="sidebar-profile" id="sidebarProfileBtn">
       <div class="sidebar-profile-avatar" id="sidebarProfileAvatar">VA</div>
@@ -639,35 +686,63 @@
     if(isNaN(d)) return '';
     return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }) + ' · ' + d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
   }
+  // Edit/delete icons (reusing the Profile nickname's pencil/trash style)
+  // show only on the signed-in account's own posts; the heart button
+  // shows on every real post. The static pinned welcome post has no id
+  // and isn't passed through here, so it gets neither.
   function feedPostHTML(post){
     const avatarHtml = post.authorPhoto
       ? `<img src="${escHtml(post.authorPhoto)}" alt="">`
       : `<span class="feed-post-avatar-initials">${escHtml(initialsOf(post.authorName || 'LAVA Automation'))}</span>`;
-    return `<div class="feed-post">
+    const isOwn = post.authorEmail && currentVaEmail && post.authorEmail.toLowerCase() === currentVaEmail.toLowerCase();
+    const metaText = postDateLabel(post.createdAt) + (post.updatedAt ? ' · Edited' : '');
+    const ownerActions = isOwn ? `<div class="feed-post-owner-actions">
+        <button type="button" class="name-icon-btn" data-action="edit-post" title="Edit post" aria-label="Edit post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
+        <button type="button" class="name-icon-btn name-delete-btn" data-action="delete-post" title="Delete post" aria-label="Delete post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg></button>
+      </div>` : '';
+    return `<div class="feed-post" data-post-id="${escHtml(post.id)}">
       <div class="feed-post-head">
         <div class="feed-post-avatar${post.authorPhoto ? '' : ' feed-post-avatar-fallback'}">${avatarHtml}</div>
         <div class="feed-post-headtext">
           <div class="feed-post-author">${escHtml(post.authorName || 'LAVA Automation')}</div>
-          <div class="feed-post-meta">${escHtml(postDateLabel(post.createdAt))}</div>
+          <div class="feed-post-meta">${escHtml(metaText)}</div>
         </div>
+        ${ownerActions}
       </div>
-      <div class="feed-post-body"><p>${escHtml(post.body || '')}</p></div>
+      <div class="feed-post-body" data-role="body"><p>${escHtml(post.body || '')}</p></div>
+      <div class="feed-post-foot">
+        <button type="button" class="feed-heart-btn${post.reacted ? ' active' : ''}" data-action="toggle-reaction" title="${post.reacted ? 'Remove your reaction' : 'React to this post'}">
+          <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.35-9.5-8.5C.5 8.5 2.5 5 6 5c2 0 3.5 1 6 3.5C14.5 6 16 5 18 5c3.5 0 5.5 3.5 3.5 7.5C19 16.65 12 21 12 21z"/></svg>
+          <span class="feed-heart-count">${post.reactionCount || 0}</span>
+        </button>
+      </div>
     </div>`;
   }
   // The pinned welcome post (static HTML above #feedPostsDynamic) always
   // stays first; real admin posts render below it, newest first. Also
   // kept around so the signed-in account's own posts can be picked out
-  // for the Profile tab's "Your posts" list (renderOwnPosts()).
+  // for the Profile tab's "Your posts" list (renderOwnPosts()), and so
+  // edit/delete/react can update a post in place without re-fetching.
   let homeFeedPosts = [];
   function renderOwnPosts(){
     const mine = homeFeedPosts.filter(p => p.authorEmail && currentVaEmail && p.authorEmail.toLowerCase() === currentVaEmail.toLowerCase());
     const panel = $('profileOwnPosts');
-    if(mine.length){
-      $('profileOwnPostsList').innerHTML = mine.map(feedPostHTML).join('');
-      panel.style.display = '';
-    } else {
-      panel.style.display = 'none';
-    }
+    // Always rewrite the list, even to empty — leaving a hidden panel's
+    // old innerHTML in place would strand a deleted post's still-live
+    // edit/delete buttons in the DOM, just invisibly.
+    $('profileOwnPostsList').innerHTML = mine.length ? mine.map(feedPostHTML).join('') : '';
+    // Gated on the tab actually being Profile right now, not just on
+    // there being data — this can run from a background feed refresh
+    // (loadHomeFeed, or after an edit/delete/react) while Home is what's
+    // on screen, and that must never flip this panel visible there.
+    panel.style.display = (mine.length && currentNavKey === 'profile') ? '' : 'none';
+  }
+  // Single place that re-renders both lists from homeFeedPosts — called
+  // after every load, edit, delete, and reaction, so Home and Profile's
+  // "Your posts" never drift out of sync with each other.
+  function renderFeedLists(){
+    $('feedPostsDynamic').innerHTML = homeFeedPosts.map(feedPostHTML).join('');
+    renderOwnPosts();
   }
   async function loadHomeFeed(token){
     if(!token) return;
@@ -676,11 +751,156 @@
       const data = await r.json().catch(()=>({}));
       if(data && data.ok && Array.isArray(data.posts)){
         homeFeedPosts = data.posts;
-        $('feedPostsDynamic').innerHTML = homeFeedPosts.map(feedPostHTML).join('');
-        renderOwnPosts();
+        renderFeedLists();
       }
     }catch(e){ console.error('VA home feed fetch failed', e); }
   }
+  function enterPostEditMode(postId){
+    const card = document.querySelector(`.feed-post[data-post-id="${CSS.escape(postId)}"]`);
+    const post = homeFeedPosts.find(p => p.id === postId);
+    if(!card || !post) return;
+    const bodyEl = card.querySelector('[data-role="body"]');
+    bodyEl.innerHTML = `<textarea class="feed-edit-textarea" maxlength="2000">${escHtml(post.body || '')}</textarea>
+      <div class="feed-edit-actions">
+        <button type="button" class="nickname-cancel-btn" data-action="cancel-edit-post">Cancel</button>
+        <button type="button" class="nickname-save-btn" data-action="save-edit-post">Save</button>
+      </div>`;
+    const ta = bodyEl.querySelector('textarea');
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = ta.value.length;
+  }
+  async function savePostEdit(postId, card){
+    const ta = card.querySelector('.feed-edit-textarea');
+    const text = (ta.value || '').trim();
+    if(!text) return;
+    const saveBtn = card.querySelector('[data-action="save-edit-post"]');
+    if(saveBtn) saveBtn.disabled = true;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'updatePost', token: currentVaToken, postId, body: text }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && data.post){
+        const idx = homeFeedPosts.findIndex(p => p.id === postId);
+        if(idx !== -1) homeFeedPosts[idx] = { ...homeFeedPosts[idx], body: data.post.body, updatedAt: data.post.updatedAt };
+        renderFeedLists();
+      } else {
+        alert((data && data.error) || 'Could not update that post right now.');
+      }
+    }catch(e){
+      console.error('VA updatePost failed', e);
+      alert('Could not reach the server right now — please try again.');
+    }
+  }
+  async function deletePostFlow(postId){
+    if(!confirm('Delete this post? This can\'t be undone.')) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'deletePost', token: currentVaToken, postId }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        homeFeedPosts = homeFeedPosts.filter(p => p.id !== postId);
+        renderFeedLists();
+      } else {
+        alert((data && data.error) || 'Could not delete that post right now.');
+      }
+    }catch(e){
+      console.error('VA deletePost failed', e);
+      alert('Could not reach the server right now — please try again.');
+    }
+  }
+  // Optimistic (flips the heart instantly, reconciles or rolls back once
+  // the server answers) — reacting is common enough that waiting a full
+  // round trip before any visible change would feel laggy. The in-flight
+  // guard stops a rapid double-click from firing two toggles.
+  const reactionsInFlight = new Set();
+  async function toggleReactionFlow(postId){
+    if(reactionsInFlight.has(postId)) return;
+    const post = homeFeedPosts.find(p => p.id === postId);
+    if(!post) return;
+    reactionsInFlight.add(postId);
+    const prevReacted = !!post.reacted;
+    const prevCount = post.reactionCount || 0;
+    post.reacted = !prevReacted;
+    post.reactionCount = prevCount + (post.reacted ? 1 : -1);
+    renderFeedLists();
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'reactPost', token: currentVaToken, postId }) });
+      const data = await r.json().catch(()=>({}));
+      if(!data || !data.ok){
+        post.reacted = prevReacted; post.reactionCount = prevCount; renderFeedLists();
+      } else if(typeof data.reacted === 'boolean' && data.reacted !== post.reacted){
+        post.reacted = data.reacted; post.reactionCount = prevCount + (post.reacted ? 1 : -1); renderFeedLists();
+      }
+    }catch(e){
+      console.error('VA reactPost failed', e);
+      post.reacted = prevReacted; post.reactionCount = prevCount; renderFeedLists();
+    }finally{
+      reactionsInFlight.delete(postId);
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if(!btn) return;
+    const card = btn.closest('.feed-post');
+    const postId = card && card.dataset.postId;
+    const action = btn.dataset.action;
+    if(action === 'edit-post' && postId) enterPostEditMode(postId);
+    else if(action === 'cancel-edit-post') renderFeedLists();
+    else if(action === 'save-edit-post' && postId) savePostEdit(postId, card);
+    else if(action === 'delete-post' && postId) deletePostFlow(postId);
+    else if(action === 'toggle-reaction' && postId) toggleReactionFlow(postId);
+  });
+
+  // Notification bell — currently only ever fires for "someone reacted to
+  // your post" (see api/va-session.js's toggleReaction()), but fetched
+  // generically so a future notification type needs no UI changes here.
+  let notifications = [];
+  function notifItemHTML(n){
+    return `<div class="notif-item${n.read ? '' : ' unread'}">
+      <div class="notif-item-icon"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.35-9.5-8.5C.5 8.5 2.5 5 6 5c2 0 3.5 1 6 3.5C14.5 6 16 5 18 5c3.5 0 5.5 3.5 3.5 7.5C19 16.65 12 21 12 21z"/></svg></div>
+      <div>
+        <div class="notif-item-text"><b>${escHtml(n.actorName || 'Someone')}</b> reacted to your post${n.postSnippet ? `: "${escHtml(n.postSnippet)}"` : ''}</div>
+        <div class="notif-item-time">${escHtml(postDateLabel(n.createdAt))}</div>
+      </div>
+    </div>`;
+  }
+  function renderNotifBadge(){
+    const unread = notifications.filter(n => !n.read).length;
+    const badge = $('notifBadge');
+    if(unread){ badge.textContent = unread > 9 ? '9+' : String(unread); badge.style.display = ''; }
+    else { badge.style.display = 'none'; }
+  }
+  async function loadNotifications(){
+    if(!currentVaToken) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'notifications', token: currentVaToken }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && Array.isArray(data.notifications)){
+        notifications = data.notifications;
+        renderNotifBadge();
+        $('notifList').innerHTML = notifications.length ? notifications.map(notifItemHTML).join('') : '<div class="notif-empty">No notifications yet.</div>';
+      }
+    }catch(e){ console.error('VA notifications fetch failed', e); }
+  }
+  $('notifBellBtn').onclick = async (e) => {
+    e.stopPropagation();
+    const panel = $('notifPanel');
+    const opening = !panel.classList.contains('open');
+    panel.classList.toggle('open', opening);
+    if(!opening) return;
+    await loadNotifications();
+    if(notifications.some(n => !n.read)){
+      try{
+        await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'markNotificationsRead', token: currentVaToken }) });
+        notifications = notifications.map(n => ({ ...n, read: true }));
+        renderNotifBadge();
+      }catch(e){ console.error('VA markNotificationsRead failed', e); }
+    }
+  };
+  document.addEventListener('click', (e) => {
+    const panel = $('notifPanel');
+    if(panel.classList.contains('open') && !e.target.closest('#notifBellBtn') && !panel.contains(e.target)){
+      panel.classList.remove('open');
+    }
+  });
 
   // Renders what's known so far — called once immediately with just the
   // e-mail (so the page isn't blank while the real profile loads), then
@@ -809,7 +1029,13 @@
     }catch(e){ /* fail open — let the iframe attempt load below */ }
     if(frame && !frame.src) frame.src = SOP_PORTAL_URL;
   }
+  // Tracked so renderOwnPosts() (called from loadHomeFeed/edit/delete/
+  // react, not just from here) knows whether it's even allowed to show
+  // the "Your posts" panel right now, instead of a stale async callback
+  // flipping it visible while Home is what's actually on screen.
+  let currentNavKey = 'home';
   function setActiveNav(key){
+    currentNavKey = key;
     document.querySelectorAll('.dash-nav-item').forEach(b=>b.classList.toggle('active', b.dataset.nav===key));
     const isHome = key==='home';
     const isProfile = key==='profile';
@@ -955,6 +1181,7 @@
     $('dashView').classList.add('show');
     renderProfile(email, null);
     loadHomeFeed(token);
+    loadNotifications();
     if(!token) return;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });

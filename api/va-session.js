@@ -59,7 +59,10 @@
    shown on the VA Dashboard homepage (va_home_posts, newest first) —
    any signed-in account can read it. Each post carries the author's
    e-mail (so a viewer's own posts can be picked out for their Profile
-   tab) and a snapshot of their photo at post time, alongside the name.
+   tab and the edit/delete icons shown only on their own posts), a
+   snapshot of their photo at post time, `updatedAt` (set once this post
+   has been edited), and this viewer's own reactionCount/reacted for the
+   heart button.
 
    POST body `{ action: 'createPost', token, body }`: publishes a new
    post to that same feed — but only if the token belongs to a VA
@@ -72,6 +75,29 @@
    gets a plain rejection. The post stores a snapshot of the admin's
    current name/nickname and photo rather than looking them up live on
    every read.
+
+   POST body `{ action: 'updatePost', token, postId, body }` /
+   `{ action: 'deletePost', token, postId }`: edits or deletes a post —
+   but only the account whose e-mail matches that post's author_email
+   (enforced in the query itself, not just checked beforehand — see
+   updateHomePost()/deleteHomePost()). Not admin-gated separately since
+   only an admin's posts exist to begin with; this is really "edit/delete
+   your own", which happens to only ever be the admin today.
+
+   POST body `{ action: 'reactPost', token, postId }`: toggles the
+   signed-in account's own heart on a post — any signed-in account, not
+   just admins. A second call un-reacts. Reacting (never un-reacting)
+   drops a notification for that post's author, skipped if you're
+   reacting to your own post (see toggleReaction()).
+
+   POST body `{ action: 'notifications', token }`: returns the signed-in
+   account's own notifications (va_notifications), newest first, each
+   with a `read` flag.
+
+   POST body `{ action: 'markNotificationsRead', token }`: marks all of
+   the signed-in account's currently-unread notifications read — called
+   when the notification bell's dropdown is opened, same pattern as a
+   social feed's "seen" state.
 
    The 'profile' action above also returns `isAdmin` (same check) so the
    dashboard knows whether to show the real posting flow or the "coming
@@ -259,7 +285,7 @@ async function saveNickname(serviceKey, email, nickname) {
 // through this server with the service-role key, never a direct client
 // Supabase connection, so there's nothing for a policy to gate.
 async function fetchHomePosts(serviceKey) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,body,created_at&order=created_at.desc&limit=50`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,body,created_at,updated_at&order=created_at.desc&limit=50`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
@@ -284,7 +310,161 @@ async function createHomePost(serviceKey, email, text) {
   const data = responseText ? JSON.parse(responseText) : null;
   if (!r.ok) throw new Error((data && (data.message || JSON.stringify(data))) || 'Could not save post.');
   const row = Array.isArray(data) ? data[0] : data;
-  return { id: row.id, authorEmail: row.author_email, authorName: row.author_name, authorPhoto: row.author_photo, body: row.body, createdAt: row.created_at };
+  return { id: row.id, authorEmail: row.author_email, authorName: row.author_name, authorPhoto: row.author_photo, body: row.body, createdAt: row.created_at, updatedAt: row.updated_at };
+}
+// Both scoped with `&author_email=eq.` in the query itself, not just
+// checked beforehand — that filter is the actual enforcement (the
+// service-role key would otherwise happily update/delete anyone's post),
+// same principle as saveNickname()'s table-by-domain split. An empty
+// `data` array back from PostgREST means the row either doesn't exist or
+// isn't this account's, so both are reported the same honest way.
+async function updateHomePost(serviceKey, email, postId, text) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&author_email=eq.${encodeURIComponent(email)}`, {
+    method: 'PATCH',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    },
+    body: JSON.stringify({ body: text, updated_at: new Date().toISOString() })
+  });
+  const responseText = await r.text();
+  const data = responseText ? JSON.parse(responseText) : null;
+  if (!r.ok) throw new Error((data && (data.message || JSON.stringify(data))) || 'Could not update that post.');
+  const row = Array.isArray(data) ? data[0] : null;
+  if (!row) throw new Error('That post no longer exists, or isn’t yours to edit.');
+  return { id: row.id, authorEmail: row.author_email, authorName: row.author_name, authorPhoto: row.author_photo, body: row.body, createdAt: row.created_at, updatedAt: row.updated_at };
+}
+async function deleteHomePost(serviceKey, email, postId) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&author_email=eq.${encodeURIComponent(email)}`, {
+    method: 'DELETE',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      Prefer: 'return=representation'
+    }
+  });
+  const responseText = await r.text();
+  const data = responseText ? JSON.parse(responseText) : null;
+  if (!r.ok) throw new Error((data && (data.message || JSON.stringify(data))) || 'Could not delete that post.');
+  if (!Array.isArray(data) || !data.length) throw new Error('That post no longer exists, or isn’t yours to delete.');
+}
+
+// Whichever table this account's profile actually comes from — used
+// for the name shown on a reaction notification (the reactor, not the
+// post's author).
+async function displayNameFor(serviceKey, email) {
+  const profile = email.endsWith(INTERNAL_DOMAIN)
+    ? await findInternalProfile(serviceKey, email)
+    : await findVaProfile(serviceKey, email);
+  return (profile && (profile.nickname || profile.name)) || email;
+}
+
+// One row per (post, reactor) — the unique constraint is what makes a
+// second click toggle the reaction off instead of double-counting.
+// Fetched in one batched `post_id=in.(...)` query for the whole feed
+// rather than once per post.
+async function fetchReactionsSummary(serviceKey, postIds, viewerEmail) {
+  const summary = {};
+  for (const id of postIds) summary[id] = { count: 0, reacted: false };
+  if (!postIds.length) return summary;
+  const idList = postIds.map(id => `"${id}"`).join(',');
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions?post_id=in.(${idList})&select=post_id,reactor_email`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return summary;
+  const rows = await r.json();
+  const viewer = viewerEmail.toLowerCase();
+  for (const row of rows) {
+    if (!summary[row.post_id]) continue;
+    summary[row.post_id].count++;
+    if (String(row.reactor_email || '').toLowerCase() === viewer) summary[row.post_id].reacted = true;
+  }
+  return summary;
+}
+// Toggles the signed-in account's own heart on a post — reacting (never
+// un-reacting) also drops a notification for that post's author, unless
+// they're reacting to their own post. Fails closed if the post doesn't
+// exist: the insert's own foreign key would reject it anyway, this just
+// gives a clearer error than a raw constraint violation.
+async function toggleReaction(serviceKey, email, postId) {
+  const checkR = await fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions?post_id=eq.${encodeURIComponent(postId)}&reactor_email=eq.${encodeURIComponent(email)}&select=id`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  const existing = checkR.ok ? await checkR.json() : [];
+  if (Array.isArray(existing) && existing.length) {
+    await fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions?id=eq.${encodeURIComponent(existing[0].id)}`, {
+      method: 'DELETE',
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    });
+    return { reacted: false };
+  }
+  const insertR = await fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal'
+    },
+    body: JSON.stringify([{ post_id: postId, reactor_email: email }])
+  });
+  if (!insertR.ok) {
+    const text = await insertR.text().catch(() => '');
+    throw new Error(text || 'Could not react to that post right now.');
+  }
+  try {
+    const postR = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&select=author_email,body`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    });
+    const postRows = postR.ok ? await postR.json() : [];
+    const post = Array.isArray(postRows) && postRows[0];
+    if (post && String(post.author_email || '').toLowerCase() !== email.toLowerCase()) {
+      const actorName = await displayNameFor(serviceKey, email);
+      await fetch(`${SUPABASE_URL}/rest/v1/va_notifications`, {
+        method: 'POST',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify([{
+          recipient_email: post.author_email,
+          actor_email: email,
+          actor_name: actorName,
+          post_id: postId,
+          post_body_snippet: String(post.body || '').slice(0, 80)
+        }])
+      });
+    }
+  } catch (e) {
+    // The reaction itself already succeeded — a notification that
+    // fails to write shouldn't turn into a user-facing error.
+    console.error('VA reaction notification failed', e);
+  }
+  return { reacted: true };
+}
+
+async function fetchNotifications(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_notifications?recipient_email=eq.${encodeURIComponent(email)}&select=id,actor_name,post_id,post_body_snippet,created_at,read_at&order=created_at.desc&limit=50`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  return r.json();
+}
+async function markNotificationsRead(serviceKey, email) {
+  await fetch(`${SUPABASE_URL}/rest/v1/va_notifications?recipient_email=eq.${encodeURIComponent(email)}&read_at=is.null`, {
+    method: 'PATCH',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal'
+    },
+    body: JSON.stringify({ read_at: new Date().toISOString() })
+  });
 }
 
 module.exports = async function handler(req, res) {
@@ -325,7 +505,12 @@ module.exports = async function handler(req, res) {
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
       const rows = await fetchHomePosts(serviceKey);
-      const posts = rows.map(r => ({ id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo, body: r.body, createdAt: r.created_at }));
+      const reactions = await fetchReactionsSummary(serviceKey, rows.map(r => r.id), email);
+      const posts = rows.map(r => ({
+        id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
+        body: r.body, createdAt: r.created_at, updatedAt: r.updated_at,
+        reactionCount: reactions[r.id].count, reacted: reactions[r.id].reacted
+      }));
       res.status(200).json({ ok: true, posts });
     } catch (e) {
       console.error('VA home feed fetch failed', e);
@@ -348,6 +533,90 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA createPost failed', e);
       res.status(500).json({ ok: false, error: 'Could not publish your post right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'updatePost') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const postId = String(body.postId || '');
+    const text = String(body.body || '').trim().slice(0, 2000);
+    if (!postId) { res.status(400).json({ ok: false, error: 'Missing post.' }); return; }
+    if (!text) { res.status(400).json({ ok: false, error: 'Post cannot be empty.' }); return; }
+    try {
+      const post = await updateHomePost(serviceKey, email, postId, text);
+      res.status(200).json({ ok: true, post });
+    } catch (e) {
+      console.error('VA updatePost failed', e);
+      res.status(400).json({ ok: false, error: e.message || 'Could not update that post right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'deletePost') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const postId = String(body.postId || '');
+    if (!postId) { res.status(400).json({ ok: false, error: 'Missing post.' }); return; }
+    try {
+      await deleteHomePost(serviceKey, email, postId);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('VA deletePost failed', e);
+      res.status(400).json({ ok: false, error: e.message || 'Could not delete that post right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'reactPost') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const postId = String(body.postId || '');
+    if (!postId) { res.status(400).json({ ok: false, error: 'Missing post.' }); return; }
+    try {
+      const result = await toggleReaction(serviceKey, email, postId);
+      res.status(200).json({ ok: true, ...result });
+    } catch (e) {
+      console.error('VA reactPost failed', e);
+      res.status(500).json({ ok: false, error: 'Could not react to that post right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'notifications') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const rows = await fetchNotifications(serviceKey, email);
+      const notifications = rows.map(r => ({ id: r.id, actorName: r.actor_name, postId: r.post_id, postSnippet: r.post_body_snippet, createdAt: r.created_at, read: !!r.read_at }));
+      res.status(200).json({ ok: true, notifications });
+    } catch (e) {
+      console.error('VA notifications fetch failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load notifications right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'markNotificationsRead') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      await markNotificationsRead(serviceKey, email);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('VA markNotificationsRead failed', e);
+      res.status(500).json({ ok: false, error: 'Could not update notifications right now.' });
     }
     return;
   }
