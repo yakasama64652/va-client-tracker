@@ -2852,6 +2852,13 @@
         <label>Allowed branch(es)</label>
         <div class="im-branch-all-note">Grants access to all branches: Account Director/Managers, Training Department, and Team Lead.</div>
       </div>
+      <div class="field">
+        <label>VA Dashboard</label>
+        <div class="im-branch-opts">
+          <label class="im-branch-opt"><input type="checkbox" id="imVaDashboardAdmin"> Grant VA Dashboard admin access</label>
+        </div>
+        <div class="im-branch-hint">Not one of the branches above or the login screen's dropdown — a separate portal. Checking this lets this person post company-wide announcements to every VA's Home feed in VA Dashboard.</div>
+      </div>
     </div>
     <div class="sc-foot">
       <button class="btn ghost" id="internalMemberCancelBtn">Cancel</button>
@@ -11032,12 +11039,24 @@ function internalInitials(name){
 const SECURITY_BRANCH_LABELS={
   'account-directors':'Account Director/Managers', 'training':'Training Department', 'team-leaders':'Team Lead',
   fst:'Fulfillment Service Team', accounting:'Accounting and Finance', rd:'R&D', sales:'Sales', it:'IT',
-  phd:'PH Director', ft:'Fulfillment Team', hr:'HR', marketing:'Marketing Team', aatd:'Agency Automate/TD', dd:'Department Directors'
+  phd:'PH Director', ft:'Fulfillment Team', hr:'HR', marketing:'Marketing Team', aatd:'Agency Automate/TD', dd:'Department Directors',
+  'va-dashboard':'VA Dashboard (admin)'
 };
 function securityLevelBadgeHTML(m){
   if(!m.securityLevel) return '';
+  // 'va-dashboard' never counts toward a Level's own branch total (see
+  // saveInternalMemberDrawer) but can still ride along in the same array
+  // if this person also has a Level — shown here, not hidden, so the
+  // tooltip stays an honest list of everything this account can reach.
   const branches=(m.allowedBranches||[]).map(b=>SECURITY_BRANCH_LABELS[b]||b);
   return `<span class="badge b-red" title="Can log into: ${esc(branches.join(', ')||'—')}">🔒 Level ${m.securityLevel}</span>`;
+}
+// Independent of Security Level entirely — a Level-0 ("no portal
+// access") account can still be a VA Dashboard admin, so this badge
+// doesn't gate on m.securityLevel the way the one above does.
+function vaDashboardAdminBadgeHTML(m){
+  if(!Array.isArray(m.allowedBranches) || !m.allowedBranches.includes('va-dashboard')) return '';
+  return `<span class="badge b-red" title="Can post company-wide announcements to every VA's Home feed in VA Dashboard">🛡️ VA Dashboard admin</span>`;
 }
 function internalCardHTML(m){
   const desigText = m.designation==='Others' ? (m.designationOther||'Others') : m.designation;
@@ -11059,6 +11078,7 @@ function internalCardHTML(m){
       <div class="im-card-email" title="${esc(m.email||'')}">${esc(m.email||'—')}</div>
       ${desigText?`<span class="badge b-general">${esc(desigText)}</span>`:''}
       ${securityLevelBadgeHTML(m)}
+      ${vaDashboardAdminBadgeHTML(m)}
       ${eaNote}
     </div>
     <div class="im-card-actions">
@@ -11217,7 +11237,15 @@ function refreshInternalMemberSubFields(){
    correct default for the large majority of Internal Data entries who
    aren't admins of anything. This is enforced server-side (see
    api/_session.js's emailAllowedForBranch()) — this UI is how that access
-   actually gets granted or revoked now, not just a label. */
+   actually gets granted or revoked now, not just a label.
+
+   The "VA Dashboard" checkbox below the branch list is a separate grant,
+   not a 4th login portal — it doesn't count toward a Level's branch
+   total and needs no Level at all, just an e-mail. It's stored as a
+   'va-dashboard' entry in that same allowed_branches array purely to
+   reuse the existing column/lookup, and is checked by
+   api/va-session.js's isVaDashboardAdmin() to decide who can post to
+   the VA Dashboard company feed. */
 // 'team-leaders' deliberately left out — Team Leaders was removed from
 // the login screen (see PLACEHOLDER_BRANCHES) and Internal Data's own
 // checkbox list, so it can no longer be newly granted, and Level 3
@@ -11273,6 +11301,7 @@ function openInternalMemberDrawer(teamKey, editId){
   refreshInternalMemberSubFields();
   document.getElementById('imSecurityLevel').value = rec && rec.securityLevel ? String(rec.securityLevel) : '';
   setCheckedSecurityBranches(rec ? rec.allowedBranches : []);
+  document.getElementById('imVaDashboardAdmin').checked = !!(rec && Array.isArray(rec.allowedBranches) && rec.allowedBranches.includes('va-dashboard'));
   refreshSecurityLevelFields();
   wireSecurityBranchCheckboxes();
   const ov=document.getElementById('internalMemberOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
@@ -11302,6 +11331,16 @@ function saveInternalMemberDrawer(){
     if(securityLevel===1 && allowedBranches.length!==1){ alert('Level 1 needs exactly one branch selected.'); return; }
     if(securityLevel===2 && allowedBranches.length<2){ alert('Level 2 needs at least two branches selected.'); return; }
     if(!email){ alert('A Security Level grants portal login access by email — please enter this person\'s email first.'); return; }
+  }
+  // VA Dashboard admin is a separate grant, not one of the 3 login-portal
+  // branches above — it's not counted toward Level 1/2's branch totals
+  // and doesn't require a Security Level at all, just an email (VA
+  // Dashboard admin access is looked up by e-mail, same as everything
+  // else there).
+  const vaDashboardAdmin=document.getElementById('imVaDashboardAdmin').checked;
+  if(vaDashboardAdmin){
+    if(!email){ alert('VA Dashboard admin access grants it by e-mail — please enter this person\'s e-mail first.'); return; }
+    allowedBranches=allowedBranches.concat('va-dashboard');
   }
   const rec={ team, name, email, designation, designationOther: designation==='Others'?designationOther:'', eaFor: designation==='Executive Assistant'?eaFor:'', securityLevel, allowedBranches };
   if(_imEditId) internalMemberSet(_imEditId, rec); else internalMemberAdd(rec);

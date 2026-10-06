@@ -537,17 +537,19 @@
 
 <script>
   const VA_AUTH_FLAG = 'lava_va_auth_token';
-  // The one admin account for this dashboard — only this e-mail's posts
-  // ever reach other users' Home feed. The server (api/va-session.js)
-  // independently enforces the exact same check on every createPost
-  // call, so this constant only ever decides the UI's own behavior
-  // (which confirmation message to show), never actual permission.
-  const ADMIN_EMAIL = 'andy@lavaautomation.com';
   let vaAuthMode = 'login'; // 'login' | 'signup' — which action the e-mail/code form performs
   let pendingEmail = '';
   let currentVaEmail = '';
   let currentVaToken = '';
   let currentNickname = '';
+  // Who gets to post to the company feed — granted in Main Branch's own
+  // Internal Data > Edit Team Member > Allowed Branch(es) > "VA
+  // Dashboard" checkbox, not hardcoded here. The 'profile' response sets
+  // this; the server (api/va-session.js) independently enforces the same
+  // check on every createPost call, so this only ever decides the UI's
+  // own behavior (which confirmation message to show), never actual
+  // permission.
+  let currentIsAdmin = false;
 
   function $(id){ return document.getElementById(id); }
 
@@ -865,7 +867,7 @@
     const input = $('statusInput');
     const val = input.value.trim();
     if(!val) return;
-    if(currentVaEmail !== ADMIN_EMAIL){
+    if(!currentIsAdmin){
       input.value = '';
       input.style.height = 'auto';
       showStatusNote('Status updates aren\'t saved yet — this feature is coming soon!');
@@ -957,7 +959,7 @@
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });
       const data = await r.json().catch(()=>({}));
-      if(data && data.ok) renderProfile(data.email || email, data.va);
+      if(data && data.ok){ currentIsAdmin = !!data.isAdmin; renderProfile(data.email || email, data.va); }
     }catch(e){ console.error('VA profile fetch failed', e); }
   }
 

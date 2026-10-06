@@ -62,24 +62,45 @@
    tab) and a snapshot of their photo at post time, alongside the name.
 
    POST body `{ action: 'createPost', token, body }`: publishes a new
-   post to that same feed — but only if the token belongs to
-   andy@lavaautomation.com, the one admin account for this dashboard.
-   Everyone else gets a plain rejection; there's no table of admins, just
-   this one hardcoded address (see ANDY_EMAIL), same as every other
-   admin-only check already in this file. The post stores a snapshot of
-   the admin's current name/nickname and photo rather than looking them
-   up live on every read.
+   post to that same feed — but only if the token belongs to a VA
+   Dashboard admin (see isVaDashboardAdmin()): an @lavaautomation.com
+   account whose Internal Data row has 'va-dashboard' in
+   allowed_branches, granted via Main Branch's own Internal Data > Edit
+   Team Member > Allowed Branch(es) > "VA Dashboard" checkbox — the same
+   mechanism that already gates the Main Branch login portals (see
+   api/_session.js's emailAllowedForBranch doc comment). Everyone else
+   gets a plain rejection. The post stores a snapshot of the admin's
+   current name/nickname and photo rather than looking them up live on
+   every read.
+
+   The 'profile' action above also returns `isAdmin` (same check) so the
+   dashboard knows whether to show the real posting flow or the "coming
+   soon" placeholder for this account.
 
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token (signature + still currently 'approved') — called on every
    VADashboard.html load, so a later Deny takes effect immediately rather
    than only at next sign-in. */
 const crypto = require('crypto');
-const { mintVaToken, verifyVaToken } = require('./_session');
+const { mintVaToken, verifyVaToken, emailAllowedForBranch } = require('./_session');
 const { sendMail } = require('./_mail');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
+// Used only to address the new-signup notification e-mail (see
+// 'requestCode' below) — who actually gets VA Dashboard admin rights is
+// no longer hardcoded here, see isVaDashboardAdmin().
 const ANDY_EMAIL = 'andy@lavaautomation.com';
+
+// Mirrors Main Branch's own "Security Level" admin model (see
+// api/_session.js's emailAllowedForBranch doc comment): whoever has
+// internal_team_members.allowed_branches containing 'va-dashboard' — set
+// via Internal Data's Edit Team Member > Allowed Branch(es) > "VA
+// Dashboard" checkbox — can post to the company feed. Only an
+// @lavaautomation.com account can ever have that row, so agency VAs are
+// never even queried.
+async function isVaDashboardAdmin(email) {
+  return email.endsWith(INTERNAL_DOMAIN) && emailAllowedForBranch(email, 'va-dashboard');
+}
 const CODE_STEP_MS = 10 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INTERNAL_DOMAIN = '@lavaautomation.com';
@@ -233,10 +254,7 @@ async function saveNickname(serviceKey, email, nickname) {
 }
 
 // Home feed — company announcements any signed-in account can read, but
-// only ANDY_EMAIL (the one LAVA Automation admin account for this
-// dashboard) can write to. There's no table of "admins", just this one
-// hardcoded address, matching how this whole file already treats
-// ANDY_EMAIL as the one human who gets signup notifications. RLS on
+// only a VA Dashboard admin (isVaDashboardAdmin()) can write to. RLS on
 // va_home_posts has no policies at all — every read and write here goes
 // through this server with the service-role key, never a direct client
 // Supabase connection, so there's nothing for a policy to gate.
@@ -291,7 +309,8 @@ module.exports = async function handler(req, res) {
       const va = email.endsWith(INTERNAL_DOMAIN)
         ? await findInternalProfile(serviceKey, email)
         : await findVaProfile(serviceKey, email);
-      res.status(200).json({ ok: true, email, va });
+      const isAdmin = await isVaDashboardAdmin(email);
+      res.status(200).json({ ok: true, email, va, isAdmin });
     } catch (e) {
       console.error('VA profile fetch failed', e);
       res.status(500).json({ ok: false, error: 'Could not load your profile right now.' });
@@ -320,7 +339,7 @@ module.exports = async function handler(req, res) {
     if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
-    if (email !== ANDY_EMAIL) { res.status(200).json({ ok: false, error: 'Only an admin can post to the company feed.' }); return; }
+    if (!(await isVaDashboardAdmin(email))) { res.status(200).json({ ok: false, error: 'Only an admin can post to the company feed.' }); return; }
     const text = String(body.body || '').trim().slice(0, 2000);
     if (!text) { res.status(400).json({ ok: false, error: 'Post cannot be empty.' }); return; }
     try {
