@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harvest &amp; Hedge · Farm Insurance Sim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky-top:#7ec8e3; --sky-bottom:#dff3fd; --sun:#ffd93d;
+  --hill-back:#6fa84f; --hill-front:#8fc45e;
+  --soil:#8b5e34; --soil-dark:#6e4a28;
+  --barn-red:#b5383b; --barn-red-dark:#8f2a2d; --barn-trim:#f7f1e3;
+  --house-wall:#fdf6e8; --house-roof:#5b8fb9; --house-trim:#c9a46a;
+  --silo-metal:#c7cdd1; --silo-metal-dark:#9aa1a6;
+  --fence:#8a6240;
+  --cream:#fffaf0; --cream-2:#fff3dc; --ink:#3d2b1f; --ink-soft:#7a6652;
+  --line:#e9d9b8;
+  --money:#2e7d32; --warn:#c0392b; --gold:#b8860b;
+  --font-d:'Baloo 2',sans-serif; --font-b:'Nunito',sans-serif; --font-m:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:var(--font-b);color:var(--ink);background:var(--cream);overflow-x:hidden}
+h1,h2,h3{font-family:var(--font-d);margin:0}
+#app{max-width:980px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+
+/* ---------- HUD ---------- */
+.hud{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--cream-2);border:2px solid var(--line);border-radius:16px;padding:10px 16px}
+.hud.show{display:flex}
+.hud-item{display:flex;flex-direction:column;gap:1px}
+.hud-item .lbl{font-family:var(--font-m);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft)}
+.hud-item .val{font-family:var(--font-m);font-size:16px;font-weight:700;color:var(--ink)}
+.hud-item .val.money{color:var(--money)}
+.hud-item .val.money.neg{color:var(--warn)}
+.hud-spacer{flex:1}
+.hud-season-track{display:flex;gap:4px}
+.hud-dot{width:9px;height:9px;border-radius:50%;background:var(--line);border:1px solid var(--ink-soft)}
+.hud-dot.done{background:var(--hill-front);border-color:var(--hill-back)}
+.hud-dot.now{background:var(--sun);border-color:var(--gold)}
+
+/* ---------- Farm scene (persistent backdrop) ---------- */
+.farm-scene{position:relative;width:100%;height:280px;border-radius:20px;overflow:hidden;border:3px solid var(--barn-red-dark);box-shadow:0 14px 34px -18px rgba(61,43,31,.5)}
+.sky{position:absolute;inset:0;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-bottom) 70%)}
+.sun{position:absolute;top:18px;right:40px;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c8,var(--sun));box-shadow:0 0 30px 6px rgba(255,217,61,.55)}
+.cloud{position:absolute;background:#fff;border-radius:40px;opacity:.9}
+.cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.cloud-a{top:26px;left:8%;width:70px;height:22px}
+.cloud-a::before{width:34px;height:34px;top:-18px;left:8px}
+.cloud-a::after{width:26px;height:26px;top:-12px;left:36px}
+.cloud-b{top:50px;left:42%;width:50px;height:16px}
+.cloud-b::before{width:24px;height:24px;top:-12px;left:6px}
+.cloud-b::after{width:18px;height:18px;top:-8px;left:26px}
+.hill-back{position:absolute;bottom:92px;left:-10%;width:120%;height:70px;background:var(--hill-back);border-radius:50% 50% 0 0/100% 100% 0 0}
+.hill-front{position:absolute;bottom:70px;left:-10%;width:120%;height:60px;background:var(--hill-front);border-radius:50% 50% 0 0/100% 100% 0 0}
+.silo{position:absolute;bottom:70px;left:14%;width:30px;height:92px;background:linear-gradient(90deg,var(--silo-metal-dark),var(--silo-metal) 45%,var(--silo-metal-dark));border-radius:15px 15px 4px 4px;z-index:3}
+.silo::before{content:"";position:absolute;top:-16px;left:-1px;width:32px;height:20px;background:var(--silo-metal-dark);border-radius:50% 50% 0 0}
+.silo .ridge{position:absolute;left:0;right:0;height:2px;background:rgba(0,0,0,.14)}
+.barn{position:absolute;bottom:70px;left:24%;width:110px;height:84px;z-index:3}
+.barn .body{position:absolute;bottom:0;width:100%;height:60px;background:var(--barn-red)}
+.barn .roof{position:absolute;top:0;left:-8px;width:126px;height:0;border-left:63px solid transparent;border-right:63px solid transparent;border-bottom:34px solid var(--barn-red-dark)}
+.barn .trim{position:absolute;bottom:0;left:0;right:0;height:60px;border-left:5px solid var(--barn-trim);border-right:5px solid var(--barn-trim)}
+.barn .loft{position:absolute;top:16px;left:50%;transform:translateX(-50%);width:16px;height:16px;background:var(--barn-trim);border-radius:3px}
+.barn .door{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:34px;height:46px;background:var(--barn-red-dark);border:3px solid var(--barn-trim)}
+.barn .door::before,.barn .door::after{content:"";position:absolute;inset:0;background:var(--barn-trim)}
+.barn .door::before{width:150%;height:2px;top:50%;left:-25%;transform:rotate(28deg)}
+.barn .door::after{width:150%;height:2px;top:50%;left:-25%;transform:rotate(-28deg)}
+.house{position:absolute;bottom:70px;left:58%;width:78px;height:58px;z-index:3}
+.house .body{position:absolute;bottom:0;width:100%;height:40px;background:var(--house-wall);border:2px solid var(--house-trim)}
+.house .roof{position:absolute;top:0;left:-6px;width:90px;height:0;border-left:45px solid transparent;border-right:45px solid transparent;border-bottom:24px solid var(--house-roof)}
+.house .door{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:14px;height:24px;background:var(--house-trim)}
+.house .win{position:absolute;bottom:14px;width:12px;height:12px;background:#bfe3f5;border:2px solid var(--house-trim)}
+.house .win.l{left:8px}
+.house .win.r{right:8px}
+.truck{position:absolute;bottom:72px;left:78%;font-size:30px;z-index:3;filter:drop-shadow(0 4px 3px rgba(0,0,0,.25))}
+.pen{position:absolute;bottom:72px;left:3%;width:70px;height:34px;border:3px dashed var(--fence);border-radius:8px;display:flex;align-items:flex-end;justify-content:space-around;padding:2px 4px;z-index:3}
+.pen span{font-size:17px}
+.field{position:absolute;bottom:0;left:0;right:0;height:72px;background:linear-gradient(180deg,var(--soil),var(--soil-dark));z-index:2}
+.field .rows{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);gap:3px;padding:8px 10px}
+.field .plot{display:flex;align-items:flex-end;justify-content:center;font-size:16px;line-height:1;border-radius:3px;transition:transform .15s}
+.fence-row{position:absolute;bottom:68px;left:0;right:0;height:16px;display:flex;z-index:4;pointer-events:none}
+.fence-row .post{flex:1;position:relative}
+.fence-row .post::before{content:"";position:absolute;bottom:0;left:50%;width:3px;height:16px;background:var(--fence);transform:translateX(-50%)}
+.fence-row .post::after{content:"";position:absolute;bottom:9px;left:0;right:0;height:2px;background:var(--fence)}
+.fx-icon{position:absolute;font-size:30px;z-index:10;animation:fxPop 1.1s ease-out forwards;pointer-events:none}
+@keyframes fxPop{0%{opacity:0;transform:translateY(6px) scale(.7)}25%{opacity:1;transform:translateY(-4px) scale(1.15)}75%{opacity:1;transform:translateY(-10px) scale(1)}100%{opacity:0;transform:translateY(-22px) scale(.9)}}
+.shake{animation:farmShake .45s}
+@keyframes farmShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.flood-rise{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(180deg,rgba(90,170,220,.35),rgba(50,120,180,.65));z-index:6;transition:height 1.1s ease-out}
+.flood-rise.up{height:60%}
+
+/* ---------- panel shell (used by every overlay card) ---------- */
+.panel{background:var(--cream);border:2.5px solid var(--barn-red-dark);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(61,43,31,.4)}
+.panel h2{font-size:1.5rem;color:var(--barn-red-dark);text-wrap:balance}
+.panel .sub{color:var(--ink-soft);font-size:13.5px;line-height:1.55;margin:6px 0 0}
+.btn{font-family:var(--font-d);font-weight:700;font-size:1rem;cursor:pointer;color:#fff;border:none;border-radius:13px;padding:13px 26px;transition:transform .12s,box-shadow .12s;background:linear-gradient(100deg,var(--hill-front),var(--hill-back));box-shadow:0 10px 24px -10px rgba(111,168,79,.7)}
+.btn:hover{transform:translateY(-2px)}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+.btn.gold{background:linear-gradient(100deg,#ffd166,var(--gold));box-shadow:0 10px 24px -10px rgba(184,134,11,.6)}
+.btn.ghost{background:none;color:var(--ink);border:2px solid var(--line)}
+
+/* ---------- Start screen ---------- */
+#startOverlay{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
+.kicker{font-family:var(--font-m);font-size:.68rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold)}
+.lesson-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:14px 0;text-align:left;width:100%}
+@media (max-width:560px){ .lesson-grid{grid-template-columns:1fr} }
+.lesson-grid .li{display:flex;align-items:center;gap:7px;background:var(--cream-2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px}
+.lesson-grid .li .n{font-family:var(--font-m);color:var(--gold);font-weight:700}
+
+/* ---------- Tend phase ---------- */
+#tendPanel{display:none;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.tend-bar{width:100%;max-width:360px;height:10px;background:var(--line);border-radius:999px;overflow:hidden}
+.tend-bar-fill{height:100%;width:100%;background:linear-gradient(90deg,var(--hill-front),var(--gold));transition:width .1s linear}
+.tend-count{font-family:var(--font-m);font-size:13px;color:var(--ink-soft)}
+
+/* ---------- Shop phase ---------- */
+#shopPanel{display:none;flex-direction:column;gap:12px}
+.shop-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.shop-budget{font-family:var(--font-m);font-size:14px}
+.policy-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+@media (max-width:560px){ .policy-grid{grid-template-columns:1fr} }
+.policy-card{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--cream-2);border:2px solid var(--line);border-radius:13px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background .15s}
+.policy-card:hover{border-color:var(--hill-front)}
+.policy-card.active{border-color:var(--money);background:#eaf6ea}
+.policy-card .icon{font-size:22px;flex:none}
+.policy-card .name-row{display:flex;justify-content:space-between;gap:6px;font-weight:700;font-size:13.5px}
+.policy-card .cost{font-family:var(--font-m);color:var(--gold);white-space:nowrap}
+.policy-card .blurb{font-size:11.5px;color:var(--ink-soft);margin-top:2px;line-height:1.4}
+.policy-card.new-badge .name-row::after{content:"NEW";font-family:var(--font-m);font-size:8.5px;background:var(--barn-red);color:#fff;padding:2px 5px;border-radius:5px;align-self:center}
+
+/* ---------- Event phase ---------- */
+#eventPanel{display:none;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.event-icon{font-size:44px}
+.outcome-box{display:none;width:100%;border-radius:13px;padding:12px 16px;margin-top:4px}
+.outcome-box.covered{display:block;background:#eaf6ea;border:2px solid var(--money)}
+.outcome-box.uncovered{display:block;background:#fbe9e7;border:2px solid var(--warn)}
+.outcome-box .tag{font-family:var(--font-m);font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:700}
+.outcome-box.covered .tag{color:var(--money)}
+.outcome-box.uncovered .tag{color:var(--warn)}
+.outcome-box .amt{font-family:var(--font-m);font-size:20px;font-weight:700;margin:3px 0}
+.outcome-box .les{font-size:12.5px;color:var(--ink-soft);line-height:1.5}
+.part-line{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.part-line:last-child{border-bottom:0}
+
+/* ---------- Results ---------- */
+#resultsOverlay{display:none;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.final-score{font-family:var(--font-m);font-size:2.4rem;font-weight:700;color:var(--money)}
+.final-score.neg{color:var(--warn)}
+.recap{width:100%;text-align:left;max-height:170px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--cream-2)}
+.recap-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.recap-row:last-child{border-bottom:0}
+.recap-row .ok{color:var(--money);font-weight:700}
+.recap-row .bad{color:var(--warn);font-weight:700}
+
+/* ---------- Leaderboard (shared look) ---------- */
+.leaderboard{width:100%;text-align:left;background:var(--cream-2);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-top:4px}
+.lb-title{font-family:var(--font-m);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 2px}
+.lb-list li .lb-rank{font-family:var(--font-m);color:var(--ink-soft);width:1.4em;flex:none}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list li .lb-score{font-family:var(--font-m);font-weight:700;color:var(--money)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--ink-soft);font-size:11.5px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="hud" id="hud">
+    <div class="hud-item"><span class="lbl">Season</span><span class="val" id="hudSeason">1 / 8</span></div>
+    <div class="hud-item"><span class="lbl">Farm Value</span><span class="val money" id="hudCash">$1,000</span></div>
+    <div class="hud-spacer"></div>
+    <div class="hud-season-track" id="hudTrack"></div>
+  </div>
+
+  <div class="farm-scene" id="farmScene">
+    <div class="sky">
+      <div class="sun"></div>
+      <div class="cloud cloud-a"></div>
+      <div class="cloud cloud-b"></div>
+    </div>
+    <div class="hill-back"></div>
+    <div class="hill-front"></div>
+    <div class="silo" id="zoneSilo"><div class="ridge" style="top:30%"></div><div class="ridge" style="top:55%"></div></div>
+    <div class="barn" id="zoneBarn">
+      <div class="roof"></div>
+      <div class="body"></div>
+      <div class="trim"></div>
+      <div class="loft"></div>
+      <div class="door"></div>
+    </div>
+    <div class="house" id="zoneHouse">
+      <div class="roof"></div>
+      <div class="body"></div>
+      <div class="win l"></div>
+      <div class="win r"></div>
+      <div class="door"></div>
+    </div>
+    <div class="pen" id="zonePen"><span>🐄</span><span>🐑</span><span>🐔</span></div>
+    <div class="truck" id="zoneTruck">🚚</div>
+    <div class="fence-row" id="fenceRow"></div>
+    <div class="field" id="zoneField">
+      <div class="rows" id="fieldRows"></div>
+    </div>
+    <div class="flood-rise" id="floodRise"></div>
+  </div>
+
+  <div class="panel" id="startOverlay">
+    <p class="kicker">Virtual Assistant Training Sim</p>
+    <h2>🌾 Harvest &amp; Hedge</h2>
+    <p class="sub">Run a small family farm for 8 seasons. Earn money tending your fields, then decide which insurance policies to buy before the season's risks hit — the right coverage saves your farm, the wrong gap can sink it.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n">01</span>Homeowners vs. Commercial Property</div>
+      <div class="li"><span class="n">02</span>Personal Auto vs. Commercial Auto</div>
+      <div class="li"><span class="n">03</span>Farm Liability &amp; Umbrella coverage</div>
+      <div class="li"><span class="n">04</span>Crop, Livestock &amp; Equipment coverage</div>
+      <div class="li"><span class="n">05</span>Workers' Compensation</div>
+      <div class="li"><span class="n">06</span>Why Flood needs its own policy</div>
+    </div>
+    <button class="btn" id="startBtn">🌱 Start Farming</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Final Farm Value</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div class="panel" id="tendPanel">
+    <h2>🧺 Tend the Fields</h2>
+    <p class="sub" id="tendSub">Click the ripe crops before they wilt — every harvest adds to this season's income.</p>
+    <div class="tend-bar"><div class="tend-bar-fill" id="tendBarFill"></div></div>
+    <div class="tend-count">Harvested: <b id="tendCount">0</b> · Earned: <b id="tendEarned">$0</b></div>
+  </div>
+
+  <div class="panel" id="shopPanel">
+    <div class="shop-head">
+      <h2 id="shopTitle">🧾 Insurance Shop</h2>
+      <div class="shop-budget">Cash on hand: <b id="shopCash" style="color:var(--money)">$0</b></div>
+    </div>
+    <p class="sub" id="shopSub">Pick your coverage for this season. You can't afford everything — choose where the risk is worst.</p>
+    <div class="policy-grid" id="policyGrid"></div>
+    <button class="btn gold" id="lockInBtn">🔒 Lock In Coverage ▸</button>
+  </div>
+
+  <div class="panel" id="eventPanel">
+    <div class="event-icon" id="eventIcon">⚡</div>
+    <h2 id="eventTitle">Event</h2>
+    <p class="sub" id="eventDesc"></p>
+    <div class="outcome-box" id="outcomeBox">
+      <div class="tag" id="outcomeTag"></div>
+      <div class="amt" id="outcomeAmt"></div>
+      <div id="outcomeParts"></div>
+      <div class="les" id="outcomeLesson"></div>
+    </div>
+    <button class="btn" id="eventContinueBtn" style="display:none">Continue ▸</button>
+  </div>
+
+  <div class="panel" id="resultsOverlay">
+    <p class="kicker">Season 8 Complete</p>
+    <h2>🏡 Harvest Report</h2>
+    <div class="final-score" id="finalScoreEl">$0</div>
+    <p class="sub">Final Farm Value</p>
+    <div class="recap" id="recapList"></div>
+    <button class="btn" id="playAgainBtn">🌱 Play Again</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Final Farm Value</div>
+      <ol class="lb-list" id="lbListResults"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ============================================================
+   HARVEST & HEDGE — farm-management insurance literacy sim
+   Pure DOM/CSS/JS, no external assets. Teaches US personal vs.
+   commercial insurance lines through a season-by-season farm.
+   ============================================================ */
+
+const POLICIES = {
+  homeowners:        { label:'Homeowners',           icon:'🏡', premium:150, blurb:"Covers your house & belongings — personal property, not the farm business." },
+  personalAuto:      { label:'Personal Auto',         icon:'🚗', premium:120, blurb:'Covers the family car — separate from any farm vehicles.' },
+  commercialProperty:{ label:'Commercial Property',   icon:'🏚️', premium:300, blurb:'Covers farm buildings like the barn & silo — not your house.' },
+  farmLiability:     { label:'Farm Liability',        icon:'⚖️', premium:250, blurb:'Covers injuries to visitors or customers on your farm.' },
+  cropInsurance:     { label:'Crop Insurance',        icon:'🌽', premium:200, blurb:'Covers crop loss from drought, hail, or disease.' },
+  workersComp:       { label:"Workers' Comp",         icon:'👷', premium:180, blurb:'Covers injuries to hired farmhands on the job.' },
+  commercialAuto:    { label:'Commercial Auto',       icon:'🚚', premium:220, blurb:'Covers farm trucks used for business — not your personal car.' },
+  equipmentFloater:  { label:'Equipment Floater',     icon:'🚜', premium:140, blurb:'Covers tractors & tools, even away from the farm.' },
+  livestock:         { label:'Livestock Mortality',   icon:'🐄', premium:160, blurb:'Covers death or loss of farm animals from disease or injury.' },
+  umbrella:          { label:'Umbrella Liability',    icon:'☂️', premium:200, blurb:'Extra protection once a lawsuit exceeds your Farm Liability limit.' },
+  flood:             { label:'Flood Insurance',       icon:'🌊', blurb:'Covers flood damage — NOT included in Homeowners, Crop, or Property.', premium:130 },
+};
+
+const SEASONS = [
+  { title:'Spring Showers', zoneHit:'house', fx:'🧊', newPolicies:['homeowners','personalAuto'],
+    events:[{ key:'hail', title:'Surprise Hailstorm!',
+      desc:"Marble-sized hail pounds the farmhouse roof and dents the family car in the driveway.",
+      parts:[{policy:'homeowners',loss:1200,label:'Roof & siding damage'},{policy:'personalAuto',loss:700,label:'Car body damage'}] }] },
+
+  { title:'Barn Raising Season', zoneHit:'barn', fx:'🔥', newPolicies:['commercialProperty'],
+    events:[{ key:'barnfire', title:'Barn Fire!',
+      desc:'A faulty space heater sparks a fire in the barn, damaging stored feed and equipment.',
+      parts:[{policy:'commercialProperty',loss:6000,label:'Barn & stored feed'}] }] },
+
+  { title:'Farm Stand Opens', zoneHit:'fence', fx:'🤕', newPolicies:['farmLiability'],
+    events:[{ key:'slip', title:'Slip at the Farm Stand',
+      desc:'A customer slips on a wet step at your roadside farm stand and is hurt.',
+      parts:[{policy:'farmLiability',loss:4000,label:'Customer injury claim'}] }] },
+
+  { title:'Summer Drought', zoneHit:'field', fx:'🥵', newPolicies:['cropInsurance'],
+    events:[{ key:'drought', title:'Drought Withers the Corn',
+      desc:'Weeks without rain leave the cornfield dry and stunted at harvest time.',
+      parts:[{policy:'cropInsurance',loss:3500,label:'Lost corn harvest'}] }] },
+
+  { title:'Harvest Crew Hired', zoneHit:'field', fx:'🚨', newPolicies:['workersComp'],
+    events:[{ key:'augeracc', title:'Auger Accident',
+      desc:'A hired farmhand catches a sleeve in the grain auger and is injured.',
+      parts:[{policy:'workersComp',loss:5000,label:"Farmhand's injury claim"}] }] },
+
+  { title:'Market Day', zoneHit:'truck', fx:'💥', newPolicies:['commercialAuto','equipmentFloater'],
+    events:[
+      { key:'truckcrash', title:'Truck Crash on Delivery',
+        desc:'Hauling produce to the farmers market, your farm truck is totaled in a crash.',
+        parts:[{policy:'commercialAuto',loss:4500,label:'Totaled farm truck'}] },
+      { key:'tractorstolen', title:'Tractor Stolen Overnight',
+        desc:'Your tractor is stolen from a field you rent across town.',
+        parts:[{policy:'equipmentFloater',loss:2600,label:'Stolen tractor'}] }
+    ] },
+
+  { title:'New Livestock', zoneHit:'pen', fx:'🦠', newPolicies:['livestock'],
+    events:[{ key:'disease', title:'Disease in the Herd',
+      desc:'A sudden illness sweeps through the herd, claiming several animals.',
+      parts:[{policy:'livestock',loss:3000,label:'Lost cattle'}] }] },
+
+  { title:'Harvest Finale', zoneHit:'house', fx:'⚖️', newPolicies:['umbrella','flood'],
+    events:[
+      { key:'lawsuit', title:'The Lawsuit Comes Back', umbrellaEvent:true,
+        desc:"That farm-stand slip last season becomes a lawsuit for more than your Farm Liability limit covers." },
+      { key:'flood', title:'Flash Flood', floodFx:true,
+        desc:'Heavy rain floods the low fields and the equipment shed.',
+        parts:[{policy:'flood',loss:2800,label:'Flooded fields & equipment'}] }
+    ] }
+];
+
+let G = null;
+function freshGame(){
+  return { seasonIdx:0, eventIdx:0, cash:1000, owned:new Set(), log:[], tendTimer:null, tendLeft:0 };
+}
+
+function money(n){
+  const neg = n < 0;
+  return (neg?'-':'') + '$' + Math.abs(Math.round(n)).toLocaleString();
+}
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function updateHud(){
+  $('hudSeason').textContent = `${Math.min(G.seasonIdx+1,8)} / ${SEASONS.length}`;
+  const cashEl = $('hudCash');
+  cashEl.textContent = money(G.cash);
+  cashEl.classList.toggle('neg', G.cash < 0);
+  const track = $('hudTrack');
+  track.innerHTML = SEASONS.map((_,i)=>`<div class="hud-dot ${i<G.seasonIdx?'done':i===G.seasonIdx?'now':''}"></div>`).join('');
+}
+
+function showPanel(id){
+  ['startOverlay','tendPanel','shopPanel','eventPanel','resultsOverlay'].forEach(p=>{
+    $(p).style.display = (p===id) ? 'flex' : 'none';
+  });
+}
+
+function fx(zoneId, icon){
+  const scene = $('farmScene');
+  const zone = $(zoneId);
+  if(!zone) return;
+  const sceneBox = scene.getBoundingClientRect();
+  const zoneBox = zone.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'fx-icon';
+  el.textContent = icon;
+  el.style.left = (zoneBox.left - sceneBox.left + zoneBox.width/2 - 15) + 'px';
+  el.style.top = (zoneBox.top - sceneBox.top - 6) + 'px';
+  scene.appendChild(el);
+  scene.classList.add('shake');
+  setTimeout(()=>scene.classList.remove('shake'), 450);
+  setTimeout(()=>el.remove(), 1150);
+}
+const ZONE_EL = { house:'zoneHouse', barn:'zoneBarn', field:'zoneField', truck:'zoneTruck', pen:'zonePen', fence:'fenceRow' };
+
+/* ---------------- Field visuals (also doubles as Tend targets) ---------------- */
+const CROP_STAGES = ['🌱','🌿','🌽'];
+let fieldPlots = [];
+function buildField(){
+  const rows = $('fieldRows');
+  rows.innerHTML = '';
+  fieldPlots = [];
+  for(let i=0;i<24;i++){
+    const d = document.createElement('div');
+    d.className = 'plot';
+    rows.appendChild(d);
+    fieldPlots.push(d);
+  }
+  renderFieldIdle();
+}
+function renderFieldIdle(){
+  const stage = CROP_STAGES[G ? Math.min(G.seasonIdx,2) : 0];
+  fieldPlots.forEach((p,i)=>{ p.textContent = (i%3===1) ? stage : ''; p.dataset.ripe=''; });
+}
+
+/* ---------------- Tend phase (mini income task) ---------------- */
+function startTend(){
+  showPanel('tendPanel');
+  $('tendSub').textContent = `Click the ripe crops before they wilt — every harvest adds to ${SEASONS[G.seasonIdx].title}'s income.`;
+  let earned = 0, count = 0;
+  $('tendCount').textContent = '0';
+  $('tendEarned').textContent = '$0';
+  const DURATION = 11000;
+  const start = performance.now();
+  renderFieldIdle();
+
+  function spawnRipe(){
+    const candidates = fieldPlots.filter(p=>!p.dataset.ripe);
+    if(!candidates.length) return;
+    const p = candidates[Math.floor(Math.random()*candidates.length)];
+    p.dataset.ripe = '1';
+    p.textContent = '🍅';
+    const wiltAt = setTimeout(()=>{ if(p.dataset.ripe){ p.dataset.ripe=''; p.textContent=''; } }, 1700);
+    p.onclick = () => {
+      if(!p.dataset.ripe) return;
+      clearTimeout(wiltAt);
+      p.dataset.ripe = '';
+      p.textContent = '';
+      earned += 45; count++;
+      $('tendCount').textContent = String(count);
+      $('tendEarned').textContent = money(earned);
+      fx('zoneField','✨');
+    };
+  }
+  const spawner = setInterval(spawnRipe, 650);
+  function tick(){
+    const elapsed = performance.now() - start;
+    const pct = Math.max(0, 100 - (elapsed/DURATION)*100);
+    $('tendBarFill').style.width = pct + '%';
+    if(elapsed >= DURATION){
+      clearInterval(spawner);
+      G.cash += earned;
+      renderFieldIdle();
+      setTimeout(()=>openShop(), 300);
+      return;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- Shop phase ---------------- */
+let seasonAvailable = [];
+function openShop(){
+  const season = SEASONS[G.seasonIdx];
+  season.newPolicies.forEach(k=>{ if(!seasonAvailable.includes(k)) seasonAvailable.push(k); });
+  showPanel('shopPanel');
+  updateHud();
+  $('shopTitle').textContent = `🧾 ${season.title} — Insurance Shop`;
+  $('shopCash').textContent = money(G.cash);
+  const grid = $('policyGrid');
+  grid.innerHTML = '';
+  seasonAvailable.forEach(key=>{
+    const pol = POLICIES[key];
+    const isNew = season.newPolicies.includes(key);
+    const card = document.createElement('div');
+    card.className = 'policy-card' + (G.owned.has(key)?' active':'') + (isNew?' new-badge':'');
+    card.innerHTML = `<div class="icon">${pol.icon}</div><div style="flex:1;min-width:0">
+      <div class="name-row"><span>${escHtml(pol.label)}</span><span class="cost">${money(pol.premium)}/season</span></div>
+      <div class="blurb">${escHtml(pol.blurb)}</div></div>`;
+    card.onclick = () => {
+      if(G.owned.has(key)){ G.owned.delete(key); }
+      else { G.owned.add(key); }
+      card.classList.toggle('active');
+      refreshShopBudget();
+    };
+    grid.appendChild(card);
+  });
+  refreshShopBudget();
+}
+function refreshShopBudget(){
+  let spend = 0; G.owned.forEach(k=>{ if(seasonAvailable.includes(k)) spend += POLICIES[k].premium; });
+  const remaining = G.cash - spend;
+  $('shopCash').innerHTML = `${money(G.cash)} &nbsp;→&nbsp; <span style="color:${remaining<0?'var(--warn)':'var(--money)'}">${money(remaining)} after premiums</span>`;
+  // Only blocks spending MORE than they can currently afford — if a past
+  // uncovered loss already put them below zero, that's not something
+  // buying $0 of new coverage can fix, so don't soft-lock the button:
+  // let them go bare this season rather than trapping them with no way
+  // to continue at all.
+  const affordable = Math.max(0, G.cash);
+  $('lockInBtn').disabled = spend > affordable;
+}
+$('lockInBtn').onclick = () => {
+  let spend = 0; G.owned.forEach(k=>{ if(seasonAvailable.includes(k)) spend += POLICIES[k].premium; });
+  G.cash -= spend;
+  G.eventIdx = 0;
+  updateHud();
+  playNextEvent();
+};
+
+/* ---------------- Event phase ---------------- */
+function playNextEvent(){
+  const season = SEASONS[G.seasonIdx];
+  if(G.eventIdx >= season.events.length){
+    G.seasonIdx++;
+    if(G.seasonIdx >= SEASONS.length){ finishGame(); return; }
+    startTend();
+    return;
+  }
+  const ev = season.events[G.eventIdx];
+  showPanel('eventPanel');
+  $('eventIcon').textContent = season.fx || '⚡';
+  $('eventTitle').textContent = ev.title;
+  $('eventDesc').textContent = ev.desc;
+  $('outcomeBox').className = 'outcome-box';
+  $('outcomeParts').innerHTML = '';
+  $('eventContinueBtn').style.display = 'none';
+
+  const zoneEl = ZONE_EL[season.zoneHit];
+  if(zoneEl) fx(zoneEl, season.fx || '⚡');
+  if(ev.floodFx){ const fr=$('floodRise'); fr.classList.add('up'); setTimeout(()=>fr.classList.remove('up'), 2600); }
+
+  setTimeout(() => resolveEvent(ev), 1200);
+}
+
+function resolveEvent(ev){
+  let totalLoss = 0, linesHtml = '', allCovered = true, lessonBits = [];
+
+  if(ev.umbrellaEvent){
+    const hasLiab = G.owned.has('farmLiability');
+    const hasUmb = G.owned.has('umbrella');
+    if(hasLiab && hasUmb){ totalLoss = 0; lessonBits.push("Farm Liability paid up to its limit, and Umbrella covered the rest — that's exactly what Umbrella is for."); }
+    else if(hasLiab && !hasUmb){ totalLoss = 2500; allCovered=false; lessonBits.push("Farm Liability covered part of it, but the judgment exceeded your limit — an Umbrella policy exists to cover exactly that gap."); }
+    else { totalLoss = 7000; allCovered=false; lessonBits.push("With no Farm Liability at all, the entire judgment came out of pocket."); }
+    linesHtml = `<div class="part-line"><span>Lawsuit judgment</span><span>${money(totalLoss)}</span></div>`;
+  } else {
+    ev.parts.forEach(part=>{
+      const covered = G.owned.has(part.policy);
+      const lineLoss = covered ? Math.min(75, part.loss) : part.loss;
+      totalLoss += lineLoss;
+      if(!covered) allCovered = false;
+      linesHtml += `<div class="part-line"><span>${escHtml(part.label)} (${POLICIES[part.policy].label})</span><span class="${covered?'ok':'bad'}">${covered?'Covered — '+money(lineLoss)+' deductible':'Uncovered — '+money(lineLoss)}</span></div>`;
+      lessonBits.push(covered
+        ? `${POLICIES[part.policy].label} covered the ${part.label.toLowerCase()}.`
+        : `Without ${POLICIES[part.policy].label}, the ${part.label.toLowerCase()} was all out of pocket.`);
+    });
+  }
+
+  G.cash -= totalLoss;
+  G.log.push({ title: SEASONS[G.seasonIdx].title + ' — ' + (document.getElementById('eventTitle').textContent), covered: allCovered, loss: totalLoss });
+  updateHud();
+
+  const box = $('outcomeBox');
+  box.className = 'outcome-box ' + (allCovered ? 'covered' : 'uncovered');
+  $('outcomeTag').textContent = allCovered ? '✅ Fully Covered' : (totalLoss>0 ? '⚠️ Gap in Coverage' : '✅ Covered');
+  $('outcomeAmt').textContent = totalLoss>0 ? ('Loss: ' + money(totalLoss)) : 'No out-of-pocket loss';
+  $('outcomeParts').innerHTML = linesHtml;
+  $('outcomeLesson').textContent = lessonBits.join(' ');
+  $('eventContinueBtn').style.display = '';
+}
+$('eventContinueBtn').onclick = () => { G.eventIdx++; playNextEvent(); };
+
+/* ---------------- Results ---------------- */
+function finishGame(){
+  showPanel('resultsOverlay');
+  const final = Math.max(0, Math.round(G.cash));
+  const scoreEl = $('finalScoreEl');
+  scoreEl.textContent = money(G.cash);
+  scoreEl.classList.toggle('neg', G.cash < 0);
+  $('recapList').innerHTML = G.log.map(l=>`<div class="recap-row"><span>${escHtml(l.title)}</span><span class="${l.covered?'ok':'bad'}">${l.covered ? 'Covered' : '-'+money(l.loss)}</span></div>`).join('') || '<div class="recap-row"><span>No events recorded.</span></div>';
+  saveHighScore(final);
+}
+
+/* ---------------- Start / restart ---------------- */
+$('startBtn').onclick = () => { G = freshGame(); updateHud(); $('hud').classList.add('show'); buildField(); startTend(); };
+$('playAgainBtn').onclick = () => { G = freshGame(); updateHud(); buildField(); startTend(); };
+
+/* ---------------- Leaderboard bridge (same protocol as every other
+   Insurance Game — see games/peril_defender.html) ---------------- */
+const GAME_SLUG = 'harvest-hedge';
+function saveHighScore(score){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null);
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+function renderLeaderboard(entries){
+  const lists = [$('lbListStart'), $('lbListResults')];
+  let html;
+  if(entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+  else if(entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+  else if(!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+  else { html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escHtml(e.name)}</span><span class="lb-score">${money(e.score)}</span></li>`).join(''); }
+  lists.forEach(el => { if(el) el.innerHTML = html; });
+}
+window.addEventListener('message', (e) => {
+  if(e.origin !== window.location.origin) return;
+  const data = e.data;
+  if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+  clearTimeout(requestLeaderboard._t);
+  renderLeaderboard(data.entries || []);
+});
+
+/* ---------------- Init ---------------- */
+showPanel('startOverlay');
+buildField();
+requestLeaderboard();
+</script>
+</body>
+</html>
