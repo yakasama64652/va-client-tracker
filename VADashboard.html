@@ -344,11 +344,38 @@
   .search-result-info{flex:1;min-width:0}
   .search-result-name{font-size:12.5px;font-weight:700;color:var(--dash-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .search-result-sub{font-size:10.5px;color:var(--dash-muted)}
-  .search-follow-btn{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--xt-accent);background:none;color:var(--xt-accent);font-family:var(--body);font-size:11px;font-weight:700;cursor:pointer;transition:background .15s,color .15s}
-  .search-follow-btn:hover{background:var(--xt-accent);color:#fff}
-  .search-follow-btn.following{background:var(--dash-bg);border-color:var(--dash-border);color:var(--dash-muted)}
-  .search-follow-btn.following:hover{border-color:#d14343;color:#d14343}
+  /* Shared by search results, a post's inline follow button, and the
+     viewed-profile header — one visual language for "follow" everywhere
+     it appears, not three near-duplicate button styles. */
+  .follow-btn{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--xt-accent);background:none;color:var(--xt-accent);font-family:var(--body);font-size:11px;font-weight:700;cursor:pointer;transition:background .15s,color .15s}
+  .follow-btn:hover{background:var(--xt-accent);color:#fff}
+  .follow-btn.following{background:var(--dash-bg);border-color:var(--dash-border);color:var(--dash-muted)}
+  .follow-btn.following:hover{border-color:#d14343;color:#d14343}
   .search-empty{padding:16px 12px;font-size:12px;color:var(--dash-muted);text-align:center}
+  /* A post's author block is now a clickable button (view-author-profile)
+     — avatar + name + meta, visually unchanged from before, just
+     interactive — with a small inline Follow button sitting right beside
+     the name (not inside the clickable button, to avoid nesting
+     interactive elements). */
+  .feed-post-identity{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
+  .feed-post-author{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+  .feed-post-follow-btn{padding:3px 10px;font-size:10px}
+  /* Viewed-profile — a transient panel (not a permanent sidebar nav
+     destination) reached by clicking a post's author, closed by its own
+     Back button or by switching sidebar tabs (see setActiveNav()). */
+  .view-profile-back-btn{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:6px 2px;margin-bottom:12px;font-family:var(--body);font-size:12.5px;font-weight:700;color:var(--dash-muted);cursor:pointer}
+  .view-profile-back-btn:hover{color:var(--dash-text)}
+  .view-profile-back-btn svg{width:15px;height:15px;stroke:currentColor}
+  .view-profile-head{display:flex;align-items:center;gap:14px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px -18px var(--dash-shadow);margin-bottom:16px}
+  .view-profile-avatar{width:60px;height:60px;border-radius:50%;flex:none;overflow:hidden;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:20px;color:#fff}
+  .view-profile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .view-profile-info{flex:1;min-width:0}
+  .view-profile-name{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-family:var(--display);font-weight:700;font-size:17px;color:var(--dash-text)}
+  .view-profile-sub{font-size:12px;color:var(--dash-muted);margin-top:2px}
+  .view-profile-stats{display:flex;gap:14px;margin-top:8px;font-size:11.5px;color:var(--dash-muted)}
+  .view-profile-stats b{color:var(--dash-text)}
+  .view-profile-lock-note{display:flex;align-items:center;gap:8px;background:var(--dash-bg);border:1px dashed var(--dash-border);border-radius:12px;padding:12px 16px;font-size:12px;color:var(--dash-muted);margin-bottom:16px}
+  .view-profile-lock-note svg{width:16px;height:16px;flex:none;stroke:currentColor}
   .profile-own-posts{width:100%;margin-top:16px}
   .profile-own-posts-label{font-family:var(--mono);font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dash-muted);margin:0 0 10px 2px}
   /* A general Profile setting, not admin-only — any signed-in account
@@ -608,6 +635,7 @@
       <p class="profile-own-posts-label">Your posts</p>
       <div class="feed-wrap" id="profileOwnPostsList"></div>
     </div>
+    <div id="viewedProfilePanel" style="display:none"></div>
     <div class="mini-browser" id="sopPortalPanel" style="display:none">
       <div class="mini-browser-bar">
         <span class="mini-browser-dot red"></span>
@@ -801,13 +829,21 @@
         <button type="button" class="name-icon-btn name-delete-btn" data-action="delete-post" title="Delete post" aria-label="Delete post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg></button>
       </div>` : '';
     const adminBadge = post.authorIsAdmin ? '<span class="feed-post-admin-badge">Company Update</span>' : '';
+    // followBtn is a sibling of the identity button, not nested inside
+    // it — a <button> can't contain another <button>, and nesting them
+    // would also make clicking Follow bubble up into "view this
+    // person's profile".
+    const followBtn = (!isOwn && post.authorEmail) ? `<button type="button" class="follow-btn feed-post-follow-btn${post.authorFollowing ? ' following' : ''}" data-action="toggle-follow" data-email="${escHtml(post.authorEmail)}">${post.authorFollowing ? 'Following' : 'Follow'}</button>` : '';
     return `<div class="feed-post" data-post-id="${escHtml(post.id)}">
       <div class="feed-post-head">
-        <div class="feed-post-avatar${post.authorPhoto ? '' : ' feed-post-avatar-fallback'}">${avatarHtml}</div>
-        <div class="feed-post-headtext">
-          <div class="feed-post-author">${escHtml(post.authorName || 'LAVA Automation')}${adminBadge}</div>
-          <div class="feed-post-meta">${escHtml(metaText)}</div>
-        </div>
+        <button type="button" class="feed-post-identity" data-action="view-author-profile" data-email="${escHtml(post.authorEmail || '')}">
+          <div class="feed-post-avatar${post.authorPhoto ? '' : ' feed-post-avatar-fallback'}">${avatarHtml}</div>
+          <div class="feed-post-headtext">
+            <div class="feed-post-author">${escHtml(post.authorName || 'LAVA Automation')}${adminBadge}</div>
+            <div class="feed-post-meta">${escHtml(metaText)}</div>
+          </div>
+        </button>
+        ${followBtn}
         ${ownerActions}
       </div>
       <div class="feed-post-body" data-role="body"><p>${hashtagHTML(post.body)}</p></div>
@@ -914,25 +950,25 @@
   const reactionsInFlight = new Set();
   async function toggleReactionFlow(postId){
     if(reactionsInFlight.has(postId)) return;
-    const post = homeFeedPosts.find(p => p.id === postId);
+    const post = findAnyPost(postId);
     if(!post) return;
     reactionsInFlight.add(postId);
     const prevReacted = !!post.reacted;
     const prevCount = post.reactionCount || 0;
-    post.reacted = !prevReacted;
-    post.reactionCount = prevCount + (post.reacted ? 1 : -1);
-    renderFeedLists();
+    const optimisticReacted = !prevReacted;
+    applyPostPatch(postId, { reacted: optimisticReacted, reactionCount: prevCount + (optimisticReacted ? 1 : -1) });
+    refreshAllPostRenders();
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'reactPost', token: currentVaToken, postId }) });
       const data = await r.json().catch(()=>({}));
       if(!data || !data.ok){
-        post.reacted = prevReacted; post.reactionCount = prevCount; renderFeedLists();
-      } else if(typeof data.reacted === 'boolean' && data.reacted !== post.reacted){
-        post.reacted = data.reacted; post.reactionCount = prevCount + (post.reacted ? 1 : -1); renderFeedLists();
+        applyPostPatch(postId, { reacted: prevReacted, reactionCount: prevCount }); refreshAllPostRenders();
+      } else if(typeof data.reacted === 'boolean' && data.reacted !== optimisticReacted){
+        applyPostPatch(postId, { reacted: data.reacted, reactionCount: prevCount + (data.reacted ? 1 : -1) }); refreshAllPostRenders();
       }
     }catch(e){
       console.error('VA reactPost failed', e);
-      post.reacted = prevReacted; post.reactionCount = prevCount; renderFeedLists();
+      applyPostPatch(postId, { reacted: prevReacted, reactionCount: prevCount }); refreshAllPostRenders();
     }finally{
       reactionsInFlight.delete(postId);
     }
@@ -943,15 +979,15 @@
   const pollVotesInFlight = new Set();
   async function votePollFlow(postId, optionIndex){
     if(pollVotesInFlight.has(postId)) return;
-    const post = homeFeedPosts.find(p => p.id === postId);
+    const post = findAnyPost(postId);
     if(!post || !post.poll) return;
     pollVotesInFlight.add(postId);
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'votePoll', token: currentVaToken, postId, optionIndex }) });
       const data = await r.json().catch(()=>({}));
       if(data && data.ok && data.poll){
-        post.poll = data.poll;
-        renderFeedLists();
+        applyPostPatch(postId, { poll: data.poll });
+        refreshAllPostRenders();
       }
     }catch(e){ console.error('VA votePoll failed', e); }
     finally{ pollVotesInFlight.delete(postId); }
@@ -972,6 +1008,8 @@
       const builder = $('statusPollBuilder');
       if(builder.querySelectorAll('.status-poll-option-row').length > 2) btn.closest('.status-poll-option-row').remove();
     }
+    else if(action === 'view-author-profile' && btn.dataset.email) openUserProfile(btn.dataset.email);
+    else if(action === 'back-to-feed') setActiveNav('home');
   });
 
   // Notification bell — currently only ever fires for "someone reacted to
@@ -1039,12 +1077,14 @@
       : escHtml(initialsOf(u.name || u.email));
     const sub = (u.isAdmin ? 'LAVA Automation' : 'Virtual Assistant');
     return `<div class="search-result" data-email="${escHtml(u.email)}">
-      <div class="search-result-avatar">${avatarHtml}</div>
-      <div class="search-result-info">
-        <div class="search-result-name">${escHtml(u.name || u.email)}</div>
-        <div class="search-result-sub">${escHtml(sub)}</div>
-      </div>
-      <button type="button" class="search-follow-btn${u.following ? ' following' : ''}" data-action="toggle-follow">${u.following ? 'Following' : 'Follow'}</button>
+      <button type="button" class="feed-post-identity" data-action="view-author-profile" data-email="${escHtml(u.email)}">
+        <div class="search-result-avatar">${avatarHtml}</div>
+        <div class="search-result-info">
+          <div class="search-result-name">${escHtml(u.name || u.email)}</div>
+          <div class="search-result-sub">${escHtml(sub)}</div>
+        </div>
+      </button>
+      <button type="button" class="follow-btn${u.following ? ' following' : ''}" data-action="toggle-follow" data-email="${escHtml(u.email)}">${u.following ? 'Following' : 'Follow'}</button>
     </div>`;
   }
   let _searchDebounce = null;
@@ -1080,24 +1120,131 @@
       panel.classList.remove('open');
     }
   });
+  // Unified follow toggle — the same button markup (and this same
+  // handler) is reused by search results, a post's inline Follow button,
+  // and the viewed-profile header, so every instance of that same
+  // targetEmail on screen flips together instead of only the one that
+  // was actually clicked.
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-action="toggle-follow"]');
     if(!btn) return;
-    const row = btn.closest('.search-result');
-    const targetEmail = row && row.dataset.email;
+    const targetEmail = btn.dataset.email;
     if(!targetEmail) return;
     btn.disabled = true;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'followUser', token: currentVaToken, targetEmail }) });
       const data = await r.json().catch(()=>({}));
       if(data && data.ok){
-        btn.classList.toggle('following', data.following);
-        btn.textContent = data.following ? 'Following' : 'Follow';
+        document.querySelectorAll(`[data-action="toggle-follow"][data-email="${CSS.escape(targetEmail)}"]`).forEach(b => {
+          b.classList.toggle('following', data.following);
+          b.textContent = data.following ? 'Following' : 'Follow';
+        });
         loadHomeFeed(currentVaToken);
       }
     }catch(e){ console.error('VA followUser failed', e); }
     finally{ btn.disabled = false; }
   });
+
+  // Viewing another account's profile — reached by clicking a post's
+  // author (or a search result), not a permanent sidebar destination.
+  // The server (viewProfile action) is the real enforcement of who can
+  // see this account's post history (self / admin / mutual follow / the
+  // post itself being an admin announcement); this just renders whatever
+  // it decided to send back, plus a lock note when it held posts back.
+  let viewedProfilePosts = [];
+  function findAnyPost(postId){
+    return homeFeedPosts.find(p => p.id === postId) || viewedProfilePosts.find(p => p.id === postId);
+  }
+  // The same post can exist as two separate response objects (one from
+  // homeFeed, one from viewProfile) if it's visible in both places at
+  // once — patching only the one findAnyPost() happens to return would
+  // leave the other stale until the next full reload. Applies the patch
+  // to every array that actually has a copy.
+  function applyPostPatch(postId, patch){
+    [homeFeedPosts, viewedProfilePosts].forEach(arr => {
+      const p = arr.find(x => x.id === postId);
+      if(p) Object.assign(p, patch);
+    });
+  }
+  function renderViewedProfilePostsList(){
+    const el = document.getElementById('viewedProfilePosts');
+    if(!el) return;
+    el.innerHTML = viewedProfilePosts.length ? viewedProfilePosts.map(feedPostHTML).join('') : '<p class="search-empty">No posts to show yet.</p>';
+  }
+  // Called wherever a post mutation (reaction, poll vote) used to just
+  // call renderFeedLists() — a post being reacted to/voted on might live
+  // in homeFeedPosts, in viewedProfilePosts, or (if it's the viewer's own
+  // post) both; re-rendering whichever of these containers is actually
+  // on screen is cheap and avoids needing to track which one a given
+  // post came from.
+  function refreshAllPostRenders(){
+    renderFeedLists();
+    renderViewedProfilePostsList();
+  }
+  function viewProfileBackHTML(){
+    return `<button type="button" class="view-profile-back-btn" data-action="back-to-feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>Back to Home</button>`;
+  }
+  function renderViewedProfile(data){
+    const va = data.va || {};
+    const isInternal = va.kind === 'internal';
+    const name = va.name || data.email;
+    const position = isInternal
+      ? (va.position ? va.position + ' · LAVA Automation' : '')
+      : ('Virtual Assistant' + (va.agencyName ? ' · ' + va.agencyName : ''));
+    const avatarHtml = va.photoUrl ? `<img src="${escHtml(va.photoUrl)}" alt="">` : escHtml(initialsOf(name));
+    const followBtn = data.isSelf ? '' : `<button type="button" class="follow-btn${data.isFollowing ? ' following' : ''}" data-action="toggle-follow" data-email="${escHtml(data.email)}">${data.isFollowing ? 'Following' : 'Follow'}</button>`;
+    const adminBadge = data.isAdmin ? '<span class="feed-post-admin-badge">LAVA Automation</span>' : '';
+    const followsYouBadge = (!data.isSelf && data.followsYou) ? '<span class="feed-post-admin-badge">Follows you</span>' : '';
+    const firstName = (va.nickname || va.name || 'This person').split(' ')[0];
+    const lockNote = data.morePostsHidden
+      ? `<div class="view-profile-lock-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Follow each other to see ${escHtml(firstName)}&rsquo;s other posts.</div>`
+      : '';
+    viewedProfilePosts = Array.isArray(data.posts) ? data.posts : [];
+    $('viewedProfilePanel').innerHTML = `
+      ${viewProfileBackHTML()}
+      <div class="view-profile-head">
+        <div class="view-profile-avatar">${avatarHtml}</div>
+        <div class="view-profile-info">
+          <div class="view-profile-name">${escHtml(name)}${adminBadge}${followsYouBadge}</div>
+          <div class="view-profile-sub">${escHtml(position)}</div>
+          <div class="view-profile-stats"><span><b>${data.followers || 0}</b> Followers</span><span><b>${data.following || 0}</b> Following</span></div>
+        </div>
+        ${followBtn}
+      </div>
+      ${lockNote}
+      <div class="feed-wrap" id="viewedProfilePosts">${viewedProfilePosts.length ? viewedProfilePosts.map(feedPostHTML).join('') : '<p class="search-empty">No posts to show yet.</p>'}</div>
+    `;
+  }
+  async function openUserProfile(targetEmail){
+    if(!targetEmail) return;
+    $('searchPanel').classList.remove('open');
+    if(currentVaEmail && targetEmail.toLowerCase() === currentVaEmail.toLowerCase()){
+      setActiveNav('profile');
+      return;
+    }
+    document.querySelectorAll('.dash-nav-item').forEach(b=>b.classList.remove('active'));
+    currentNavKey = 'view-profile';
+    $('feedPanel').style.display = 'none';
+    $('profileCard').style.display = 'none';
+    $('statusComposer').style.display = 'none';
+    $('profileOwnPosts').style.display = 'none';
+    revealPanel($('sopPortalPanel'), false);
+    revealPanel($('gamePortalPanel'), false);
+    $('comingSoonPanel').style.display = 'none';
+    document.querySelector('.dash').classList.remove('wide-main');
+    const panel = $('viewedProfilePanel');
+    panel.style.display = '';
+    panel.innerHTML = viewProfileBackHTML() + '<div class="coming-soon"><h3>Loading…</h3></div>';
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'viewProfile', token: currentVaToken, targetEmail }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok) renderViewedProfile(data);
+      else panel.innerHTML = viewProfileBackHTML() + `<div class="coming-soon"><h3>Could not load this profile</h3><p>${escHtml((data && data.error) || 'Please try again.')}</p></div>`;
+    }catch(e){
+      console.error('VA viewProfile failed', e);
+      panel.innerHTML = viewProfileBackHTML() + '<div class="coming-soon"><h3>Could not reach the server</h3><p>Please try again.</p></div>';
+    }
+  }
 
   // Renders what's known so far — called once immediately with just the
   // e-mail (so the page isn't blank while the real profile loads), then
@@ -1300,6 +1447,9 @@
     $('profileCard').style.display = isProfile ? '' : 'none';
     $('statusComposer').style.display = isProfile ? '' : 'none';
     $('profileOwnPosts').style.display = 'none';
+    $('viewedProfilePanel').style.display = 'none';
+    $('viewedProfilePanel').innerHTML = '';
+    viewedProfilePosts = [];
     if(isProfile){ closeNicknameEdit(); renderOwnPosts(); }
     revealPanel($('sopPortalPanel'), isSopSubmit);
     revealPanel($('gamePortalPanel'), !!gameSlug);

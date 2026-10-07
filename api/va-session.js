@@ -106,8 +106,20 @@
    POST body `{ action: 'followUser', token, targetEmail }`: toggles
    whether the signed-in account follows `targetEmail` (va_follows — see
    toggleFollow()). Determines whose posts show up in the follower's Home
-   feed, same as Instagram's follow model — nothing is private, following
-   someone just adds their posts to your feed.
+   feed, same as Instagram's follow model.
+
+   POST body `{ action: 'viewProfile', token, targetEmail }`: the one
+   place following stops being purely additive (Home feed posts are
+   never private) — `targetEmail`'s own post history is only shown in
+   full to themselves, to a VA Dashboard admin, or to a viewer who has a
+   *mutual* follow with them (both follow each other); everyone else only
+   sees that account's admin-authored posts, if any (same ones that would
+   already show on Home regardless of following). Also returns the
+   target's profile (name/photo/position, same shape as 'profile'),
+   `isAdmin`, `followers`/`following` counts, `isFollowing` (does the
+   viewer follow them)/`followsYou` (do they follow the viewer back), and
+   `morePostsHidden` (true if posts exist beyond what this viewer is
+   allowed to see, for a "follow each other to see more" prompt).
 
    POST body `{ action: 'reactPost', token, postId }`: toggles the
    signed-in account's own heart on a post — any signed-in account, not
@@ -339,19 +351,34 @@ async function saveNickname(serviceKey, email, nickname) {
 // va_home_posts has no policies at all — every read and write here goes
 // through this server with the service-role key, never a direct client
 // Supabase connection, so there's nothing for a policy to gate.
-async function fetchHomePosts(serviceKey, viewerEmail) {
+// `following` is passed in rather than fetched here — the homeFeed
+// handler needs that same set a second time anyway (to stamp each
+// post's authorFollowing, for the feed's own per-post Follow button), so
+// it fetches it once and shares it instead of this function quietly
+// re-fetching it.
+async function fetchHomePosts(serviceKey, viewerEmail, following) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,created_at,updated_at&order=created_at.desc&limit=200`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
   const rows = await r.json();
   const viewer = viewerEmail.toLowerCase();
-  const following = await fetchFollowing(serviceKey, viewerEmail);
   return rows.filter(row =>
     row.author_is_admin ||
     String(row.author_email || '').toLowerCase() === viewer ||
     following.has(String(row.author_email || '').toLowerCase())
   ).slice(0, 50);
+}
+// A single target's own posts, newest first — used by the 'viewProfile'
+// action, same shape as fetchHomePosts' rows but never filtered here;
+// the caller decides which of them this particular viewer is allowed to
+// see (see the 'viewProfile' handler's canSeeAll/mutualFollow check).
+async function fetchUserPosts(serviceKey, targetEmail) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?author_email=eq.${encodeURIComponent(targetEmail)}&select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,created_at,updated_at&order=created_at.desc&limit=50`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  return r.json();
 }
 // Everyone `email` follows — gates which non-admin VAs' posts show up in
 // their Home feed (admins' own posts and the viewer's own posts always
@@ -822,13 +849,15 @@ module.exports = async function handler(req, res) {
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
-      const rows = await fetchHomePosts(serviceKey, email);
+      const following = await fetchFollowing(serviceKey, email);
+      const rows = await fetchHomePosts(serviceKey, email, following);
       const reactions = await fetchReactionsSummary(serviceKey, rows.map(r => r.id), email);
       const pollPostIds = rows.filter(r => Array.isArray(r.poll_options) && r.poll_options.length).map(r => r.id);
       const tallies = await fetchPollTallies(serviceKey, pollPostIds, email);
       const posts = rows.map(r => ({
         id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
         authorIsAdmin: !!r.author_is_admin,
+        authorFollowing: following.has(String(r.author_email || '').toLowerCase()),
         body: r.body, createdAt: r.created_at, updatedAt: r.updated_at,
         reactionCount: reactions[r.id].count, reacted: reactions[r.id].reacted,
         poll: Array.isArray(r.poll_options) && r.poll_options.length
@@ -1060,6 +1089,62 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA searchUsers failed', e);
       res.status(500).json({ ok: false, error: 'Could not search right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'viewProfile') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const targetEmail = String(body.targetEmail || '').trim().toLowerCase();
+    if (!targetEmail || !EMAIL_RE.test(targetEmail)) { res.status(400).json({ ok: false, error: 'Invalid user.' }); return; }
+    try {
+      const isSelf = targetEmail === email.toLowerCase();
+      const [va, viewerIsAdmin, targetIsAdmin, followers, viewerFollowing, targetFollowing, rawPosts] = await Promise.all([
+        targetEmail.endsWith(INTERNAL_DOMAIN) ? findInternalProfile(serviceKey, targetEmail) : findVaProfile(serviceKey, targetEmail),
+        isVaDashboardAdmin(email),
+        isVaDashboardAdmin(targetEmail),
+        countFollowers(serviceKey, targetEmail),
+        fetchFollowing(serviceKey, email),
+        fetchFollowing(serviceKey, targetEmail),
+        fetchUserPosts(serviceKey, targetEmail)
+      ]);
+      if (!va) { res.status(200).json({ ok: false, error: 'That user could not be found.' }); return; }
+      const isFollowing = viewerFollowing.has(targetEmail);
+      const followsYou = targetFollowing.has(email.toLowerCase());
+      // Posting is open to everyone, but a profile's own post history is
+      // more exposing than one post surfacing in a shared feed — shown
+      // in full to the account itself, to any VA Dashboard admin
+      // (checking in on a VA doesn't require that VA to have followed
+      // them back), or to anyone with a *mutual* follow with this
+      // account. A post that was itself written by an admin (company
+      // announcement) still always shows regardless, same as Home.
+      const canSeeAll = isSelf || viewerIsAdmin || (isFollowing && followsYou);
+      const visiblePosts = rawPosts.filter(p => canSeeAll || p.author_is_admin);
+      const reactions = await fetchReactionsSummary(serviceKey, visiblePosts.map(p => p.id), email);
+      const pollPostIds = visiblePosts.filter(p => Array.isArray(p.poll_options) && p.poll_options.length).map(p => p.id);
+      const tallies = await fetchPollTallies(serviceKey, pollPostIds, email);
+      const posts = visiblePosts.map(r => ({
+        id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
+        authorIsAdmin: !!r.author_is_admin, authorFollowing: isFollowing,
+        body: r.body, createdAt: r.created_at, updatedAt: r.updated_at,
+        reactionCount: reactions[r.id].count, reacted: reactions[r.id].reacted,
+        poll: Array.isArray(r.poll_options) && r.poll_options.length
+          ? { options: r.poll_options, ...(tallies[r.id] || { counts: {}, total: 0, myVote: null }) }
+          : null
+      }));
+      res.status(200).json({
+        ok: true, email: targetEmail, va, isAdmin: targetIsAdmin, isSelf,
+        followers, following: targetFollowing.size,
+        isFollowing, followsYou,
+        morePostsHidden: !canSeeAll && visiblePosts.length < rawPosts.length,
+        posts
+      });
+    } catch (e) {
+      console.error('VA viewProfile failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load that profile right now.' });
     }
     return;
   }
