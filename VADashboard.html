@@ -929,9 +929,17 @@
       }
     }catch(e){ console.error('VA home feed fetch failed', e); }
   }
-  function enterPostEditMode(postId){
-    const card = document.querySelector(`.feed-post[data-post-id="${CSS.escape(postId)}"]`);
-    const post = homeFeedPosts.find(p => p.id === postId);
+  // `card` is the exact element the pencil icon was clicked on — passed
+  // in by the delegate rather than looked up by postId alone, since the
+  // same post can be rendered twice at once (e.g. an admin's own post
+  // appears in both the Home feed and Profile's "Your posts" list, one
+  // of them hidden behind the other's tab). A document-wide
+  // `.feed-post[data-post-id=...]` lookup would always find whichever
+  // copy happens to come first in the DOM — the Home feed's, usually
+  // hidden — and silently edit that invisible copy instead of the one
+  // actually on screen, which looked like the pencil icon did nothing.
+  function enterPostEditMode(postId, card){
+    const post = findAnyPost(postId);
     if(!card || !post) return;
     const bodyEl = card.querySelector('[data-role="body"]');
     bodyEl.innerHTML = `<textarea class="feed-edit-textarea" maxlength="2000">${escHtml(post.body || '')}</textarea>
@@ -1035,7 +1043,7 @@
     const card = btn.closest('.feed-post');
     const postId = card && card.dataset.postId;
     const action = btn.dataset.action;
-    if(action === 'edit-post' && postId) enterPostEditMode(postId);
+    if(action === 'edit-post' && postId) enterPostEditMode(postId, card);
     else if(action === 'cancel-edit-post') renderFeedLists();
     else if(action === 'save-edit-post' && postId) savePostEdit(postId, card);
     else if(action === 'delete-post' && postId) deletePostFlow(postId);
