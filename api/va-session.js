@@ -790,7 +790,13 @@ async function searchUsers(serviceKey, searcherEmail, query) {
 // for the viewer's own entry, same as searchUsers() excluding the
 // searcher outright — except here the viewer legitimately can appear in
 // someone else's list, so it's flagged rather than filtered out.
-async function listFollows(serviceKey, viewerEmail, targetEmail, kind) {
+// Split out from listFollows() below so the action handler can kick
+// this off *alongside* the auth check instead of waiting for it to
+// finish first — which e-mails are behind targetEmail's Followers/
+// Following count depends only on targetEmail (already known from the
+// request body), never on who's asking, so there's no real reason to
+// make it wait in line behind verifyVaToken().
+async function fetchFollowRelationEmails(serviceKey, targetEmail, kind) {
   const column = kind === 'following' ? 'follower_email' : 'followed_email';
   const otherColumn = kind === 'following' ? 'followed_email' : 'follower_email';
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_follows?${column}=ilike.${encodeURIComponent(targetEmail)}&select=${otherColumn}&order=created_at.desc`, {
@@ -798,7 +804,9 @@ async function listFollows(serviceKey, viewerEmail, targetEmail, kind) {
   });
   if (!r.ok) return [];
   const rows = await r.json();
-  const emails = rows.map(row => String(row[otherColumn] || '')).filter(Boolean);
+  return rows.map(row => String(row[otherColumn] || '')).filter(Boolean);
+}
+async function listFollows(serviceKey, viewerEmail, emails) {
   if (!emails.length) return [];
 
   const [viewerFollowing, profileByEmail] = await Promise.all([
@@ -1186,13 +1194,23 @@ module.exports = async function handler(req, res) {
   if (body.action === 'listFollows') {
     const serviceKey = process.env.SUPABASE_SERVICE_KEY;
     if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
-    const email = await verifyVaToken(body.token);
-    if (!email) { res.status(200).json({ ok: false }); return; }
-    const targetEmail = String(body.targetEmail || email).trim().toLowerCase();
-    if (!EMAIL_RE.test(targetEmail)) { res.status(400).json({ ok: false, error: 'Invalid user.' }); return; }
     const kind = body.kind === 'following' ? 'following' : 'followers';
+    const rawTarget = String(body.targetEmail || '').trim().toLowerCase();
+    const targetGiven = rawTarget && EMAIL_RE.test(rawTarget);
+    // See fetchFollowRelationEmails()'s own comment — this query doesn't
+    // need the verified viewer e-mail at all when the caller already
+    // passed a targetEmail (always true today — both call sites in
+    // VADashboard.html pass one explicitly), so it starts at the same
+    // time as the auth check instead of after it.
+    const [email, relationEmails] = await Promise.all([
+      verifyVaToken(body.token),
+      targetGiven ? fetchFollowRelationEmails(serviceKey, rawTarget, kind) : Promise.resolve(null)
+    ]);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const targetEmail = targetGiven ? rawTarget : email;
     try {
-      const results = await listFollows(serviceKey, email, targetEmail, kind);
+      const emails = targetGiven ? relationEmails : await fetchFollowRelationEmails(serviceKey, targetEmail, kind);
+      const results = await listFollows(serviceKey, email, emails);
       res.status(200).json({ ok: true, kind, targetEmail, results });
     } catch (e) {
       console.error('VA listFollows failed', e);
