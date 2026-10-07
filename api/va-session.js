@@ -50,43 +50,64 @@
    their Agency Accountability record (name, photo, check-in status,
    etc.) via findVaProfile(). Either way the photo shown is the exact
    same one an admin uploads for them elsewhere in the app, not a
-   separate upload of its own.
+   separate upload of its own. Also returns `isAdmin` and this account's
+   own `followers`/`following` counts (va_follows).
 
    POST body `{ action: 'updateNickname', token, nickname }`: any
    signed-in account can set/clear their own nickname (saved to
    internal_team_members or agency_vas, whichever this account's profile
-   actually comes from — see saveNickname()). Only matters for the admin
-   in practice today, since createPost() prefers it over their real name
-   when it's set, and only the admin's posts show anywhere.
+   actually comes from — see saveNickname()). createHomePost() prefers it
+   over the account's real name when it's set, for anyone's posts now
+   that posting is open to every VA.
 
-   POST body `{ action: 'homeFeed', token }`: returns the company feed
-   shown on the VA Dashboard homepage (va_home_posts, newest first) —
-   any signed-in account can read it. Each post carries the author's
-   e-mail (so a viewer's own posts can be picked out for their Profile
-   tab and the edit/delete icons shown only on their own posts), a
-   snapshot of their photo at post time, `updatedAt` (set once this post
-   has been edited), and this viewer's own reactionCount/reacted for the
-   heart button.
+   POST body `{ action: 'homeFeed', token }`: returns this viewer's Home
+   feed (va_home_posts, newest first, capped at 50) — NOT every post in
+   the table. Posting is open to any signed-in VA (see createPost below),
+   so what a viewer actually sees is: every admin's posts (company
+   announcements — author_is_admin was true when they posted, see
+   createHomePost()), the viewer's own posts, and posts from anyone the
+   viewer follows (va_follows — see fetchFollowing()/toggleFollow()).
+   Everyone else's posts are simply filtered out before the 50-cap is
+   applied (see fetchHomePosts()). Each post carries the author's e-mail
+   (so a viewer's own posts can be picked out for the edit/delete icons),
+   `authorIsAdmin` (for the "Company Update" badge), a snapshot of their
+   photo at post time, `updatedAt` (set once edited), this viewer's own
+   reactionCount/reacted for the heart button, and — for a poll post —
+   a `poll` object (`options`, `counts` keyed by option index, `total`,
+   and this viewer's own `myVote`, or null if they haven't voted).
 
-   POST body `{ action: 'createPost', token, body }`: publishes a new
-   post to that same feed — but only if the token belongs to a VA
-   Dashboard admin (see isVaDashboardAdmin()): an @lavaautomation.com
-   account whose Internal Data row has 'va-dashboard' in
-   allowed_branches, granted via Main Branch's own Internal Data > Edit
-   Team Member > Allowed Branch(es) > "VA Dashboard" checkbox — the same
-   mechanism that already gates the Main Branch login portals (see
-   api/_session.js's emailAllowedForBranch doc comment). Everyone else
-   gets a plain rejection. The post stores a snapshot of the admin's
-   current name/nickname and photo rather than looking them up live on
-   every read.
+   POST body `{ action: 'createPost', token, body, pollOptions? }`:
+   publishes a new post to the feed — any signed-in VA, not just admins
+   (isVaDashboardAdmin() is still checked, just to stamp author_is_admin
+   on the row rather than to gate posting at all). Optional `pollOptions`
+   (an array of 2-6 strings) turns it into a poll; anything else is
+   silently dropped as a plain text post. The post stores a snapshot of
+   the poster's current name/nickname and photo rather than looking them
+   up live on every read.
+
+   POST body `{ action: 'votePoll', token, postId, optionIndex }`: casts
+   (or changes) the signed-in account's vote on a poll post — one vote
+   per (post, voter), upserted via castPollVote(). Returns the refreshed
+   tally.
 
    POST body `{ action: 'updatePost', token, postId, body }` /
    `{ action: 'deletePost', token, postId }`: edits or deletes a post —
-   but only the account whose e-mail matches that post's author_email
+   only the account whose e-mail matches that post's author_email
    (enforced in the query itself, not just checked beforehand — see
-   updateHomePost()/deleteHomePost()). Not admin-gated separately since
-   only an admin's posts exist to begin with; this is really "edit/delete
-   your own", which happens to only ever be the admin today.
+   updateHomePost()/deleteHomePost()).
+
+   POST body `{ action: 'searchUsers', token, query }`: finds approved
+   VA Dashboard accounts (va_accounts, status='approved') whose name or
+   e-mail matches `query`, excluding the searcher — see searchUsers().
+   Each result carries its current name/photo (resolved live, not from
+   the va_accounts snapshot), `isAdmin`, and whether the searcher already
+   follows them.
+
+   POST body `{ action: 'followUser', token, targetEmail }`: toggles
+   whether the signed-in account follows `targetEmail` (va_follows — see
+   toggleFollow()). Determines whose posts show up in the follower's Home
+   feed, same as Instagram's follow model — nothing is private, following
+   someone just adds their posts to your feed.
 
    POST body `{ action: 'reactPost', token, postId }`: toggles the
    signed-in account's own heart on a post — any signed-in account, not
@@ -102,10 +123,6 @@
    the signed-in account's currently-unread notifications read — called
    when the notification bell's dropdown is opened, same pattern as a
    social feed's "seen" state.
-
-   The 'profile' action above also returns `isAdmin` (same check) so the
-   dashboard knows whether to show the real posting flow or the "coming
-   soon" placeholder for this account.
 
    POST body `{ action: 'gameLeaderboard', token, game }`: returns the
    top 10 scores for one of the Insurance Games (va_game_scores, one row
@@ -312,22 +329,64 @@ async function saveNickname(serviceKey, email, nickname) {
   }
 }
 
-// Home feed — company announcements any signed-in account can read, but
-// only a VA Dashboard admin (isVaDashboardAdmin()) can write to. RLS on
+// Home feed — any signed-in VA can post (open posting), but a viewer
+// only sees: every admin's posts (company announcements, always
+// visible), their own posts, and posts from people they follow. Fetched
+// as the newest 200 raw rows then filtered in JS against author_is_admin
+// (a snapshot taken at post time — see createHomePost — so a later
+// admin-status change never retroactively changes old posts' visibility)
+// and the viewer's own follow list, before trimming back to 50. RLS on
 // va_home_posts has no policies at all — every read and write here goes
 // through this server with the service-role key, never a direct client
 // Supabase connection, so there's nothing for a policy to gate.
-async function fetchHomePosts(serviceKey) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,body,created_at,updated_at&order=created_at.desc&limit=50`, {
+async function fetchHomePosts(serviceKey, viewerEmail) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,created_at,updated_at&order=created_at.desc&limit=200`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
-  return r.json();
+  const rows = await r.json();
+  const viewer = viewerEmail.toLowerCase();
+  const following = await fetchFollowing(serviceKey, viewerEmail);
+  return rows.filter(row =>
+    row.author_is_admin ||
+    String(row.author_email || '').toLowerCase() === viewer ||
+    following.has(String(row.author_email || '').toLowerCase())
+  ).slice(0, 50);
 }
-async function createHomePost(serviceKey, email, text) {
-  const profile = await findInternalProfile(serviceKey, email);
-  const authorName = (profile && (profile.nickname || profile.name)) || 'LAVA Automation';
+// Everyone `email` follows — gates which non-admin VAs' posts show up in
+// their Home feed (admins' own posts and the viewer's own posts always
+// show regardless of this list). Also doubles as the "am I already
+// following this search result" check and the Profile tab's following
+// count.
+async function fetchFollowing(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_follows?follower_email=ilike.${encodeURIComponent(email)}&select=followed_email`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return new Set();
+  const rows = await r.json();
+  return new Set(rows.map(row => String(row.followed_email || '').toLowerCase()));
+}
+async function countFollowers(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_follows?followed_email=ilike.${encodeURIComponent(email)}&select=follower_email`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return 0;
+  const rows = await r.json();
+  return Array.isArray(rows) ? rows.length : 0;
+}
+// Posting is open to any signed-in VA now, not just admins — author_is_
+// admin is stamped at creation time (from isVaDashboardAdmin(), the same
+// check that used to gate posting outright) so the frontend can badge a
+// post "Company Update" and so fetchHomePosts() above can always surface
+// it regardless of who's following whom. pollOptions is null for a plain
+// text post, or an array of 2-6 option strings for a poll post.
+async function createHomePost(serviceKey, email, text, pollOptions) {
+  const profile = email.endsWith(INTERNAL_DOMAIN)
+    ? await findInternalProfile(serviceKey, email)
+    : await findVaProfile(serviceKey, email);
+  const authorName = (profile && (profile.nickname || profile.name)) || email;
   const authorPhoto = (profile && profile.photoUrl) || null;
+  const authorIsAdmin = await isVaDashboardAdmin(email);
   const id = crypto.randomUUID();
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts`, {
     method: 'POST',
@@ -337,13 +396,21 @@ async function createHomePost(serviceKey, email, text) {
       'Content-Type': 'application/json',
       Prefer: 'return=representation'
     },
-    body: JSON.stringify([{ id, author_email: email, author_name: authorName, author_photo: authorPhoto, body: text }])
+    body: JSON.stringify([{
+      id, author_email: email, author_name: authorName, author_photo: authorPhoto,
+      author_is_admin: authorIsAdmin, body: text,
+      poll_options: pollOptions && pollOptions.length ? pollOptions : null
+    }])
   });
   const responseText = await r.text();
   const data = responseText ? JSON.parse(responseText) : null;
   if (!r.ok) throw new Error((data && (data.message || JSON.stringify(data))) || 'Could not save post.');
   const row = Array.isArray(data) ? data[0] : data;
-  return { id: row.id, authorEmail: row.author_email, authorName: row.author_name, authorPhoto: row.author_photo, body: row.body, createdAt: row.created_at, updatedAt: row.updated_at };
+  return {
+    id: row.id, authorEmail: row.author_email, authorName: row.author_name, authorPhoto: row.author_photo,
+    authorIsAdmin: !!row.author_is_admin, body: row.body, pollOptions: row.poll_options || null,
+    createdAt: row.created_at, updatedAt: row.updated_at
+  };
 }
 // Both scoped with `&author_email=eq.` in the query itself, not just
 // checked beforehand — that filter is the actual enforcement (the
@@ -480,6 +547,114 @@ async function toggleReaction(serviceKey, email, postId) {
   return { reacted: true };
 }
 
+// Vote tallies for every poll post in one batched query, same pattern as
+// fetchReactionsSummary above.
+async function fetchPollTallies(serviceKey, postIds, viewerEmail) {
+  const tallies = {};
+  if (!postIds.length) return tallies;
+  const idList = postIds.map(id => `"${id}"`).join(',');
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_poll_votes?post_id=in.(${idList})&select=post_id,voter_email,option_index`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return tallies;
+  const rows = await r.json();
+  const viewer = viewerEmail.toLowerCase();
+  for (const row of rows) {
+    if (!tallies[row.post_id]) tallies[row.post_id] = { counts: {}, total: 0, myVote: null };
+    const t = tallies[row.post_id];
+    t.counts[row.option_index] = (t.counts[row.option_index] || 0) + 1;
+    t.total++;
+    if (String(row.voter_email || '').toLowerCase() === viewer) t.myVote = row.option_index;
+  }
+  return tallies;
+}
+// One vote per (post, voter) — changing your mind re-votes instead of
+// adding a second ballot, via the same on_conflict upsert pattern
+// submitGameScore() uses for one-row-per-player.
+async function castPollVote(serviceKey, email, postId, optionIndex) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_poll_votes?on_conflict=post_id,voter_email`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    },
+    body: JSON.stringify([{ post_id: postId, voter_email: email, option_index: optionIndex }])
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    throw new Error(text || 'Could not record your vote.');
+  }
+}
+
+// Toggles whether `email` follows `targetEmail` — same check-then-
+// delete-or-insert shape as toggleReaction() above.
+async function toggleFollow(serviceKey, email, targetEmail) {
+  const checkR = await fetch(`${SUPABASE_URL}/rest/v1/va_follows?follower_email=eq.${encodeURIComponent(email)}&followed_email=eq.${encodeURIComponent(targetEmail)}&select=follower_email`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  const existing = checkR.ok ? await checkR.json() : [];
+  if (Array.isArray(existing) && existing.length) {
+    await fetch(`${SUPABASE_URL}/rest/v1/va_follows?follower_email=eq.${encodeURIComponent(email)}&followed_email=eq.${encodeURIComponent(targetEmail)}`, {
+      method: 'DELETE',
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    });
+    return { following: false };
+  }
+  const insertR = await fetch(`${SUPABASE_URL}/rest/v1/va_follows`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal'
+    },
+    body: JSON.stringify([{ follower_email: email, followed_email: targetEmail }])
+  });
+  if (!insertR.ok) {
+    const text = await insertR.text().catch(() => '');
+    throw new Error(text || 'Could not follow that user right now.');
+  }
+  return { following: true };
+}
+
+// Search is scoped to va_accounts (the master "has an approved VA
+// Dashboard account" table, covering both internal staff and agency
+// VAs) so a denied or still-pending signup never shows up as a result.
+// Current name/photo still comes from each person's own profile table
+// (internal_team_members / agency_vas), same domain split as
+// displayNameFor(), since va_accounts.name is only a snapshot from
+// signup time and goes stale after a nickname or name change.
+async function searchUsers(serviceKey, searcherEmail, query) {
+  const safeQ = query.replace(/[%,()]/g, '').trim();
+  if (!safeQ) return [];
+  const pattern = encodeURIComponent(`*${safeQ}*`);
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts?status=eq.approved&or=(name.ilike.${pattern},email.ilike.${pattern})&select=email,name&limit=20`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  const rows = await r.json();
+  const searcher = searcherEmail.toLowerCase();
+  const following = await fetchFollowing(serviceKey, searcherEmail);
+  const results = [];
+  for (const row of rows) {
+    const email = String(row.email || '');
+    if (!email || email.toLowerCase() === searcher) continue;
+    const profile = email.endsWith(INTERNAL_DOMAIN)
+      ? await findInternalProfile(serviceKey, email)
+      : await findVaProfile(serviceKey, email);
+    results.push({
+      email,
+      name: (profile && (profile.nickname || profile.name)) || row.name || email,
+      photoUrl: (profile && profile.photoUrl) || null,
+      isAdmin: await isVaDashboardAdmin(email),
+      following: following.has(email.toLowerCase())
+    });
+  }
+  return results;
+}
+
 async function fetchNotifications(serviceKey, email) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_notifications?recipient_email=eq.${encodeURIComponent(email)}&select=id,actor_name,post_id,post_body_snippet,created_at,read_at&order=created_at.desc&limit=50`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
@@ -590,7 +765,9 @@ module.exports = async function handler(req, res) {
         ? await findInternalProfile(serviceKey, email)
         : await findVaProfile(serviceKey, email);
       const isAdmin = await isVaDashboardAdmin(email);
-      res.status(200).json({ ok: true, email, va, isAdmin });
+      const followers = await countFollowers(serviceKey, email);
+      const following = (await fetchFollowing(serviceKey, email)).size;
+      res.status(200).json({ ok: true, email, va, isAdmin, followers, following });
     } catch (e) {
       console.error('VA profile fetch failed', e);
       res.status(500).json({ ok: false, error: 'Could not load your profile right now.' });
@@ -604,12 +781,18 @@ module.exports = async function handler(req, res) {
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
-      const rows = await fetchHomePosts(serviceKey);
+      const rows = await fetchHomePosts(serviceKey, email);
       const reactions = await fetchReactionsSummary(serviceKey, rows.map(r => r.id), email);
+      const pollPostIds = rows.filter(r => Array.isArray(r.poll_options) && r.poll_options.length).map(r => r.id);
+      const tallies = await fetchPollTallies(serviceKey, pollPostIds, email);
       const posts = rows.map(r => ({
         id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
+        authorIsAdmin: !!r.author_is_admin,
         body: r.body, createdAt: r.created_at, updatedAt: r.updated_at,
-        reactionCount: reactions[r.id].count, reacted: reactions[r.id].reacted
+        reactionCount: reactions[r.id].count, reacted: reactions[r.id].reacted,
+        poll: Array.isArray(r.poll_options) && r.poll_options.length
+          ? { options: r.poll_options, ...(tallies[r.id] || { counts: {}, total: 0, myVote: null }) }
+          : null
       }));
       res.status(200).json({ ok: true, posts });
     } catch (e) {
@@ -624,11 +807,15 @@ module.exports = async function handler(req, res) {
     if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
-    if (!(await isVaDashboardAdmin(email))) { res.status(200).json({ ok: false, error: 'Only an admin can post to the company feed.' }); return; }
     const text = String(body.body || '').trim().slice(0, 2000);
     if (!text) { res.status(400).json({ ok: false, error: 'Post cannot be empty.' }); return; }
+    let pollOptions = null;
+    if (Array.isArray(body.pollOptions)) {
+      pollOptions = body.pollOptions.map(o => String(o || '').trim().slice(0, 80)).filter(Boolean).slice(0, 6);
+      if (pollOptions.length < 2) pollOptions = null;
+    }
     try {
-      const post = await createHomePost(serviceKey, email, text);
+      const post = await createHomePost(serviceKey, email, text, pollOptions);
       res.status(200).json({ ok: true, post });
     } catch (e) {
       console.error('VA createPost failed', e);
@@ -771,6 +958,67 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA updateNickname failed', e);
       res.status(500).json({ ok: false, error: 'Could not save that nickname right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'votePoll') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const postId = String(body.postId || '');
+    const optionIndex = Number(body.optionIndex);
+    if (!postId) { res.status(400).json({ ok: false, error: 'Missing post.' }); return; }
+    try {
+      const postR = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&select=poll_options`, {
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+      });
+      const postRows = postR.ok ? await postR.json() : [];
+      const options = postRows[0] && postRows[0].poll_options;
+      if (!Array.isArray(options) || !options.length) { res.status(400).json({ ok: false, error: 'That post has no poll.' }); return; }
+      if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= options.length) { res.status(400).json({ ok: false, error: 'Invalid poll option.' }); return; }
+      await castPollVote(serviceKey, email, postId, optionIndex);
+      const tallies = await fetchPollTallies(serviceKey, [postId], email);
+      res.status(200).json({ ok: true, poll: { options, ...(tallies[postId] || { counts: {}, total: 0, myVote: optionIndex }) } });
+    } catch (e) {
+      console.error('VA votePoll failed', e);
+      res.status(500).json({ ok: false, error: 'Could not record your vote right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'followUser') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const targetEmail = String(body.targetEmail || '').trim().toLowerCase();
+    if (!targetEmail || !EMAIL_RE.test(targetEmail)) { res.status(400).json({ ok: false, error: 'Invalid user.' }); return; }
+    if (targetEmail === email.toLowerCase()) { res.status(400).json({ ok: false, error: 'You can’t follow yourself.' }); return; }
+    try {
+      const result = await toggleFollow(serviceKey, email, targetEmail);
+      res.status(200).json({ ok: true, ...result });
+    } catch (e) {
+      console.error('VA followUser failed', e);
+      res.status(500).json({ ok: false, error: 'Could not update that follow right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'searchUsers') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const query = String(body.query || '').trim().slice(0, 60);
+    if (!query) { res.status(200).json({ ok: true, results: [] }); return; }
+    try {
+      const results = await searchUsers(serviceKey, email, query);
+      res.status(200).json({ ok: true, results });
+    } catch (e) {
+      console.error('VA searchUsers failed', e);
+      res.status(500).json({ ok: false, error: 'Could not search right now.' });
     }
     return;
   }

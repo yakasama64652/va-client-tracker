@@ -159,7 +159,13 @@
      Toggled in setActiveNav(), only for that one section. */
   @media (min-width:981px){ .dash.wide-main{grid-template-columns:220px minmax(0,1fr) 260px} }
   .dash.show{display:grid}
-  .dash-sidebar{position:sticky;top:28px;display:flex;flex-direction:column;gap:18px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:18px 14px;box-shadow:0 10px 30px -18px var(--dash-shadow)}
+  /* z-index:2 (not just position:sticky's own implicit stacking context)
+     is what actually keeps this sidebar's dropdowns (notifications,
+     search) above .profile-card's content — position:relative on the
+     profile card, later in the DOM, would otherwise paint on top of a
+     z-index:auto sticky sidebar and silently swallow clicks meant for
+     whatever dropdown is open over it. */
+  .dash-sidebar{position:sticky;top:28px;z-index:2;display:flex;flex-direction:column;gap:18px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:18px 14px;box-shadow:0 10px 30px -18px var(--dash-shadow)}
   .dash-top-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .dash-brand{display:flex;align-items:center;gap:9px;padding:0 6px}
   .dash-brand img{width:24px;height:24px;object-fit:contain;display:block}
@@ -291,6 +297,58 @@
   .status-note{font-size:11.5px;color:var(--dash-muted);font-style:italic}
   .status-post-btn{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;border-radius:999px;padding:8px 22px;font-family:var(--body);font-size:13px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .15s}
   .status-post-btn:hover{opacity:.92}
+  /* Poll composer — toggled by the "Add poll" icon in the status
+     composer's action row; 2-6 option inputs posted as createPost's
+     optional pollOptions array (dropped silently if fewer than 2 are
+     filled in). */
+  .status-poll-toggle{flex:none;width:30px;height:30px;margin-right:auto;border-radius:8px;border:1px solid var(--dash-border);background:var(--dash-bg);color:var(--dash-muted);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:color .15s,border-color .15s}
+  .status-poll-toggle svg{width:15px;height:15px;stroke:currentColor}
+  .status-poll-toggle:hover,.status-poll-toggle.active{color:var(--xt-accent);border-color:var(--xt-accent)}
+  .status-poll-builder{display:none;flex-direction:column;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--dash-border)}
+  .status-poll-builder.open{display:flex}
+  .status-poll-option-row{display:flex;align-items:center;gap:8px}
+  .status-poll-option-input{flex:1;background:var(--dash-bg);border:1px solid var(--dash-border);border-radius:10px;padding:8px 12px;font-family:var(--body);font-size:13px;color:var(--dash-text)}
+  .status-poll-option-input:focus{outline:2px solid var(--xt-accent);outline-offset:-1px}
+  .status-poll-remove-btn{flex:none;width:26px;height:26px;border-radius:7px;border:1px solid var(--dash-border);background:var(--dash-bg);color:var(--dash-muted);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .status-poll-remove-btn svg{width:12px;height:12px;stroke:currentColor}
+  .status-poll-add-btn{align-self:flex-start;background:none;border:0;color:var(--xt-accent);font-family:var(--body);font-size:12px;font-weight:700;cursor:pointer;padding:4px 0}
+  /* A post's poll — plain clickable options before this viewer has
+     voted, percentage bars (their own vote plus everyone else's) once
+     they have. Re-clicking a different option changes the vote. */
+  .feed-post-poll{display:flex;flex-direction:column;gap:7px;margin:4px 0 10px}
+  .feed-poll-option{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;border:1px solid var(--dash-border);background:var(--dash-bg);cursor:pointer;font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--dash-text);text-align:left;overflow:hidden;transition:border-color .15s;width:100%}
+  .feed-poll-option:hover{border-color:var(--xt-accent)}
+  .feed-poll-option.voted{border-color:var(--xt-accent)}
+  .feed-poll-option-fill{position:absolute;inset:0;background:rgba(201,48,74,.14);z-index:0;transition:width .3s ease}
+  .feed-poll-option-label,.feed-poll-option-pct{position:relative;z-index:1}
+  .feed-poll-option-pct{flex:none;color:var(--dash-muted);font-weight:700}
+  .feed-poll-total{font-size:11px;color:var(--dash-muted)}
+  /* "Company Update" badge — stamped on a post whose author was a VA
+     Dashboard admin at the moment they posted, so an announcement always
+     reads distinctly from a personal VA status update. */
+  .feed-post-admin-badge{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(201,48,74,.12);color:var(--xt-accent);font-size:9.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;vertical-align:middle}
+  /* Hashtags — client-side highlighting only, no index/search behind it. */
+  .feed-hashtag{color:var(--xt-accent);font-weight:700}
+  /* User search — same dropdown-panel shape as the notification bell. */
+  .dash-top-actions{display:flex;align-items:center;gap:6px}
+  .search-bell-wrap{position:relative;flex:none}
+  .search-panel{position:absolute;top:calc(100% + 8px);left:0;width:320px;max-width:calc(100vw - 32px);max-height:420px;overflow-y:auto;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:14px;box-shadow:0 20px 50px -20px var(--dash-shadow);z-index:20;display:none}
+  .search-panel.open{display:block}
+  .search-panel-head{padding:10px 12px;border-bottom:1px solid var(--dash-border)}
+  .search-panel-input{width:100%;background:var(--dash-bg);border:1px solid var(--dash-border);border-radius:10px;padding:8px 12px;font-family:var(--body);font-size:13px;color:var(--dash-text)}
+  .search-panel-input:focus{outline:2px solid var(--xt-accent);outline-offset:-1px}
+  .search-result{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--dash-border)}
+  .search-result:last-child{border-bottom:0}
+  .search-result-avatar{width:34px;height:34px;border-radius:50%;flex:none;overflow:hidden;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:12px;color:#fff}
+  .search-result-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .search-result-info{flex:1;min-width:0}
+  .search-result-name{font-size:12.5px;font-weight:700;color:var(--dash-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .search-result-sub{font-size:10.5px;color:var(--dash-muted)}
+  .search-follow-btn{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--xt-accent);background:none;color:var(--xt-accent);font-family:var(--body);font-size:11px;font-weight:700;cursor:pointer;transition:background .15s,color .15s}
+  .search-follow-btn:hover{background:var(--xt-accent);color:#fff}
+  .search-follow-btn.following{background:var(--dash-bg);border-color:var(--dash-border);color:var(--dash-muted)}
+  .search-follow-btn.following:hover{border-color:#d14343;color:#d14343}
+  .search-empty{padding:16px 12px;font-size:12px;color:var(--dash-muted);text-align:center}
   .profile-own-posts{width:100%;margin-top:16px}
   .profile-own-posts-label{font-family:var(--mono);font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dash-muted);margin:0 0 10px 2px}
   /* A general Profile setting, not admin-only — any signed-in account
@@ -440,14 +498,25 @@
         <img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'">
         <span>LAVA AUTOMATION</span>
       </div>
-      <div class="notif-bell-wrap">
-        <button type="button" class="notif-bell-btn" id="notifBellBtn" title="Notifications" aria-label="Notifications">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
-          <span class="notif-badge" id="notifBadge" style="display:none">0</span>
-        </button>
-        <div class="notif-panel" id="notifPanel">
-          <div class="notif-panel-head">Notifications</div>
-          <div id="notifList"></div>
+      <div class="dash-top-actions">
+        <div class="search-bell-wrap">
+          <button type="button" class="notif-bell-btn" id="searchBtn" title="Find people" aria-label="Find people">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          </button>
+          <div class="search-panel" id="searchPanel">
+            <div class="search-panel-head"><input type="text" id="searchInput" class="search-panel-input" placeholder="Find a VA Dashboard user..." maxlength="60" autocomplete="off"></div>
+            <div id="searchResults"></div>
+          </div>
+        </div>
+        <div class="notif-bell-wrap">
+          <button type="button" class="notif-bell-btn" id="notifBellBtn" title="Notifications" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+            <span class="notif-badge" id="notifBadge" style="display:none">0</span>
+          </button>
+          <div class="notif-panel" id="notifPanel">
+            <div class="notif-panel-head">Notifications</div>
+            <div id="notifList"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -522,7 +591,15 @@
         <div class="status-avatar" id="statusAvatar">VA</div>
         <textarea id="statusInput" class="status-input" placeholder="What's on your mind?" rows="1"></textarea>
       </div>
+      <div class="status-poll-builder" id="statusPollBuilder">
+        <div class="status-poll-option-row"><input type="text" class="status-poll-option-input" placeholder="Option 1" maxlength="80"><button type="button" class="status-poll-remove-btn" data-action="remove-poll-option" title="Remove option"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+        <div class="status-poll-option-row"><input type="text" class="status-poll-option-input" placeholder="Option 2" maxlength="80"><button type="button" class="status-poll-remove-btn" data-action="remove-poll-option" title="Remove option"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+        <button type="button" class="status-poll-add-btn" id="statusPollAddOption">+ Add option</button>
+      </div>
       <div class="status-actions">
+        <button type="button" class="status-poll-toggle" id="statusPollToggle" title="Add a poll" aria-label="Add a poll">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+        </button>
         <span class="status-note" id="statusNote"></span>
         <button type="button" class="status-post-btn" id="statusPostBtn">Post</button>
       </div>
@@ -586,15 +663,6 @@
   let currentVaEmail = '';
   let currentVaToken = '';
   let currentNickname = '';
-  // Who gets to post to the company feed — granted in Main Branch's own
-  // Internal Data > Edit Team Member > Allowed Branch(es) > "VA
-  // Dashboard" checkbox, not hardcoded here. The 'profile' response sets
-  // this; the server (api/va-session.js) independently enforces the same
-  // check on every createPost call, so this only ever decides the UI's
-  // own behavior (which confirmation message to show), never actual
-  // permission.
-  let currentIsAdmin = false;
-
   function $(id){ return document.getElementById(id); }
 
   // Light/dark toggle for the signed-in dashboard only — the login
@@ -696,9 +764,32 @@
     if(isNaN(d)) return '';
     return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }) + ' · ' + d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
   }
+  // Highlights #hashtags in a post body — client-side display only, no
+  // backend indexing or tag search behind it. Escapes first, then wraps
+  // matches in the already-escaped text so this can never reopen an HTML
+  // injection hole via a crafted "tag".
+  function hashtagHTML(text){
+    return escHtml(text || '').replace(/(^|[\s(])#([a-zA-Z0-9_]+)/g, (m, pre, tag) => `${pre}<span class="feed-hashtag">#${tag}</span>`);
+  }
+  // A poll's options render as plain clickable buttons before this viewer
+  // has voted, and as percentage bars once they have (post.poll.myVote is
+  // non-null) — clicking a different option re-votes, same as Facebook.
+  function pollHTML(post){
+    if(!post.poll) return '';
+    const { options, counts, total, myVote } = post.poll;
+    const voted = myVote != null;
+    const rows = options.map((opt, i) => {
+      const count = (counts && counts[i]) || 0;
+      const pct = total ? Math.round((count / total) * 100) : 0;
+      const fill = voted ? `<span class="feed-poll-option-fill" style="width:${pct}%"></span>` : '';
+      const pctLabel = voted ? `<span class="feed-poll-option-pct">${pct}%</span>` : '';
+      return `<button type="button" class="feed-poll-option${myVote === i ? ' voted' : ''}" data-action="vote-poll" data-option-index="${i}">${fill}<span class="feed-poll-option-label">${escHtml(opt)}</span>${pctLabel}</button>`;
+    }).join('');
+    return `<div class="feed-post-poll">${rows}<span class="feed-poll-total">${total} vote${total === 1 ? '' : 's'}</span></div>`;
+  }
   // Edit/delete icons (reusing the Profile nickname's pencil/trash style)
-  // show only on the signed-in account's own posts; the heart button
-  // shows on every post.
+  // show only on the signed-in account's own posts; the heart button and
+  // (if present) the poll show on every post.
   function feedPostHTML(post){
     const avatarHtml = post.authorPhoto
       ? `<img src="${escHtml(post.authorPhoto)}" alt="">`
@@ -709,16 +800,18 @@
         <button type="button" class="name-icon-btn" data-action="edit-post" title="Edit post" aria-label="Edit post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
         <button type="button" class="name-icon-btn name-delete-btn" data-action="delete-post" title="Delete post" aria-label="Delete post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg></button>
       </div>` : '';
+    const adminBadge = post.authorIsAdmin ? '<span class="feed-post-admin-badge">Company Update</span>' : '';
     return `<div class="feed-post" data-post-id="${escHtml(post.id)}">
       <div class="feed-post-head">
         <div class="feed-post-avatar${post.authorPhoto ? '' : ' feed-post-avatar-fallback'}">${avatarHtml}</div>
         <div class="feed-post-headtext">
-          <div class="feed-post-author">${escHtml(post.authorName || 'LAVA Automation')}</div>
+          <div class="feed-post-author">${escHtml(post.authorName || 'LAVA Automation')}${adminBadge}</div>
           <div class="feed-post-meta">${escHtml(metaText)}</div>
         </div>
         ${ownerActions}
       </div>
-      <div class="feed-post-body" data-role="body"><p>${escHtml(post.body || '')}</p></div>
+      <div class="feed-post-body" data-role="body"><p>${hashtagHTML(post.body)}</p></div>
+      ${pollHTML(post)}
       <div class="feed-post-foot">
         <button type="button" class="feed-heart-btn${post.reacted ? ' active' : ''}" data-action="toggle-reaction" title="${post.reacted ? 'Remove your reaction' : 'React to this post'}">
           <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.35-9.5-8.5C.5 8.5 2.5 5 6 5c2 0 3.5 1 6 3.5C14.5 6 16 5 18 5c3.5 0 5.5 3.5 3.5 7.5C19 16.65 12 21 12 21z"/></svg>
@@ -844,6 +937,25 @@
       reactionsInFlight.delete(postId);
     }
   }
+  // Same in-flight guard as toggleReactionFlow, but not optimistic — a
+  // vote changes everyone's percentages, not just a count, so it waits
+  // for the server's refreshed tally rather than guessing it locally.
+  const pollVotesInFlight = new Set();
+  async function votePollFlow(postId, optionIndex){
+    if(pollVotesInFlight.has(postId)) return;
+    const post = homeFeedPosts.find(p => p.id === postId);
+    if(!post || !post.poll) return;
+    pollVotesInFlight.add(postId);
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'votePoll', token: currentVaToken, postId, optionIndex }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && data.poll){
+        post.poll = data.poll;
+        renderFeedLists();
+      }
+    }catch(e){ console.error('VA votePoll failed', e); }
+    finally{ pollVotesInFlight.delete(postId); }
+  }
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
     if(!btn) return;
@@ -855,6 +967,11 @@
     else if(action === 'save-edit-post' && postId) savePostEdit(postId, card);
     else if(action === 'delete-post' && postId) deletePostFlow(postId);
     else if(action === 'toggle-reaction' && postId) toggleReactionFlow(postId);
+    else if(action === 'vote-poll' && postId) votePollFlow(postId, Number(btn.dataset.optionIndex));
+    else if(action === 'remove-poll-option') {
+      const builder = $('statusPollBuilder');
+      if(builder.querySelectorAll('.status-poll-option-row').length > 2) btn.closest('.status-poll-option-row').remove();
+    }
   });
 
   // Notification bell — currently only ever fires for "someone reacted to
@@ -910,6 +1027,78 @@
     }
   });
 
+  // Finding people (searchUsers) and following them (followUser) — same
+  // dropdown-panel shape and debounce-as-you-type pattern, scoped to
+  // approved VA Dashboard accounts only (see api/va-session.js's
+  // searchUsers()). A result's follow button flips immediately on click
+  // (optimistic, like the heart reaction) since a wrong guess here just
+  // costs one more click to undo, never a lost post.
+  function searchResultHTML(u){
+    const avatarHtml = u.photoUrl
+      ? `<img src="${escHtml(u.photoUrl)}" alt="">`
+      : escHtml(initialsOf(u.name || u.email));
+    const sub = (u.isAdmin ? 'LAVA Automation' : 'Virtual Assistant');
+    return `<div class="search-result" data-email="${escHtml(u.email)}">
+      <div class="search-result-avatar">${avatarHtml}</div>
+      <div class="search-result-info">
+        <div class="search-result-name">${escHtml(u.name || u.email)}</div>
+        <div class="search-result-sub">${escHtml(sub)}</div>
+      </div>
+      <button type="button" class="search-follow-btn${u.following ? ' following' : ''}" data-action="toggle-follow">${u.following ? 'Following' : 'Follow'}</button>
+    </div>`;
+  }
+  let _searchDebounce = null;
+  let _searchSeq = 0;
+  async function runSearch(query){
+    const seq = ++_searchSeq;
+    const resultsEl = $('searchResults');
+    if(!query){ resultsEl.innerHTML = ''; return; }
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'searchUsers', token: currentVaToken, query }) });
+      const data = await r.json().catch(()=>({}));
+      if(seq !== _searchSeq) return;
+      if(data && data.ok && Array.isArray(data.results)){
+        resultsEl.innerHTML = data.results.length ? data.results.map(searchResultHTML).join('') : '<div class="search-empty">No one found.</div>';
+      }
+    }catch(e){ console.error('VA searchUsers failed', e); }
+  }
+  $('searchInput').addEventListener('input', function(){
+    clearTimeout(_searchDebounce);
+    const query = this.value.trim();
+    _searchDebounce = setTimeout(() => runSearch(query), 300);
+  });
+  $('searchBtn').onclick = (e) => {
+    e.stopPropagation();
+    const panel = $('searchPanel');
+    const opening = !panel.classList.contains('open');
+    panel.classList.toggle('open', opening);
+    if(opening) $('searchInput').focus();
+  };
+  document.addEventListener('click', (e) => {
+    const panel = $('searchPanel');
+    if(panel.classList.contains('open') && !e.target.closest('#searchBtn') && !panel.contains(e.target)){
+      panel.classList.remove('open');
+    }
+  });
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-action="toggle-follow"]');
+    if(!btn) return;
+    const row = btn.closest('.search-result');
+    const targetEmail = row && row.dataset.email;
+    if(!targetEmail) return;
+    btn.disabled = true;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'followUser', token: currentVaToken, targetEmail }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        btn.classList.toggle('following', data.following);
+        btn.textContent = data.following ? 'Following' : 'Follow';
+        loadHomeFeed(currentVaToken);
+      }
+    }catch(e){ console.error('VA followUser failed', e); }
+    finally{ btn.disabled = false; }
+  });
+
   // Renders what's known so far — called once immediately with just the
   // e-mail (so the page isn't blank while the real profile loads), then
   // again once /api/va-session's 'profile' action returns the actual
@@ -918,8 +1107,12 @@
   // back an Internal Data record (va.kind==='internal') — the VA-only
   // stats/info card doesn't apply to LAVA Automation's own staff, so
   // that layout shows just name, e-mail, and position instead.
-  function renderProfile(email, va){
+  function renderProfile(email, va, followers, following){
     const isInternal = va && va.kind === 'internal';
+    const followStatsHTML = [
+      chipHTML('Followers', followers != null ? String(followers) : '0'),
+      chipHTML('Following', following != null ? String(following) : '0'),
+    ].join('');
     const name = (va && va.name) || '';
     const position = isInternal ? (va.position || '') : ('Virtual Assistant' + (va && va.agencyName ? ' · ' + va.agencyName : ''));
     const avatarEl = $('profileAvatar');
@@ -950,7 +1143,7 @@
       subEl.textContent = '';
       if(va.position){ roleEl.textContent = va.position + ' · LAVA Automation'; roleEl.style.display = ''; }
       else { roleEl.style.display = 'none'; }
-      $('profileStats').innerHTML = '';
+      $('profileStats').innerHTML = followStatsHTML;
       infoEl.innerHTML = '';
       infoEl.style.display = 'none';
       return;
@@ -965,7 +1158,7 @@
     // and Start Date remain.
     $('profileStats').innerHTML = [
       chipHTML('Type', va && va.typeOfVa),
-    ].join('');
+    ].join('') + followStatsHTML;
     infoEl.innerHTML = [
       infoRowHTML('Start Date', va && va.startDate),
     ].join('');
@@ -1136,10 +1329,10 @@
     $('gamesToggleBtn').classList.toggle('open', isOpen);
   };
 
-  // Only the admin's posts actually publish anywhere (to every signed-in
-  // user's Home feed, via /api/va-session's createPost action) — anyone
-  // else's "status" has nowhere to be saved yet, so it just clears the
-  // box and says so honestly rather than pretending it went somewhere.
+  // Posting is open to any signed-in VA (createPost no longer gates on
+  // isVaDashboardAdmin — see api/va-session.js) — their post shows on
+  // their own and their followers' Home feeds, plus everyone's if they're
+  // an admin (author_is_admin is stamped server-side, not decided here).
   let _statusNoteTimer = null;
   $('statusInput').addEventListener('input', function(){
     this.style.height = 'auto';
@@ -1151,24 +1344,51 @@
     clearTimeout(_statusNoteTimer);
     _statusNoteTimer = setTimeout(()=>{ note.textContent = ''; }, 4000);
   }
+  function resetPollBuilder(){
+    const builder = $('statusPollBuilder');
+    builder.classList.remove('open');
+    $('statusPollToggle').classList.remove('active');
+    builder.querySelectorAll('.status-poll-option-row').forEach((row, i) => {
+      if(i < 2) row.querySelector('.status-poll-option-input').value = '';
+      else row.remove();
+    });
+  }
+  $('statusPollToggle').onclick = () => {
+    const builder = $('statusPollBuilder');
+    const opening = !builder.classList.contains('open');
+    builder.classList.toggle('open', opening);
+    $('statusPollToggle').classList.toggle('active', opening);
+  };
+  $('statusPollAddOption').onclick = () => {
+    const builder = $('statusPollBuilder');
+    if(builder.querySelectorAll('.status-poll-option-row').length >= 6) return;
+    const row = document.createElement('div');
+    row.className = 'status-poll-option-row';
+    const n = builder.querySelectorAll('.status-poll-option-row').length + 1;
+    row.innerHTML = `<input type="text" class="status-poll-option-input" placeholder="Option ${n}" maxlength="80"><button type="button" class="status-poll-remove-btn" data-action="remove-poll-option" title="Remove option"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
+    builder.insertBefore(row, $('statusPollAddOption'));
+  };
   $('statusPostBtn').onclick = async () => {
     const input = $('statusInput');
     const val = input.value.trim();
     if(!val) return;
-    if(!currentIsAdmin){
-      input.value = '';
-      input.style.height = 'auto';
-      showStatusNote('Status updates aren\'t saved yet — this feature is coming soon!');
+    const pollOpen = $('statusPollBuilder').classList.contains('open');
+    const pollOptions = pollOpen
+      ? Array.from($('statusPollBuilder').querySelectorAll('.status-poll-option-input')).map(el => el.value.trim()).filter(Boolean)
+      : null;
+    if(pollOpen && pollOptions.length < 2){
+      showStatusNote('A poll needs at least 2 filled-in options.');
       return;
     }
     $('statusPostBtn').disabled = true;
     try{
-      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'createPost', token: currentVaToken, body: val }) });
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'createPost', token: currentVaToken, body: val, pollOptions }) });
       const data = await r.json().catch(()=>({}));
       if(data && data.ok){
         input.value = '';
         input.style.height = 'auto';
-        showStatusNote('Posted! Everyone will see this on their Home feed.');
+        resetPollBuilder();
+        showStatusNote('Posted to your Home feed!');
         loadHomeFeed(currentVaToken);
       } else {
         showStatusNote((data && data.error) || 'Could not publish that post right now.');
@@ -1248,7 +1468,7 @@
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });
       const data = await r.json().catch(()=>({}));
-      if(data && data.ok){ currentIsAdmin = !!data.isAdmin; renderProfile(data.email || email, data.va); }
+      if(data && data.ok){ renderProfile(data.email || email, data.va, data.followers, data.following); }
     }catch(e){ console.error('VA profile fetch failed', e); }
   }
 
