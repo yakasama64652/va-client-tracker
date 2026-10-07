@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LAVA Arcade | Risk Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#0b140e;
+    --panel:#2a1d12;
+    --panel-light:#3c2a19;
+    --wood-edge:#5a3d22;
+    --gold:#e8c35a;
+    --gold-deep:#a8792a;
+    --hp:#e14b4b;
+    --teal:#3fd3c6;
+    --ink:#f3ead9;
+    --ink-dim:#cbbfa6;
+    --avoid:#6e7bdb;
+    --mitigate:#45b876;
+    --transfer:#e0a53a;
+    --accept:#c75fd0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg-deep)}
+  body{
+    font-family:'VT323',monospace;
+    color:var(--ink);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    overflow:hidden;
+    background:radial-gradient(ellipse at center, #15261b 0%, #0b140e 70%);
+  }
+  .pixel{font-family:'Press Start 2P',cursive}
+
+  #arcade{
+    position:relative;
+    width:min(100vw,1040px);
+    height:min(100vh,680px);
+    display:flex;
+    flex-direction:column;
+    padding:14px;
+    gap:10px;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud{
+    flex:none;
+    display:flex;
+    align-items:center;
+    gap:18px;
+    background:linear-gradient(180deg,var(--panel-light),var(--panel));
+    border:3px solid var(--wood-edge);
+    border-radius:10px;
+    padding:8px 14px;
+    box-shadow:0 6px 0 rgba(0,0,0,.35), inset 0 0 0 2px rgba(255,255,255,.04);
+  }
+  .hud-block{display:flex;align-items:center;gap:8px}
+  .hud-label{font-size:11px;letter-spacing:1px;color:var(--ink-dim);text-transform:uppercase}
+  #hearts{display:flex;gap:3px}
+  .heart{width:18px;height:18px}
+  #xpWrap{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+  #lvlBadge{
+    flex:none;width:30px;height:30px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #ffe9a8, var(--gold-deep));
+    border:2px solid #7a5420;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Press Start 2P';font-size:10px;color:#3a2608;
+  }
+  #xpBarOuter{flex:1;height:14px;background:#1b120a;border:2px solid #000;border-radius:8px;overflow:hidden;box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
+  #xpBarInner{height:100%;width:0%;background:linear-gradient(90deg,#4fd1c5,#2fa89c);transition:width .3s ease}
+  #goldWrap{flex:none;display:flex;align-items:center;gap:6px;font-family:'Press Start 2P';font-size:11px;color:var(--gold)}
+  #questCounter{flex:none;font-family:'Press Start 2P';font-size:10px;color:var(--teal);cursor:pointer;border:2px solid var(--teal);border-radius:6px;padding:6px 8px;background:rgba(63,211,198,.08)}
+  #questCounter:hover{background:rgba(63,211,198,.18)}
+
+  /* ---------- Stage ---------- */
+  #stageWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+  #stage{
+    position:relative;
+    width:100%;
+    max-width:960px;
+    aspect-ratio:960/560;
+    max-height:100%;
+    border:4px solid var(--wood-edge);
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:0 10px 0 rgba(0,0,0,.35), 0 0 0 6px #1a0f08 inset;
+  }
+  #world{display:block;width:100%;height:100%;image-rendering:pixelated;outline:none;cursor:pointer}
+
+  .prompt-bubble{
+    position:absolute;
+    transform:translate(-50%,-100%);
+    background:#fff;
+    color:#111;
+    font-family:'Press Start 2P';
+    font-size:9px;
+    padding:5px 8px;
+    border-radius:6px;
+    white-space:nowrap;
+    pointer-events:none;
+    box-shadow:0 3px 0 rgba(0,0,0,.3);
+  }
+  .prompt-bubble::after{
+    content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);
+    border:6px solid transparent;border-top-color:#fff;
+  }
+
+  /* ---------- D-pad (touch) ---------- */
+  #touchControls{position:absolute;inset:0;pointer-events:none;display:flex;align-items:flex-end;justify-content:space-between;padding:14px}
+  .dpad{pointer-events:auto;position:relative;width:118px;height:118px;opacity:.78}
+  .dpad button{
+    position:absolute;width:40px;height:40px;border-radius:8px;border:2px solid #000;
+    background:rgba(20,14,8,.75);color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;
+    -webkit-tap-highlight-color:transparent;user-select:none;
+  }
+  .dpad button:active{background:rgba(63,211,198,.5)}
+  .dpad .up{left:39px;top:0}
+  .dpad .down{left:39px;top:78px}
+  .dpad .left{left:0;top:39px}
+  .dpad .right{left:78px;top:39px}
+  #actionBtn{
+    pointer-events:auto;width:66px;height:66px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#5be0d1,#1f8f84);
+    border:3px solid #0a3a35;color:#fff;font-family:'Press Start 2P';font-size:10px;
+    box-shadow:0 5px 0 #0a3a35; opacity:.85; -webkit-tap-highlight-color:transparent; user-select:none;
+  }
+  #actionBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #0a3a35}
+  @media (hover:hover) and (pointer:fine){ #touchControls{display:none} }
+
+  /* ---------- Overlays shared ---------- */
+  .overlay{
+    position:absolute;inset:0;z-index:20;
+    display:none;align-items:center;justify-content:center;
+    background:rgba(6,10,7,.86);
+    padding:16px;
+  }
+  .overlay.open{display:flex}
+  .panel{
+    background:linear-gradient(180deg,var(--panel-light),var(--panel));
+    border:4px solid var(--wood-edge);border-radius:12px;
+    box-shadow:0 10px 0 rgba(0,0,0,.4);
+    padding:22px;max-width:520px;width:100%;max-height:100%;overflow-y:auto;
+  }
+
+  /* ---------- Menu ---------- */
+  #menuOverlay .panel{text-align:center}
+  #menuOverlay h1{font-family:'Press Start 2P';font-size:26px;margin:4px 0 6px;color:var(--gold);text-shadow:3px 3px 0 #000}
+  #menuOverlay .subtitle{font-size:18px;color:var(--teal);margin:0 0 16px}
+  #menuOverlay .howto{font-size:16px;color:var(--ink-dim);line-height:1.5;margin:0 0 18px;text-align:left;background:rgba(0,0,0,.25);border-radius:8px;padding:10px 14px}
+  .btn-big{
+    font-family:'Press Start 2P';font-size:15px;color:#1c1300;
+    background:linear-gradient(180deg,#ffe28a,var(--gold));
+    border:0;border-radius:8px;padding:14px 26px;cursor:pointer;
+    box-shadow:0 5px 0 var(--gold-deep);margin-bottom:16px;
+  }
+  .btn-big:active{transform:translateY(4px);box-shadow:0 1px 0 var(--gold-deep)}
+  #leaderboardBox{border-top:3px dashed var(--teal);padding-top:14px;text-align:left}
+  .lb-title{font-family:'Press Start 2P';font-size:11px;color:var(--teal);margin-bottom:10px;text-align:center}
+  .lb-table{width:100%;font-size:16px;border-collapse:collapse}
+  .lb-table td{padding:4px 2px}
+  .lb-table .score-cell{text-align:right;color:var(--gold)}
+  .lb-table tr:nth-child(even){background:rgba(255,255,255,.05)}
+  #highScoreLine{font-size:16px;color:var(--teal);margin-bottom:10px}
+
+  /* ---------- Dialogue ---------- */
+  #dialogueOverlay{align-items:flex-end;background:rgba(0,0,0,.35)}
+  #dialogueBox{
+    width:100%;max-width:none;display:flex;gap:14px;align-items:flex-start;
+    border-radius:0;border-width:4px 0 0 0;
+  }
+  .portrait{
+    flex:none;width:64px;height:64px;border-radius:50%;border:3px solid #000;
+    display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P';font-size:18px;color:#1c1300;
+    box-shadow:0 3px 0 rgba(0,0,0,.4);
+  }
+  .dlg-body{flex:1;min-width:0}
+  .dlg-name{font-family:'Press Start 2P';font-size:12px;color:var(--gold);margin-bottom:6px}
+  .dlg-text{font-size:20px;line-height:1.4;color:var(--ink)}
+  .dlg-hint{margin-top:8px;font-size:13px;color:var(--teal);font-family:'Press Start 2P'}
+
+  /* ---------- Battle ---------- */
+  #battleOverlay .panel{max-width:620px}
+  .battle-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .monster-name{font-family:'Press Start 2P';font-size:13px;color:var(--hp)}
+  #monsterHpPips{display:flex;gap:5px}
+  .pip{width:16px;height:16px;border-radius:50%;background:#5a0f0f;border:2px solid #000}
+  .pip.alive{background:var(--hp)}
+  #monsterCanvas{display:block;margin:0 auto 12px;animation:floaty 2.4s ease-in-out infinite}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  #battleQ{font-size:20px;line-height:1.4;color:var(--ink);background:rgba(0,0,0,.25);border-radius:8px;padding:12px 14px;margin-bottom:14px}
+  #moveGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .move-btn{
+    display:flex;align-items:center;gap:10px;text-align:left;
+    border:0;border-radius:8px;padding:12px 12px;cursor:pointer;color:#0e0e0e;font-size:16px;line-height:1.25;
+    box-shadow:0 4px 0 rgba(0,0,0,.35);
+  }
+  .move-btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+  .move-btn svg{flex:none;width:26px;height:26px;stroke:#0e0e0e}
+  .move-btn.avoid{background:var(--avoid)}
+  .move-btn.mitigate{background:var(--mitigate)}
+  .move-btn.transfer{background:var(--transfer)}
+  .move-btn.accept{background:var(--accept)}
+  .move-tag{display:block;font-family:'Press Start 2P';font-size:9px;margin-bottom:3px;opacity:.75}
+  #battleFeedback{display:none;margin-top:14px;padding:12px 14px;border-radius:8px;font-size:17px;line-height:1.4}
+  #battleFeedback.correct{display:block;background:rgba(69,184,118,.18);border:2px solid var(--mitigate);color:#bdf5d3}
+  #battleFeedback.wrong{display:block;background:rgba(225,75,75,.18);border:2px solid var(--hp);color:#ffd0d0}
+
+  /* ---------- Quest log ---------- */
+  #questLogOverlay .panel{max-width:460px;text-align:left}
+  #questLogOverlay h2{font-family:'Press Start 2P';font-size:14px;color:var(--gold);margin:0 0 14px}
+  .quest-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:18px}
+  .quest-row .q-status{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;border:2px solid #000}
+  .quest-row .q-status.done{background:var(--mitigate)}
+  .quest-row .q-status.todo{background:#3a3a3a}
+  .quest-row .q-zone{flex:none;font-size:11px;font-family:'Press Start 2P';padding:3px 6px;border-radius:4px}
+  .quest-row .q-zone.personal{background:rgba(69,184,118,.25);color:#9be8b8}
+  .quest-row .q-zone.commercial{background:rgba(224,165,58,.25);color:#f0cf8e}
+  .close-x{position:absolute;top:10px;right:14px;background:none;border:0;color:var(--ink-dim);font-size:22px;cursor:pointer}
+
+  /* ---------- End screen ---------- */
+  #endOverlay h1{font-family:'Press Start 2P';font-size:22px;margin:4px 0 14px;text-shadow:3px 3px 0 #000}
+  #endOverlay h1.victory{color:var(--gold)}
+  #endOverlay h1.defeat{color:var(--hp)}
+  .score-breakdown{text-align:left;background:rgba(0,0,0,.25);border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:18px}
+  .score-breakdown div{display:flex;justify-content:space-between;padding:3px 0}
+  .score-breakdown .total{border-top:2px dashed var(--teal);margin-top:6px;padding-top:8px;font-family:'Press Start 2P';font-size:14px;color:var(--gold)}
+</style>
+</head>
+<body>
+
+<div id="arcade">
+  <div id="hud">
+    <div class="hud-block"><span class="hud-label">HP</span><div id="hearts"></div></div>
+    <div id="lvlBadge">1</div>
+    <div id="xpWrap">
+      <div id="xpBarOuter"><div id="xpBarInner"></div></div>
+    </div>
+    <div id="goldWrap">
+      <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e8c35a" stroke="#7a5420" stroke-width="2"/></svg>
+      <span id="goldCount">0</span>
+    </div>
+    <div id="questCounter">QUESTS <span id="questCounterNum">0/6</span></div>
+  </div>
+
+  <div id="stageWrap">
+    <div id="stage">
+      <canvas id="world" width="960" height="560" tabindex="0"></canvas>
+      <div id="touchControls">
+        <div class="dpad">
+          <button class="up" data-dir="up">▲</button>
+          <button class="down" data-dir="down">▼</button>
+          <button class="left" data-dir="left">◀</button>
+          <button class="right" data-dir="right">▶</button>
+        </div>
+        <button id="actionBtn">TALK</button>
+      </div>
+
+      <!-- Menu -->
+      <div class="overlay open" id="menuOverlay">
+        <div class="panel">
+          <h1>RISK QUEST</h1>
+          <p class="subtitle">A Personal &amp; Commercial Insurance Adventure</p>
+          <p id="highScoreLine"></p>
+          <div class="howto">
+            Walk the town and help six people manage real risks — a leaky pipe,
+            a warehouse fire, a lawsuit, and more. For each one, choose the
+            smartest move: <b>AVOID</b> the risk, <b>MITIGATE</b> it, <b>TRANSFER</b>
+            it (insurance!), or <b>ACCEPT</b> it. Move with <b>WASD / Arrow Keys</b>,
+            talk with <b>SPACE</b>.
+          </div>
+          <button class="btn-big" id="startBtn">START QUEST</button>
+          <div id="leaderboardBox">
+            <div class="lb-title">— TOP RISK MANAGERS —</div>
+            <table class="lb-table"><tbody id="leaderboardBody">
+              <tr><td colspan="2" style="text-align:center">LOADING...</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dialogue -->
+      <div class="overlay" id="dialogueOverlay">
+        <div class="panel" id="dialogueBox">
+          <div class="portrait" id="dlgPortrait"></div>
+          <div class="dlg-body">
+            <div class="dlg-name" id="dlgName"></div>
+            <div class="dlg-text" id="dlgText"></div>
+            <div class="dlg-hint">▶ PRESS SPACE / TAP TO CONTINUE</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Battle -->
+      <div class="overlay" id="battleOverlay">
+        <div class="panel">
+          <div class="battle-head">
+            <span class="monster-name" id="monsterName"></span>
+            <div id="monsterHpPips"></div>
+          </div>
+          <canvas id="monsterCanvas" width="140" height="140"></canvas>
+          <div id="battleQ"></div>
+          <div id="moveGrid"></div>
+          <div id="battleFeedback"></div>
+        </div>
+      </div>
+
+      <!-- Quest log -->
+      <div class="overlay" id="questLogOverlay">
+        <div class="panel" style="position:relative">
+          <button class="close-x" id="questLogClose">&times;</button>
+          <h2>QUEST LOG</h2>
+          <div id="questLogList"></div>
+        </div>
+      </div>
+
+      <!-- End screen -->
+      <div class="overlay" id="endOverlay">
+        <div class="panel" style="text-align:center">
+          <h1 id="endTitle"></h1>
+          <p id="endMessage" style="font-size:19px;color:var(--ink-dim);margin-top:-6px"></p>
+          <div class="score-breakdown" id="scoreBreakdown"></div>
+          <button class="btn-big" id="playAgainBtn">PLAY AGAIN</button>
+          <div id="leaderboardBox2" class="leaderboard2">
+            <div class="lb-title">— TOP RISK MANAGERS —</div>
+            <table class="lb-table"><tbody id="leaderboardBody2"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const GAME_SLUG = 'risk-quest';
+  const W = 960, H = 560;
+  const canvas = document.getElementById('world');
+  const ctx = canvas.getContext('2d');
+
+  // Embedded in an iframe inside VA Dashboard — arrow keys only reach this
+  // page's own `window` listeners once this frame actually has keyboard
+  // focus, which doesn't happen automatically just because the iframe is
+  // visible. Grabbing focus right away and again on any click/tap inside
+  // the stage (not just the canvas) means a player never has to "find"
+  // the right spot to click before WASD starts working.
+  function grabFocus(){ try{ canvas.focus(); }catch(e){} }
+  grabFocus();
+  document.getElementById('stage').addEventListener('pointerdown', grabFocus);
+  document.getElementById('startBtn').addEventListener('click', grabFocus);
+  document.getElementById('playAgainBtn').addEventListener('click', grabFocus);
+
+  /* ===================== WORLD LAYOUT ===================== */
+  const RIVER = { x:460, y:112, w:40, h:448 };
+  const BRIDGE = { x:452, y:266, w:56, h:72 };
+  const HQ = { x:410, y:14, w:200, h:98 };
+
+  const BUILDINGS = [
+    { id:'house1', x:40,  y:158, w:100, h:76, type:'house', roof:'#b6453a' },
+    { id:'house2', x:168, y:300, w:100, h:76, type:'house', roof:'#3f7fb0' },
+    { id:'house3', x:60,  y:440, w:112, h:82, type:'house', roof:'#c08a3e' },
+    { id:'warehouse', x:560, y:158, w:154, h:92, type:'warehouse' },
+    { id:'shop', x:770, y:300, w:112, h:80, type:'shop' },
+    { id:'office', x:598, y:430, w:100, h:98, type:'office' },
+  ];
+  const CAR = { x:286, y:352, w:52, h:26 };
+
+  const TREES = [
+    [20,20],[150,60],[300,40],[20,250],[150,260],[330,210],
+    [20,400],[200,400],[330,520],[40,540],[260,540],[380,330],[380,80]
+  ];
+  const CRATES = [[520,250],[930,240],[940,380],[520,520],[900,470]];
+  const LAMPS = [[730,250],[930,320],[560,470]];
+  const FLOWERS = [[110,120],[260,230],[90,380],[220,480],[320,480]];
+
+  function rid(name){ return BUILDINGS.find(b=>b.id===name); }
+  const NPCS = [
+    { id:'leak',   name:'Mrs. Alvarez', color:'#f3c6ba', role:'home',  zone:'personal',   x:90,  y:252, bld:'house1' },
+    { id:'auto',   name:'Jake',         color:'#b9d7f0', role:'auto',  zone:'personal',   x:230, y:394, bld:'house2' },
+    { id:'life',   name:'The Torres Family', color:'#f0e3a8', role:'family', zone:'personal', x:116, y:538, bld:'house3' },
+    { id:'fire',   name:'Dale',         color:'#f0b37a', role:'ware',  zone:'commercial', x:636, y:268, bld:'warehouse' },
+    { id:'liab',   name:'Priya',        color:'#d7b6ea', role:'shop',  zone:'commercial', x:826, y:398, bld:'shop' },
+    { id:'cyber',  name:'Marcus',       color:'#9fe0d6', role:'office',zone:'commercial', x:648, y:548, bld:'office' },
+  ];
+
+  function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+
+  /* ===================== QUEST DATA ===================== */
+  const MOVES = {
+    avoid:    { label:'AVOID',    cls:'avoid',    icon:'<path d="M4.9 4.9l14.2 14.2"/><circle cx="12" cy="12" r="9"/>' },
+    mitigate: { label:'MITIGATE', cls:'mitigate', icon:'<path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>' },
+    transfer: { label:'TRANSFER', cls:'transfer', icon:'<path d="M7 7h11M18 7l-3-3M18 7l-3 3"/><path d="M17 17H6m0 0l3 3m-3-3l3-3"/>' },
+    accept:   { label:'ACCEPT',   cls:'accept',   icon:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9"/>' }
+  };
+
+  const QUESTS = [
+    { id:'leak', npc:'leak', title:'The Leaky Pipe', monster:'waterWraith', monsterName:'WATER WRAITH',
+      intro:"A pipe just burst under my kitchen sink and water is everywhere! I don't even know where to start — can you walk me through this?",
+      xp:150, gold:40,
+      rounds:[
+        { q:"Water is spreading fast across the kitchen floor right now. What's the smartest FIRST move?",
+          opts:{ avoid:"Ignore it — it'll dry out eventually", mitigate:"Shut off the water main immediately", transfer:"Call the insurance company first", accept:"Leave it and deal with it next week" },
+          correct:'mitigate', explain:"Stopping the source of damage first limits how bad the loss gets. Insurance comes after the bleeding stops." },
+        { q:"The subfloor is ruined and repairs will cost about $4,000. What's the best way to cover this?",
+          opts:{ avoid:"Sell the house", mitigate:"Patch it herself with tape", transfer:"File a homeowners insurance claim", accept:"Pay the full $4,000 out of pocket" },
+          correct:'transfer', explain:"This is exactly what homeowners insurance exists for — shifting a large, sudden cost onto the insurer." },
+        { q:"To stop this from happening again next winter, what should she do?",
+          opts:{ avoid:"Never use the kitchen sink again", mitigate:"Insulate the pipes and get an annual plumbing check-up", transfer:"Just buy more insurance", accept:"Do nothing — it probably won't happen twice" },
+          correct:'mitigate', explain:"Preventing the next loss is far cheaper than hoping insurance absorbs a repeat claim." }
+      ] },
+    { id:'auto', npc:'auto', title:'Fender Bender Forest', monster:'collisionSpecter', monsterName:'COLLISION SPECTER',
+      intro:"My commute crosses that icy hill on Route 9 every winter. I keep white-knuckling it — what should I actually do?",
+      xp:150, gold:40,
+      rounds:[
+        { q:"Jake's commute crosses a notoriously icy hill every winter. What should he do BEFORE an accident happens?",
+          opts:{ avoid:"Take a 40-minute detour every single day", mitigate:"Install winter tires and slow down on the hill", transfer:"Just rely on insurance to pay for any crash", accept:"Nothing — accidents are random" },
+          correct:'mitigate', explain:"Reducing the odds of a crash (better tires, slower speed) is cheaper and smarter than a long detour or hoping for the best." },
+        { q:"Despite caution, another car slides into Jake's at a stop sign. Who pays for the damage?",
+          opts:{ avoid:"Jake pays for everything himself", mitigate:"Jake argues with the other driver at the scene", transfer:"His auto insurance handles the claim", accept:"Nobody — the damage is ignored" },
+          correct:'transfer', explain:"Auto insurance exists precisely to transfer the cost of a crash you didn't cause (or couldn't avoid) off your own wallet." },
+        { q:"Jake wants to lower his long-term risk and premium. What's the smartest step?",
+          opts:{ avoid:"Stop driving forever", mitigate:"Take a defensive driving course and keep a clean record", transfer:"Switch insurance companies every month", accept:"Expect premiums to rise and do nothing" },
+          correct:'mitigate', explain:"A clean record and sharper driving skills reduce risk at the source — insurers reward that with lower premiums." }
+      ] },
+    { id:'life', npc:'life', title:'Family Shield', monster:'shadowOfUncertainty', monsterName:'SHADOW OF UNCERTAINTY',
+      intro:"We just had our first child, and it's got us thinking — what happens to our family if something happened to one of us?",
+      xp:150, gold:40,
+      rounds:[
+        { q:"One parent is the Torres family's sole income earner. What's the smartest way to protect their financial future?",
+          opts:{ avoid:"Have only one parent ever work", mitigate:"Build a small emergency fund only", transfer:"Purchase a term life insurance policy", accept:"Assume nothing bad will happen" },
+          correct:'transfer', explain:"Life insurance transfers the risk of losing that income to an insurer, so the family isn't left exposed." },
+        { q:"They're comparing term vs. whole life insurance on a tight young-family budget. What fits best?",
+          opts:{ avoid:"Skip life insurance entirely to save money", mitigate:"Rely on savings alone", transfer:"A term policy sized to cover ~10 years of income", accept:"Wait until the kids are grown to decide" },
+          correct:'transfer', explain:"Term life gives strong, affordable protection for the years the family depends on that income most." },
+        { q:"Years later, the mortgage is paid off and the kids are independent. What should they reconsider?",
+          opts:{ avoid:"Cancel all coverage immediately without review", mitigate:"Review and right-size coverage now that needs have changed", transfer:"Buy even more coverage than before", accept:"Never revisit the policy again" },
+          correct:'mitigate', explain:"Risk needs change over time — a periodic review keeps coverage matched to real exposure instead of guessing." }
+      ] },
+    { id:'fire', npc:'fire', title:'Warehouse Woes', monster:'infernoGolem', monsterName:'INFERNO GOLEM',
+      intro:"We're stacking flammable packaging right next to the electrical panel back there. Is that actually a problem?",
+      xp:180, gold:55,
+      rounds:[
+        { q:"The warehouse stores flammable material near an electrical panel. What should Dale do FIRST?",
+          opts:{ avoid:"Shut the warehouse down permanently", mitigate:"Relocate materials away from the panel and add fire suppression", transfer:"Just buy fire insurance and keep the layout as-is", accept:"Leave it — fires are rare" },
+          correct:'mitigate', explain:"Removing the hazard at its source is the highest-value fix — insurance should back this up, not replace it." },
+        { q:"A small electrical fire still damages $50,000 of inventory. How is this loss covered?",
+          opts:{ avoid:"The business absorbs the full loss with no plan", mitigate:"Dale tries to rebuild inventory with no funding", transfer:"A commercial property policy covers the loss", accept:"The business closes" },
+          correct:'transfer', explain:"Commercial property insurance is built for exactly this: a sudden, large loss the business can't absorb alone." },
+        { q:"To lower future risk and premiums, what long-term investment makes sense?",
+          opts:{ avoid:"Stop storing any inventory", mitigate:"Install sprinklers and run regular fire drills", transfer:"Increase coverage limits every year without changing anything else", accept:"Nothing — hope for the best" },
+          correct:'mitigate', explain:"Active fire prevention lowers both the odds and the size of the next loss — and insurers often reward it." }
+      ] },
+    { id:'liab', npc:'liab', title:'The Lawsuit Loom', monster:'litigationWraith', monsterName:'LITIGATION WRAITH',
+      intro:"A customer slipped on a wet floor in my shop yesterday. I'm worried about what happens next.",
+      xp:180, gold:55,
+      rounds:[
+        { q:"What should Priya have done to reduce this risk BEFORE the slip happened?",
+          opts:{ avoid:"Never mop the floors", mitigate:"Use wet-floor signage and clean spills promptly", transfer:"Only worry about it after someone gets hurt", accept:"Ignore spills — customers should watch their step" },
+          correct:'mitigate', explain:"Simple, consistent safety habits (signage, prompt cleanup) cut the odds of an incident happening at all." },
+        { q:"The customer sues for medical bills and lost wages. What protects Priya's business from this hit?",
+          opts:{ avoid:"Close the business to avoid the lawsuit", mitigate:"Argue informally with the customer", transfer:"General liability insurance covers legal costs and settlement", accept:"Pay everything personally out of pocket" },
+          correct:'transfer', explain:"General liability coverage is designed specifically to absorb legal costs and claims like this one." },
+        { q:"To reduce future liability exposure, what should Priya add to her routine?",
+          opts:{ avoid:"Stop allowing customers inside", mitigate:"Regular safety inspections and staff training", transfer:"Just raise prices to cover future lawsuits", accept:"Nothing — this was a one-time fluke" },
+          correct:'mitigate', explain:"Ongoing inspections and training keep catching small hazards before they become expensive claims." }
+      ] },
+    { id:'cyber', npc:'cyber', title:'Cyber Shadows', monster:'glitchPhantom', monsterName:'GLITCH PHANTOM',
+      intro:"Our customer database is still running on that old server nobody's patched in years. Should I be worried?",
+      xp:180, gold:55,
+      rounds:[
+        { q:"The company stores customer card data on an outdated, unpatched server. What's the first fix?",
+          opts:{ avoid:"Delete all customer data and stop taking payments", mitigate:"Update the software and patch known vulnerabilities", transfer:"Buy insurance and skip the server updates", accept:"Leave it — nobody will notice" },
+          correct:'mitigate', explain:"Closing known security holes is the direct fix — insurance can't patch a server." },
+        { q:"Hackers still breach the system, triggering legal and notification costs. What covers this?",
+          opts:{ avoid:"The company denies the breach happened", mitigate:"IT quietly patches it after the fact", transfer:"A cyber liability policy covers breach response and legal costs", accept:"The company pays all costs uncovered and risks closing" },
+          correct:'transfer', explain:"Cyber liability insurance exists exactly for breach response, notification costs, and the legal fallout." },
+        { q:"Going forward, what should Marcus implement to reduce future cyber risk?",
+          opts:{ avoid:"Disconnect the business from the internet entirely", mitigate:"Security training and multi-factor authentication for staff", transfer:"Just increase the policy limit every year", accept:"Nothing — assume it won't happen twice" },
+          correct:'mitigate', explain:"Trained staff and MFA close the human and access gaps attackers rely on most." }
+      ] },
+  ];
+  const TOTAL_QUESTS = QUESTS.length;
+
+  /* ===================== STATE ===================== */
+  let state = 'menu'; // menu | explore | dialogue | battle | questlog | end
+  let player = { x:480, y:300, w:26, h:32, dir:'down', moving:false, frame:0 };
+  let hp = 5, maxHp = 5;
+  let totalXp = 0, gold = 0;
+  let completedQuests = new Set();
+  let startTime = 0;
+  let activeQuest = null, activeRound = 0, monsterHp = 3;
+  let keys = { up:false, down:false, left:false, right:false };
+  let lastTs = 0;
+
+  function solids(){
+    const list = BUILDINGS.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}));
+    list.push({x:HQ.x,y:HQ.y,w:HQ.w,h:HQ.h});
+    list.push(CAR);
+    return list;
+  }
+
+  /* ===================== INPUT ===================== */
+  window.addEventListener('keydown', (e)=>{
+    if(['ArrowUp','KeyW'].includes(e.code)) keys.up = true;
+    if(['ArrowDown','KeyS'].includes(e.code)) keys.down = true;
+    if(['ArrowLeft','KeyA'].includes(e.code)) keys.left = true;
+    if(['ArrowRight','KeyD'].includes(e.code)) keys.right = true;
+    if(e.code === 'Space' || e.code === 'Enter'){ e.preventDefault(); handleAction(); }
+    if(e.code === 'KeyQ' && state==='explore') toggleQuestLog(true);
+    if(e.code === 'Escape' && state==='questlog') toggleQuestLog(false);
+  });
+  window.addEventListener('keyup', (e)=>{
+    if(['ArrowUp','KeyW'].includes(e.code)) keys.up = false;
+    if(['ArrowDown','KeyS'].includes(e.code)) keys.down = false;
+    if(['ArrowLeft','KeyA'].includes(e.code)) keys.left = false;
+    if(['ArrowRight','KeyD'].includes(e.code)) keys.right = false;
+  });
+  window.addEventListener('blur', ()=>{ keys.up=keys.down=keys.left=keys.right=false; });
+
+  document.querySelectorAll('.dpad button').forEach(btn=>{
+    const dir = btn.dataset.dir;
+    const on = (e)=>{ e.preventDefault(); keys[dir]=true; };
+    const off = (e)=>{ e.preventDefault(); keys[dir]=false; };
+    btn.addEventListener('pointerdown', on);
+    btn.addEventListener('pointerup', off);
+    btn.addEventListener('pointerleave', off);
+    btn.addEventListener('pointercancel', off);
+  });
+  document.getElementById('actionBtn').addEventListener('click', handleAction);
+
+  function nearestNpcInRange(){
+    for(const n of NPCS){
+      const dx = (player.x+player.w/2) - n.x, dy = (player.y+player.h/2) - n.y;
+      if(Math.hypot(dx,dy) < 54) return n;
+    }
+    return null;
+  }
+
+  function handleAction(){
+    if(state === 'explore'){
+      const n = nearestNpcInRange();
+      if(n) startDialogue(n);
+    } else if(state === 'dialogue'){
+      advanceDialogue();
+    }
+  }
+
+  /* ===================== UPDATE / RENDER LOOP ===================== */
+  function update(dt){
+    if(state !== 'explore') return;
+    const speed = 150 * dt;
+    let dx=0, dy=0;
+    if(keys.up){ dy -= speed; player.dir='up'; }
+    if(keys.down){ dy += speed; player.dir='down'; }
+    if(keys.left){ dx -= speed; player.dir='left'; }
+    if(keys.right){ dx += speed; player.dir='right'; }
+    player.moving = !!(dx||dy);
+    if(player.moving) player.frame += dt*8;
+
+    const tryMove = (nx, ny)=>{
+      const box = { x:nx, y:ny, w:player.w, h:player.h };
+      for(const s of solids()){ if(rectsOverlap(box,s)) return false; }
+      if(rectsOverlap(box,RIVER) && !rectsOverlap(box,BRIDGE)) return false;
+      return true;
+    };
+    if(dx && tryMove(player.x+dx, player.y)) player.x += dx;
+    if(dy && tryMove(player.x, player.y+dy)) player.y += dy;
+    player.x = Math.max(4, Math.min(W-player.w-4, player.x));
+    player.y = Math.max(4, Math.min(H-player.h-4, player.y));
+  }
+
+  function render(){
+    drawBackground();
+    drawBuildings();
+    drawDecor();
+    drawNpcs();
+    drawPlayer();
+    drawPrompt();
+  }
+
+  function loop(ts){
+    const dt = Math.min(0.1, (ts-lastTs)/1000 || 0);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  /* ===================== DRAWING: WORLD ===================== */
+  let grassSpecks = null;
+  function buildSpecks(){
+    grassSpecks = [];
+    let seed = 42;
+    const rand = ()=>{ seed = (seed*9301+49297)%233280; return seed/233280; };
+    for(let i=0;i<220;i++){
+      const x = rand()*W, y = rand()*H;
+      if(x>RIVER.x-10 && x<RIVER.x+RIVER.w+10) continue;
+      grassSpecks.push([x,y, rand()>0.5]);
+    }
+  }
+  buildSpecks();
+
+  function drawBackground(){
+    // base grass gradient, personal (left) slightly warmer, commercial (right) slightly cooler
+    const gL = ctx.createLinearGradient(0,0,0,H);
+    gL.addColorStop(0,'#2f6b3c'); gL.addColorStop(1,'#265a32');
+    ctx.fillStyle = gL; ctx.fillRect(0,0,RIVER.x,H);
+    const gR = ctx.createLinearGradient(0,0,0,H);
+    gR.addColorStop(0,'#3c6b55'); gR.addColorStop(1,'#2f5744');
+    ctx.fillStyle = gR; ctx.fillRect(RIVER.x+RIVER.w,0,W-(RIVER.x+RIVER.w),H);
+
+    // speckles
+    for(const [x,y,light] of grassSpecks){
+      ctx.fillStyle = light ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.08)';
+      ctx.fillRect(x,y,3,3);
+    }
+
+    // dirt paths from HQ to each building
+    ctx.strokeStyle = 'rgba(196,164,112,.55)';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    NPCS.forEach(n=>{
+      ctx.beginPath();
+      ctx.moveTo(HQ.x+HQ.w/2, HQ.y+HQ.h);
+      ctx.lineTo(n.x, n.y+10);
+      ctx.stroke();
+    });
+
+    // river
+    const t = performance.now()/600;
+    const rg = ctx.createLinearGradient(RIVER.x,0,RIVER.x+RIVER.w,0);
+    rg.addColorStop(0,'#1f5f8a'); rg.addColorStop(.5,'#2f86b8'); rg.addColorStop(1,'#1f5f8a');
+    ctx.fillStyle = rg;
+    ctx.fillRect(RIVER.x,RIVER.y,RIVER.w,RIVER.h);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.lineWidth = 2;
+    for(let y=RIVER.y; y<RIVER.y+RIVER.h; y+=22){
+      ctx.beginPath();
+      const off = Math.sin(t+y*0.05)*6;
+      ctx.moveTo(RIVER.x+6+off, y);
+      ctx.lineTo(RIVER.x+RIVER.w-6+off, y+8);
+      ctx.stroke();
+    }
+
+    // bridge
+    ctx.fillStyle = '#8a5a35';
+    ctx.fillRect(BRIDGE.x, BRIDGE.y, BRIDGE.w, BRIDGE.h);
+    ctx.fillStyle = '#6e452a';
+    for(let y=BRIDGE.y+4;y<BRIDGE.y+BRIDGE.h;y+=10){ ctx.fillRect(BRIDGE.x+2,y,BRIDGE.w-4,5); }
+    ctx.fillStyle = '#4a2f1c';
+    ctx.fillRect(BRIDGE.x-3, BRIDGE.y, 4, BRIDGE.h);
+    ctx.fillRect(BRIDGE.x+BRIDGE.w-1, BRIDGE.y, 4, BRIDGE.h);
+  }
+
+  function drawHQ(){
+    const {x,y,w,h} = HQ;
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.42,10,0,0,Math.PI*2); ctx.fill();
+    const body = ctx.createLinearGradient(x,y,x,y+h);
+    body.addColorStop(0,'#e8dcc0'); body.addColorStop(1,'#cbb988');
+    ctx.fillStyle = body; ctx.fillRect(x,y+h*0.35,w,h*0.65);
+    ctx.fillStyle = '#b02e3a';
+    ctx.beginPath(); ctx.moveTo(x-10,y+h*0.38); ctx.lineTo(x+w/2,y-6); ctx.lineTo(x+w+10,y+h*0.38); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7a1f28'; ctx.fillRect(x-10,y+h*0.35,w+20,6);
+    // columns
+    ctx.fillStyle = '#fff6e2';
+    for(let i=0;i<5;i++){ ctx.fillRect(x+10+i*(w-20)/4-4, y+h*0.4, 8, h*0.58); }
+    // door
+    ctx.fillStyle = '#5a3d22'; ctx.fillRect(x+w/2-14,y+h-30,28,30);
+    // flag
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x+w/2,y-6); ctx.lineTo(x+w/2,y-34); ctx.stroke();
+    ctx.fillStyle = '#3fd3c6'; ctx.beginPath(); ctx.moveTo(x+w/2,y-34); ctx.lineTo(x+w/2+26,y-27); ctx.lineTo(x+w/2,y-20); ctx.closePath(); ctx.fill();
+    // sign
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x+w/2-46,y+h+10,92,16);
+    ctx.fillStyle = '#f3ead9'; ctx.font = '10px monospace'; ctx.textAlign='center';
+    ctx.fillText('RISK QUEST AGENCY', x+w/2, y+h+21);
+  }
+
+  function drawHouse(b){
+    const {x,y,w,h,roof} = b;
+    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,8,0,0,Math.PI*2); ctx.fill();
+    const wallG = ctx.createLinearGradient(x,y,x,y+h);
+    wallG.addColorStop(0,'#f1e3c6'); wallG.addColorStop(1,'#d8c49a');
+    ctx.fillStyle = wallG; ctx.fillRect(x,y+h*0.42,w,h*0.58);
+    ctx.fillStyle = roof;
+    ctx.beginPath(); ctx.moveTo(x-8,y+h*0.44); ctx.lineTo(x+w/2,y-4); ctx.lineTo(x+w+8,y+h*0.44); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    ctx.beginPath(); ctx.moveTo(x+w/2,y-4); ctx.lineTo(x+w+8,y+h*0.44); ctx.lineTo(x+w/2,y+h*0.44); ctx.closePath(); ctx.fill();
+    // chimney
+    ctx.fillStyle = '#8a5a46'; ctx.fillRect(x+w*0.68,y+h*0.1,10,h*0.3);
+    // door
+    ctx.fillStyle = '#6e4428'; ctx.fillRect(x+w*0.42,y+h-26,w*0.18,26);
+    // windows
+    ctx.fillStyle = '#bfe7f2'; ctx.strokeStyle='#5a3d22'; ctx.lineWidth=2;
+    [[0.12,0.6],[0.72,0.6]].forEach(([fx,fy])=>{
+      const wx=x+w*fx, wy=y+h*fy, ww=w*0.16, wh=h*0.22;
+      ctx.fillRect(wx,wy,ww,wh); ctx.strokeRect(wx,wy,ww,wh);
+      ctx.beginPath(); ctx.moveTo(wx+ww/2,wy); ctx.lineTo(wx+ww/2,wy+wh); ctx.moveTo(wx,wy+wh/2); ctx.lineTo(wx+ww,wy+wh/2); ctx.stroke();
+    });
+  }
+
+  function drawWarehouse(b){
+    const {x,y,w,h} = b;
+    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,9,0,0,Math.PI*2); ctx.fill();
+    const wallG = ctx.createLinearGradient(x,y,x,y+h);
+    wallG.addColorStop(0,'#9fb1bd'); wallG.addColorStop(1,'#78909e');
+    ctx.fillStyle = wallG; ctx.fillRect(x,y+h*0.25,w,h*0.75);
+    ctx.fillStyle = '#5c6b74'; ctx.fillRect(x-6,y+h*0.18,w+12,h*0.12);
+    for(let i=0;i<4;i++){ ctx.fillStyle = i%2? '#8a9aa4':'#798a94'; ctx.beginPath(); ctx.moveTo(x+i*w/4,y+h*0.25); ctx.lineTo(x+(i+0.5)*w/4,y+h*0.05); ctx.lineTo(x+(i+1)*w/4,y+h*0.25); ctx.closePath(); ctx.fill(); }
+    // loading door
+    ctx.fillStyle = '#3a4248'; ctx.fillRect(x+w*0.36,y+h*0.5,w*0.3,h*0.5);
+    ctx.strokeStyle = '#1f2428'; ctx.lineWidth=2;
+    for(let yy=y+h*0.55; yy<y+h; yy+=10){ ctx.beginPath(); ctx.moveTo(x+w*0.36,yy); ctx.lineTo(x+w*0.66,yy); ctx.stroke(); }
+    // small windows
+    ctx.fillStyle='#d9e8ee';
+    ctx.fillRect(x+w*0.08,y+h*0.35,w*0.14,h*0.14);
+    ctx.fillRect(x+w*0.78,y+h*0.35,w*0.14,h*0.14);
+  }
+
+  function drawShop(b){
+    const {x,y,w,h} = b;
+    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,8,0,0,Math.PI*2); ctx.fill();
+    const wallG = ctx.createLinearGradient(x,y,x,y+h);
+    wallG.addColorStop(0,'#e7d3b0'); wallG.addColorStop(1,'#cdb183');
+    ctx.fillStyle = wallG; ctx.fillRect(x,y+h*0.3,w,h*0.7);
+    // awning
+    ctx.fillStyle = '#c75fd0';
+    for(let i=0;i<5;i++){ ctx.fillStyle = i%2? '#c75fd0':'#f3ead9'; ctx.beginPath(); ctx.moveTo(x+i*w/5,y+h*0.3); ctx.lineTo(x+i*w/5-6,y+h*0.42); ctx.lineTo(x+(i+1)*w/5-6,y+h*0.42); ctx.lineTo(x+(i+1)*w/5,y+h*0.3); ctx.closePath(); ctx.fill(); }
+    // window + door
+    ctx.fillStyle='#bfe7f2'; ctx.fillRect(x+w*0.08,y+h*0.52,w*0.38,h*0.34);
+    ctx.strokeStyle='#5a3d22'; ctx.lineWidth=2; ctx.strokeRect(x+w*0.08,y+h*0.52,w*0.38,h*0.34);
+    ctx.fillStyle = '#6e4428'; ctx.fillRect(x+w*0.58,y+h*0.52,w*0.3,h*0.48);
+    // sign
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x+w*0.15,y+h*0.1,w*0.7,h*0.16);
+    ctx.fillStyle = '#f3ead9'; ctx.font='9px monospace'; ctx.textAlign='center';
+    ctx.fillText('SHOP', x+w/2, y+h*0.21);
+  }
+
+  function drawOffice(b){
+    const {x,y,w,h} = b;
+    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,8,0,0,Math.PI*2); ctx.fill();
+    const wallG = ctx.createLinearGradient(x,y,x,y+h);
+    wallG.addColorStop(0,'#5a6b8a'); wallG.addColorStop(1,'#3f4d66');
+    ctx.fillStyle = wallG; ctx.fillRect(x,y,w,h);
+    ctx.fillStyle = 'rgba(159,224,214,.55)';
+    for(let row=0; row<4; row++){
+      for(let col=0; col<3; col++){
+        ctx.fillRect(x+10+col*(w-20)/3, y+10+row*(h-20)/4, (w-20)/3-6, (h-20)/4-6);
+      }
+    }
+    ctx.fillStyle = '#2a3346'; ctx.fillRect(x+w*0.38,y+h-28,w*0.24,28);
+  }
+
+  function drawBuildings(){
+    drawHQ();
+    BUILDINGS.forEach(b=>{
+      if(b.type==='house') drawHouse(b);
+      else if(b.type==='warehouse') drawWarehouse(b);
+      else if(b.type==='shop') drawShop(b);
+      else if(b.type==='office') drawOffice(b);
+    });
+    // car near house2
+    ctx.save();
+    ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(CAR.x+CAR.w/2,CAR.y+CAR.h+5,CAR.w*0.5,5,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#3f7fb0'; ctx.fillRect(CAR.x,CAR.y+8,CAR.w,CAR.h-8);
+    ctx.fillStyle = '#2f5f88'; ctx.fillRect(CAR.x+10,CAR.y,CAR.w-20,14);
+    ctx.fillStyle = '#bfe7f2'; ctx.fillRect(CAR.x+13,CAR.y+2,CAR.w-26,9);
+    ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(CAR.x+10,CAR.y+CAR.h,6,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(CAR.x+CAR.w-10,CAR.y+CAR.h,6,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTree(x,y){
+    ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(x+10,y+34,14,5,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#6e4428'; ctx.fillRect(x+7,y+16,6,18);
+    const g = ctx.createRadialGradient(x+10,y+6,2,x+10,y+10,18);
+    g.addColorStop(0,'#5fae5a'); g.addColorStop(1,'#2d6b35');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x+10,y+10,16,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x,y+18,11,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+20,y+18,11,0,Math.PI*2); ctx.fill();
+  }
+  function drawCrate(x,y){
+    ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(x+12,y+26,13,4,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#9a6a3a'; ctx.fillRect(x,y,24,24);
+    ctx.strokeStyle = '#6e4428'; ctx.lineWidth=2; ctx.strokeRect(x,y,24,24);
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+24,y+24); ctx.moveTo(x+24,y); ctx.lineTo(x,y+24); ctx.stroke();
+  }
+  function drawLamp(x,y){
+    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x-2,y,4,46);
+    ctx.fillStyle = '#e8c35a'; ctx.beginPath(); ctx.arc(x,y-4,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(232,195,90,.25)'; ctx.beginPath(); ctx.arc(x,y-4,16,0,Math.PI*2); ctx.fill();
+  }
+  function drawFlower(x,y,hue){
+    ctx.fillStyle = hue;
+    for(let i=0;i<4;i++){ const a=i*Math.PI/2; ctx.beginPath(); ctx.ellipse(x+Math.cos(a)*4,y+Math.sin(a)*4,3,3,0,0,Math.PI*2); ctx.fill(); }
+    ctx.fillStyle = '#e8c35a'; ctx.beginPath(); ctx.arc(x,y,2.4,0,Math.PI*2); ctx.fill();
+  }
+  function drawDecor(){
+    TREES.forEach(([x,y])=>drawTree(x,y));
+    CRATES.forEach(([x,y])=>drawCrate(x,y));
+    LAMPS.forEach(([x,y])=>drawLamp(x,y));
+    FLOWERS.forEach(([x,y],i)=>drawFlower(x,y, i%2? '#e8718a':'#f0e3a8'));
+  }
+
+  function drawPersonIcon(x,y,role){
+    ctx.save(); ctx.translate(x,y); ctx.strokeStyle='#2a2a2a'; ctx.lineWidth=1.6; ctx.fillStyle='#fff';
+    if(role==='home'){ ctx.beginPath(); ctx.moveTo(-6,2); ctx.lineTo(0,-6); ctx.lineTo(6,2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillRect(-3,2,6,5); }
+    else if(role==='auto'){ ctx.beginPath(); ctx.arc(0,0,6,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-3,-1); ctx.lineTo(3,-1); ctx.moveTo(0,-1); ctx.lineTo(0,3); ctx.stroke(); }
+    else if(role==='family'){ ctx.beginPath(); ctx.arc(-2,0,4,0,Math.PI*2); ctx.arc(3,-1,3,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+    else if(role==='ware'){ ctx.fillRect(-6,-4,12,8); ctx.strokeRect(-6,-4,12,8); }
+    else if(role==='shop'){ ctx.beginPath(); ctx.moveTo(-6,-4); ctx.lineTo(6,-4); ctx.lineTo(4,4); ctx.lineTo(-4,4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else if(role==='office'){ ctx.fillRect(-6,-5,12,10); ctx.strokeRect(-6,-5,12,10); ctx.strokeRect(-3,-2,2,2); ctx.strokeRect(1,-2,2,2); }
+    ctx.restore();
+  }
+
+  function drawHuman(x,y,bodyColor,frame,dir,bob){
+    const legOff = Math.sin(frame)*4;
+    ctx.save();
+    ctx.translate(x,y+(bob||0));
+    // shadow
+    ctx.fillStyle='rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0,30,11,4,0,0,Math.PI*2); ctx.fill();
+    // legs
+    ctx.fillStyle = '#2f2b26';
+    ctx.fillRect(-7, 14+Math.max(0,legOff), 6, 12-Math.max(0,legOff));
+    ctx.fillRect(1, 14+Math.max(0,-legOff), 6, 12-Math.max(0,-legOff));
+    // body
+    const bg = ctx.createLinearGradient(0,-6,0,16);
+    bg.addColorStop(0, bodyColor); bg.addColorStop(1, shade(bodyColor,-24));
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.moveTo(-9,16); ctx.lineTo(-8,-4); ctx.quadraticCurveTo(0,-9,8,-4); ctx.lineTo(9,16); ctx.closePath(); ctx.fill();
+    // arms
+    ctx.fillStyle = shade(bodyColor,-10);
+    ctx.fillRect(-11,-2,4,12); ctx.fillRect(7,-2,4,12);
+    // head
+    ctx.fillStyle = '#f0c9a0';
+    ctx.beginPath(); ctx.arc(0,-14,8,0,Math.PI*2); ctx.fill();
+    // hair
+    ctx.fillStyle = '#3a2a1a';
+    ctx.beginPath(); ctx.arc(0,-17,8.2,Math.PI,Math.PI*2); ctx.fill();
+    // face direction hint
+    ctx.fillStyle='#2a2a2a';
+    if(dir==='left'){ ctx.beginPath(); ctx.arc(-3,-14,1.3,0,Math.PI*2); ctx.fill(); }
+    else if(dir==='right'){ ctx.beginPath(); ctx.arc(3,-14,1.3,0,Math.PI*2); ctx.fill(); }
+    else if(dir==='up'){ /* back of head, no face */ }
+    else { ctx.beginPath(); ctx.arc(-3,-14,1.2,0,Math.PI*2); ctx.arc(3,-14,1.2,0,Math.PI*2); ctx.fill(); }
+    ctx.restore();
+  }
+  function shade(hex, amt){
+    const c = hex.replace('#','');
+    const num = parseInt(c.length===3 ? c.split('').map(ch=>ch+ch).join('') : c, 16);
+    let r=(num>>16)+amt, g=((num>>8)&0xff)+amt, b=(num&0xff)+amt;
+    r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function drawNpcs(){
+    const t = performance.now()/500;
+    NPCS.forEach(n=>{
+      const done = completedQuests.has(n.id);
+      const bob = Math.sin(t + n.x) * 2;
+      drawHuman(n.x, n.y, n.color, 1.4, 'down', bob);
+      drawPersonIcon(n.x, n.y-30+bob, n.role);
+      // marker
+      ctx.save();
+      ctx.translate(n.x, n.y-42+Math.sin(t*1.6+n.x)*3);
+      if(done){
+        ctx.fillStyle = '#45b876'; ctx.beginPath(); ctx.arc(0,0,8,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(-3,0); ctx.lineTo(-1,3); ctx.lineTo(4,-3); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#e8c35a'; ctx.font='bold 20px monospace'; ctx.textAlign='center'; ctx.fillText('!', 0, 6);
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawPlayer(){
+    drawHuman(player.x+player.w/2, player.y+player.h-2, '#4062c9', player.frame, player.dir, 0);
+  }
+
+  function drawPrompt(){
+    const el = document.getElementById('promptBubble');
+    const n = state==='explore' ? nearestNpcInRange() : null;
+    if(!n){ if(el) el.remove(); return; }
+    let bubble = document.getElementById('promptBubble');
+    if(!bubble){
+      bubble = document.createElement('div');
+      bubble.id = 'promptBubble';
+      bubble.className = 'prompt-bubble';
+      document.getElementById('stage').appendChild(bubble);
+    }
+    const pct = (v,total)=> (v/total*100)+'%';
+    bubble.style.left = pct(n.x, W);
+    bubble.style.top = pct(n.y-48, H);
+    bubble.textContent = completedQuests.has(n.id) ? n.name.toUpperCase() : 'SPACE: TALK';
+  }
+
+  /* ===================== MONSTER DRAWING ===================== */
+  const monCtx = document.getElementById('monsterCanvas').getContext('2d');
+  function drawMonster(type){
+    const c = monCtx; c.clearRect(0,0,140,140);
+    const t = performance.now()/400;
+    c.save(); c.translate(70,76);
+    if(type==='waterWraith'){
+      const g = c.createRadialGradient(0,-10,6,0,0,46);
+      g.addColorStop(0,'#bfe7f2'); g.addColorStop(1,'#2f86b8');
+      c.fillStyle=g;
+      c.beginPath(); c.moveTo(0,-46);
+      c.quadraticCurveTo(38,-6,30,26);
+      c.quadraticCurveTo(14,44,0,38);
+      c.quadraticCurveTo(-14,44,-30,26);
+      c.quadraticCurveTo(-38,-6,0,-46);
+      c.closePath(); c.fill();
+      c.fillStyle='#0d2a3a'; c.beginPath(); c.arc(-10,-4,4,0,Math.PI*2); c.arc(10,-4,4,0,Math.PI*2); c.fill();
+      c.strokeStyle='#0d2a3a'; c.lineWidth=2; c.beginPath(); c.arc(0,10,8,0.2,Math.PI-0.2); c.stroke();
+    } else if(type==='collisionSpecter'){
+      c.fillStyle='#7a828c';
+      c.beginPath();
+      for(let i=0;i<10;i++){ const a=i/10*Math.PI*2; const r=34+((i%2)?10:0); c.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
+      c.closePath(); c.fill();
+      c.strokeStyle='#e14b4b'; c.lineWidth=2;
+      for(let i=0;i<5;i++){ const a=Math.random()*Math.PI*2; c.beginPath(); c.moveTo(0,0); c.lineTo(Math.cos(a)*40,Math.sin(a)*40); c.stroke(); }
+      c.fillStyle='#fff'; c.beginPath(); c.arc(-9,-4,4,0,Math.PI*2); c.arc(9,-4,4,0,Math.PI*2); c.fill();
+      c.fillStyle='#e14b4b'; c.beginPath(); c.arc(-9,-4,2,0,Math.PI*2); c.arc(9,-4,2,0,Math.PI*2); c.fill();
+    } else if(type==='shadowOfUncertainty'){
+      c.globalAlpha=0.88;
+      const g = c.createLinearGradient(0,-40,0,40); g.addColorStop(0,'#8a6fd0'); g.addColorStop(1,'#3a2a66');
+      c.fillStyle=g;
+      c.beginPath(); c.arc(0,-6,32,Math.PI,0);
+      c.lineTo(32,30);
+      for(let i=0;i<5;i++){ c.quadraticCurveTo(32-i*12.8-6,40,32-i*12.8-12.8,30); }
+      c.closePath(); c.fill(); c.globalAlpha=1;
+      c.fillStyle='#fff'; c.beginPath(); c.arc(-10,-8,4,0,Math.PI*2); c.arc(10,-8,4,0,Math.PI*2); c.fill();
+      c.strokeStyle='#e8c35a'; c.lineWidth=2;
+      c.beginPath(); c.moveTo(-8,8); c.lineTo(8,8); c.lineTo(-8,22); c.lineTo(8,22); c.closePath(); c.stroke();
+    } else if(type==='infernoGolem'){
+      c.fillStyle='#5a3a2a';
+      c.beginPath(); c.arc(0,10,30,0,Math.PI*2); c.fill();
+      for(let i=0;i<4;i++){
+        const fx = -22+i*15, fh = 20+Math.sin(t+i)*8;
+        const g = c.createLinearGradient(0,-20-fh,0,-10);
+        g.addColorStop(0,'#ffdf6e'); g.addColorStop(1,'#e8502a');
+        c.fillStyle=g;
+        c.beginPath(); c.moveTo(fx-7,-10); c.quadraticCurveTo(fx,-10-fh,fx+7,-10); c.closePath(); c.fill();
+      }
+      c.fillStyle='#ffdf6e'; c.beginPath(); c.arc(-9,8,4,0,Math.PI*2); c.arc(9,8,4,0,Math.PI*2); c.fill();
+    } else if(type==='litigationWraith'){
+      const g = c.createLinearGradient(0,-40,0,38); g.addColorStop(0,'#5a3a74'); g.addColorStop(1,'#241433');
+      c.fillStyle=g;
+      c.beginPath(); c.moveTo(0,-40); c.lineTo(30,38); c.lineTo(-30,38); c.closePath(); c.fill();
+      c.fillStyle='#1a0f24'; c.fillRect(-5,-54,10,16);
+      c.fillStyle='#e8c35a'; c.fillRect(-16,-40,32,8);
+      c.fillStyle='#fff'; c.beginPath(); c.arc(-9,-8,4,0,Math.PI*2); c.arc(9,-8,4,0,Math.PI*2); c.fill();
+      c.fillStyle='#e14b4b'; c.beginPath(); c.arc(-9,-8,2,0,Math.PI*2); c.arc(9,-8,2,0,Math.PI*2); c.fill();
+    } else if(type==='glitchPhantom'){
+      c.fillStyle='#16202a';
+      c.beginPath(); c.arc(0,0,32,0,Math.PI*2); c.fill();
+      c.strokeStyle='#3fd3c6'; c.lineWidth=2;
+      for(let i=0;i<6;i++){ const y=-24+i*9; c.beginPath(); c.moveTo(-26,y); c.lineTo(26,y+(Math.random()-0.5)*8); c.stroke(); }
+      c.fillStyle = Math.random()>0.5 ? '#3fd3c6' : '#fff';
+      c.beginPath(); c.arc(-9,-2,4,0,Math.PI*2); c.arc(9,-2,4,0,Math.PI*2); c.fill();
+    }
+    c.restore();
+  }
+  let monsterAnimId = null;
+  function startMonsterAnim(type){
+    stopMonsterAnim();
+    const tick = ()=>{ drawMonster(type); monsterAnimId = requestAnimationFrame(tick); };
+    tick();
+  }
+  function stopMonsterAnim(){ if(monsterAnimId) cancelAnimationFrame(monsterAnimId); monsterAnimId=null; }
+
+  /* ===================== DIALOGUE / BATTLE FLOW ===================== */
+  const $ = (id)=>document.getElementById(id);
+  function setOverlay(id, open){ $(id).classList.toggle('open', open); }
+
+  function startDialogue(npc){
+    if(completedQuests.has(npc.id)){
+      activeQuest = null;
+      $('dlgName').textContent = npc.name.toUpperCase();
+      $('dlgText').textContent = "Thanks again for the help — we've got this covered now!";
+      $('dlgPortrait').style.background = npc.color;
+      $('dlgPortrait').textContent = npc.name[0];
+      pendingAfterDialogue = null;
+      state='dialogue'; setOverlay('dialogueOverlay', true);
+      return;
+    }
+    const quest = QUESTS.find(q=>q.npc===npc.id);
+    activeQuest = quest; activeRound = 0; monsterHp = 3;
+    $('dlgName').textContent = npc.name.toUpperCase();
+    $('dlgText').textContent = quest.intro;
+    $('dlgPortrait').style.background = npc.color;
+    $('dlgPortrait').textContent = npc.name[0];
+    pendingAfterDialogue = ()=> startBattle(quest);
+    state = 'dialogue';
+    setOverlay('dialogueOverlay', true);
+  }
+  let pendingAfterDialogue = null;
+  function advanceDialogue(){
+    setOverlay('dialogueOverlay', false);
+    state = pendingAfterDialogue ? 'battle' : 'explore';
+    const fn = pendingAfterDialogue; pendingAfterDialogue = null;
+    if(fn) fn();
+  }
+
+  function startBattle(quest){
+    $('monsterName').textContent = quest.monsterName;
+    renderMonsterHp();
+    startMonsterAnim(quest.monster);
+    setOverlay('battleOverlay', true);
+    renderRound();
+  }
+
+  function renderMonsterHp(){
+    const wrap = $('monsterHpPips'); wrap.innerHTML='';
+    for(let i=0;i<3;i++){
+      const d = document.createElement('div');
+      d.className = 'pip' + (i < monsterHp ? ' alive' : '');
+      wrap.appendChild(d);
+    }
+  }
+
+  function renderHearts(){
+    const wrap = $('hearts'); wrap.innerHTML='';
+    for(let i=0;i<maxHp;i++){
+      const full = i < hp;
+      wrap.insertAdjacentHTML('beforeend', `<svg class="heart" viewBox="0 0 24 24"><path d="M12 21s-7-4.35-9.5-8.5C.5 8.5 2.5 5 6 5c2 0 3.5 1 6 3.5C14.5 6 16 5 18 5c3.5 0 5.5 3.5 3.5 7.5C19 16.65 12 21 12 21z" fill="${full?'#e14b4b':'#3a1414'}" stroke="#000" stroke-width="1"/></svg>`);
+    }
+  }
+
+  function renderRound(){
+    const round = activeQuest.rounds[activeRound];
+    $('battleQ').textContent = round.q;
+    const grid = $('moveGrid'); grid.innerHTML='';
+    $('battleFeedback').style.display='none';
+    $('battleFeedback').className = '';
+    Object.keys(round.opts).forEach(key=>{
+      const mv = MOVES[key];
+      const btn = document.createElement('button');
+      btn.className = 'move-btn ' + mv.cls;
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="2">${mv.icon}</svg><span><span class="move-tag">${mv.label}</span>${round.opts[key]}</span>`;
+      btn.onclick = ()=>chooseMove(key, round);
+      grid.appendChild(btn);
+    });
+  }
+
+  function chooseMove(key, round){
+    Array.from($('moveGrid').children).forEach(b=>b.disabled=true);
+    const correct = key === round.correct;
+    const fb = $('battleFeedback');
+    fb.style.display='block';
+    fb.className = correct ? 'correct' : 'wrong';
+    fb.textContent = (correct ? '✓ CORRECT — ' : '✗ NOT QUITE — ') + round.explain;
+    if(correct){
+      monsterHp = Math.max(0, monsterHp-1);
+      totalXp += 50;
+    } else {
+      hp = Math.max(0, hp-1);
+    }
+    renderMonsterHp(); renderHearts(); updateHud();
+    setTimeout(()=>{
+      if(hp <= 0){ finishGame(false); return; }
+      activeRound++;
+      if(activeRound >= activeQuest.rounds.length){
+        finishQuest();
+      } else {
+        renderRound();
+      }
+    }, 1900);
+  }
+
+  function finishQuest(){
+    const q = activeQuest;
+    const won = monsterHp <= 0;
+    totalXp += q.xp;
+    gold += won ? q.gold : Math.round(q.gold*0.4);
+    completedQuests.add(q.npc);
+    stopMonsterAnim();
+    setOverlay('battleOverlay', false);
+    updateHud();
+    const npc = NPCS.find(n=>n.id===q.npc);
+    $('dlgName').textContent = npc.name.toUpperCase();
+    $('dlgText').textContent = won
+      ? "You really turned this around — I feel so much more prepared now. Thank you!"
+      : "We got through it, even if it was rocky. I appreciate you sticking with me.";
+    $('dlgPortrait').style.background = npc.color;
+    $('dlgPortrait').textContent = npc.name[0];
+    activeQuest = null;
+    pendingAfterDialogue = null;
+    state = 'dialogue';
+    setOverlay('dialogueOverlay', true);
+    if(completedQuests.size >= TOTAL_QUESTS){
+      pendingAfterDialogue = ()=> finishGame(true);
+    }
+  }
+
+  function updateHud(){
+    renderHearts();
+    const level = Math.floor(totalXp/300)+1;
+    const within = totalXp % 300;
+    $('lvlBadge').textContent = level;
+    $('xpBarInner').style.width = (within/300*100)+'%';
+    $('goldCount').textContent = gold;
+    $('questCounterNum').textContent = completedQuests.size + '/' + TOTAL_QUESTS;
+  }
+
+  /* ===================== QUEST LOG ===================== */
+  function toggleQuestLog(open){
+    if(open){
+      const list = $('questLogList'); list.innerHTML='';
+      QUESTS.forEach(q=>{
+        const npc = NPCS.find(n=>n.id===q.npc);
+        const done = completedQuests.has(q.npc);
+        const row = document.createElement('div');
+        row.className = 'quest-row';
+        row.innerHTML = `<span class="q-status ${done?'done':'todo'}">${done?'✓':''}</span>
+          <span class="q-zone ${npc.zone}">${npc.zone==='personal'?'PERSONAL':'COMMERCIAL'}</span>
+          <span>${q.title} — <i>${npc.name}</i></span>`;
+        list.appendChild(row);
+      });
+      state = 'questlog';
+      setOverlay('questLogOverlay', true);
+    } else {
+      setOverlay('questLogOverlay', false);
+      state = 'explore';
+    }
+  }
+  $('questCounter').addEventListener('click', ()=>toggleQuestLog(true));
+  $('questLogClose').addEventListener('click', ()=>toggleQuestLog(false));
+
+  /* ===================== START / END / SCORE ===================== */
+  function resetGame(){
+    hp = maxHp; totalXp = 0; gold = 0; completedQuests = new Set();
+    player.x=480; player.y=300; player.dir='down';
+    startTime = Date.now();
+    updateHud();
+  }
+
+  $('startBtn').addEventListener('click', ()=>{
+    resetGame();
+    setOverlay('menuOverlay', false);
+    state = 'explore';
+  });
+  $('playAgainBtn').addEventListener('click', ()=>{
+    resetGame();
+    setOverlay('endOverlay', false);
+    state = 'explore';
+  });
+
+  function finishGame(victory){
+    stopMonsterAnim();
+    setOverlay('dialogueOverlay', false);
+    setOverlay('battleOverlay', false);
+    const elapsedSec = Math.max(0, Math.round((Date.now()-startTime)/1000));
+    const timeBonus = Math.max(0, 420 - elapsedSec);
+    const hpBonus = hp * 30;
+    const finalScore = Math.round(totalXp + gold*2 + hpBonus + timeBonus);
+
+    $('endTitle').className = victory ? 'victory' : 'defeat';
+    $('endTitle').textContent = victory ? 'TOWN PROTECTED!' : 'OUT OF RESOLVE...';
+    $('endMessage').textContent = victory
+      ? "Every quest handled — personal and commercial risk, covered."
+      : "Even risk managers stumble sometimes. Rest up and try again!";
+    $('scoreBreakdown').innerHTML = `
+      <div><span>Quest XP + Gold</span><span>${totalXp + gold*2}</span></div>
+      <div><span>HP Remaining Bonus</span><span>${hpBonus}</span></div>
+      <div><span>Speed Bonus</span><span>${timeBonus}</span></div>
+      <div class="total"><span>TOTAL SCORE</span><span>${finalScore}</span></div>
+    `;
+    state = 'end';
+    setOverlay('endOverlay', true);
+    saveHighScore(finalScore);
+  }
+
+  /* ===================== LEADERBOARD / HOST BRIDGE ===================== */
+  function saveHighScore(finalScore){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(finalScore)) }, window.location.origin); }catch(e){}
+  }
+  function escLb(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(()=>renderLeaderboard(undefined), 2500);
+  }
+  function renderLeaderboard(entries){
+    let html;
+    if(entries === null){ html = '<tr><td colspan="2" style="text-align:center">LOADING...</td></tr>'; }
+    else if(entries === undefined){ html = '<tr><td colspan="2" style="text-align:center">LEADERBOARD ONLY LOADS INSIDE VA DASHBOARD</td></tr>'; }
+    else if(!entries.length){ html = '<tr><td colspan="2" style="text-align:center">NO SCORES YET — BE THE FIRST!</td></tr>'; }
+    else {
+      html = entries.map((e,i)=>`<tr><td>${i+1}. ${escLb(e.name).substring(0,16)}</td><td class="score-cell">${e.score||0}</td></tr>`).join('');
+    }
+    $('leaderboardBody').innerHTML = html;
+    $('leaderboardBody2').innerHTML = html;
+  }
+  window.addEventListener('message', (e)=>{
+    if(e.origin !== window.location.origin) return;
+    const data = e.data;
+    if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+    if(typeof data.myScore === 'number'){
+      $('highScoreLine').textContent = 'YOUR BEST: ' + data.myScore;
+    }
+  });
+
+  updateHud();
+  requestLeaderboard();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
