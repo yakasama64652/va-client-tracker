@@ -93,6 +93,24 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .flood-rise{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(180deg,rgba(90,170,220,.35),rgba(50,120,180,.65));z-index:6;transition:height 1.1s ease-out}
 .flood-rise.up{height:60%}
 
+/* ---- Event effects (original CSS, no external art/assets) ---- */
+.fire-wrap{position:absolute;z-index:9;pointer-events:none}
+.flame{position:absolute;bottom:0;width:14px;height:24px;background:radial-gradient(circle at 50% 85%,#fff8d6,#ffb300 45%,#e64a19 80%);border-radius:50% 50% 50% 50% / 65% 65% 35% 35%;animation:flameFlicker .3s ease-in-out infinite alternate;transform-origin:bottom center}
+@keyframes flameFlicker{0%{transform:scaleY(1) scaleX(1) rotate(-3deg)}100%{transform:scaleY(1.18) scaleX(.88) rotate(4deg)}}
+.smoke-puff{position:absolute;background:rgba(80,80,80,.5);border-radius:50%;animation:smokeRise 1.6s ease-out forwards}
+@keyframes smokeRise{0%{opacity:.55;transform:translateY(0) scale(.5)}100%{opacity:0;transform:translateY(-55px) scale(1.9)}}
+.hail-wrap{position:absolute;z-index:9;pointer-events:none}
+.hail-stone{position:absolute;top:-12px;width:7px;height:7px;background:radial-gradient(circle at 35% 30%,#fff,#bfe6f7 60%,#8fc9e8);border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.2);animation:hailFall .6s linear forwards}
+@keyframes hailFall{0%{transform:translateY(0) rotate(0deg);opacity:1}85%{opacity:1}100%{transform:translateY(130px) rotate(140deg);opacity:0}}
+.drought-tint{position:absolute;inset:0;background:rgba(170,110,40,.22);z-index:5;opacity:0;pointer-events:none;transition:opacity .8s ease-in}
+.drought-tint.on{opacity:1}
+.sun.scorch{background:radial-gradient(circle at 35% 35%,#fff6c8,#ff5722 60%,#bf360c 92%) !important;box-shadow:0 0 40px 10px rgba(255,87,34,.65) !important;transition:background .8s,box-shadow .8s}
+.burst-particle{position:absolute;width:7px;height:7px;border-radius:50%;z-index:9;pointer-events:none;animation:burstFly .7s ease-out forwards}
+@keyframes burstFly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--bx),var(--by)) scale(.4)}}
+.pen.sick-tint{background-color:rgba(140,170,70,.3);transition:background-color .4s}
+.sick-wobble{display:inline-block;animation:sickWobble .5s ease-in-out 3}
+@keyframes sickWobble{0%,100%{transform:rotate(0deg)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+
 /* ---------- panel shell (used by every overlay card) ---------- */
 .panel{background:var(--cream);border:2.5px solid var(--barn-red-dark);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(61,43,31,.4)}
 .panel h2{font-size:1.5rem;color:var(--barn-red-dark);text-wrap:balance}
@@ -207,6 +225,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
       <div class="rows" id="fieldRows"></div>
     </div>
     <div class="flood-rise" id="floodRise"></div>
+    <div class="drought-tint" id="droughtTint"></div>
   </div>
 
   <div class="panel" id="startOverlay">
@@ -391,6 +410,99 @@ function fx(zoneId, icon){
 }
 const ZONE_EL = { house:'zoneHouse', barn:'zoneBarn', field:'zoneField', truck:'zoneTruck', pen:'zonePen', fence:'fenceRow' };
 
+// Richer, event-specific effects — all original CSS/DOM animation, no
+// external art or asset files, same zero-dependency approach as every
+// other game in this set.
+function zoneRect(zoneId){
+  const scene = $('farmScene');
+  const zone = $(zoneId);
+  if(!zone) return null;
+  const sceneBox = scene.getBoundingClientRect();
+  const zoneBox = zone.getBoundingClientRect();
+  return { scene, left: zoneBox.left - sceneBox.left, top: zoneBox.top - sceneBox.top, width: zoneBox.width, height: zoneBox.height };
+}
+function igniteFire(zoneId, duration){
+  const r = zoneRect(zoneId); if(!r) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'fire-wrap';
+  wrap.style.left = r.left + 'px';
+  wrap.style.top = (r.top - 10) + 'px';
+  wrap.style.width = r.width + 'px';
+  wrap.style.height = (r.height + 10) + 'px';
+  $('farmScene').appendChild(wrap);
+  const flameCount = 5;
+  for(let i=0;i<flameCount;i++){
+    const f = document.createElement('div');
+    f.className = 'flame';
+    f.style.left = (8 + i*(r.width-24)/(flameCount-1)) + 'px';
+    f.style.animationDelay = (Math.random()*0.3) + 's';
+    wrap.appendChild(f);
+  }
+  const smokeTimer = setInterval(() => {
+    const s = document.createElement('div');
+    s.className = 'smoke-puff';
+    const size = 10 + Math.random()*8;
+    s.style.width = size + 'px'; s.style.height = size + 'px';
+    s.style.left = (Math.random()*r.width) + 'px';
+    s.style.bottom = (r.height-4) + 'px';
+    wrap.appendChild(s);
+    setTimeout(() => s.remove(), 1600);
+  }, 220);
+  setTimeout(() => { clearInterval(smokeTimer); wrap.remove(); }, duration);
+}
+function dropHail(zoneId, duration){
+  const r = zoneRect(zoneId); if(!r) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'hail-wrap';
+  wrap.style.left = r.left + 'px';
+  wrap.style.top = '0px';
+  wrap.style.width = r.width + 'px';
+  wrap.style.height = (r.top + r.height) + 'px';
+  $('farmScene').appendChild(wrap);
+  const spawner = setInterval(() => {
+    const h = document.createElement('div');
+    h.className = 'hail-stone';
+    h.style.left = (Math.random()*r.width) + 'px';
+    h.style.animationDuration = (0.5 + Math.random()*0.3) + 's';
+    wrap.appendChild(h);
+    setTimeout(() => h.remove(), 900);
+  }, 90);
+  setTimeout(() => { clearInterval(spawner); wrap.remove(); }, duration);
+}
+function scorchField(duration){
+  const tint = $('droughtTint');
+  const sun = document.querySelector('.sun');
+  tint.classList.add('on');
+  sun.classList.add('scorch');
+  setTimeout(() => { tint.classList.remove('on'); sun.classList.remove('scorch'); }, duration);
+}
+function burstAt(zoneId, colors){
+  const r = zoneRect(zoneId); if(!r) return;
+  const cx = r.left + r.width/2, cy = r.top + r.height/2;
+  for(let i=0;i<10;i++){
+    const p = document.createElement('div');
+    p.className = 'burst-particle';
+    const angle = (Math.PI*2*i)/10 + Math.random()*0.4;
+    const dist = 28 + Math.random()*18;
+    p.style.setProperty('--bx', Math.cos(angle)*dist + 'px');
+    p.style.setProperty('--by', Math.sin(angle)*dist + 'px');
+    p.style.left = cx + 'px'; p.style.top = cy + 'px';
+    p.style.background = colors[i % colors.length];
+    $('farmScene').appendChild(p);
+    setTimeout(() => p.remove(), 750);
+  }
+}
+function sickenPen(duration){
+  const pen = $('zonePen');
+  pen.classList.add('sick-tint');
+  const spans = Array.from(pen.querySelectorAll('span'));
+  spans.forEach(s => s.classList.add('sick-wobble'));
+  setTimeout(() => {
+    pen.classList.remove('sick-tint');
+    spans.forEach(s => s.classList.remove('sick-wobble'));
+  }, duration);
+}
+
 /* ---------------- Field visuals (also doubles as Tend targets) ---------------- */
 const CROP_STAGES = ['🌱','🌿','🌽'];
 let fieldPlots = [];
@@ -541,7 +653,24 @@ function playNextEvent(){
   $('eventContinueBtn').style.display = 'none';
 
   const zoneEl = ZONE_EL[season.zoneHit];
-  if(zoneEl) fx(zoneEl, season.fx || '⚡');
+  // The three with a full dedicated animation skip the generic floating
+  // icon — it'd just clutter a scene that's already telling its own
+  // story. Everything else still gets the icon, now paired with a
+  // particle burst for a bit more weight than a single emoji alone.
+  const EVENT_FX = {
+    barnfire: () => igniteFire('zoneBarn', 2200),
+    hail: () => dropHail('zoneHouse', 1400),
+    drought: () => scorchField(2200),
+    slip: () => burstAt('fenceRow', ['#c0392b','#e67e22']),
+    augeracc: () => burstAt('zoneField', ['#c0392b','#f1c40f']),
+    truckcrash: () => burstAt('zoneTruck', ['#7f8c8d','#c0392b']),
+    tractorstolen: () => burstAt('zoneTruck', ['#34495e','#7f8c8d']),
+    disease: () => sickenPen(1800),
+    lawsuit: () => burstAt('zoneHouse', ['#8e44ad','#c0392b']),
+  };
+  const RICH_EFFECTS = { barnfire:1, hail:1, drought:1 };
+  if(zoneEl && !RICH_EFFECTS[ev.key]) fx(zoneEl, season.fx || '⚡');
+  if(EVENT_FX[ev.key]) EVENT_FX[ev.key]();
   if(ev.floodFx){ const fr=$('floodRise'); fr.classList.add('up'); setTimeout(()=>fr.classList.remove('up'), 2600); }
 
   setTimeout(() => resolveEvent(ev), 1200);
