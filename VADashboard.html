@@ -1270,11 +1270,16 @@
 
   async function requestCode(email, isResend){
     clearMsg();
+    // The code box appears immediately, before the request even starts —
+    // e-mailing the code (via an external relay) is by far the slowest
+    // step here, and nothing about showing this input depends on the
+    // message having actually arrived yet (they can't do anything with
+    // it until they check their inbox regardless). If the request turns
+    // out to have failed, we fall back to the e-mail step below with
+    // whatever error explains why, rather than leaving them typing into
+    // a code box that was never going to receive anything.
+    if(!isResend) showCodeStep(email);
     setFormBusy(true);
-    // Shown immediately, before the request even finishes — e-mailing
-    // the code (via an external relay) is the slowest step here, so this
-    // is the difference between "the button looks stuck" and "it's
-    // working, just give it a moment."
     showMsg('pending', 'Sending your code — this can take a few seconds…');
     try{
       const mode = vaAuthMode === 'signup' ? 'signup' : 'login';
@@ -1285,17 +1290,17 @@
       const data = await r.json().catch(()=>({}));
       if(data && data.ok){
         showMsg('pending', (isResend ? 'Sent a new code to ' : 'We emailed a 6-digit code to ') + email + '. It expires in about 10 minutes.');
-        showCodeStep(email);
         startResendCooldown(30);
         return;
       }
-      if(data && data.notFound){ showMsg('err', data.error); return; }
-      if(data && data.notSignedUp){ showMsg('info', data.error); setMode('signup'); return; }
-      if(data && data.pending){ showMsg('pending', data.error); return; }
-      if(data && data.alreadyApproved){ showMsg('info', data.error); setMode('login'); return; }
-      showMsg('err', (data && data.error) || 'Could not send a code right now.');
+      if(data && data.notFound){ showEmailStep(); showMsg('err', data.error); return; }
+      if(data && data.notSignedUp){ setMode('signup'); showMsg('info', data.error); return; }
+      if(data && data.pending){ showEmailStep(); showMsg('pending', data.error); return; }
+      if(data && data.alreadyApproved){ setMode('login'); showMsg('info', data.error); return; }
+      showEmailStep(); showMsg('err', (data && data.error) || 'Could not send a code right now.');
     }catch(e){
       console.error(e);
+      showEmailStep();
       showMsg('err', 'Could not reach the server right now — please check your connection and try again.');
     }finally{
       setFormBusy(false);
