@@ -224,10 +224,9 @@
   .coming-soon p{margin:0 auto;font-size:13px;color:var(--dash-muted);max-width:320px}
   /* Home — a company feed (announcements from LAVA Automation), not the
      profile page; that moved to its own Profile tab, with a compact
-     version always pinned in the sidebar above. Real posts come from
-     va_home_posts via homeFeed/createPost/updatePost/deletePost — only
-     the pinned welcome post below is still fixed HTML, since it has no
-     row of its own to edit/delete/react to. */
+     version always pinned in the sidebar above. Posts come entirely
+     from va_home_posts via homeFeed/createPost/updatePost/deletePost —
+     no fixed/placeholder post of any kind here anymore. */
   .feed-wrap{display:flex;flex-direction:column;gap:16px}
   .feed-post{background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px -18px var(--dash-shadow);text-align:left}
   .feed-post-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -490,19 +489,6 @@
 
   <main class="dash-main">
     <div class="feed-wrap" id="feedPanel">
-      <div class="feed-post">
-        <div class="feed-post-head">
-          <div class="feed-post-avatar"><img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'"></div>
-          <div class="feed-post-headtext">
-            <div class="feed-post-author">LAVA Automation</div>
-            <div class="feed-post-meta">Company Update · Pinned</div>
-          </div>
-        </div>
-        <div class="feed-post-body">
-          <p>Welcome to your new VA Dashboard homepage! This is where you'll see announcements and updates from the LAVA Automation team — new SOPs, schedule changes, company news, and more.</p>
-          <p>More updates will start showing up here soon. Thanks for being part of the team!</p>
-        </div>
-      </div>
       <div id="feedPostsDynamic"></div>
     </div>
     <div class="profile-card" id="profileCard" style="display:none">
@@ -712,8 +698,7 @@
   }
   // Edit/delete icons (reusing the Profile nickname's pencil/trash style)
   // show only on the signed-in account's own posts; the heart button
-  // shows on every real post. The static pinned welcome post has no id
-  // and isn't passed through here, so it gets neither.
+  // shows on every post.
   function feedPostHTML(post){
     const avatarHtml = post.authorPhoto
       ? `<img src="${escHtml(post.authorPhoto)}" alt="">`
@@ -742,11 +727,10 @@
       </div>
     </div>`;
   }
-  // The pinned welcome post (static HTML above #feedPostsDynamic) always
-  // stays first; real admin posts render below it, newest first. Also
-  // kept around so the signed-in account's own posts can be picked out
-  // for the Profile tab's "Your posts" list (renderOwnPosts()), and so
-  // edit/delete/react can update a post in place without re-fetching.
+  // Kept around (not just re-rendered from scratch each time) so the
+  // signed-in account's own posts can be picked out for the Profile
+  // tab's "Your posts" list (renderOwnPosts()), and so edit/delete/react
+  // can update a post in place without re-fetching.
   let homeFeedPosts = [];
   function renderOwnPosts(){
     const mine = homeFeedPosts.filter(p => p.authorEmail && currentVaEmail && p.authorEmail.toLowerCase() === currentVaEmail.toLowerCase());
