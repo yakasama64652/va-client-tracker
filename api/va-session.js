@@ -68,7 +68,7 @@
    createHomePost()), the viewer's own posts, and posts from anyone the
    viewer follows (va_follows — see fetchFollowing()/toggleFollow()).
    Everyone else's posts are simply filtered out before the 50-cap is
-   applied (see fetchHomePosts()). Each post carries the author's e-mail
+   applied (see fetchRawHomePosts()/filterHomePosts()). Each post carries the author's e-mail
    (so a viewer's own posts can be picked out for the edit/delete icons),
    `authorIsAdmin` (for the "Company Update" badge), a snapshot of their
    photo at post time, `updatedAt` (set once edited), this viewer's own
@@ -313,6 +313,19 @@ async function findVaProfile(serviceKey, email) {
   return { kind: 'va', ...va, agencyName };
 }
 
+// Lightweight version of findVaProfile() for callers that never show the
+// owning agency's name — displayNameFor() and createHomePost() only
+// ever need name/photo/nickname, so they'd otherwise pay for
+// findVaProfile()'s extra agency_accountability round trip for nothing.
+async function findVaBasicProfile(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(email)}&select=name,photoUrl,nickname&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length ? rows[0] : null;
+}
+
 // Profile for an @lavaautomation.com sign-in — LAVA Automation's own
 // staff, not a VA, so their homepage pulls from Internal Data's own
 // record instead of agency_vas: the same photo an admin uploads for them
@@ -364,17 +377,19 @@ async function saveNickname(serviceKey, email, nickname) {
 // va_home_posts has no policies at all — every read and write here goes
 // through this server with the service-role key, never a direct client
 // Supabase connection, so there's nothing for a policy to gate.
-// `following` is passed in rather than fetched here — the homeFeed
-// handler needs that same set a second time anyway (to stamp each
-// post's authorFollowing, for the feed's own per-post Follow button), so
-// it fetches it once and shares it instead of this function quietly
-// re-fetching it.
-async function fetchHomePosts(serviceKey, viewerEmail, following) {
+// Split into a fetch and a pure filter (rather than one function that
+// fetches the posts *and* the viewer's following list) so the homeFeed
+// handler can run this fetch alongside fetchFollowing() instead of
+// waiting for one before starting the other — fetching never actually
+// depended on following; only the filtering step did.
+async function fetchRawHomePosts(serviceKey) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,created_at,updated_at&order=created_at.desc&limit=200`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
-  const rows = await r.json();
+  return r.json();
+}
+function filterHomePosts(rows, viewerEmail, following) {
   const viewer = viewerEmail.toLowerCase();
   return rows.filter(row =>
     row.author_is_admin ||
@@ -383,7 +398,7 @@ async function fetchHomePosts(serviceKey, viewerEmail, following) {
   ).slice(0, 50);
 }
 // A single target's own posts, newest first — used by the 'viewProfile'
-// action, same shape as fetchHomePosts' rows but never filtered here;
+// action, same shape as fetchRawHomePosts' rows but never filtered here;
 // the caller decides which of them this particular viewer is allowed to
 // see (see the 'viewProfile' handler's canSeeAll/mutualFollow check).
 async function fetchUserPosts(serviceKey, targetEmail) {
@@ -417,16 +432,19 @@ async function countFollowers(serviceKey, email) {
 // Posting is open to any signed-in VA now, not just admins — author_is_
 // admin is stamped at creation time (from isVaDashboardAdmin(), the same
 // check that used to gate posting outright) so the frontend can badge a
-// post "Company Update" and so fetchHomePosts() above can always surface
+// post "Company Update" and so filterHomePosts() above can always surface
 // it regardless of who's following whom. pollOptions is null for a plain
 // text post, or an array of 2-6 option strings for a poll post.
 async function createHomePost(serviceKey, email, text, pollOptions) {
-  const profile = email.endsWith(INTERNAL_DOMAIN)
-    ? await findInternalProfile(serviceKey, email)
-    : await findVaProfile(serviceKey, email);
+  // The profile lookup and the admin check don't depend on each other —
+  // running them one after another (as this used to) was an avoidable
+  // extra round trip on every single post.
+  const [profile, authorIsAdmin] = await Promise.all([
+    email.endsWith(INTERNAL_DOMAIN) ? findInternalProfile(serviceKey, email) : findVaBasicProfile(serviceKey, email),
+    isVaDashboardAdmin(email)
+  ]);
   const authorName = (profile && (profile.nickname || profile.name)) || email;
   const authorPhoto = (profile && profile.photoUrl) || null;
-  const authorIsAdmin = await isVaDashboardAdmin(email);
   const id = crypto.randomUUID();
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts`, {
     method: 'POST',
@@ -497,7 +515,7 @@ async function deleteHomePost(serviceKey, email, postId) {
 async function displayNameFor(serviceKey, email) {
   const profile = email.endsWith(INTERNAL_DOMAIN)
     ? await findInternalProfile(serviceKey, email)
-    : await findVaProfile(serviceKey, email);
+    : await findVaBasicProfile(serviceKey, email);
   return (profile && (profile.nickname || profile.name)) || email;
 }
 
@@ -525,43 +543,48 @@ async function fetchReactionsSummary(serviceKey, postIds, viewerEmail) {
 }
 // Toggles the signed-in account's own heart on a post — reacting (never
 // un-reacting) also drops a notification for that post's author, unless
-// they're reacting to their own post. Fails closed if the post doesn't
-// exist: the insert's own foreign key would reject it anyway, this just
-// gives a clearer error than a raw constraint violation.
+// they're reacting to their own post.
+//
+// Un-reacting used to be check-then-delete (2 round trips); attempting
+// the DELETE first and reading back what it removed (same
+// `Prefer: return=representation` pattern deleteHomePost() uses) folds
+// that into one — an empty result just means there was nothing to
+// delete, so it falls through to inserting instead. Reacting itself
+// used to be insert, *then* look up the post, *then* look up the
+// reactor's name, one after another; those last two don't depend on
+// each other (or on the insert succeeding) so they now run alongside it.
 async function toggleReaction(serviceKey, email, postId) {
-  const checkR = await fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions?post_id=eq.${encodeURIComponent(postId)}&reactor_email=eq.${encodeURIComponent(email)}&select=id`, {
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  const delR = await fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions?post_id=eq.${encodeURIComponent(postId)}&reactor_email=eq.${encodeURIComponent(email)}`, {
+    method: 'DELETE',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=representation' }
   });
-  const existing = checkR.ok ? await checkR.json() : [];
-  if (Array.isArray(existing) && existing.length) {
-    await fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions?id=eq.${encodeURIComponent(existing[0].id)}`, {
-      method: 'DELETE',
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
-    });
+  const deleted = delR.ok ? await delR.json() : [];
+  if (Array.isArray(deleted) && deleted.length) {
     return { reacted: false };
   }
-  const insertR = await fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions`, {
-    method: 'POST',
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal'
-    },
-    body: JSON.stringify([{ post_id: postId, reactor_email: email }])
-  });
+  const [insertR, postRows, actorName] = await Promise.all([
+    fetch(`${SUPABASE_URL}/rest/v1/va_post_reactions`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify([{ post_id: postId, reactor_email: email }])
+    }),
+    fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&select=author_email,body`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    }).then(r => r.ok ? r.json() : []),
+    displayNameFor(serviceKey, email)
+  ]);
   if (!insertR.ok) {
     const text = await insertR.text().catch(() => '');
     throw new Error(text || 'Could not react to that post right now.');
   }
   try {
-    const postR = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&select=author_email,body`, {
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
-    });
-    const postRows = postR.ok ? await postR.json() : [];
     const post = Array.isArray(postRows) && postRows[0];
     if (post && String(post.author_email || '').toLowerCase() !== email.toLowerCase()) {
-      const actorName = await displayNameFor(serviceKey, email);
       await fetch(`${SUPABASE_URL}/rest/v1/va_notifications`, {
         method: 'POST',
         headers: {
@@ -628,38 +651,38 @@ async function castPollVote(serviceKey, email, postId, optionIndex) {
   }
 }
 
-// Toggles whether `email` follows `targetEmail` — same check-then-
-// delete-or-insert shape as toggleReaction() above. A new follow (never
-// an unfollow) drops a notification for the target, same "only on the
-// positive action" pattern toggleReaction() uses for reactions.
+// Toggles whether `email` follows `targetEmail` — same delete-first
+// toggle shape as toggleReaction() above (see its comment for why), and
+// the same "run what doesn't depend on the write alongside it" shape for
+// the follow-notification's name lookup. A new follow (never an
+// unfollow) drops a notification for the target.
 async function toggleFollow(serviceKey, email, targetEmail) {
-  const checkR = await fetch(`${SUPABASE_URL}/rest/v1/va_follows?follower_email=eq.${encodeURIComponent(email)}&followed_email=eq.${encodeURIComponent(targetEmail)}&select=follower_email`, {
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  const delR = await fetch(`${SUPABASE_URL}/rest/v1/va_follows?follower_email=eq.${encodeURIComponent(email)}&followed_email=eq.${encodeURIComponent(targetEmail)}`, {
+    method: 'DELETE',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=representation' }
   });
-  const existing = checkR.ok ? await checkR.json() : [];
-  if (Array.isArray(existing) && existing.length) {
-    await fetch(`${SUPABASE_URL}/rest/v1/va_follows?follower_email=eq.${encodeURIComponent(email)}&followed_email=eq.${encodeURIComponent(targetEmail)}`, {
-      method: 'DELETE',
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
-    });
+  const deleted = delR.ok ? await delR.json() : [];
+  if (Array.isArray(deleted) && deleted.length) {
     return { following: false };
   }
-  const insertR = await fetch(`${SUPABASE_URL}/rest/v1/va_follows`, {
-    method: 'POST',
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal'
-    },
-    body: JSON.stringify([{ follower_email: email, followed_email: targetEmail }])
-  });
+  const [insertR, actorName] = await Promise.all([
+    fetch(`${SUPABASE_URL}/rest/v1/va_follows`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify([{ follower_email: email, followed_email: targetEmail }])
+    }),
+    displayNameFor(serviceKey, email)
+  ]);
   if (!insertR.ok) {
     const text = await insertR.text().catch(() => '');
     throw new Error(text || 'Could not follow that user right now.');
   }
   try {
-    const actorName = await displayNameFor(serviceKey, email);
     await fetch(`${SUPABASE_URL}/rest/v1/va_notifications`, {
       method: 'POST',
       headers: {
@@ -903,13 +926,16 @@ module.exports = async function handler(req, res) {
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
-      const va = email.endsWith(INTERNAL_DOMAIN)
-        ? await findInternalProfile(serviceKey, email)
-        : await findVaProfile(serviceKey, email);
-      const isAdmin = await isVaDashboardAdmin(email);
-      const followers = await countFollowers(serviceKey, email);
-      const following = (await fetchFollowing(serviceKey, email)).size;
-      res.status(200).json({ ok: true, email, va, isAdmin, followers, following });
+      // None of these four depend on each other — they used to run one
+      // after another, which meant every single dashboard load paid for
+      // 4+ round trips in series before the profile card could render.
+      const [va, isAdmin, followers, followingSet] = await Promise.all([
+        email.endsWith(INTERNAL_DOMAIN) ? findInternalProfile(serviceKey, email) : findVaProfile(serviceKey, email),
+        isVaDashboardAdmin(email),
+        countFollowers(serviceKey, email),
+        fetchFollowing(serviceKey, email)
+      ]);
+      res.status(200).json({ ok: true, email, va, isAdmin, followers, following: followingSet.size });
     } catch (e) {
       console.error('VA profile fetch failed', e);
       res.status(500).json({ ok: false, error: 'Could not load your profile right now.' });
@@ -923,11 +949,16 @@ module.exports = async function handler(req, res) {
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
-      const following = await fetchFollowing(serviceKey, email);
-      const rows = await fetchHomePosts(serviceKey, email, following);
-      const reactions = await fetchReactionsSummary(serviceKey, rows.map(r => r.id), email);
+      const [following, rawRows] = await Promise.all([
+        fetchFollowing(serviceKey, email),
+        fetchRawHomePosts(serviceKey)
+      ]);
+      const rows = filterHomePosts(rawRows, email, following);
       const pollPostIds = rows.filter(r => Array.isArray(r.poll_options) && r.poll_options.length).map(r => r.id);
-      const tallies = await fetchPollTallies(serviceKey, pollPostIds, email);
+      const [reactions, tallies] = await Promise.all([
+        fetchReactionsSummary(serviceKey, rows.map(r => r.id), email),
+        fetchPollTallies(serviceKey, pollPostIds, email)
+      ]);
       const posts = rows.map(r => ({
         id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
         authorIsAdmin: !!r.author_is_admin,
@@ -1060,8 +1091,10 @@ module.exports = async function handler(req, res) {
     const game = String(body.game || '');
     if (!GAME_SLUGS.has(game)) { res.status(400).json({ ok: false, error: 'Unknown game.' }); return; }
     try {
-      const rows = await fetchGameLeaderboard(serviceKey, game);
-      const myScore = await fetchMyGameScore(serviceKey, game, email);
+      const [rows, myScore] = await Promise.all([
+        fetchGameLeaderboard(serviceKey, game),
+        fetchMyGameScore(serviceKey, game, email)
+      ]);
       res.status(200).json({ ok: true, entries: rows.map(r => ({ name: r.player_name, score: r.score })), myScore });
     } catch (e) {
       console.error('VA gameLeaderboard fetch failed', e);
@@ -1215,9 +1248,11 @@ module.exports = async function handler(req, res) {
       // announcement) still always shows regardless, same as Home.
       const canSeeAll = isSelf || viewerIsAdmin || (isFollowing && followsYou);
       const visiblePosts = rawPosts.filter(p => canSeeAll || p.author_is_admin);
-      const reactions = await fetchReactionsSummary(serviceKey, visiblePosts.map(p => p.id), email);
       const pollPostIds = visiblePosts.filter(p => Array.isArray(p.poll_options) && p.poll_options.length).map(p => p.id);
-      const tallies = await fetchPollTallies(serviceKey, pollPostIds, email);
+      const [reactions, tallies] = await Promise.all([
+        fetchReactionsSummary(serviceKey, visiblePosts.map(p => p.id), email),
+        fetchPollTallies(serviceKey, pollPostIds, email)
+      ]);
       const posts = visiblePosts.map(r => ({
         id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
         authorIsAdmin: !!r.author_is_admin, authorFollowing: isFollowing,
