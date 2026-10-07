@@ -106,7 +106,17 @@
    POST body `{ action: 'followUser', token, targetEmail }`: toggles
    whether the signed-in account follows `targetEmail` (va_follows — see
    toggleFollow()). Determines whose posts show up in the follower's Home
-   feed, same as Instagram's follow model.
+   feed, same as Instagram's follow model. A new follow (never an
+   unfollow) drops a `type:'follow'` notification for the target.
+
+   POST body `{ action: 'listFollows', token, targetEmail?, kind }`: the
+   names and photos behind a Followers/Following count (Facebook-style),
+   `kind` one of 'followers'/'following'. `targetEmail` defaults to the
+   signed-in account itself; each result also carries `following`
+   (does the *viewer* follow this person) and `isSelf` (is this row the
+   viewer's own account, which can legitimately appear in someone else's
+   list — the frontend uses it to skip rendering a Follow-yourself
+   button).
 
    POST body `{ action: 'viewProfile', token, targetEmail }`: the one
    place following stops being purely additive (Home feed posts are
@@ -129,7 +139,10 @@
 
    POST body `{ action: 'notifications', token }`: returns the signed-in
    account's own notifications (va_notifications), newest first, each
-   with a `read` flag.
+   with a `type` ('reaction' or 'follow'), the acting account's e-mail
+   (`actorEmail`, for linking to their profile) and name, and a `read`
+   flag. A 'follow' notification has no `postId`/`postSnippet` — those
+   only apply to 'reaction'.
 
    POST body `{ action: 'markNotificationsRead', token }`: marks all of
    the signed-in account's currently-unread notifications read — called
@@ -616,7 +629,9 @@ async function castPollVote(serviceKey, email, postId, optionIndex) {
 }
 
 // Toggles whether `email` follows `targetEmail` — same check-then-
-// delete-or-insert shape as toggleReaction() above.
+// delete-or-insert shape as toggleReaction() above. A new follow (never
+// an unfollow) drops a notification for the target, same "only on the
+// positive action" pattern toggleReaction() uses for reactions.
 async function toggleFollow(serviceKey, email, targetEmail) {
   const checkR = await fetch(`${SUPABASE_URL}/rest/v1/va_follows?follower_email=eq.${encodeURIComponent(email)}&followed_email=eq.${encodeURIComponent(targetEmail)}&select=follower_email`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
@@ -643,45 +658,40 @@ async function toggleFollow(serviceKey, email, targetEmail) {
     const text = await insertR.text().catch(() => '');
     throw new Error(text || 'Could not follow that user right now.');
   }
+  try {
+    const actorName = await displayNameFor(serviceKey, email);
+    await fetch(`${SUPABASE_URL}/rest/v1/va_notifications`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify([{ type: 'follow', recipient_email: targetEmail, actor_email: email, actor_name: actorName }])
+    });
+  } catch (e) {
+    // The follow itself already succeeded — same reasoning as
+    // toggleReaction()'s notification try/catch below it.
+    console.error('VA follow notification failed', e);
+  }
   return { following: true };
 }
 
-// Search is scoped to va_accounts (the master "has an approved VA
-// Dashboard account" table, covering both internal staff and agency
-// VAs) so a denied or still-pending signup never shows up as a result.
-// Current name/photo still comes from each person's own profile table
-// (internal_team_members / agency_vas), same domain split as
-// displayNameFor(), since va_accounts.name is only a snapshot from
-// signup time and goes stale after a nickname or name change.
-// Was previously doing 2 sequential Supabase round trips PER result
-// (findInternalProfile/findVaProfile, then isVaDashboardAdmin — which is
-// itself another round trip for an internal e-mail) in a plain for-loop
-// — up to ~40 round trips, one after another, for 20 results, which is
-// exactly what made typing into the search box feel slow. Rewritten to
-// batch: one `email=in.(...)` query per domain (internal vs agency)
-// covering every candidate at once, run in parallel with the following
-// list. agency_accountability (agency name) is deliberately skipped
-// here — searchResultHTML() never shows it — unlike findVaProfile(),
-// which fetches it for the full profile card.
-async function searchUsers(serviceKey, searcherEmail, query) {
-  const safeQ = query.replace(/[%,()]/g, '').trim();
-  if (!safeQ) return [];
-  const pattern = encodeURIComponent(`*${safeQ}*`);
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts?status=eq.approved&or=(name.ilike.${pattern},email.ilike.${pattern})&select=email,name&limit=20`, {
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
-  });
-  if (!r.ok) return [];
-  const rows = await r.json();
-  const searcher = searcherEmail.toLowerCase();
-  const candidates = rows.filter(row => row.email && String(row.email).toLowerCase() !== searcher);
-  if (!candidates.length) return [];
+// Shared by searchUsers() and listFollows() — resolves a batch of
+// e-mails to their current name/photo/admin status in as few round
+// trips as possible: one `email=in.(...)` query per domain (internal vs
+// agency), run in parallel, rather than one lookup per e-mail. See
+// searchUsers()'s own comment for why that per-e-mail version used to
+// make the search box feel slow.
+async function resolveProfilesByEmail(serviceKey, emails) {
+  const profileByEmail = new Map();
+  if (!emails.length) return profileByEmail;
+  const internalEmails = emails.filter(e => e.endsWith(INTERNAL_DOMAIN));
+  const vaEmails = emails.filter(e => !e.endsWith(INTERNAL_DOMAIN));
+  const emailList = list => list.map(e => `"${e}"`).join(',');
 
-  const internalEmails = candidates.filter(row => String(row.email).endsWith(INTERNAL_DOMAIN)).map(row => row.email);
-  const vaEmails = candidates.filter(row => !String(row.email).endsWith(INTERNAL_DOMAIN)).map(row => row.email);
-  const emailList = emails => emails.map(e => `"${e}"`).join(',');
-
-  const [following, internalRows, vaRows] = await Promise.all([
-    fetchFollowing(serviceKey, searcherEmail),
+  const [internalRows, vaRows] = await Promise.all([
     internalEmails.length
       ? fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=in.(${emailList(internalEmails)})&select=email,name,photo_url,nickname,allowed_branches`, {
           headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
@@ -694,7 +704,6 @@ async function searchUsers(serviceKey, searcherEmail, query) {
       : Promise.resolve([])
   ]);
 
-  const profileByEmail = new Map();
   for (const row of internalRows) {
     profileByEmail.set(String(row.email).toLowerCase(), {
       name: row.nickname || row.name,
@@ -709,6 +718,33 @@ async function searchUsers(serviceKey, searcherEmail, query) {
       isAdmin: false
     });
   }
+  return profileByEmail;
+}
+
+// Search is scoped to va_accounts (the master "has an approved VA
+// Dashboard account" table, covering both internal staff and agency
+// VAs) so a denied or still-pending signup never shows up as a result.
+// Current name/photo still comes from each person's own profile table
+// (internal_team_members / agency_vas), same domain split as
+// displayNameFor(), since va_accounts.name is only a snapshot from
+// signup time and goes stale after a nickname or name change.
+async function searchUsers(serviceKey, searcherEmail, query) {
+  const safeQ = query.replace(/[%,()]/g, '').trim();
+  if (!safeQ) return [];
+  const pattern = encodeURIComponent(`*${safeQ}*`);
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts?status=eq.approved&or=(name.ilike.${pattern},email.ilike.${pattern})&select=email,name&limit=20`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  const rows = await r.json();
+  const searcher = searcherEmail.toLowerCase();
+  const candidates = rows.filter(row => row.email && String(row.email).toLowerCase() !== searcher);
+  if (!candidates.length) return [];
+
+  const [following, profileByEmail] = await Promise.all([
+    fetchFollowing(serviceKey, searcherEmail),
+    resolveProfilesByEmail(serviceKey, candidates.map(row => String(row.email)))
+  ]);
 
   return candidates.map(row => {
     const email = String(row.email);
@@ -723,8 +759,46 @@ async function searchUsers(serviceKey, searcherEmail, query) {
   });
 }
 
+// Facebook-style "see the names" behind a Followers/Following count —
+// `kind` picks which side of va_follows to read (followed_email for
+// their followers, follower_email for who they follow), then resolves
+// every one of those e-mails the same batched way searchUsers() does.
+// `isSelf` on each row lets the frontend skip rendering a Follow button
+// for the viewer's own entry, same as searchUsers() excluding the
+// searcher outright — except here the viewer legitimately can appear in
+// someone else's list, so it's flagged rather than filtered out.
+async function listFollows(serviceKey, viewerEmail, targetEmail, kind) {
+  const column = kind === 'following' ? 'follower_email' : 'followed_email';
+  const otherColumn = kind === 'following' ? 'followed_email' : 'follower_email';
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_follows?${column}=ilike.${encodeURIComponent(targetEmail)}&select=${otherColumn}&order=created_at.desc`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  const rows = await r.json();
+  const emails = rows.map(row => String(row[otherColumn] || '')).filter(Boolean);
+  if (!emails.length) return [];
+
+  const [viewerFollowing, profileByEmail] = await Promise.all([
+    fetchFollowing(serviceKey, viewerEmail),
+    resolveProfilesByEmail(serviceKey, emails)
+  ]);
+  const viewer = viewerEmail.toLowerCase();
+
+  return emails.map(email => {
+    const profile = profileByEmail.get(email.toLowerCase());
+    return {
+      email,
+      name: (profile && profile.name) || email,
+      photoUrl: (profile && profile.photoUrl) || null,
+      isAdmin: !!(profile && profile.isAdmin),
+      following: viewerFollowing.has(email.toLowerCase()),
+      isSelf: email.toLowerCase() === viewer
+    };
+  });
+}
+
 async function fetchNotifications(serviceKey, email) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_notifications?recipient_email=eq.${encodeURIComponent(email)}&select=id,actor_name,post_id,post_body_snippet,created_at,read_at&order=created_at.desc&limit=50`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_notifications?recipient_email=eq.${encodeURIComponent(email)}&select=id,type,actor_email,actor_name,post_id,post_body_snippet,created_at,read_at&order=created_at.desc&limit=50`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
@@ -954,7 +1028,7 @@ module.exports = async function handler(req, res) {
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
       const rows = await fetchNotifications(serviceKey, email);
-      const notifications = rows.map(r => ({ id: r.id, actorName: r.actor_name, postId: r.post_id, postSnippet: r.post_body_snippet, createdAt: r.created_at, read: !!r.read_at }));
+      const notifications = rows.map(r => ({ id: r.id, type: r.type || 'reaction', actorEmail: r.actor_email, actorName: r.actor_name, postId: r.post_id, postSnippet: r.post_body_snippet, createdAt: r.created_at, read: !!r.read_at }));
       res.status(200).json({ ok: true, notifications });
     } catch (e) {
       console.error('VA notifications fetch failed', e);
@@ -1072,6 +1146,24 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA followUser failed', e);
       res.status(500).json({ ok: false, error: 'Could not update that follow right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'listFollows') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const targetEmail = String(body.targetEmail || email).trim().toLowerCase();
+    if (!EMAIL_RE.test(targetEmail)) { res.status(400).json({ ok: false, error: 'Invalid user.' }); return; }
+    const kind = body.kind === 'following' ? 'following' : 'followers';
+    try {
+      const results = await listFollows(serviceKey, email, targetEmail, kind);
+      res.status(200).json({ ok: true, kind, targetEmail, results });
+    } catch (e) {
+      console.error('VA listFollows failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load that list right now.' });
     }
     return;
   }
