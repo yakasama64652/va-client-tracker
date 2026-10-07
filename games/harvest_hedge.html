@@ -42,7 +42,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .hud-dot.now{background:var(--sun);border-color:var(--gold)}
 
 /* ---------- Farm scene (persistent backdrop) ---------- */
-.farm-scene{position:relative;width:100%;height:280px;border-radius:20px;overflow:hidden;border:3px solid var(--barn-red-dark);box-shadow:0 14px 34px -18px rgba(61,43,31,.5)}
+.farm-scene{position:relative;width:100%;height:280px;border-radius:20px;overflow:hidden;border:3px solid var(--barn-red-dark);box-shadow:0 14px 34px -18px rgba(61,43,31,.5);user-select:none;-webkit-user-select:none}
 .sky{position:absolute;inset:0;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-bottom) 70%)}
 .sun{position:absolute;top:18px;right:40px;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c8,var(--sun));box-shadow:0 0 30px 6px rgba(255,217,61,.55)}
 .cloud{position:absolute;background:#fff;border-radius:40px;opacity:.9}
@@ -80,6 +80,8 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .field{position:absolute;bottom:0;left:0;right:0;height:72px;background:linear-gradient(180deg,var(--soil),var(--soil-dark));z-index:2}
 .field .rows{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);gap:3px;padding:8px 10px}
 .field .plot{display:flex;align-items:flex-end;justify-content:center;font-size:16px;line-height:1;border-radius:3px;transition:transform .15s}
+.field .plot[data-ripe="1"]{cursor:pointer}
+.field .plot[data-ripe="1"]:hover{transform:scale(1.25)}
 .fence-row{position:absolute;bottom:68px;left:0;right:0;height:16px;display:flex;z-index:4;pointer-events:none}
 .fence-row .post{flex:1;position:relative}
 .fence-row .post::before{content:"";position:absolute;bottom:0;left:50%;width:3px;height:16px;background:var(--fence);transform:translateX(-50%)}
@@ -281,59 +283,59 @@ const $ = id => document.getElementById(id);
    ============================================================ */
 
 const POLICIES = {
-  homeowners:        { label:'Homeowners',           icon:'🏡', premium:150, blurb:"Covers your house & belongings — personal property, not the farm business." },
-  personalAuto:      { label:'Personal Auto',         icon:'🚗', premium:120, blurb:'Covers the family car — separate from any farm vehicles.' },
-  commercialProperty:{ label:'Commercial Property',   icon:'🏚️', premium:300, blurb:'Covers farm buildings like the barn & silo — not your house.' },
-  farmLiability:     { label:'Farm Liability',        icon:'⚖️', premium:250, blurb:'Covers injuries to visitors or customers on your farm.' },
-  cropInsurance:     { label:'Crop Insurance',        icon:'🌽', premium:200, blurb:'Covers crop loss from drought, hail, or disease.' },
-  workersComp:       { label:"Workers' Comp",         icon:'👷', premium:180, blurb:'Covers injuries to hired farmhands on the job.' },
-  commercialAuto:    { label:'Commercial Auto',       icon:'🚚', premium:220, blurb:'Covers farm trucks used for business — not your personal car.' },
-  equipmentFloater:  { label:'Equipment Floater',     icon:'🚜', premium:140, blurb:'Covers tractors & tools, even away from the farm.' },
-  livestock:         { label:'Livestock Mortality',   icon:'🐄', premium:160, blurb:'Covers death or loss of farm animals from disease or injury.' },
-  umbrella:          { label:'Umbrella Liability',    icon:'☂️', premium:200, blurb:'Extra protection once a lawsuit exceeds your Farm Liability limit.' },
-  flood:             { label:'Flood Insurance',       icon:'🌊', blurb:'Covers flood damage — NOT included in Homeowners, Crop, or Property.', premium:130 },
+  homeowners:        { label:'Homeowners',           icon:'🏡', premium:120, blurb:"Covers your house & belongings — personal property, not the farm business." },
+  personalAuto:      { label:'Personal Auto',         icon:'🚗', premium:100, blurb:'Covers the family car — separate from any farm vehicles.' },
+  commercialProperty:{ label:'Commercial Property',   icon:'🏚️', premium:230, blurb:'Covers farm buildings like the barn & silo — not your house.' },
+  farmLiability:     { label:'Farm Liability',        icon:'⚖️', premium:190, blurb:'Covers injuries to visitors or customers on your farm.' },
+  cropInsurance:     { label:'Crop Insurance',        icon:'🌽', premium:150, blurb:'Covers crop loss from drought, hail, or disease.' },
+  workersComp:       { label:"Workers' Comp",         icon:'👷', premium:140, blurb:'Covers injuries to hired farmhands on the job.' },
+  commercialAuto:    { label:'Commercial Auto',       icon:'🚚', premium:170, blurb:'Covers farm trucks used for business — not your personal car.' },
+  equipmentFloater:  { label:'Equipment Floater',     icon:'🚜', premium:110, blurb:'Covers tractors & tools, even away from the farm.' },
+  livestock:         { label:'Livestock Mortality',   icon:'🐄', premium:120, blurb:'Covers death or loss of farm animals from disease or injury.' },
+  umbrella:          { label:'Umbrella Liability',    icon:'☂️', premium:150, blurb:'Extra protection once a lawsuit exceeds your Farm Liability limit.' },
+  flood:             { label:'Flood Insurance',       icon:'🌊', blurb:'Covers flood damage — NOT included in Homeowners, Crop, or Property.', premium:100 },
 };
 
 const SEASONS = [
   { title:'Spring Showers', zoneHit:'house', fx:'🧊', newPolicies:['homeowners','personalAuto'],
     events:[{ key:'hail', title:'Surprise Hailstorm!',
       desc:"Marble-sized hail pounds the farmhouse roof and dents the family car in the driveway.",
-      parts:[{policy:'homeowners',loss:1200,label:'Roof & siding damage'},{policy:'personalAuto',loss:700,label:'Car body damage'}] }] },
+      parts:[{policy:'homeowners',loss:900,label:'Roof & siding damage'},{policy:'personalAuto',loss:500,label:'Car body damage'}] }] },
 
   { title:'Barn Raising Season', zoneHit:'barn', fx:'🔥', newPolicies:['commercialProperty'],
     events:[{ key:'barnfire', title:'Barn Fire!',
       desc:'A faulty space heater sparks a fire in the barn, damaging stored feed and equipment.',
-      parts:[{policy:'commercialProperty',loss:6000,label:'Barn & stored feed'}] }] },
+      parts:[{policy:'commercialProperty',loss:4200,label:'Barn & stored feed'}] }] },
 
   { title:'Farm Stand Opens', zoneHit:'fence', fx:'🤕', newPolicies:['farmLiability'],
     events:[{ key:'slip', title:'Slip at the Farm Stand',
       desc:'A customer slips on a wet step at your roadside farm stand and is hurt.',
-      parts:[{policy:'farmLiability',loss:4000,label:'Customer injury claim'}] }] },
+      parts:[{policy:'farmLiability',loss:2800,label:'Customer injury claim'}] }] },
 
   { title:'Summer Drought', zoneHit:'field', fx:'🥵', newPolicies:['cropInsurance'],
     events:[{ key:'drought', title:'Drought Withers the Corn',
       desc:'Weeks without rain leave the cornfield dry and stunted at harvest time.',
-      parts:[{policy:'cropInsurance',loss:3500,label:'Lost corn harvest'}] }] },
+      parts:[{policy:'cropInsurance',loss:2500,label:'Lost corn harvest'}] }] },
 
   { title:'Harvest Crew Hired', zoneHit:'field', fx:'🚨', newPolicies:['workersComp'],
     events:[{ key:'augeracc', title:'Auger Accident',
       desc:'A hired farmhand catches a sleeve in the grain auger and is injured.',
-      parts:[{policy:'workersComp',loss:5000,label:"Farmhand's injury claim"}] }] },
+      parts:[{policy:'workersComp',loss:3500,label:"Farmhand's injury claim"}] }] },
 
   { title:'Market Day', zoneHit:'truck', fx:'💥', newPolicies:['commercialAuto','equipmentFloater'],
     events:[
       { key:'truckcrash', title:'Truck Crash on Delivery',
         desc:'Hauling produce to the farmers market, your farm truck is totaled in a crash.',
-        parts:[{policy:'commercialAuto',loss:4500,label:'Totaled farm truck'}] },
+        parts:[{policy:'commercialAuto',loss:3200,label:'Totaled farm truck'}] },
       { key:'tractorstolen', title:'Tractor Stolen Overnight',
         desc:'Your tractor is stolen from a field you rent across town.',
-        parts:[{policy:'equipmentFloater',loss:2600,label:'Stolen tractor'}] }
+        parts:[{policy:'equipmentFloater',loss:1800,label:'Stolen tractor'}] }
     ] },
 
   { title:'New Livestock', zoneHit:'pen', fx:'🦠', newPolicies:['livestock'],
     events:[{ key:'disease', title:'Disease in the Herd',
       desc:'A sudden illness sweeps through the herd, claiming several animals.',
-      parts:[{policy:'livestock',loss:3000,label:'Lost cattle'}] }] },
+      parts:[{policy:'livestock',loss:2200,label:'Lost cattle'}] }] },
 
   { title:'Harvest Finale', zoneHit:'house', fx:'⚖️', newPolicies:['umbrella','flood'],
     events:[
@@ -341,7 +343,7 @@ const SEASONS = [
         desc:"That farm-stand slip last season becomes a lawsuit for more than your Farm Liability limit covers." },
       { key:'flood', title:'Flash Flood', floodFx:true,
         desc:'Heavy rain floods the low fields and the equipment shed.',
-        parts:[{policy:'flood',loss:2800,label:'Flooded fields & equipment'}] }
+        parts:[{policy:'flood',loss:2000,label:'Flooded fields & equipment'}] }
     ] }
 ];
 
@@ -412,11 +414,19 @@ function renderFieldIdle(){
 /* ---------------- Tend phase (mini income task) ---------------- */
 function startTend(){
   showPanel('tendPanel');
-  $('tendSub').textContent = `Click the ripe crops before they wilt — every harvest adds to ${SEASONS[G.seasonIdx].title}'s income.`;
+  // Per-harvest value grows with the farm (later seasons pay more) and
+  // gets a visible catch-up boost after a rough season — a bad event
+  // early on should sting, not lock the rest of the game out of reach.
+  const growthBonus = G.seasonIdx * 6;
+  const catchUp = G.cash < 500;
+  const perClick = 55 + growthBonus + (catchUp ? 25 : 0);
+  $('tendSub').textContent = catchUp
+    ? `Tough season — the co-op is paying top price for fresh produce right now: ${money(perClick)} per harvest.`
+    : `Click the ripe crops before they wilt — every harvest adds to ${SEASONS[G.seasonIdx].title}'s income.`;
   let earned = 0, count = 0;
   $('tendCount').textContent = '0';
   $('tendEarned').textContent = '$0';
-  const DURATION = 11000;
+  const DURATION = 12500;
   const start = performance.now();
   renderFieldIdle();
 
@@ -432,27 +442,35 @@ function startTend(){
       clearTimeout(wiltAt);
       p.dataset.ripe = '';
       p.textContent = '';
-      earned += 45; count++;
+      earned += perClick; count++;
       $('tendCount').textContent = String(count);
       $('tendEarned').textContent = money(earned);
       fx('zoneField','✨');
     };
   }
-  const spawner = setInterval(spawnRipe, 650);
-  function tick(){
+  const spawner = setInterval(spawnRipe, 580);
+  // The actual phase change runs on setTimeout, not requestAnimationFrame
+  // — rAF can be throttled or fully suspended by the browser the moment
+  // this tab isn't the focused/visible one (e.g. a VA alt-tabs mid-
+  // season), which would otherwise freeze the game on this screen
+  // indefinitely since nothing else advances it. rAF is used below only
+  // for the progress bar's cosmetic fill, which is fine to throttle.
+  let barRaf = null;
+  function animateBar(){
     const elapsed = performance.now() - start;
     const pct = Math.max(0, 100 - (elapsed/DURATION)*100);
     $('tendBarFill').style.width = pct + '%';
-    if(elapsed >= DURATION){
-      clearInterval(spawner);
-      G.cash += earned;
-      renderFieldIdle();
-      setTimeout(()=>openShop(), 300);
-      return;
-    }
-    requestAnimationFrame(tick);
+    if(elapsed < DURATION) barRaf = requestAnimationFrame(animateBar);
   }
-  requestAnimationFrame(tick);
+  barRaf = requestAnimationFrame(animateBar);
+  setTimeout(() => {
+    cancelAnimationFrame(barRaf);
+    clearInterval(spawner);
+    $('tendBarFill').style.width = '0%';
+    G.cash += earned;
+    renderFieldIdle();
+    openShop();
+  }, DURATION);
 }
 
 /* ---------------- Shop phase ---------------- */
@@ -536,8 +554,8 @@ function resolveEvent(ev){
     const hasLiab = G.owned.has('farmLiability');
     const hasUmb = G.owned.has('umbrella');
     if(hasLiab && hasUmb){ totalLoss = 0; lessonBits.push("Farm Liability paid up to its limit, and Umbrella covered the rest — that's exactly what Umbrella is for."); }
-    else if(hasLiab && !hasUmb){ totalLoss = 2500; allCovered=false; lessonBits.push("Farm Liability covered part of it, but the judgment exceeded your limit — an Umbrella policy exists to cover exactly that gap."); }
-    else { totalLoss = 7000; allCovered=false; lessonBits.push("With no Farm Liability at all, the entire judgment came out of pocket."); }
+    else if(hasLiab && !hasUmb){ totalLoss = 1800; allCovered=false; lessonBits.push("Farm Liability covered part of it, but the judgment exceeded your limit — an Umbrella policy exists to cover exactly that gap."); }
+    else { totalLoss = 4500; allCovered=false; lessonBits.push("With no Farm Liability at all, the entire judgment came out of pocket."); }
     linesHtml = `<div class="part-line"><span>Lawsuit judgment</span><span>${money(totalLoss)}</span></div>`;
   } else {
     ev.parts.forEach(part=>{
