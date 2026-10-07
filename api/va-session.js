@@ -626,6 +626,16 @@ async function toggleFollow(serviceKey, email, targetEmail) {
 // (internal_team_members / agency_vas), same domain split as
 // displayNameFor(), since va_accounts.name is only a snapshot from
 // signup time and goes stale after a nickname or name change.
+// Was previously doing 2 sequential Supabase round trips PER result
+// (findInternalProfile/findVaProfile, then isVaDashboardAdmin — which is
+// itself another round trip for an internal e-mail) in a plain for-loop
+// — up to ~40 round trips, one after another, for 20 results, which is
+// exactly what made typing into the search box feel slow. Rewritten to
+// batch: one `email=in.(...)` query per domain (internal vs agency)
+// covering every candidate at once, run in parallel with the following
+// list. agency_accountability (agency name) is deliberately skipped
+// here — searchResultHTML() never shows it — unlike findVaProfile(),
+// which fetches it for the full profile card.
 async function searchUsers(serviceKey, searcherEmail, query) {
   const safeQ = query.replace(/[%,()]/g, '').trim();
   if (!safeQ) return [];
@@ -636,23 +646,54 @@ async function searchUsers(serviceKey, searcherEmail, query) {
   if (!r.ok) return [];
   const rows = await r.json();
   const searcher = searcherEmail.toLowerCase();
-  const following = await fetchFollowing(serviceKey, searcherEmail);
-  const results = [];
-  for (const row of rows) {
-    const email = String(row.email || '');
-    if (!email || email.toLowerCase() === searcher) continue;
-    const profile = email.endsWith(INTERNAL_DOMAIN)
-      ? await findInternalProfile(serviceKey, email)
-      : await findVaProfile(serviceKey, email);
-    results.push({
-      email,
-      name: (profile && (profile.nickname || profile.name)) || row.name || email,
-      photoUrl: (profile && profile.photoUrl) || null,
-      isAdmin: await isVaDashboardAdmin(email),
-      following: following.has(email.toLowerCase())
+  const candidates = rows.filter(row => row.email && String(row.email).toLowerCase() !== searcher);
+  if (!candidates.length) return [];
+
+  const internalEmails = candidates.filter(row => String(row.email).endsWith(INTERNAL_DOMAIN)).map(row => row.email);
+  const vaEmails = candidates.filter(row => !String(row.email).endsWith(INTERNAL_DOMAIN)).map(row => row.email);
+  const emailList = emails => emails.map(e => `"${e}"`).join(',');
+
+  const [following, internalRows, vaRows] = await Promise.all([
+    fetchFollowing(serviceKey, searcherEmail),
+    internalEmails.length
+      ? fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=in.(${emailList(internalEmails)})&select=email,name,photo_url,nickname,allowed_branches`, {
+          headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+        }).then(res => res.ok ? res.json() : [])
+      : Promise.resolve([]),
+    vaEmails.length
+      ? fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=in.(${emailList(vaEmails)})&select=email,name,photoUrl,nickname`, {
+          headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+        }).then(res => res.ok ? res.json() : [])
+      : Promise.resolve([])
+  ]);
+
+  const profileByEmail = new Map();
+  for (const row of internalRows) {
+    profileByEmail.set(String(row.email).toLowerCase(), {
+      name: row.nickname || row.name,
+      photoUrl: row.photo_url || null,
+      isAdmin: Array.isArray(row.allowed_branches) && row.allowed_branches.includes('va-dashboard')
     });
   }
-  return results;
+  for (const row of vaRows) {
+    profileByEmail.set(String(row.email).toLowerCase(), {
+      name: row.nickname || row.name,
+      photoUrl: row.photoUrl || null,
+      isAdmin: false
+    });
+  }
+
+  return candidates.map(row => {
+    const email = String(row.email);
+    const profile = profileByEmail.get(email.toLowerCase());
+    return {
+      email,
+      name: (profile && profile.name) || row.name || email,
+      photoUrl: (profile && profile.photoUrl) || null,
+      isAdmin: !!(profile && profile.isAdmin),
+      following: following.has(email.toLowerCase())
+    };
+  });
 }
 
 async function fetchNotifications(serviceKey, email) {
