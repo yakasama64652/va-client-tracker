@@ -1517,7 +1517,28 @@
         return;
       }
     }catch(e){ /* fail open — let the iframe attempt load below */ }
-    if(frame && !frame.src) frame.src = SOP_PORTAL_URL;
+    if(frame && !frame.src) frame.src = await buildSopPortalUrl();
+  }
+  // Single sign-on into the separately-hosted SOP portal — mints a
+  // short-lived signed token for the already-logged-in VA (see
+  // api/va-session.js's mintSopToken action) and passes it as a query
+  // param the portal's own backend verifies to sign them in
+  // automatically, instead of showing its own separate login screen.
+  // Falls back to the portal's own login (same as before this existed)
+  // if minting fails for any reason — this is a nice-to-have, never
+  // something that should block access to the portal itself.
+  async function buildSopPortalUrl(){
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'mintSopToken', token: currentVaToken }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && data.ssoToken){
+        const url = new URL(SOP_PORTAL_URL);
+        url.searchParams.set('sso', data.ssoToken);
+        if(data.name) url.searchParams.set('name', data.name);
+        return url.toString();
+      }
+    }catch(e){ console.error('VA mintSopToken failed', e); }
+    return SOP_PORTAL_URL;
   }
   // Tracked so renderOwnPosts() (called from loadHomeFeed/edit/delete/
   // react, not just from here) knows whether it's even allowed to show

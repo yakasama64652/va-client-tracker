@@ -228,6 +228,23 @@ function isValidCode(email, submitted) {
     return buf.length === sub.length && crypto.timingSafeEqual(buf, sub);
   });
 }
+// Cross-app single sign-on bridge into the separately owned/hosted SOP
+// portal (lava-insurance-sop-portal.vercel.app — its own Supabase
+// project, its own Vercel account, a real Supabase Auth login, nothing
+// shared with this app). SOP_SSO_SECRET is deliberately its OWN env var,
+// never SESSION_SECRET: that other codebase/team needs to know this
+// secret too (to verify the token on their end), so it must never be the
+// same key that signs every other VA Dashboard session token — a leak on
+// their side would otherwise compromise sign-in here too. The token is
+// short-lived (60s, baked into the signed payload) since it travels in a
+// URL query string to a third-party server this app has no way to revoke
+// anything on after the fact.
+function mintSopSsoToken(email) {
+  const payload = `${email}|${Date.now() + 60000}`;
+  const encoded = Buffer.from(payload, 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', process.env.SOP_SSO_SECRET).update(payload).digest('hex');
+  return `${encoded}.${sig}`;
+}
 
 async function findVaAccount(serviceKey, email) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts?email=ilike.${encodeURIComponent(email)}&select=*`, {
@@ -1143,6 +1160,26 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA updateNickname failed', e);
       res.status(500).json({ ok: false, error: 'Could not save that nickname right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'mintSopToken') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    if (!process.env.SOP_SSO_SECRET) { res.status(500).json({ ok: false, error: 'SOP single sign-on is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const profile = email.endsWith(INTERNAL_DOMAIN)
+        ? await findInternalProfile(serviceKey, email)
+        : await findVaBasicProfile(serviceKey, email);
+      const name = (profile && (profile.nickname || profile.name)) || '';
+      const ssoToken = mintSopSsoToken(email);
+      res.status(200).json({ ok: true, ssoToken, name });
+    } catch (e) {
+      console.error('VA mintSopToken failed', e);
+      res.status(500).json({ ok: false, error: 'Could not prepare SOP sign-in right now.' });
     }
     return;
   }
