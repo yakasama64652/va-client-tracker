@@ -65,10 +65,16 @@
    the table. Posting is open to any signed-in VA (see createPost below),
    so what a viewer actually sees is: every admin's posts (company
    announcements — author_is_admin was true when they posted, see
-   createHomePost()), the viewer's own posts, and posts from anyone the
-   viewer follows (va_follows — see fetchFollowing()/toggleFollow()).
-   Everyone else's posts are simply filtered out before the 50-cap is
-   applied (see fetchRawHomePosts()/filterHomePosts()). Each post carries the author's e-mail
+   createHomePost()), every current internal team member's posts (any
+   @lavaautomation.com row in internal_team_members, not just the ones
+   flagged as VA Dashboard admins — see isInternalTeamMember()), the
+   viewer's own posts, and posts from anyone the viewer follows (va_follows
+   — see fetchFollowing()/toggleFollow()). A viewer who is themselves a
+   current internal team member skips all of that filtering and sees the
+   entire feed, admin or VA, including posts made before they ever joined —
+   both checks are evaluated live against the current roster, not a
+   snapshot taken at post time. Everyone else's posts are simply filtered
+   out before the 50-cap is applied (see fetchRawHomePosts()/filterHomePosts()). Each post carries the author's e-mail
    (so a viewer's own posts can be picked out for the edit/delete icons),
    `authorIsAdmin` (for the "Company Update" badge), a snapshot of their
    photo at post time, `updatedAt` (set once edited), this viewer's own
@@ -121,10 +127,12 @@
    POST body `{ action: 'viewProfile', token, targetEmail }`: the one
    place following stops being purely additive (Home feed posts are
    never private) — `targetEmail`'s own post history is only shown in
-   full to themselves, to a VA Dashboard admin, or to a viewer who has a
-   *mutual* follow with them (both follow each other); everyone else only
-   sees that account's admin-authored posts, if any (same ones that would
-   already show on Home regardless of following). Also returns the
+   full to themselves, to a VA Dashboard admin, to any current internal
+   team member (either viewing or being viewed — see isInternalTeamMember()),
+   or to a viewer who has a *mutual* follow with them (both follow each
+   other); everyone else only sees that account's admin-authored posts, if
+   any (same ones that would already show on Home regardless of following).
+   Also returns the
    target's profile (name/photo/position, same shape as 'profile'),
    `isAdmin`, `followers`/`following` counts, `isFollowing` (does the
    viewer follow them)/`followsYou` (do they follow the viewer back), and
@@ -293,6 +301,34 @@ async function findInternalTeamMemberByEmail(serviceKey, email) {
   return Array.isArray(rows) && rows.length ? rows[0] : null;
 }
 
+// Broader than isVaDashboardAdmin() — any row at all in internal_team_members
+// (LAVA's own staff), regardless of the narrower "VA Dashboard" Allowed
+// Branches checkbox. Per Andy's call, ordinary internal-team visibility in
+// the Home feed shouldn't be gated behind that admin-only flag: every
+// internal team member's posts should read like a company update to every
+// VA, and every internal team member should see the *entire* feed (not just
+// admins/self/follows) — including posts made before this rule existed,
+// since both checks below are evaluated live against the current roster
+// rather than a snapshot taken at post time.
+async function isInternalTeamMember(serviceKey, email) {
+  return !!(await findInternalTeamMemberByEmail(serviceKey, email));
+}
+// Batched version of isInternalTeamMember() for a list of post authors —
+// one query instead of one per row. Only @lavaautomation.com addresses are
+// ever checked; VAs' own agency e-mails are filtered out up front since
+// they can never match.
+async function fetchInternalTeamEmailSet(serviceKey, emails) {
+  const candidates = Array.from(new Set(emails.filter(e => e.endsWith(INTERNAL_DOMAIN))));
+  if (!candidates.length) return new Set();
+  const emailList = candidates.map(e => `"${e}"`).join(',');
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=in.(${emailList})&select=email`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return new Set();
+  const rows = await r.json();
+  return new Set(rows.map(row => String(row.email || '').toLowerCase()));
+}
+
 // Gates every requestCode/verifyCode call (both signup and login): an
 // @lavaautomation.com e-mail is checked against Internal Data's team
 // directory (with its own rejection message, since "not on file as a
@@ -418,13 +454,22 @@ async function fetchRawHomePosts(serviceKey) {
   if (!r.ok) return [];
   return r.json();
 }
-function filterHomePosts(rows, viewerEmail, following) {
+// `internalTeamEmails` is the live set of post authors (from this batch)
+// who are currently on file in internal_team_members — their posts are
+// always visible, same as author_is_admin, regardless of when the post was
+// made. `viewerIsInternal` short-circuits the whole filter for an internal
+// team viewer: they see every post in the feed, admin or VA, not just
+// admins/self/follows (see isInternalTeamMember() above for why).
+function filterHomePosts(rows, viewerEmail, following, internalTeamEmails, viewerIsInternal) {
+  if (viewerIsInternal) return rows.slice(0, 50);
   const viewer = viewerEmail.toLowerCase();
-  return rows.filter(row =>
-    row.author_is_admin ||
-    String(row.author_email || '').toLowerCase() === viewer ||
-    following.has(String(row.author_email || '').toLowerCase())
-  ).slice(0, 50);
+  return rows.filter(row => {
+    const authorEmail = String(row.author_email || '').toLowerCase();
+    return row.author_is_admin ||
+      internalTeamEmails.has(authorEmail) ||
+      authorEmail === viewer ||
+      following.has(authorEmail);
+  }).slice(0, 50);
 }
 // A single target's own posts, newest first — used by the 'viewProfile'
 // action, same shape as fetchRawHomePosts' rows but never filtered here;
@@ -986,11 +1031,15 @@ module.exports = async function handler(req, res) {
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
-      const [following, rawRows] = await Promise.all([
+      const [following, rawRows, viewerIsInternal] = await Promise.all([
         fetchFollowing(serviceKey, email),
-        fetchRawHomePosts(serviceKey)
+        fetchRawHomePosts(serviceKey),
+        isInternalTeamMember(serviceKey, email)
       ]);
-      const rows = filterHomePosts(rawRows, email, following);
+      const internalTeamEmails = viewerIsInternal
+        ? new Set()
+        : await fetchInternalTeamEmailSet(serviceKey, rawRows.map(r => String(r.author_email || '').toLowerCase()));
+      const rows = filterHomePosts(rawRows, email, following, internalTeamEmails, viewerIsInternal);
       const pollPostIds = rows.filter(r => Array.isArray(r.poll_options) && r.poll_options.length).map(r => r.id);
       const [reactions, tallies] = await Promise.all([
         fetchReactionsSummary(serviceKey, rows.map(r => r.id), email),
@@ -1295,14 +1344,16 @@ module.exports = async function handler(req, res) {
     if (!targetEmail || !EMAIL_RE.test(targetEmail)) { res.status(400).json({ ok: false, error: 'Invalid user.' }); return; }
     try {
       const isSelf = targetEmail === email.toLowerCase();
-      const [va, viewerIsAdmin, targetIsAdmin, followers, viewerFollowing, targetFollowing, rawPosts] = await Promise.all([
+      const [va, viewerIsAdmin, targetIsAdmin, followers, viewerFollowing, targetFollowing, rawPosts, viewerIsInternal, targetIsInternal] = await Promise.all([
         targetEmail.endsWith(INTERNAL_DOMAIN) ? findInternalProfile(serviceKey, targetEmail) : findVaProfile(serviceKey, targetEmail),
         isVaDashboardAdmin(email),
         isVaDashboardAdmin(targetEmail),
         countFollowers(serviceKey, targetEmail),
         fetchFollowing(serviceKey, email),
         fetchFollowing(serviceKey, targetEmail),
-        fetchUserPosts(serviceKey, targetEmail)
+        fetchUserPosts(serviceKey, targetEmail),
+        isInternalTeamMember(serviceKey, email),
+        targetEmail.endsWith(INTERNAL_DOMAIN) ? isInternalTeamMember(serviceKey, targetEmail) : Promise.resolve(false)
       ]);
       if (!va) { res.status(200).json({ ok: false, error: 'That user could not be found.' }); return; }
       const isFollowing = viewerFollowing.has(targetEmail);
@@ -1311,10 +1362,13 @@ module.exports = async function handler(req, res) {
       // more exposing than one post surfacing in a shared feed — shown
       // in full to the account itself, to any VA Dashboard admin
       // (checking in on a VA doesn't require that VA to have followed
-      // them back), or to anyone with a *mutual* follow with this
-      // account. A post that was itself written by an admin (company
+      // them back), to any internal team member either viewing or being
+      // viewed (isInternalTeamMember() — broader than the admin-only
+      // checkbox, per Andy's call that ordinary internal-team visibility
+      // shouldn't be admin-gated), or to anyone with a *mutual* follow with
+      // this account. A post that was itself written by an admin (company
       // announcement) still always shows regardless, same as Home.
-      const canSeeAll = isSelf || viewerIsAdmin || (isFollowing && followsYou);
+      const canSeeAll = isSelf || viewerIsAdmin || viewerIsInternal || targetIsInternal || (isFollowing && followsYou);
       const visiblePosts = rawPosts.filter(p => canSeeAll || p.author_is_admin);
       const pollPostIds = visiblePosts.filter(p => Array.isArray(p.poll_options) && p.poll_options.length).map(p => p.id);
       const [reactions, tallies] = await Promise.all([
