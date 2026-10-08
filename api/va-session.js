@@ -244,8 +244,14 @@ function isValidCode(email, submitted) {
 // ~60s) rather than trusting a self-reported expiry, which is also why
 // this must be minted right when the VA clicks through, never cached or
 // pre-generated.
-function mintSopSsoToken(email) {
-  const payload = Buffer.from(JSON.stringify({ email, iat: Date.now() })).toString('base64url');
+// `isAdmin` rides inside the signed payload, not a separate query param —
+// a plain `&admin=true` tacked onto the URL could be typed in by anyone,
+// but this value is only trustworthy because it's covered by the same
+// signature as the e-mail. Whether the SOP portal's own backend actually
+// honors it (its own admin model is entirely separate from this app's)
+// is up to that side.
+function mintSopSsoToken(email, isAdmin) {
+  const payload = Buffer.from(JSON.stringify({ email, isAdmin: !!isAdmin, iat: Date.now() })).toString('base64url');
   const sig = crypto.createHmac('sha256', process.env.SOP_SSO_SECRET).update(payload).digest('hex');
   return `${payload}.${sig}`;
 }
@@ -1175,12 +1181,13 @@ module.exports = async function handler(req, res) {
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     try {
-      const profile = email.endsWith(INTERNAL_DOMAIN)
-        ? await findInternalProfile(serviceKey, email)
-        : await findVaBasicProfile(serviceKey, email);
+      const [profile, isAdmin] = await Promise.all([
+        email.endsWith(INTERNAL_DOMAIN) ? findInternalProfile(serviceKey, email) : findVaBasicProfile(serviceKey, email),
+        isVaDashboardAdmin(email)
+      ]);
       const name = (profile && (profile.nickname || profile.name)) || '';
-      const ssoToken = mintSopSsoToken(email);
-      res.status(200).json({ ok: true, ssoToken, name });
+      const ssoToken = mintSopSsoToken(email, isAdmin);
+      res.status(200).json({ ok: true, ssoToken, name, isAdmin });
     } catch (e) {
       console.error('VA mintSopToken failed', e);
       res.status(500).json({ ok: false, error: 'Could not prepare SOP sign-in right now.' });

@@ -1502,6 +1502,13 @@
   // question server-side first instead of leaving a dead iframe behind.
   // Checked once per page load, not once per visit to this tab.
   const SOP_PORTAL_URL = 'https://lava-insurance-sop-portal.vercel.app/portal';
+  // VA Dashboard admins (isVaDashboardAdmin() server-side — Internal
+  // Data's own "VA Dashboard" allowed-branch checkbox) land on the SOP
+  // portal's own Admin Dashboard instead of the regular VA view. Whether
+  // the portal's own backend actually honors `isAdmin` from the signed
+  // token (its own admin model lives entirely in its own database) is up
+  // to that side — this just picks which URL to send them to.
+  const SOP_PORTAL_ADMIN_URL = 'https://lava-insurance-sop-portal.vercel.app/admin';
   let _sopPortalChecked = false;
   async function ensureSopPortalEmbeddable(){
     if(_sopPortalChecked) return;
@@ -1532,7 +1539,7 @@
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'mintSopToken', token: currentVaToken }) });
       const data = await r.json().catch(()=>({}));
       if(data && data.ok && data.ssoToken){
-        const url = new URL(SOP_PORTAL_URL);
+        const url = new URL(data.isAdmin ? SOP_PORTAL_ADMIN_URL : SOP_PORTAL_URL);
         url.searchParams.set('sso', data.ssoToken);
         if(data.name) url.searchParams.set('name', data.name);
         return url.toString();
