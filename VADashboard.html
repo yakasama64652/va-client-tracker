@@ -659,7 +659,7 @@
         <span class="mini-browser-dot yellow"></span>
         <span class="mini-browser-dot green"></span>
         <span class="mini-browser-url">lava-insurance-sop-portal.vercel.app/portal</span>
-        <a class="mini-browser-open" href="https://lava-insurance-sop-portal.vercel.app/portal" target="_blank" rel="noopener" title="Open in a new tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>
+        <a class="mini-browser-open" id="sopPortalOpen" href="https://lava-insurance-sop-portal.vercel.app/portal" target="_blank" rel="noopener" title="Open in a new tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></a>
       </div>
       <div class="mini-browser-body">
         <iframe id="sopPortalFrame" title="Insurance SOP Search Portal" referrerpolicy="no-referrer"></iframe>
@@ -1539,6 +1539,22 @@
       }
     }catch(e){ console.error('VA mintSopToken failed', e); }
     return SOP_PORTAL_URL;
+  }
+  // "Open in a new tab" mints its own fresh token at the moment it's
+  // clicked, rather than reusing whatever the iframe loaded with —
+  // tokens are only valid ~60 seconds, so by the time someone notices
+  // the embedded tab didn't auto-sign-in and reaches for this button, an
+  // earlier token has likely already expired. A plain top-level tab also
+  // isn't subject to the browser storage restrictions some browsers
+  // apply to third-party iframes, which is why this works as a reliable
+  // fallback even when the embedded auto-login silently doesn't.
+  const sopOpenLink = document.getElementById('sopPortalOpen');
+  if(sopOpenLink){
+    sopOpenLink.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const url = await buildSopPortalUrl();
+      window.open(url, '_blank', 'noopener');
+    });
   }
   // Tracked so renderOwnPosts() (called from loadHomeFeed/edit/delete/
   // react, not just from here) knows whether it's even allowed to show
