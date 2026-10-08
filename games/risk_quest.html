@@ -356,15 +356,65 @@
   document.getElementById('startBtn').addEventListener('click', grabFocus);
   document.getElementById('playAgainBtn').addEventListener('click', grabFocus);
 
+  /* ===================== SPRITES =====================
+     Character, tree and house art drawn straight from two confirmed-
+     commercial-use asset packs' own sheets (Farm RPG FREE 16x16 "Tiny
+     Asset Pack" — Sunnyside World was also checked but ended up unused
+     here) rather than pre-sliced into separate files, so the asset
+     folder only needs to ship the original sheets. Each coordinate below
+     was found once by scanning the sheet for its sprites' real pixel
+     bounds, then verified by eye against a cropped preview — not
+     guessed off the thumbnail. */
+  const SPRITES = { walk: new Image(), idle: new Image(), house: new Image(), tree: new Image() };
+  SPRITES.walk.src = 'risk_quest_assets/walk.png';
+  SPRITES.idle.src = 'risk_quest_assets/idle.png';
+  SPRITES.house.src = 'risk_quest_assets/house.png';
+  SPRITES.tree.src = 'risk_quest_assets/tree.png';
+  // walk.png / idle.png are a 32x32-cell grid: row 0 faces down, row 1
+  // faces sideways (this file's own default happens to face right — see
+  // the dir==='left' flip below), row 2 faces up. walk has 6 frame
+  // columns, idle has 4.
+  const CHAR_CELL = 32;
+  function charRow(dir){ return dir==='up' ? 2 : (dir==='left'||dir==='right') ? 1 : 0; }
+  // Two complete, separately-discoverable house sprites living inside
+  // house.png's shared sheet (the rest of that sheet is the individual
+  // roof/door/window/chimney pieces used to build them, unused here).
+  const HOUSE_SPRITES = { 1: { x:4, y:3, w:72, h:86 }, 2: { x:148, y:3, w:72, h:95 } };
+  const TREE_SPRITE = { x:96, y:1, w:32, h:46 };
+  // Tints a sprite's already-opaque pixels only (source-atop), without
+  // bleeding onto whatever's already on the main canvas underneath it
+  // (grass, path...) — `source-atop` respects the WHOLE destination's
+  // existing alpha, not just what this call itself just drew, so tinting
+  // directly on `ctx` would also tint a same-sized rectangle of
+  // background around the sprite. Compositing on this small offscreen
+  // buffer first (blank except for the sprite just drawn onto it) keeps
+  // the tint scoped to the sprite alone, then that gets stamped onto the
+  // main canvas as one normal drawImage.
+  const tintBuf = document.createElement('canvas');
+  tintBuf.width = 64; tintBuf.height = 64;
+  const tintCtx = tintBuf.getContext('2d');
+  function drawTinted(img, sx, sy, sw, sh, dx, dy, dw, dh, tint){
+    if(!tint){ ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+    tintCtx.clearRect(0, 0, dw, dh);
+    tintCtx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+    tintCtx.globalCompositeOperation = 'source-atop';
+    tintCtx.globalAlpha = 0.45;
+    tintCtx.fillStyle = tint;
+    tintCtx.fillRect(0, 0, dw, dh);
+    tintCtx.globalCompositeOperation = 'source-over';
+    tintCtx.globalAlpha = 1;
+    ctx.drawImage(tintBuf, 0, 0, dw, dh, dx, dy, dw, dh);
+  }
+
   /* ===================== WORLD LAYOUT ===================== */
   const RIVER = { x:460, y:112, w:40, h:448 };
   const BRIDGE = { x:452, y:266, w:56, h:72 };
   const HQ = { x:410, y:14, w:200, h:98 };
 
   const BUILDINGS = [
-    { id:'house1', x:40,  y:158, w:100, h:76, type:'house', roof:'#b6453a' },
-    { id:'house2', x:168, y:300, w:100, h:76, type:'house', roof:'#3f7fb0' },
-    { id:'house3', x:60,  y:440, w:112, h:82, type:'house', roof:'#c08a3e' },
+    { id:'house1', x:40,  y:158, w:100, h:76, type:'house', variant:1 },
+    { id:'house2', x:168, y:300, w:100, h:76, type:'house', variant:2 },
+    { id:'house3', x:60,  y:440, w:112, h:82, type:'house', variant:1, flip:true },
     { id:'warehouse', x:560, y:158, w:154, h:92, type:'warehouse' },
     { id:'shop', x:770, y:300, w:112, h:80, type:'shop' },
     { id:'office', x:598, y:430, w:100, h:98, type:'office' },
@@ -561,7 +611,7 @@
     if(keys.left){ dx -= speed; player.dir='left'; }
     if(keys.right){ dx += speed; player.dir='right'; }
     player.moving = !!(dx||dy);
-    if(player.moving) player.frame += dt*8;
+    player.frame += dt * (player.moving ? 8 : 2);
 
     const tryMove = (nx, ny)=>{
       const box = { x:nx, y:ny, w:player.w, h:player.h };
@@ -682,26 +732,13 @@
   }
 
   function drawHouse(b){
-    const {x,y,w,h,roof} = b;
+    const {x,y,w,h,variant,flip} = b;
+    const s = HOUSE_SPRITES[variant] || HOUSE_SPRITES[1];
     ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,8,0,0,Math.PI*2); ctx.fill();
-    const wallG = ctx.createLinearGradient(x,y,x,y+h);
-    wallG.addColorStop(0,'#f1e3c6'); wallG.addColorStop(1,'#d8c49a');
-    ctx.fillStyle = wallG; ctx.fillRect(x,y+h*0.42,w,h*0.58);
-    ctx.fillStyle = roof;
-    ctx.beginPath(); ctx.moveTo(x-8,y+h*0.44); ctx.lineTo(x+w/2,y-4); ctx.lineTo(x+w+8,y+h*0.44); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.18)';
-    ctx.beginPath(); ctx.moveTo(x+w/2,y-4); ctx.lineTo(x+w+8,y+h*0.44); ctx.lineTo(x+w/2,y+h*0.44); ctx.closePath(); ctx.fill();
-    // chimney
-    ctx.fillStyle = '#8a5a46'; ctx.fillRect(x+w*0.68,y+h*0.1,10,h*0.3);
-    // door
-    ctx.fillStyle = '#6e4428'; ctx.fillRect(x+w*0.42,y+h-26,w*0.18,26);
-    // windows
-    ctx.fillStyle = '#bfe7f2'; ctx.strokeStyle='#5a3d22'; ctx.lineWidth=2;
-    [[0.12,0.6],[0.72,0.6]].forEach(([fx,fy])=>{
-      const wx=x+w*fx, wy=y+h*fy, ww=w*0.16, wh=h*0.22;
-      ctx.fillRect(wx,wy,ww,wh); ctx.strokeRect(wx,wy,ww,wh);
-      ctx.beginPath(); ctx.moveTo(wx+ww/2,wy); ctx.lineTo(wx+ww/2,wy+wh); ctx.moveTo(wx,wy+wh/2); ctx.lineTo(wx+ww,wy+wh/2); ctx.stroke();
-    });
+    ctx.save();
+    if(flip){ ctx.translate(x+w,0); ctx.scale(-1,1); ctx.drawImage(SPRITES.house, s.x,s.y,s.w,s.h, 0,y,w,h); }
+    else { ctx.drawImage(SPRITES.house, s.x,s.y,s.w,s.h, x,y,w,h); }
+    ctx.restore();
   }
 
   function drawWarehouse(b){
@@ -776,14 +813,10 @@
   }
 
   function drawTree(x,y){
-    ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(x+10,y+34,14,5,0,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#6e4428'; ctx.fillRect(x+7,y+16,6,18);
-    const g = ctx.createRadialGradient(x+10,y+6,2,x+10,y+10,18);
-    g.addColorStop(0,'#5fae5a'); g.addColorStop(1,'#2d6b35');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(x+10,y+10,16,0,Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(x,y+18,11,0,Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(x+20,y+18,11,0,Math.PI*2); ctx.fill();
+    const s = TREE_SPRITE, SCALE = 1.5, w = s.w*SCALE, h = s.h*SCALE;
+    const groundX = x+10, groundY = y+34; // matches where the old hand-drawn tree's shadow sat
+    ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(groundX, groundY, 14, 5, 0, 0, Math.PI*2); ctx.fill();
+    ctx.drawImage(SPRITES.tree, s.x, s.y, s.w, s.h, groundX-w/2, groundY-h+6, w, h);
   }
   function drawCrate(x,y){
     ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(x+12,y+26,13,4,0,0,Math.PI*2); ctx.fill();
@@ -819,44 +852,25 @@
     ctx.restore();
   }
 
-  function drawHuman(x,y,bodyColor,frame,dir,bob){
-    const legOff = Math.sin(frame)*4;
+  // `tint` is a CSS color or null (the player draws untinted, at the
+  // sprite's own natural colors). `moving` picks walk.png's 6-frame
+  // cycle vs idle.png's 4-frame one; `frame` is a continuously
+  // incrementing counter (see update()) rather than a frame index, so it
+  // just needs flooring and wrapping to the right column count here.
+  function drawHuman(x,y,tint,frame,dir,bob,moving){
     ctx.save();
     ctx.translate(x,y+(bob||0));
-    // shadow
+    // shadow — same position/size this cast when the body above it was
+    // hand-drawn, so it still grounds the sprite correctly.
     ctx.fillStyle='rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0,30,11,4,0,0,Math.PI*2); ctx.fill();
-    // legs
-    ctx.fillStyle = '#2f2b26';
-    ctx.fillRect(-7, 14+Math.max(0,legOff), 6, 12-Math.max(0,legOff));
-    ctx.fillRect(1, 14+Math.max(0,-legOff), 6, 12-Math.max(0,-legOff));
-    // body
-    const bg = ctx.createLinearGradient(0,-6,0,16);
-    bg.addColorStop(0, bodyColor); bg.addColorStop(1, shade(bodyColor,-24));
-    ctx.fillStyle = bg;
-    ctx.beginPath(); ctx.moveTo(-9,16); ctx.lineTo(-8,-4); ctx.quadraticCurveTo(0,-9,8,-4); ctx.lineTo(9,16); ctx.closePath(); ctx.fill();
-    // arms
-    ctx.fillStyle = shade(bodyColor,-10);
-    ctx.fillRect(-11,-2,4,12); ctx.fillRect(7,-2,4,12);
-    // head
-    ctx.fillStyle = '#f0c9a0';
-    ctx.beginPath(); ctx.arc(0,-14,8,0,Math.PI*2); ctx.fill();
-    // hair
-    ctx.fillStyle = '#3a2a1a';
-    ctx.beginPath(); ctx.arc(0,-17,8.2,Math.PI,Math.PI*2); ctx.fill();
-    // face direction hint
-    ctx.fillStyle='#2a2a2a';
-    if(dir==='left'){ ctx.beginPath(); ctx.arc(-3,-14,1.3,0,Math.PI*2); ctx.fill(); }
-    else if(dir==='right'){ ctx.beginPath(); ctx.arc(3,-14,1.3,0,Math.PI*2); ctx.fill(); }
-    else if(dir==='up'){ /* back of head, no face */ }
-    else { ctx.beginPath(); ctx.arc(-3,-14,1.2,0,Math.PI*2); ctx.arc(3,-14,1.2,0,Math.PI*2); ctx.fill(); }
+    const sheet = moving ? SPRITES.walk : SPRITES.idle;
+    const cols = moving ? 6 : 4;
+    const row = charRow(dir);
+    const col = Math.floor(frame) % cols;
+    const sx = col*CHAR_CELL, sy = row*CHAR_CELL;
+    if(dir==='left') ctx.scale(-1,1);
+    drawTinted(sheet, sx, sy, CHAR_CELL, CHAR_CELL, -24, -13, 48, 48, tint);
     ctx.restore();
-  }
-  function shade(hex, amt){
-    const c = hex.replace('#','');
-    const num = parseInt(c.length===3 ? c.split('').map(ch=>ch+ch).join('') : c, 16);
-    let r=(num>>16)+amt, g=((num>>8)&0xff)+amt, b=(num&0xff)+amt;
-    r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
-    return `rgb(${r},${g},${b})`;
   }
 
   function drawNpcs(){
@@ -864,7 +878,7 @@
     NPCS.forEach(n=>{
       const done = completedQuests.has(n.id);
       const bob = Math.sin(t + n.x) * 2;
-      drawHuman(n.x, n.y, n.color, 1.4, 'down', bob);
+      drawHuman(n.x, n.y, n.color, t*2+n.x, 'down', bob, false);
       drawPersonIcon(n.x, n.y-30+bob, n.role);
       // marker
       ctx.save();
@@ -881,7 +895,7 @@
   }
 
   function drawPlayer(){
-    drawHuman(player.x+player.w/2, player.y+player.h-2, '#4062c9', player.frame, player.dir, 0);
+    drawHuman(player.x+player.w/2, player.y+player.h-2, null, player.frame, player.dir, 0, player.moving);
   }
 
   function drawPrompt(){
