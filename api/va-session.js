@@ -235,15 +235,19 @@ function isValidCode(email, submitted) {
 // never SESSION_SECRET: that other codebase/team needs to know this
 // secret too (to verify the token on their end), so it must never be the
 // same key that signs every other VA Dashboard session token — a leak on
-// their side would otherwise compromise sign-in here too. The token is
-// short-lived (60s, baked into the signed payload) since it travels in a
-// URL query string to a third-party server this app has no way to revoke
-// anything on after the fact.
+// their side would otherwise compromise sign-in here too.
+//
+// Payload shape (base64url-encoded JSON `{email, iat}`, signed over the
+// *encoded* string) and the field name `iat` ("issued at", not an
+// expiry) are dictated by the SOP portal's own verifier, not a choice
+// made here — it checks freshness itself (rejects anything older than
+// ~60s) rather than trusting a self-reported expiry, which is also why
+// this must be minted right when the VA clicks through, never cached or
+// pre-generated.
 function mintSopSsoToken(email) {
-  const payload = `${email}|${Date.now() + 60000}`;
-  const encoded = Buffer.from(payload, 'utf8').toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ email, iat: Date.now() })).toString('base64url');
   const sig = crypto.createHmac('sha256', process.env.SOP_SSO_SECRET).update(payload).digest('hex');
-  return `${encoded}.${sig}`;
+  return `${payload}.${sig}`;
 }
 
 async function findVaAccount(serviceKey, email) {
