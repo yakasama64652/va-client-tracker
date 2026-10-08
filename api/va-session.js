@@ -240,10 +240,12 @@ function isValidCode(email, submitted) {
 // Payload shape (base64url-encoded JSON `{email, iat}`, signed over the
 // *encoded* string) and the field name `iat` ("issued at", not an
 // expiry) are dictated by the SOP portal's own verifier, not a choice
-// made here — it checks freshness itself (rejects anything older than
-// ~60s) rather than trusting a self-reported expiry, which is also why
-// this must be minted right when the VA clicks through, never cached or
-// pre-generated.
+// made here — it checks freshness itself against its own window (as of
+// 2026-10-08, ~180s, loosened from an initial 60s to tolerate a cold
+// cross-origin iframe boot — that number lives entirely on their side,
+// never hardcoded here) rather than trusting a self-reported expiry,
+// which is also why this must be minted right when the VA clicks
+// through, never cached or pre-generated.
 // `isAdmin` rides inside the signed payload, not a separate query param —
 // a plain `&admin=true` tacked onto the URL could be typed in by anyone,
 // but this value is only trustworthy because it's covered by the same
