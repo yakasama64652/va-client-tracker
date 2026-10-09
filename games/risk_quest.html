@@ -752,10 +752,20 @@
     ctx.fillRect(BRIDGE.x+BRIDGE.w-1, BRIDGE.y, 4, BRIDGE.h);
   }
 
+  // A building's ground shadow is centered right at its own bottom edge
+  // (not a few px below it) and darker/bigger than before — the old
+  // shadow sat 6px under the sprite with a thin, light (25%) ellipse,
+  // which read as a gap between the building and the ground instead of
+  // the building casting a shadow onto it, i.e. "floating".
+  function drawGroundShadow(x,y,w,h,rx,ry){
+    ctx.fillStyle = 'rgba(15,10,8,.4)';
+    ctx.beginPath(); ctx.ellipse(x+w/2, y+h, rx, ry, 0, 0, Math.PI*2); ctx.fill();
+  }
+
   function drawHQ(){
     const {x,y,w,h} = HQ;
     const s = HOUSE_SPRITES[2];
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.42,10,0,0,Math.PI*2); ctx.fill();
+    drawGroundShadow(x,y,w,h, w*0.42, 12);
     drawTinted(SPRITES.house, s.x,s.y,s.w,s.h, x,y,w,h, '#d8a53f');
     // flag
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x+w/2,y-6); ctx.lineTo(x+w/2,y-34); ctx.stroke();
@@ -769,7 +779,7 @@
   function drawHouse(b){
     const {x,y,w,h,variant,flip} = b;
     const s = HOUSE_SPRITES[variant] || HOUSE_SPRITES[1];
-    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,8,0,0,Math.PI*2); ctx.fill();
+    drawGroundShadow(x,y,w,h, w*0.46, 11);
     ctx.save();
     if(flip){ ctx.translate(x+w,0); ctx.scale(-1,1); ctx.drawImage(SPRITES.house, s.x,s.y,s.w,s.h, 0,y,w,h); }
     else { ctx.drawImage(SPRITES.house, s.x,s.y,s.w,s.h, x,y,w,h); }
@@ -787,7 +797,7 @@
   function drawWarehouse(b){
     const {x,y,w,h} = b;
     const s = HOUSE_SPRITES[1];
-    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,9,0,0,Math.PI*2); ctx.fill();
+    drawGroundShadow(x,y,w,h, w*0.46, 12);
     drawTinted(SPRITES.house, s.x,s.y,s.w,s.h, x,y,w,h, '#8a9aa4');
     // loading door
     ctx.fillStyle = '#3a4248'; ctx.fillRect(x+w*0.36,y+h*0.5,w*0.3,h*0.5);
@@ -798,7 +808,7 @@
   function drawShop(b){
     const {x,y,w,h} = b;
     const s = HOUSE_SPRITES[2];
-    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,8,0,0,Math.PI*2); ctx.fill();
+    drawGroundShadow(x,y,w,h, w*0.46, 11);
     drawTinted(SPRITES.house, s.x,s.y,s.w,s.h, x,y,w,h, '#c75fd0');
     // sign
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x+w*0.15,y+h*0.04,w*0.7,h*0.16);
@@ -809,7 +819,7 @@
   function drawOffice(b){
     const {x,y,w,h} = b;
     const s = HOUSE_SPRITES[1];
-    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+w/2,y+h+6,w*0.46,8,0,0,Math.PI*2); ctx.fill();
+    drawGroundShadow(x,y,w,h, w*0.46, 11);
     ctx.save(); ctx.translate(x+w,0); ctx.scale(-1,1);
     drawTinted(SPRITES.house, s.x,s.y,s.w,s.h, 0,y,w,h, '#4f5f8a');
     ctx.restore();
