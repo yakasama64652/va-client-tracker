@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sunnyside Farm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   SUNNYSIDE FARM — a persistent recreational farm sim.
+   Replaces the old Harvest & Hedge insurance game entirely (see the
+   Insurance Office building below for where insurance content now lives —
+   optional, not the core loop). Canvas-rendered the same way
+   games/risk_quest.html is (directional character sprite, solids-array
+   collision, dialogue-overlay pattern) rather than the DOM/SVG approach
+   the old Harvest & Hedge used.
+
+   ASSET PROVENANCE (games/sunnyside_farm_assets/, all verified
+   commercial-use-safe before this file was written):
+   - Farm RPG FREE 16x16 Tiny Asset Pack — farmer walk/idle sheets, the
+     House.png sheet (two building silhouettes tinted per use, same trick
+     already proven in risk_quest.html/harvest_hedge.html), Maple Tree.
+   - Sunnyside World Assets — 6 crop types x 6 growth stages each (wheat,
+     potato, carrot, pumpkin, cabbage, sunflower), cow/chicken/sheep
+     animal sprites, a 16px grass tile (cropped from the same tileset
+     coordinates already verified seamless in risk_quest.html), a soil
+     tile, egg/milk resource icons.
+   No unverified asset (a loose "critters" pack, an "isometric tileset",
+   an unlabeled "sprites" folder, loose TopDownHouse_*.png files) is used
+   here, same exclusion as the rest of this session's work.
+   ============================================================ */
+:root{
+  --sky:#bfe3f0; --grass-tint:#5a9450;
+  --wood:#8a5a35; --wood-dk:#5a3a1f;
+  --cream:#fff8ec; --cream-2:#fff1da; --ink:#2c2420; --ink-soft:#786b5e;
+  --line:#e8dcc4;
+  --money:#2e7d32; --warn:#c0392b; --gold:#b8860b; --energy:#3fa8d3;
+  --font-d:'Baloo 2',sans-serif; --font-b:'Nunito',sans-serif; --font-m:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:var(--font-b);color:var(--ink);background:#dff0e4;overflow-x:hidden}
+h1,h2,h3{font-family:var(--font-d);margin:0}
+#app{max-width:1000px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+
+/* ---------- HUD ---------- */
+.hud{display:none;align-items:center;gap:14px;flex-wrap:wrap;background:var(--cream-2);border:2px solid var(--line);border-radius:16px;padding:10px 16px}
+.hud.show{display:flex}
+.hud-item{display:flex;flex-direction:column;gap:1px}
+.hud-item .lbl{font-family:var(--font-m);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft)}
+.hud-item .val{font-family:var(--font-m);font-size:16px;font-weight:700;color:var(--ink)}
+.hud-item .val.money{color:var(--money)}
+.hud-spacer{flex:1}
+.energy-bar{width:120px;height:12px;background:var(--line);border-radius:999px;overflow:hidden;border:1px solid var(--ink-soft)}
+.energy-bar-fill{height:100%;background:linear-gradient(90deg,#7fd4f0,var(--energy));transition:width .25s ease}
+.save-indicator{font-family:var(--font-m);font-size:10px;color:var(--ink-soft);opacity:0;transition:opacity .3s}
+.save-indicator.show{opacity:1}
+
+/* ---------- Scene ---------- */
+.scene-wrap{position:relative;width:100%;height:560px;border-radius:20px;overflow:hidden;border:3px solid var(--wood-dk);box-shadow:0 14px 34px -18px rgba(20,15,10,.5)}
+#scene{display:block;width:100%;height:100%;cursor:pointer}
+.hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-family:var(--font-m);font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
+
+/* ---------- D-pad (touch) ---------- */
+#touchControls{position:absolute;inset:0;pointer-events:none;display:flex;align-items:flex-end;justify-content:space-between;padding:14px}
+.dpad{pointer-events:auto;position:relative;width:112px;height:112px;opacity:.8}
+.dpad button{position:absolute;width:38px;height:38px;border-radius:8px;border:2px solid #000;background:rgba(20,14,8,.75);color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;user-select:none}
+.dpad button:active{background:rgba(63,211,198,.5)}
+.dpad .up{left:37px;top:0} .dpad .down{left:37px;top:74px} .dpad .left{left:0;top:37px} .dpad .right{left:74px;top:37px}
+#actionBtn{pointer-events:auto;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8be09a,#2f8f4e);color:#fff;font-family:var(--font-d);font-weight:800;font-size:11px;border:3px solid #1c5a30;box-shadow:0 5px 0 #184a27;opacity:.88;-webkit-tap-highlight-color:transparent;user-select:none}
+#actionBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #184a27}
+@media (hover:hover) and (pointer:fine){ #touchControls{display:none} }
+
+/* ---------- panel shell ---------- */
+.panel{background:var(--cream);border:2.5px solid var(--wood-dk);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(20,15,10,.4)}
+.panel h2{font-size:1.5rem;color:#3d6b2f;text-wrap:balance}
+.panel .sub{color:var(--ink-soft);font-size:13.5px;line-height:1.55;margin:6px 0 0}
+.btn{font-family:var(--font-d);font-weight:700;font-size:1rem;cursor:pointer;color:#fff;border:none;border-radius:13px;padding:13px 26px;transition:transform .12s;background:linear-gradient(100deg,#6fb155,#3d6b2f);box-shadow:0 10px 24px -10px rgba(63,107,47,.7)}
+.btn:hover{transform:translateY(-2px)}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+.btn.gold{background:linear-gradient(100deg,#ffd166,var(--gold));box-shadow:0 10px 24px -10px rgba(184,134,11,.6)}
+.btn.ghost{background:none;color:var(--ink);border:2px solid var(--line)}
+.btn.small{padding:8px 16px;font-size:.85rem;border-radius:10px}
+
+/* ---------- Start screen ---------- */
+#startOverlay{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
+.kicker{font-family:var(--font-m);font-size:.68rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold)}
+.lesson-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:10px 0;text-align:left;width:100%}
+@media (max-width:560px){ .lesson-grid{grid-template-columns:1fr} }
+.lesson-grid .li{display:flex;align-items:center;gap:7px;background:var(--cream-2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px}
+.leaderboard{width:100%;text-align:left;background:var(--cream-2);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-top:4px}
+.lb-title{font-family:var(--font-m);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 2px}
+.lb-list li .lb-rank{font-family:var(--font-m);color:var(--ink-soft);width:1.4em;flex:none}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list li .lb-score{font-family:var(--font-m);font-weight:700;color:var(--money)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--ink-soft);font-size:11.5px}
+
+/* ---------- Overlays (shop / seed picker / insurance office / sleep) ---------- */
+.overlay-backdrop{display:none;position:fixed;inset:0;background:rgba(20,15,10,.55);align-items:center;justify-content:center;z-index:50;padding:16px}
+.overlay-backdrop.open{display:flex}
+.overlay-card{background:var(--cream);border:2.5px solid var(--wood-dk);border-radius:18px;padding:20px;max-width:440px;width:100%;max-height:86vh;overflow-y:auto}
+.overlay-card h3{font-size:1.2rem;color:#3d6b2f;margin-bottom:4px}
+.shop-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px dashed var(--line)}
+.shop-row:last-child{border-bottom:0}
+.shop-row .name{flex:1;font-weight:700;font-size:13.5px}
+.shop-row .price{font-family:var(--font-m);font-size:12px;color:var(--gold)}
+.seed-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.seed-opt{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--cream-2);border:2px solid var(--line);border-radius:10px;padding:8px 4px;cursor:pointer;font-size:11px}
+.seed-opt:hover{border-color:#6fb155}
+.seed-opt img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated}
+.quiz-opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.quiz-opt{text-align:left;background:var(--cream-2);border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;font-size:13px;font-family:var(--font-b)}
+.quiz-opt:hover{border-color:#6fb155}
+.quiz-opt.correct{border-color:var(--money);background:#eaf6ea}
+.quiz-opt.wrong{border-color:var(--warn);background:#fbe9e7}
+.quiz-feedback{font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin-top:8px;display:none}
+.quiz-feedback.show{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="hud" id="hud">
+    <div class="hud-item"><span class="lbl">Day</span><span class="val" id="hudDay">1</span></div>
+    <div class="hud-item"><span class="lbl">Season</span><span class="val" id="hudSeason">Spring</span></div>
+    <div class="hud-item"><span class="lbl">Gold</span><span class="val money" id="hudGold">$0</span></div>
+    <div class="hud-item">
+      <span class="lbl">Energy</span>
+      <div class="energy-bar"><div class="energy-bar-fill" id="energyFill" style="width:100%"></div></div>
+    </div>
+    <div class="hud-spacer"></div>
+    <span class="save-indicator" id="saveIndicator">Saved</span>
+  </div>
+
+  <div class="scene-wrap" id="sceneWrap" style="display:none">
+    <canvas id="scene" width="960" height="560"></canvas>
+    <div class="hint" id="hint"></div>
+    <div id="touchControls">
+      <div class="dpad">
+        <button class="up" data-dir="up">▲</button>
+        <button class="down" data-dir="down">▼</button>
+        <button class="left" data-dir="left">◀</button>
+        <button class="right" data-dir="right">▶</button>
+      </div>
+      <button id="actionBtn">ACT</button>
+    </div>
+  </div>
+
+  <div class="panel" id="startOverlay">
+    <p class="kicker">Virtual Assistant Break Room</p>
+    <h2>🌻 Sunnyside Farm</h2>
+    <p class="sub">Till, plant, water, and harvest your own persistent farm — it saves to your account, so you can pick up right where you left off next time. Raise animals, sell at the shop, and grow your gold. The Insurance Office on the farm has a few optional quick questions if you want a small bonus.</p>
+    <div class="lesson-grid">
+      <div class="li">🌱 Till → plant → water → harvest, real growth stages</div>
+      <div class="li">🐔 Feed animals daily for eggs &amp; milk</div>
+      <div class="li">🛒 Sell at the shop, buy more seeds</div>
+      <div class="li">😴 Sleep to advance the day and grow your crops</div>
+      <div class="li">💾 Your farm saves itself — close the tab any time</div>
+      <div class="li">🏢 Visit the Insurance Office for optional bonus gold</div>
+    </div>
+    <button class="btn" id="startBtn">🌻 Loading your farm…</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Best Net Worth</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+</div>
+
+<!-- Shop overlay -->
+<div class="overlay-backdrop" id="shopOverlay">
+  <div class="overlay-card">
+    <h3>🛒 Farm Shop</h3>
+    <p class="sub" style="margin-bottom:8px">Gold on hand: <b id="shopGold" style="color:var(--money)">$0</b></p>
+    <div id="shopSellList"></div>
+    <div style="height:10px"></div>
+    <div id="shopBuyList"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <button class="btn small ghost" id="shopCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Seed picker overlay -->
+<div class="overlay-backdrop" id="seedOverlay">
+  <div class="overlay-card">
+    <h3>🌱 Plant a Seed</h3>
+    <p class="sub">Pick a seed from your inventory to plant here.</p>
+    <div class="seed-grid" id="seedGrid"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:6px">
+      <button class="btn small ghost" id="seedCloseBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Insurance Office overlay -->
+<div class="overlay-backdrop" id="quizOverlay">
+  <div class="overlay-card">
+    <h3>🏢 Insurance Office</h3>
+    <p class="sub" id="quizQuestion"></p>
+    <div class="quiz-opts" id="quizOpts"></div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn small ghost" id="quizCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sleep / new-day overlay -->
+<div class="overlay-backdrop" id="sleepOverlay">
+  <div class="overlay-card" style="text-align:center">
+    <h3>😴 Good night!</h3>
+    <p class="sub" id="sleepSummary"></p>
+    <button class="btn" id="sleepContinueBtn" style="margin-top:10px">☀️ Good Morning</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString(); }
+
+/* ===================== SPRITES ===================== */
+const SPRITES = {};
+['walk','idle','house','tree','grass','soil','cow','chicken','sheep','egg','milk'].forEach(name=>{
+  const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
+});
+const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
+CROP_IDS.forEach(id=>{
+  SPRITES[id] = [0,1,2,3,4,5].map(stage=>{
+    const img = new Image(); img.src = `sunnyside_farm_assets/${id}_0${stage}.png`; return img;
+  });
+});
+let grassPattern = null;
+SPRITES.grass.onload = () => { grassPattern = ctx.createPattern(SPRITES.grass, 'repeat'); };
+
+const CHAR_CELL = 32;
+function charRow(dir){ return dir==='up' ? 2 : (dir==='left'||dir==='right') ? 1 : 0; }
+const HOUSE_SPRITES = { 1:{x:4,y:3,w:72,h:86}, 2:{x:148,y:3,w:72,h:95} };
+const TREE_SPRITE = { x:96,y:1,w:32,h:46 };
+
+const CROPS = {
+  wheat:    { label:'Wheat',     seedCost:10, sellPrice:25 },
+  potato:   { label:'Potato',    seedCost:15, sellPrice:35 },
+  carrot:   { label:'Carrot',    seedCost:12, sellPrice:28 },
+  pumpkin:  { label:'Pumpkin',   seedCost:25, sellPrice:60 },
+  cabbage:  { label:'Cabbage',   seedCost:18, sellPrice:40 },
+  sunflower:{ label:'Sunflower', seedCost:20, sellPrice:45 },
+};
+const ANIMAL_PRODUCTS = { cow:{item:'milk', price:15}, chicken:{item:'egg', price:8}, sheep:{item:'wool', price:12} };
+
+/* ===================== FARM LAYOUT ===================== */
+const W = 960, H = 560;
+const FARMHOUSE = { x:430, y:16, w:100, h:90 };
+const SHOP = { x:760, y:40, w:90, h:80 };
+const INS_OFFICE = { x:110, y:40, w:90, h:80 };
+const PEN = { x:60, y:370, w:220, h:150 };
+const FIELD = { x:420, y:210, w:360, h:260, cols:6, rows:4 };
+const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
+const TREES = [[30,20],[200,20],[330,160],[20,320],[900,30],[900,160],[880,520],[600,30],[60,540],[340,540],[700,540],[920,480]];
+const ANIMAL_SPOTS = [
+  { type:'cow', x:120, y:430 },
+  { type:'chicken', x:190, y:460 },
+  { type:'sheep', x:250, y:430 },
+];
+const BED = { x: FARMHOUSE.x+FARMHOUSE.w/2, y: FARMHOUSE.y+FARMHOUSE.h+14 };
+
+function plotRect(i){
+  const col = i % FIELD.cols, row = Math.floor(i/FIELD.cols);
+  return { x: FIELD.x + col*TILE_W, y: FIELD.y + row*TILE_H, w: TILE_W, h: TILE_H };
+}
+const PLOT_COUNT = FIELD.cols*FIELD.rows;
+
+/* ===================== GAME STATE ===================== */
+const SEASONS = ['Spring','Summer','Fall','Winter'];
+function freshState(){
+  return {
+    currentDay: 1, energy: 20, maxEnergy: 20, gold: 150,
+    inventory: { wheat_seed:3, potato_seed:2 },
+    plots: Array.from({length:PLOT_COUNT}, ()=>({ tilled:false, cropId:null, plantedDay:0, lastWateredDay:-1, growthStage:0 })),
+    animals: ANIMAL_SPOTS.map(a=>({ type:a.type, lastFedDay:-1, lastCollectedDay:-1 })),
+    playerX: 480, playerY: 300,
+    insuranceAnswered: [],
+    bestNetWorth: 150,
+    savedAt: null,
+  };
+}
+let G = freshState();
+let player = { x:G.playerX, y:G.playerY, w:26, h:32, dir:'down', moving:false, frame:0 };
+let keys = { up:false, down:false, left:false, right:false };
+
+function netWorth(){
+  let total = G.gold;
+  for(const id of CROP_IDS){ total += (G.inventory[id]||0) * CROPS[id].sellPrice; }
+  for(const k in ANIMAL_PRODUCTS){ total += (G.inventory[ANIMAL_PRODUCTS[k].item]||0) * ANIMAL_PRODUCTS[k].price; }
+  return total;
+}
+
+/* ===================== CANVAS / RENDER ===================== */
+const canvas = $('scene');
+const ctx = canvas.getContext('2d');
+const tintBuf = document.createElement('canvas');
+tintBuf.width = 220; tintBuf.height = 220;
+const tintCtx = tintBuf.getContext('2d');
+// Offscreen-buffer tint trick (same as risk_quest.html's drawTinted()) —
+// compositing source-atop directly on the shared canvas would also tint
+// whatever's already drawn underneath, not just the sprite just drawn.
+function drawTinted(img, sx,sy,sw,sh, dx,dy,dw,dh, tint){
+  if(!tint){ ctx.drawImage(img, sx,sy,sw,sh, dx,dy,dw,dh); return; }
+  if(tintBuf.width < dw || tintBuf.height < dh){ tintBuf.width = Math.max(tintBuf.width,dw); tintBuf.height = Math.max(tintBuf.height,dh); }
+  tintCtx.clearRect(0,0,dw,dh);
+  tintCtx.drawImage(img, sx,sy,sw,sh, 0,0,dw,dh);
+  tintCtx.globalCompositeOperation = 'source-atop';
+  tintCtx.globalAlpha = .45;
+  tintCtx.fillStyle = tint;
+  tintCtx.fillRect(0,0,dw,dh);
+  tintCtx.globalCompositeOperation = 'source-over';
+  tintCtx.globalAlpha = 1;
+  ctx.drawImage(tintBuf, 0,0,dw,dh, dx,dy,dw,dh);
+}
+
+function drawGroundShadow(x,y,w,h,rx,ry){
+  ctx.fillStyle = 'rgba(15,10,8,.35)';
+  ctx.beginPath(); ctx.ellipse(x+w/2, y+h, rx, ry, 0,0,Math.PI*2); ctx.fill();
+}
+
+function drawBuilding(b, tint, label, variant){
+  const s = HOUSE_SPRITES[variant||2];
+  drawGroundShadow(b.x,b.y,b.w,b.h, b.w*0.46, 10);
+  drawTinted(SPRITES.house, s.x,s.y,s.w,s.h, b.x,b.y,b.w,b.h, tint);
+  if(label){
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(b.x+b.w/2-44, b.y+b.h+6, 88, 16);
+    ctx.fillStyle = '#f3ead9'; ctx.font = '9px monospace'; ctx.textAlign='center';
+    ctx.fillText(label, b.x+b.w/2, b.y+b.h+17);
+  }
+}
+
+function drawTree(x,y){
+  const s = TREE_SPRITE, SCALE=1.4, w=s.w*SCALE, h=s.h*SCALE;
+  const gx=x+10, gy=y+30;
+  ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(gx,gy,13,4,0,0,Math.PI*2); ctx.fill();
+  ctx.drawImage(SPRITES.tree, s.x,s.y,s.w,s.h, gx-w/2, gy-h+8, w, h);
+}
+
+function drawHuman(x,y,frame,dir,moving){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0,28,11,4,0,0,Math.PI*2); ctx.fill();
+  const sheet = moving ? SPRITES.walk : SPRITES.idle;
+  const cols = moving ? 6 : 4;
+  const row = charRow(dir);
+  const col = Math.floor(frame)%cols;
+  const sx = col*CHAR_CELL, sy = row*CHAR_CELL;
+  if(dir==='left') ctx.scale(-1,1);
+  ctx.drawImage(sheet, sx,sy,CHAR_CELL,CHAR_CELL, -24,-37,48,48);
+  ctx.restore();
+}
+
+function drawAnimal(a, x, y, t){
+  const img = SPRITES[a.type];
+  if(!img || !img.complete || !img.naturalWidth) return;
+  const frame = Math.floor(t*4)%4;
+  const sx = frame*32;
+  ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x,y+13,13,4,0,0,Math.PI*2); ctx.fill();
+  const fed = a.lastFedDay === G.currentDay;
+  ctx.save();
+  if(!fed) ctx.globalAlpha = .6;
+  ctx.drawImage(img, sx,0,32,32, x-16,y-16,32,32);
+  ctx.restore();
+}
+
+function drawPlot(i){
+  const r = plotRect(i), p = G.plots[i];
+  if(!p.tilled){
+    // bare grass tile — grassPattern already covers the whole field, nothing extra to draw
+    return;
+  }
+  // tilled soil
+  if(SPRITES.soil.complete && SPRITES.soil.naturalWidth){
+    ctx.drawImage(SPRITES.soil, r.x+4, r.y+4, r.w-8, r.h-8);
+  } else {
+    ctx.fillStyle = '#8b5e34'; ctx.fillRect(r.x+4,r.y+4,r.w-8,r.h-8);
+  }
+  if(p.cropId){
+    const frames = SPRITES[p.cropId];
+    const img = frames[Math.min(p.growthStage,5)];
+    if(img && img.complete && img.naturalWidth){
+      const scale = 2.6;
+      const iw = img.naturalWidth*scale, ih = img.naturalHeight*scale;
+      ctx.drawImage(img, r.x+r.w/2-iw/2, r.y+r.h/2-ih/2, iw, ih);
+    }
+    if(p.lastWateredDay === G.currentDay){
+      ctx.fillStyle = 'rgba(80,160,220,.25)'; ctx.fillRect(r.x+4,r.y+4,r.w-8,r.h-8);
+    }
+  }
+}
+
+let lastTs = 0, animT = 0;
+function render(){
+  ctx.clearRect(0,0,W,H);
+  if(grassPattern){ ctx.fillStyle = grassPattern; ctx.fillRect(0,0,W,H); }
+  else { ctx.fillStyle = '#5a9450'; ctx.fillRect(0,0,W,H); }
+  ctx.fillStyle = 'rgba(70,130,50,.12)'; ctx.fillRect(0,0,W,H);
+
+  for(let i=0;i<PLOT_COUNT;i++) drawPlot(i);
+  ctx.strokeStyle = 'rgba(90,58,31,.4)'; ctx.lineWidth = 2;
+  ctx.strokeRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
+
+  TREES.forEach(([x,y])=>drawTree(x,y));
+
+  drawBuilding(FARMHOUSE, '#d8a53f', null, 2);
+  drawBuilding(SHOP, '#c75fd0', 'SHOP', 1);
+  drawBuilding(INS_OFFICE, '#4f5f8a', 'INSURANCE OFFICE', 1);
+
+  // pen fence (simple drawn rectangle, no verified fence asset)
+  ctx.strokeStyle = '#8a6240'; ctx.lineWidth = 4;
+  ctx.strokeRect(PEN.x, PEN.y, PEN.w, PEN.h);
+  G.animals.forEach((a,idx)=>{ const spot = ANIMAL_SPOTS[idx]; drawAnimal(a, spot.x, spot.y, animT); });
+
+  // bed marker outside the farmhouse door
+  ctx.fillStyle = 'rgba(255,255,255,.5)';
+  ctx.beginPath(); ctx.arc(BED.x, BED.y, 6, 0, Math.PI*2); ctx.fill();
+
+  drawHuman(player.x+player.w/2, player.y+player.h-4, player.frame, player.dir, player.moving);
+}
+
+function loop(ts){
+  const dt = Math.min(0.1, (ts-lastTs)/1000 || 0);
+  lastTs = ts;
+  animT += dt;
+  if(uiState === 'explore') update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ===================== MOVEMENT / COLLISION ===================== */
+function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+function solids(){
+  const INSET = 10;
+  return [FARMHOUSE, SHOP, INS_OFFICE].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}))
+    .concat([{x:PEN.x,y:PEN.y,w:PEN.w,h:8},{x:PEN.x,y:PEN.y+PEN.h-8,w:PEN.w,h:8},{x:PEN.x,y:PEN.y,w:8,h:PEN.h},{x:PEN.x+PEN.w-8,y:PEN.y,w:8,h:PEN.h}]);
+}
+function update(dt){
+  const speed = 150*dt;
+  let dx=0, dy=0;
+  if(keys.up){ dy-=speed; player.dir='up'; }
+  if(keys.down){ dy+=speed; player.dir='down'; }
+  if(keys.left){ dx-=speed; player.dir='left'; }
+  if(keys.right){ dx+=speed; player.dir='right'; }
+  player.moving = !!(dx||dy);
+  player.frame += dt*(player.moving?8:2);
+  const tryMove = (nx,ny)=>{
+    const box = {x:nx,y:ny,w:player.w,h:player.h};
+    for(const s of solids()){ if(rectsOverlap(box,s)) return false; }
+    return true;
+  };
+  if(dx && tryMove(player.x+dx, player.y)) player.x += dx;
+  if(dy && tryMove(player.x, player.y+dy)) player.y += dy;
+  player.x = Math.max(4, Math.min(W-player.w-4, player.x));
+  player.y = Math.max(4, Math.min(H-player.h-4, player.y));
+  G.playerX = player.x; G.playerY = player.y;
+  updateHint();
+}
+
+function nearestPlot(){
+  const cx = player.x+player.w/2, cy = player.y+player.h/2;
+  for(let i=0;i<PLOT_COUNT;i++){
+    const r = plotRect(i);
+    const rcx = r.x+r.w/2, rcy = r.y+r.h/2;
+    if(Math.hypot(cx-rcx, cy-rcy) < 46) return i;
+  }
+  return -1;
+}
+function nearBuilding(b, range){
+  const cx = player.x+player.w/2, cy = player.y+player.h/2;
+  const bcx = b.x+b.w/2, bcy = b.y+b.h+10;
+  return Math.hypot(cx-bcx, cy-bcy) < (range||60);
+}
+function nearBed(){ return Math.hypot((player.x+player.w/2)-BED.x, (player.y+player.h/2)-BED.y) < 40; }
+function nearAnimal(){
+  const cx = player.x+player.w/2, cy = player.y+player.h/2;
+  for(let idx=0; idx<ANIMAL_SPOTS.length; idx++){
+    const a = ANIMAL_SPOTS[idx];
+    if(Math.hypot(cx-a.x, cy-a.y) < 40) return idx;
+  }
+  return -1;
+}
+
+function updateHint(){
+  let text = '';
+  const plotIdx = nearestPlot();
+  if(plotIdx >= 0){
+    const p = G.plots[plotIdx];
+    if(!p.tilled) text = 'SPACE: Till soil';
+    else if(!p.cropId) text = 'SPACE: Plant a seed';
+    else if(p.growthStage >= 5) text = 'SPACE: Harvest';
+    else if(p.lastWateredDay !== G.currentDay) text = 'SPACE: Water';
+    else text = 'Growing nicely — check back after you sleep';
+  } else if(nearAnimal() >= 0){
+    const a = G.animals[nearAnimal()];
+    const fed = a.lastFedDay === G.currentDay;
+    const collected = a.lastCollectedDay === G.currentDay;
+    text = !fed ? 'SPACE: Feed' : !collected ? 'SPACE: Collect' : 'Already tended today';
+  } else if(nearBed()) text = 'SPACE: Sleep';
+  else if(nearBuilding(SHOP)) text = 'SPACE: Open Shop';
+  else if(nearBuilding(INS_OFFICE)) text = 'SPACE: Insurance Office';
+  $('hint').textContent = text;
+}
+
+/* ===================== ACTIONS ===================== */
+let uiState = 'loading'; // loading | explore | overlay
+function spendEnergy(n){
+  if(G.energy < n){ flashHint('Too tired — go Sleep to restore energy'); return false; }
+  G.energy -= n; updateHudQuick(); return true;
+}
+function flashHint(msg){ $('hint').textContent = msg; }
+
+function handleAction(){
+  if(uiState !== 'explore') return;
+  const plotIdx = nearestPlot();
+  if(plotIdx >= 0){ actOnPlot(plotIdx); return; }
+  const aIdx = nearAnimal();
+  if(aIdx >= 0){ actOnAnimal(aIdx); return; }
+  if(nearBed()){ openSleep(); return; }
+  if(nearBuilding(SHOP)){ openShop(); return; }
+  if(nearBuilding(INS_OFFICE)){ openQuiz(); return; }
+}
+
+function actOnPlot(i){
+  const p = G.plots[i];
+  if(!p.tilled){
+    if(!spendEnergy(1)) return;
+    p.tilled = true; scheduleSave(); return;
+  }
+  if(!p.cropId){ openSeedPicker(i); return; }
+  if(p.growthStage >= 5){
+    if(!spendEnergy(1)) return;
+    G.inventory[p.cropId] = (G.inventory[p.cropId]||0) + 1;
+    p.cropId = null; p.growthStage = 0; p.lastWateredDay = -1;
+    scheduleSave(); return;
+  }
+  if(p.lastWateredDay !== G.currentDay){
+    if(!spendEnergy(1)) return;
+    p.lastWateredDay = G.currentDay; scheduleSave(); return;
+  }
+}
+function plantSeed(i, cropId){
+  const key = cropId+'_seed';
+  if(!G.inventory[key]){ return; }
+  if(!spendEnergy(1)) return;
+  G.inventory[key]--;
+  const p = G.plots[i];
+  p.cropId = cropId; p.plantedDay = G.currentDay; p.growthStage = 0; p.lastWateredDay = -1;
+  scheduleSave();
+}
+function actOnAnimal(idx){
+  const a = G.animals[idx];
+  const fed = a.lastFedDay === G.currentDay;
+  if(!fed){
+    if(!spendEnergy(1)) return;
+    a.lastFedDay = G.currentDay; scheduleSave(); return;
+  }
+  if(a.lastCollectedDay !== G.currentDay){
+    const item = ANIMAL_PRODUCTS[a.type].item;
+    G.inventory[item] = (G.inventory[item]||0) + 1;
+    a.lastCollectedDay = G.currentDay;
+    scheduleSave();
+  }
+}
+
+function sleepNow(){
+  let grew = 0;
+  G.plots.forEach(p=>{
+    if(p.cropId && p.lastWateredDay === G.currentDay && p.growthStage < 5){ p.growthStage++; grew++; }
+  });
+  G.currentDay++;
+  G.energy = G.maxEnergy;
+  const nw = netWorth();
+  if(nw > G.bestNetWorth) G.bestNetWorth = nw;
+  submitScore(G.bestNetWorth);
+  scheduleSave(true);
+  return grew;
+}
+
+/* ===================== UI: HUD / overlays ===================== */
+function updateHudQuick(){
+  $('hudDay').textContent = G.currentDay;
+  $('hudSeason').textContent = SEASONS[Math.floor((G.currentDay-1)/14)%4];
+  $('hudGold').textContent = money(G.gold);
+  $('energyFill').style.width = Math.max(0,(G.energy/G.maxEnergy)*100)+'%';
+}
+
+function openSleep(){
+  uiState = 'overlay';
+  const grew = sleepNow();
+  $('sleepSummary').textContent = grew
+    ? `${grew} crop${grew===1?'':'s'} grew overnight. Energy restored — good morning!`
+    : `A quiet night. Energy restored — good morning!`;
+  updateHudQuick();
+  setOverlay('sleepOverlay', true);
+}
+$('sleepContinueBtn').onclick = () => { setOverlay('sleepOverlay', false); uiState='explore'; };
+
+function openSeedPicker(plotIdx){
+  uiState = 'overlay';
+  const grid = $('seedGrid');
+  grid.innerHTML = '';
+  let any = false;
+  CROP_IDS.forEach(id=>{
+    const count = G.inventory[id+'_seed']||0;
+    if(count<=0) return;
+    any = true;
+    const opt = document.createElement('div');
+    opt.className = 'seed-opt';
+    opt.innerHTML = `<img src="sunnyside_farm_assets/${id}_05.png" alt=""><span>${CROPS[id].label}</span><span style="color:var(--ink-soft)">x${count}</span>`;
+    opt.onclick = () => { plantSeed(plotIdx, id); setOverlay('seedOverlay', false); uiState='explore'; };
+    grid.appendChild(opt);
+  });
+  if(!any){ grid.innerHTML = '<p class="sub">No seeds left — visit the Shop to buy more.</p>'; }
+  setOverlay('seedOverlay', true);
+}
+$('seedCloseBtn').onclick = () => { setOverlay('seedOverlay', false); uiState='explore'; };
+
+function openShop(){
+  uiState = 'overlay';
+  $('shopGold').textContent = money(G.gold);
+  const sellList = $('shopSellList');
+  let sellHtml = '<p class="sub" style="margin-bottom:4px">Sell</p>';
+  let anySell = false;
+  CROP_IDS.forEach(id=>{
+    const count = G.inventory[id]||0;
+    if(count<=0) return;
+    anySell = true;
+    sellHtml += `<div class="shop-row"><span class="name">${CROPS[id].label} x${count}</span><span class="price">${money(CROPS[id].sellPrice)} ea</span><button class="btn small" data-sell="${id}">Sell 1</button></div>`;
+  });
+  for(const type in ANIMAL_PRODUCTS){
+    const item = ANIMAL_PRODUCTS[type].item, count = G.inventory[item]||0;
+    if(count<=0) continue;
+    anySell = true;
+    sellHtml += `<div class="shop-row"><span class="name">${item[0].toUpperCase()+item.slice(1)} x${count}</span><span class="price">${money(ANIMAL_PRODUCTS[type].price)} ea</span><button class="btn small" data-sell-item="${item}" data-sell-price="${ANIMAL_PRODUCTS[type].price}">Sell 1</button></div>`;
+  }
+  sellList.innerHTML = anySell ? sellHtml : '<p class="sub">Nothing to sell yet.</p>';
+  sellList.querySelectorAll('[data-sell]').forEach(btn=>{
+    btn.onclick = () => { const id=btn.dataset.sell; G.inventory[id]--; G.gold += CROPS[id].sellPrice; refreshShop(); scheduleSave(); };
+  });
+  sellList.querySelectorAll('[data-sell-item]').forEach(btn=>{
+    btn.onclick = () => { const item=btn.dataset.sellItem; G.inventory[item]--; G.gold += Number(btn.dataset.sellPrice); refreshShop(); scheduleSave(); };
+  });
+
+  const buyList = $('shopBuyList');
+  let buyHtml = '<p class="sub" style="margin-bottom:4px">Buy seeds</p>';
+  CROP_IDS.forEach(id=>{
+    buyHtml += `<div class="shop-row"><span class="name">${CROPS[id].label} seed</span><span class="price">${money(CROPS[id].seedCost)}</span><button class="btn small gold" data-buy="${id}" ${G.gold<CROPS[id].seedCost?'disabled':''}>Buy</button></div>`;
+  });
+  buyList.innerHTML = buyHtml;
+  buyList.querySelectorAll('[data-buy]').forEach(btn=>{
+    btn.onclick = () => { const id=btn.dataset.buy; if(G.gold<CROPS[id].seedCost) return; G.gold -= CROPS[id].seedCost; G.inventory[id+'_seed'] = (G.inventory[id+'_seed']||0)+1; refreshShop(); scheduleSave(); };
+  });
+  setOverlay('shopOverlay', true);
+}
+function refreshShop(){ updateHudQuick(); openShop(); }
+$('shopCloseBtn').onclick = () => { setOverlay('shopOverlay', false); uiState='explore'; };
+
+/* ---- Insurance Office: optional bite-sized bonus questions ---- */
+const INSURANCE_QUESTIONS = [
+  { id:'equipment', q:"Your tractor breaks down and repairs cost thousands. What's the smart move?",
+    opts:["Carry equipment coverage for big repair costs","Just hope it doesn't break again"], correct:0,
+    explain:"Equipment coverage exists exactly so one breakdown doesn't wipe out your savings." },
+  { id:'barn', q:"A storm tears part of the roof off your barn. What protects you here?",
+    opts:["Nothing — that's just bad luck","Property insurance covering farm buildings"], correct:1,
+    explain:"Property insurance is built for exactly this — storm damage to a building you own." },
+  { id:'delivery', q:"Your truck gets in an accident while hauling produce to sell at market.",
+    opts:["Commercial auto insurance — it's business use","Your personal car insurance covers it"], correct:0,
+    explain:"Personal auto policies typically exclude business use — hauling goods to sell needs commercial auto." },
+  { id:'standvisit', q:"A visitor slips and gets hurt at your farm stand.",
+    opts:["You apologize and hope they don't sue","Liability insurance covers visitor injuries"], correct:1,
+    explain:"Liability coverage is exactly for injuries that happen on property you're responsible for." },
+  { id:'farmhand', q:"A hired farmhand gets injured operating machinery.",
+    opts:["Workers' compensation covers their injury","They're responsible for their own medical bills"], correct:0,
+    explain:"Workers' comp covers employees injured on the job, regardless of fault." },
+];
+let activeQuizIdx = -1;
+function openQuiz(){
+  uiState = 'overlay';
+  const next = INSURANCE_QUESTIONS.find(q => !G.insuranceAnswered.includes(q.id));
+  if(!next){
+    $('quizQuestion').textContent = "You've already gone through every question here — thanks for stopping by!";
+    $('quizOpts').innerHTML = '';
+    $('quizFeedback').className = 'quiz-feedback';
+    setOverlay('quizOverlay', true);
+    return;
+  }
+  activeQuizIdx = INSURANCE_QUESTIONS.indexOf(next);
+  $('quizQuestion').textContent = next.q;
+  $('quizFeedback').className = 'quiz-feedback';
+  const optsEl = $('quizOpts');
+  optsEl.innerHTML = '';
+  next.opts.forEach((text, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt'; btn.textContent = text;
+    btn.onclick = () => answerQuiz(next, i, btn, optsEl);
+    optsEl.appendChild(btn);
+  });
+  setOverlay('quizOverlay', true);
+}
+function answerQuiz(q, choice, btn, optsEl){
+  optsEl.querySelectorAll('button').forEach(b=>b.disabled = true);
+  const correct = choice === q.correct;
+  btn.classList.add(correct ? 'correct' : 'wrong');
+  if(!correct){ optsEl.children[q.correct].classList.add('correct'); }
+  if(!G.insuranceAnswered.includes(q.id)){
+    G.insuranceAnswered.push(q.id);
+    if(correct){ G.gold += 20; updateHudQuick(); }
+    scheduleSave();
+  }
+  const fb = $('quizFeedback');
+  fb.textContent = (correct ? '✅ +$20 — ' : '') + q.explain;
+  fb.className = 'quiz-feedback show';
+}
+$('quizCloseBtn').onclick = () => { setOverlay('quizOverlay', false); uiState='explore'; };
+
+function setOverlay(id, open){ $(id).classList.toggle('open', open); }
+
+/* ===================== INPUT ===================== */
+window.addEventListener('keydown', (e)=>{
+  if(['ArrowUp','KeyW'].includes(e.code)) keys.up = true;
+  if(['ArrowDown','KeyS'].includes(e.code)) keys.down = true;
+  if(['ArrowLeft','KeyA'].includes(e.code)) keys.left = true;
+  if(['ArrowRight','KeyD'].includes(e.code)) keys.right = true;
+  if(e.code==='Space' || e.code==='Enter'){ e.preventDefault(); handleAction(); }
+});
+window.addEventListener('keyup', (e)=>{
+  if(['ArrowUp','KeyW'].includes(e.code)) keys.up = false;
+  if(['ArrowDown','KeyS'].includes(e.code)) keys.down = false;
+  if(['ArrowLeft','KeyA'].includes(e.code)) keys.left = false;
+  if(['ArrowRight','KeyD'].includes(e.code)) keys.right = false;
+});
+window.addEventListener('blur', ()=>{ keys.up=keys.down=keys.left=keys.right=false; });
+document.querySelectorAll('.dpad button').forEach(btn=>{
+  const dir = btn.dataset.dir;
+  const on=(e)=>{ e.preventDefault(); keys[dir]=true; };
+  const off=(e)=>{ e.preventDefault(); keys[dir]=false; };
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointerleave', off);
+  btn.addEventListener('pointercancel', off);
+});
+$('actionBtn').addEventListener('click', handleAction);
+canvas.addEventListener('click', ()=>canvas.focus());
+
+/* ===================== SAVE / LOAD BRIDGE =====================
+   The game has no Supabase access or token of its own — every load/save
+   goes through VADashboard.html's postMessage relay (see its 'message'
+   listener). Autosave is debounced on state-changing actions, never a
+   wall-clock timer, with a single in-flight guard so an overlapping
+   trigger coalesces into one more save right after the current one
+   resolves instead of firing concurrently. */
+const GAME_SLUG = 'sunnyside-farm';
+let saveInFlight = false, saveQueued = false, saveTimer = null;
+function toSaveState(){
+  return {
+    currentDay: G.currentDay, energy: G.energy, maxEnergy: G.maxEnergy, gold: G.gold,
+    inventory: G.inventory, plots: G.plots, animals: G.animals,
+    playerX: player.x, playerY: player.y,
+    insuranceAnswered: G.insuranceAnswered, bestNetWorth: G.bestNetWorth,
+    savedAt: new Date().toISOString(),
+  };
+}
+function doSave(){
+  if(saveInFlight){ saveQueued = true; return; }
+  saveInFlight = true;
+  const indicator = $('saveIndicator'); indicator.textContent = 'Saving…'; indicator.classList.add('show');
+  try{ window.parent.postMessage({ source:'lava-game', type:'farmSimSave', game:GAME_SLUG, state: toSaveState() }, window.location.origin); }
+  catch(e){ saveInFlight = false; }
+}
+function scheduleSave(immediate){
+  clearTimeout(saveTimer);
+  if(immediate){ doSave(); return; }
+  saveTimer = setTimeout(doSave, 2000);
+}
+function onSaveAcked(ok){
+  saveInFlight = false;
+  const indicator = $('saveIndicator');
+  indicator.textContent = ok ? 'Saved' : 'Could not save';
+  setTimeout(()=>indicator.classList.remove('show'), 1200);
+  if(saveQueued){ saveQueued = false; doSave(); }
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden && uiState!=='loading') doSave(); });
+window.addEventListener('beforeunload', () => { if(uiState!=='loading') doSave(); });
+
+function loadFromSaved(saved){
+  if(!saved) return;
+  G.currentDay = saved.currentDay ?? G.currentDay;
+  G.energy = saved.energy ?? G.energy;
+  G.maxEnergy = saved.maxEnergy ?? G.maxEnergy;
+  G.gold = saved.gold ?? G.gold;
+  G.inventory = saved.inventory || G.inventory;
+  if(Array.isArray(saved.plots) && saved.plots.length === PLOT_COUNT) G.plots = saved.plots;
+  if(Array.isArray(saved.animals) && saved.animals.length === G.animals.length) G.animals = saved.animals;
+  G.playerX = saved.playerX ?? G.playerX;
+  G.playerY = saved.playerY ?? G.playerY;
+  G.insuranceAnswered = saved.insuranceAnswered || [];
+  G.bestNetWorth = saved.bestNetWorth ?? netWorth();
+  player.x = G.playerX; player.y = G.playerY;
+}
+
+let loadResolved = false;
+function requestLoad(){
+  $('startBtn').textContent = '🌻 Loading your farm…';
+  $('startBtn').disabled = true;
+  try{ window.parent.postMessage({ source:'lava-game', type:'farmSimLoad', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  setTimeout(()=>{ if(!loadResolved) beginReady(null); }, 2500);
+}
+function beginReady(saved){
+  if(loadResolved) return;
+  loadResolved = true;
+  if(saved) loadFromSaved(saved);
+  updateHudQuick();
+  $('startBtn').textContent = saved ? '🌻 Continue Farming' : '🌻 Start Farming';
+  $('startBtn').disabled = false;
+}
+$('startBtn').onclick = () => {
+  if(!loadResolved) return;
+  $('startOverlay').style.display = 'none';
+  $('hud').classList.add('show');
+  $('sceneWrap').style.display = 'block';
+  uiState = 'explore';
+  requestAnimationFrame(loop);
+};
+
+window.addEventListener('message', (e) => {
+  if(e.origin !== window.location.origin) return;
+  const data = e.data;
+  if(!data || data.source !== 'lava-dashboard') return;
+  if(data.type === 'farmSimState' && data.game === GAME_SLUG){ beginReady(data.state); return; }
+  if(data.type === 'farmSimSaved' && data.game === GAME_SLUG){ onSaveAcked(!!data.ok); return; }
+  if(data.type === 'leaderboard' && data.game === GAME_SLUG){
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+  }
+});
+
+/* ===================== Leaderboard bridge (same protocol as every
+   other Insurance Game) ===================== */
+function submitScore(score){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null);
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+function renderLeaderboard(entries){
+  const el = $('lbListStart');
+  let html;
+  if(entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+  else if(entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+  else if(!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+  else { html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escHtml(e.name)}</span><span class="lb-score">${money(e.score)}</span></li>`).join(''); }
+  if(el) el.innerHTML = html;
+}
+
+/* ===================== Init ===================== */
+requestLoad();
+requestLeaderboard();
+</script>
+</body>
+</html>

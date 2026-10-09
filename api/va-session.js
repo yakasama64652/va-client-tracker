@@ -179,6 +179,15 @@
    internal morale feature, not something worth a server-side replay of
    each game's logic just to verify.
 
+   POST body `{ action: 'farmSimLoad', token }` / `{ action: 'farmSimSave',
+   token, state }`: Sunnyside Farm's persistent save (va_farm_sim_state,
+   one jsonb row per player — see fetchFarmSimState()/saveFarmSimState()).
+   Load returns `state: null` for a first-time player, not an error; save
+   always upserts the player's COMPLETE current state, never a partial
+   patch (PostgREST's merge-duplicates replaces the whole jsonb value, not
+   individual keys inside it). Same sandboxed-iframe/postMessage relay as
+   the leaderboard actions above, not called by the game directly.
+
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token's signature and that account's *current* va_accounts status —
    called on every VADashboard.html load, so a later Deny takes effect
@@ -927,8 +936,8 @@ async function markNotificationsRead(serviceKey, email) {
 // as over postMessage.
 const GAME_SLUGS = new Set([
   'compliant-communicator', 'fraud-buster', 'insurance-crossword',
-  'insurance-hangman', 'peril-defender', 'risk-quest', 'harvest-hedge',
-  'fender-fine-print'
+  'insurance-hangman', 'peril-defender', 'risk-quest',
+  'fender-fine-print', 'sunnyside-farm'
 ]);
 async function fetchGameLeaderboard(serviceKey, game) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_game_scores?game=eq.${encodeURIComponent(game)}&select=player_name,score&order=score.desc&limit=10`, {
@@ -969,6 +978,44 @@ async function submitGameScore(serviceKey, email, game, score) {
     throw new Error(text || 'Could not save that score.');
   }
   return { improved: true, best: score };
+}
+
+// Sunnyside Farm's persistent save state — one jsonb blob per player in its
+// own va_farm_sim_state table (not reusable va_game_scores, which is
+// strictly {game, player_email, score}-shaped with no room for a farm's
+// tiles/inventory/day-count). Unlike every other table this file touches,
+// this one has exactly one reader/writer (the player's own save), so a
+// single flat row keyed by email — mirroring va_accounts/va_follows'
+// convention — is simpler and safer than normalizing the farm across
+// several tables with no transactions to keep them consistent.
+async function fetchFarmSimState(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_farm_sim_state?player_email=eq.${encodeURIComponent(email)}&select=state&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length ? rows[0].state : null;
+}
+// PostgREST's `merge-duplicates` resolves conflicts per ROW, not per key
+// inside the jsonb column — an upsert replaces the whole `state` value
+// wholesale. `state` here must always be the player's COMPLETE current
+// save, never a partial patch, or this silently erases every field the
+// caller didn't include.
+async function saveFarmSimState(serviceKey, email, state) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_farm_sim_state?on_conflict=player_email`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    },
+    body: JSON.stringify([{ player_email: email, state, updated_at: new Date().toISOString() }])
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    throw new Error(text || 'Could not save your farm right now.');
+  }
 }
 
 module.exports = async function handler(req, res) {
@@ -1206,6 +1253,40 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA submitGameScore failed', e);
       res.status(500).json({ ok: false, error: 'Could not save your score right now.' });
+    }
+    return;
+  }
+
+  // Sunnyside Farm only — see fetchFarmSimState()/saveFarmSimState() above.
+  // `state` is null for a first-time player (no row saved yet), never an
+  // error — the game treats that as "start a fresh farm".
+  if (body.action === 'farmSimLoad') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const state = await fetchFarmSimState(serviceKey, email);
+      res.status(200).json({ ok: true, state });
+    } catch (e) {
+      console.error('VA farmSimLoad failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load your farm right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'farmSimSave') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    if (!body.state || typeof body.state !== 'object') { res.status(400).json({ ok: false, error: 'Invalid farm state.' }); return; }
+    try {
+      await saveFarmSimState(serviceKey, email, body.state);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('VA farmSimSave failed', e);
+      res.status(500).json({ ok: false, error: 'Could not save your farm right now.' });
     }
     return;
   }
