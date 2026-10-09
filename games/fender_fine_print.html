@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fender &amp; Fine Print · Road Insurance Sim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --asphalt-lt:#4a4e55; --asphalt:#3a3d43; --asphalt-dk:#26282c;
+  --lane:#f4c542; --shoulder:#5a9450; --shoulder-dk:#447038;
+  --accent:#d94141; --accent-dark:#a3302f; --sedan:#3b78c2; --sedan-dk:#2a5a95;
+  --van:#f0ead6; --van-trim:#e8a23a;
+  --cream:#fff8ec; --cream-2:#fff1da; --ink:#2c2420; --ink-soft:#786b5e;
+  --line:#e8dcc4;
+  --money:#2e7d32; --warn:#c0392b; --gold:#b8860b;
+  --font-d:'Baloo 2',sans-serif; --font-b:'Nunito',sans-serif; --font-m:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:var(--font-b);color:var(--ink);background:var(--cream);overflow-x:hidden}
+h1,h2,h3{font-family:var(--font-d);margin:0}
+#app{max-width:980px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+
+/* ---------- HUD ---------- */
+.hud{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--cream-2);border:2px solid var(--line);border-radius:16px;padding:10px 16px}
+.hud.show{display:flex}
+.hud-item{display:flex;flex-direction:column;gap:1px}
+.hud-item .lbl{font-family:var(--font-m);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft)}
+.hud-item .val{font-family:var(--font-m);font-size:16px;font-weight:700;color:var(--ink)}
+.hud-item .val.money{color:var(--money)}
+.hud-item .val.money.neg{color:var(--warn)}
+.hud-spacer{flex:1}
+.hud-trip-track{display:flex;gap:4px}
+.hud-dot{width:9px;height:9px;border-radius:50%;background:var(--line);border:1px solid var(--ink-soft)}
+.hud-dot.done{background:var(--shoulder);border-color:var(--shoulder-dk)}
+.hud-dot.now{background:var(--lane);border-color:var(--gold)}
+
+/* ---------- Road scene (persistent backdrop + drive minigame) ----------
+   A single canvas, not DOM/SVG like Harvest & Hedge's farm scene — a
+   scrolling lane-based road benefits from continuous redraw the way
+   Risk Quest's world canvas already works in this same games/ folder, so
+   this reuses that pattern instead of the sibling game's DOM approach.
+   Drawn every frame regardless of phase (idle parked car between phases,
+   active scrolling minigame during "Drive"), so the scene never goes
+   blank the way it would if the canvas only rendered on demand. */
+.road-wrap{position:relative;width:100%;height:280px;border-radius:20px;overflow:hidden;border:3px solid var(--asphalt-dk);box-shadow:0 14px 34px -18px rgba(20,15,10,.5)}
+#scene{display:block;width:100%;height:100%}
+.drive-hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-family:var(--font-m);font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none;opacity:.9}
+.lane-tap{position:absolute;top:0;bottom:0;width:33.33%;z-index:2}
+.lane-tap.left{left:0}
+.lane-tap.right{right:0}
+
+/* ---------- panel shell (used by every overlay card) ---------- */
+.panel{background:var(--cream);border:2.5px solid var(--asphalt-dk);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(20,15,10,.4)}
+.panel h2{font-size:1.5rem;color:var(--accent-dark);text-wrap:balance}
+.panel .sub{color:var(--ink-soft);font-size:13.5px;line-height:1.55;margin:6px 0 0}
+.btn{font-family:var(--font-d);font-weight:700;font-size:1rem;cursor:pointer;color:#fff;border:none;border-radius:13px;padding:13px 26px;transition:transform .12s,box-shadow .12s;background:linear-gradient(100deg,var(--sedan),var(--sedan-dk));box-shadow:0 10px 24px -10px rgba(59,120,194,.7)}
+.btn:hover{transform:translateY(-2px)}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+.btn.gold{background:linear-gradient(100deg,#ffd166,var(--gold));box-shadow:0 10px 24px -10px rgba(184,134,11,.6)}
+.btn.ghost{background:none;color:var(--ink);border:2px solid var(--line)}
+
+/* ---------- Start screen ---------- */
+#startOverlay{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
+.kicker{font-family:var(--font-m);font-size:.68rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold)}
+.lesson-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:14px 0;text-align:left;width:100%}
+@media (max-width:560px){ .lesson-grid{grid-template-columns:1fr} }
+.lesson-grid .li{display:flex;align-items:center;gap:7px;background:var(--cream-2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px}
+.lesson-grid .li .n{font-family:var(--font-m);color:var(--gold);font-weight:700}
+
+/* ---------- Drive phase ---------- */
+#drivePanel{display:none;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.drive-bar{width:100%;max-width:360px;height:10px;background:var(--line);border-radius:999px;overflow:hidden}
+.drive-bar-fill{height:100%;width:100%;background:linear-gradient(90deg,var(--shoulder),var(--lane));transition:width .1s linear}
+.drive-count{font-family:var(--font-m);font-size:13px;color:var(--ink-soft)}
+
+/* ---------- Shop phase ---------- */
+#shopPanel{display:none;flex-direction:column;gap:12px}
+.shop-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.shop-budget{font-family:var(--font-m);font-size:14px}
+.policy-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+@media (max-width:560px){ .policy-grid{grid-template-columns:1fr} }
+.policy-card{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--cream-2);border:2px solid var(--line);border-radius:13px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background-color .15s}
+.policy-card:hover{border-color:var(--sedan)}
+.policy-card.active{border-color:var(--money);background:#eaf6ea}
+.policy-card .icon{font-size:22px;flex:none}
+.policy-card .name-row{display:flex;justify-content:space-between;gap:6px;font-weight:700;font-size:13.5px}
+.policy-card .cost{font-family:var(--font-m);color:var(--gold);white-space:nowrap}
+.policy-card .blurb{font-size:11.5px;color:var(--ink-soft);margin-top:2px;line-height:1.4}
+.policy-card.new-badge .name-row::after{content:"NEW";font-family:var(--font-m);font-size:8.5px;background:var(--accent);color:#fff;padding:2px 5px;border-radius:5px;align-self:center}
+.trip-type-chip{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-m);font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:2px}
+.trip-type-chip.personal{background:#e8f1fc;color:var(--sedan-dk)}
+.trip-type-chip.commercial{background:#fdeeda;color:var(--van-trim)}
+
+/* ---------- Event phase ---------- */
+#eventPanel{display:none;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.event-icon{font-size:44px}
+.outcome-box{display:none;width:100%;border-radius:13px;padding:12px 16px;margin-top:4px}
+.outcome-box.covered{display:block;background:#eaf6ea;border:2px solid var(--money)}
+.outcome-box.uncovered{display:block;background:#fbe9e7;border:2px solid var(--warn)}
+.outcome-box .tag{font-family:var(--font-m);font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:700}
+.outcome-box.covered .tag{color:var(--money)}
+.outcome-box.uncovered .tag{color:var(--warn)}
+.outcome-box .amt{font-family:var(--font-m);font-size:20px;font-weight:700;margin:3px 0}
+.outcome-box .les{font-size:12.5px;color:var(--ink-soft);line-height:1.5}
+.part-line{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.part-line:last-child{border-bottom:0}
+
+/* ---------- Results ---------- */
+#resultsOverlay{display:none;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.final-score{font-family:var(--font-m);font-size:2.4rem;font-weight:700;color:var(--money)}
+.final-score.neg{color:var(--warn)}
+.recap{width:100%;text-align:left;max-height:170px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--cream-2)}
+.recap-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.recap-row:last-child{border-bottom:0}
+.recap-row .ok{color:var(--money);font-weight:700}
+.recap-row .bad{color:var(--warn);font-weight:700}
+
+/* ---------- Leaderboard (shared look) ---------- */
+.leaderboard{width:100%;text-align:left;background:var(--cream-2);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-top:4px}
+.lb-title{font-family:var(--font-m);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 2px}
+.lb-list li .lb-rank{font-family:var(--font-m);color:var(--ink-soft);width:1.4em;flex:none}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list li .lb-score{font-family:var(--font-m);font-weight:700;color:var(--money)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--ink-soft);font-size:11.5px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="hud" id="hud">
+    <div class="hud-item"><span class="lbl">Trip</span><span class="val" id="hudTrip">1 / 8</span></div>
+    <div class="hud-item"><span class="lbl">Garage Value</span><span class="val money" id="hudCash">$1,000</span></div>
+    <div class="hud-spacer"></div>
+    <div class="hud-trip-track" id="hudTrack"></div>
+  </div>
+
+  <div class="road-wrap" id="roadWrap">
+    <canvas id="scene" width="960" height="280"></canvas>
+    <div class="drive-hint" id="driveHint" style="display:none">◀ TAP OR ARROW KEYS ▶ — CHANGE LANES</div>
+    <div class="lane-tap left" id="laneTapLeft"></div>
+    <div class="lane-tap right" id="laneTapRight"></div>
+  </div>
+
+  <div class="panel" id="startOverlay">
+    <p class="kicker">Virtual Assistant Training Sim</p>
+    <h2>🚗 Fender &amp; Fine Print</h2>
+    <p class="sub">Drive 8 trips — some personal, some for business — dodging hazards and earning fares along the way. Between trips, decide which auto coverage to buy before that trip's risks catch up with you. The right policy for the right kind of driving saves you; the wrong gap doesn't.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n">01</span>Personal vs. Commercial Auto — it's about HOW you drive</div>
+      <div class="li"><span class="n">02</span>Rideshare &amp; delivery driving needs its own coverage</div>
+      <div class="li"><span class="n">03</span>Liability vs. Collision vs. Comprehensive</div>
+      <div class="li"><span class="n">04</span>Uninsured/Underinsured Motorist protection</div>
+      <div class="li"><span class="n">05</span>Hired &amp; Non-Owned Auto (covers an employee's own car)</div>
+      <div class="li"><span class="n">06</span>Roadside Assistance — cheap protection for the small stuff</div>
+    </div>
+    <button class="btn" id="startBtn">🏁 Start Driving</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Final Garage Value</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div class="panel" id="drivePanel">
+    <h2 id="driveTitle">🚦 The Morning Commute</h2>
+    <p class="sub" id="driveSub">Change lanes to grab fares and dodge hazards — every fare adds to this trip's income.</p>
+    <div class="drive-bar"><div class="drive-bar-fill" id="driveBarFill"></div></div>
+    <div class="drive-count">Fares: <b id="driveCount">0</b> · Earned: <b id="driveEarned">$0</b></div>
+  </div>
+
+  <div class="panel" id="shopPanel">
+    <div class="shop-head">
+      <h2 id="shopTitle">🧾 Insurance Shop</h2>
+      <div class="shop-budget">Cash on hand: <b id="shopCash" style="color:var(--money)">$0</b></div>
+    </div>
+    <p class="sub" id="shopSub">Pick your coverage for this trip. You can't afford everything — choose where the risk is worst.</p>
+    <div class="policy-grid" id="policyGrid"></div>
+    <button class="btn gold" id="lockInBtn">🔒 Lock In Coverage ▸</button>
+  </div>
+
+  <div class="panel" id="eventPanel">
+    <div class="event-icon" id="eventIcon">⚡</div>
+    <h2 id="eventTitle">Event</h2>
+    <p class="sub" id="eventDesc"></p>
+    <div class="outcome-box" id="outcomeBox">
+      <div class="tag" id="outcomeTag"></div>
+      <div class="amt" id="outcomeAmt"></div>
+      <div id="outcomeParts"></div>
+      <div class="les" id="outcomeLesson"></div>
+    </div>
+    <button class="btn" id="eventContinueBtn" style="display:none">Continue ▸</button>
+  </div>
+
+  <div class="panel" id="resultsOverlay">
+    <p class="kicker">Trip 8 Complete</p>
+    <h2>🏁 Road Report</h2>
+    <div class="final-score" id="finalScoreEl">$0</div>
+    <p class="sub">Final Garage Value</p>
+    <div class="recap" id="recapList"></div>
+    <button class="btn" id="playAgainBtn">🚗 Drive Again</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Final Garage Value</div>
+      <ol class="lb-list" id="lbListResults"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ============================================================
+   FENDER & FINE PRINT — auto-insurance literacy sim
+   Canvas-rendered road scene (same approach as games/risk_quest.html in
+   this folder, not the DOM/SVG approach games/harvest_hedge.html uses —
+   a scrolling lane-based drive benefits from continuous canvas redraw).
+   Teaches Personal vs. Commercial Auto and the coverage lines under each
+   through a trip-by-trip driving career.
+   ============================================================ */
+
+const POLICIES = {
+  personalAuto:         { label:'Personal Auto',          icon:'🚗', premium:110, blurb:'Covers your own car for personal errands & commuting — not business use.' },
+  liability:            { label:'Liability Coverage',     icon:'⚖️', premium:90,  blurb:"Pays for the OTHER driver's car/injuries when you're at fault." },
+  collision:            { label:'Collision',               icon:'💥', premium:120, blurb:'Covers YOUR personal car after a crash, regardless of fault.' },
+  comprehensive:        { label:'Comprehensive',           icon:'🌳', premium:80,  blurb:'Covers non-crash damage to your personal car — theft, hail, falling branches.' },
+  uninsuredMotorist:    { label:'Uninsured Motorist',      icon:'🚨', premium:70,  blurb:'Covers you when the at-fault driver has no insurance at all.' },
+  medPay:               { label:'Medical Payments',        icon:'🩹', premium:60,  blurb:'Covers medical bills for you & passengers, regardless of fault.' },
+  roadside:             { label:'Roadside Assistance',     icon:'🛠️', premium:40,  blurb:'Covers tows, jump-starts, and flat tires.' },
+  rideshareEndorsement: { label:'Rideshare Endorsement',   icon:'📱', premium:100, blurb:'Extends your personal policy to cover the gap while a ride-hailing app is active.' },
+  commercialAuto:       { label:'Commercial Auto',         icon:'🚚', premium:220, blurb:'Covers a vehicle used for business — regular deliveries, hauling, client routes.' },
+  hiredNonOwned:        { label:'Hired & Non-Owned Auto',  icon:'🔑', premium:130, blurb:"Covers the business's liability when an employee's OWN car is used for work." },
+};
+
+const TRIPS = [
+  { title:'The Morning Commute', type:'personal', fx:'💥', newPolicies:['personalAuto','liability'],
+    events:[{ key:'stopsign', title:'Fender Bender at the Stop Sign',
+      desc:'You tap the bumper of the car ahead while reaching for your coffee — it’s your fault.',
+      parts:[{policy:'liability', loss:1800, label:"Other driver's bumper repair"}] }] },
+
+  { title:'Weekend Grocery Run', type:'personal', fx:'🧊', newPolicies:['collision','comprehensive'],
+    events:[{ key:'hail', title:'Surprise Hailstorm in the Parking Lot',
+      desc:'Quarter-sized hail dents your hood and cracks your windshield while you shop.',
+      parts:[{policy:'comprehensive', loss:1300, label:'Hood dents & cracked windshield'}] }] },
+
+  { title:'Late-Night Drive Home', type:'personal', fx:'🚨', newPolicies:['uninsuredMotorist','medPay'],
+    events:[{ key:'runslight', title:'Hit by a Driver With No Insurance',
+      desc:'A driver runs a red light, T-bones your car, and admits his insurance lapsed months ago.',
+      parts:[
+        {policy:'uninsuredMotorist', loss:2400, label:'Car repairs (at-fault driver uninsured)'},
+        {policy:'medPay', loss:900, label:'ER visit for whiplash'}
+      ] }] },
+
+  { title:'Weekend Rideshare Side Gig', type:'commercial', fx:'📱', newPolicies:['rideshareEndorsement'],
+    events:[{ key:'rideshareslip', title:'Passenger Slips Getting Out',
+      desc:'A rideshare passenger slips exiting your car and hurts their wrist — you were mid-trip with the app on.',
+      parts:[{policy:'rideshareEndorsement', loss:2600, label:'Passenger injury claim (app was active)'}] }] },
+
+  { title:'Starting a Delivery Route', type:'commercial', fx:'🔦', newPolicies:['commercialAuto'],
+    events:[{ key:'vanstolen', title:'Delivery Van Stolen Overnight',
+      desc:"You're now running daily delivery routes. Your van is stolen from outside a client's warehouse overnight.",
+      parts:[{policy:'commercialAuto', loss:5200, label:'Stolen delivery van'}] }] },
+
+  { title:'Client Visits & Errands', type:'commercial', fx:'🚧', newPolicies:['hiredNonOwned'],
+    events:[{ key:'employeecar', title:"Employee Dings a Client's Gate",
+      desc:"One of your employees scrapes a client's gate while running a work errand in their OWN car.",
+      parts:[{policy:'hiredNonOwned', loss:1600, label:"Gate repair (employee's car, company business)"}] }] },
+
+  { title:'Weekend Road Trip', type:'personal', fx:'🛞', newPolicies:['roadside'],
+    events:[{ key:'flattire', title:'Flat Tire on the Highway Shoulder',
+      desc:'A blown tire strands you on the shoulder, two hours from the nearest tow truck.',
+      parts:[{policy:'roadside', loss:220, label:'Emergency tow & tire change'}] }] },
+
+  { title:'Delivery Day Disaster', type:'commercial', fx:'⚖️', newPolicies:[],
+    events:[
+      { key:'finalecrash', title:'Rear-End Crash Near the End of Your Route',
+        desc:'Exhausted after a 10-hour delivery day, you rear-end a sedan at a light.',
+        parts:[
+          {policy:'liability', loss:2600, label:"Other driver's car repair"},
+          {policy:'commercialAuto', loss:1900, label:'Van repairs (business-use vehicle)'}
+        ] },
+      { key:'finalelawsuit', title:'The Rideshare Lawsuit Comes Back',
+        desc:'The passenger from your rideshare side gig months ago is now suing over a lingering wrist injury.',
+        parts:[{policy:'rideshareEndorsement', loss:3400, label:'Lawsuit settlement'}] }
+    ] }
+];
+
+let G = null;
+function freshGame(){
+  return { tripIdx:0, eventIdx:0, cash:1000, owned:new Set(), log:[] };
+}
+
+function money(n){
+  const neg = n < 0;
+  return (neg?'-':'') + '$' + Math.abs(Math.round(n)).toLocaleString();
+}
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function updateHud(){
+  $('hudTrip').textContent = `${Math.min(G.tripIdx+1,8)} / ${TRIPS.length}`;
+  const cashEl = $('hudCash');
+  cashEl.textContent = money(G.cash);
+  cashEl.classList.toggle('neg', G.cash < 0);
+  const track = $('hudTrack');
+  track.innerHTML = TRIPS.map((_,i)=>`<div class="hud-dot ${i<G.tripIdx?'done':i===G.tripIdx?'now':''}"></div>`).join('');
+}
+
+function showPanel(id){
+  ['startOverlay','drivePanel','shopPanel','eventPanel','resultsOverlay'].forEach(p=>{
+    $(p).style.display = (p===id) ? 'flex' : 'none';
+  });
+}
+
+/* ===================== ROAD SCENE (canvas) ===================== */
+const canvas = $('scene');
+const ctx = canvas.getContext('2d');
+const W = 960, H = 280;
+const ROAD_X = 300, ROAD_W = 360;
+const LANES = 3;
+const LANE_W = ROAD_W / LANES;
+const LANE_X = [0,1,2].map(i => ROAD_X + LANE_W*(i+0.5));
+const PLAYER_Y = 200;
+
+// Roadside trees — the one spot this game reuses an existing licensed
+// asset (Farm RPG's Maple Tree, already vetted for commercial use and
+// already used the same way in games/risk_quest.html) rather than hand-
+// drawing one; everything else in the scene (cars, cones, road) has no
+// matching asset in any approved pack, so it's hand-drawn canvas art,
+// consistent with how every other Insurance Game fills that kind of gap.
+const treeImg = new Image();
+treeImg.src = 'fender_fine_print_assets/tree.png';
+const TREE_SPRITE = { x:96, y:1, w:32, h:46 };
+const SHOULDER_TREES = [
+  [60,30],[180,90],[90,170],[200,230],
+  [900,40],[780,110],[880,190],[770,240]
+];
+
+let roadScroll = 0;
+let shakeT = 0, flashT = 0, flashColor = '#2e7d32';
+function triggerFx(covered){
+  shakeT = 0.5; flashT = 0.9; flashColor = covered ? '#2e7d32' : '#c0392b';
+}
+
+function drawRoad(dt){
+  ctx.save();
+  if(shakeT > 0){
+    shakeT = Math.max(0, shakeT - dt);
+    ctx.translate((Math.random()-0.5)*8*shakeT*2, (Math.random()-0.5)*6*shakeT*2);
+  }
+  // shoulders
+  const gL = ctx.createLinearGradient(0,0,0,H); gL.addColorStop(0,'#6fb155'); gL.addColorStop(1,'#447038');
+  ctx.fillStyle = gL; ctx.fillRect(0,0,ROAD_X,H);
+  const gR = ctx.createLinearGradient(0,0,0,H); gR.addColorStop(0,'#6fb155'); gR.addColorStop(1,'#447038');
+  ctx.fillStyle = gR; ctx.fillRect(ROAD_X+ROAD_W,0,W-(ROAD_X+ROAD_W),H);
+  // road
+  const gA = ctx.createLinearGradient(0,0,0,H); gA.addColorStop(0,'#4a4e55'); gA.addColorStop(1,'#2a2c30');
+  ctx.fillStyle = gA; ctx.fillRect(ROAD_X,0,ROAD_W,H);
+  // road edge lines
+  ctx.fillStyle = '#f3ead9'; ctx.fillRect(ROAD_X-4,0,4,H); ctx.fillRect(ROAD_X+ROAD_W,0,4,H);
+  // lane dashes (scrolling)
+  ctx.fillStyle = '#f4c542';
+  for(let i=1;i<LANES;i++){
+    const x = ROAD_X + LANE_W*i;
+    for(let y=-40 + (roadScroll%56); y<H; y+=56){
+      ctx.fillRect(x-3,y,6,30);
+    }
+  }
+  // shoulder trees
+  if(treeImg.complete && treeImg.naturalWidth){
+    SHOULDER_TREES.forEach(([tx,ty])=>{
+      const s = TREE_SPRITE, SCALE=1.4, tw=s.w*SCALE, th=s.h*SCALE;
+      ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(tx,ty+20,13,4,0,0,Math.PI*2); ctx.fill();
+      ctx.drawImage(treeImg, s.x,s.y,s.w,s.h, tx-tw/2, ty-th+10, tw, th);
+    });
+  }
+  ctx.restore();
+  if(flashT > 0){
+    flashT = Math.max(0, flashT - dt);
+    ctx.fillStyle = flashColor;
+    ctx.globalAlpha = Math.min(0.35, flashT*0.5);
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function carShape(cx, cy, type, tint){
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0,42,28,7,0,0,Math.PI*2); ctx.fill();
+  if(type==='van'){
+    const g = ctx.createLinearGradient(-22,0,22,0); g.addColorStop(0,'#d8d0ba'); g.addColorStop(1, tint||'#f0ead6');
+    ctx.fillStyle = g; ctx.beginPath();
+    ctx.moveTo(-22,38); ctx.lineTo(-22,-30); ctx.quadraticCurveTo(-22,-40,-12,-40);
+    ctx.lineTo(12,-40); ctx.quadraticCurveTo(22,-40,22,-30); ctx.lineTo(22,38); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#9ad1e6'; ctx.fillRect(-16,-34,32,14);
+    ctx.fillStyle = '#e8a23a';
+    ctx.fillRect(-22,-4,44,6);
+    ctx.fillStyle = '#2c2420'; ctx.beginPath(); ctx.arc(-14,38,7,0,Math.PI*2); ctx.arc(14,38,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#8a8a8a'; ctx.beginPath(); ctx.arc(-14,38,3,0,Math.PI*2); ctx.arc(14,38,3,0,Math.PI*2); ctx.fill();
+  } else {
+    const g = ctx.createLinearGradient(-20,0,20,0); g.addColorStop(0, '#2a5a95'); g.addColorStop(1, tint||'#3b78c2');
+    ctx.fillStyle = g; ctx.beginPath();
+    ctx.moveTo(-20,38); ctx.quadraticCurveTo(-24,0,-16,-18); ctx.quadraticCurveTo(-10,-34,0,-34);
+    ctx.quadraticCurveTo(10,-34,16,-18); ctx.quadraticCurveTo(24,0,20,38); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#9ad1e6'; ctx.beginPath();
+    ctx.moveTo(-11,-18); ctx.quadraticCurveTo(-7,-28,0,-28); ctx.quadraticCurveTo(7,-28,11,-18);
+    ctx.quadraticCurveTo(7,-12,0,-12); ctx.quadraticCurveTo(-7,-12,-11,-18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff2b8'; ctx.fillRect(-16,-33,7,5); ctx.fillRect(9,-33,7,5);
+    ctx.fillStyle = '#2c2420'; ctx.beginPath(); ctx.arc(-13,34,6,0,Math.PI*2); ctx.arc(13,34,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#8a8a8a'; ctx.beginPath(); ctx.arc(-13,34,2.5,0,Math.PI*2); ctx.arc(13,34,2.5,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCone(cx,cy){
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(0,16,14,4,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#e8702a'; ctx.beginPath(); ctx.moveTo(0,-20); ctx.lineTo(14,16); ctx.lineTo(-14,16); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-5,0); ctx.lineTo(5,0); ctx.lineTo(8,10); ctx.lineTo(-8,10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#1f2428'; ctx.fillRect(-16,15,32,4);
+  ctx.restore();
+}
+function drawPothole(cx,cy){
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.fillStyle = '#17191c'; ctx.beginPath(); ctx.ellipse(0,0,18,10,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.beginPath(); ctx.ellipse(-4,-3,8,4,0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawOncomingCar(cx,cy){
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(0,20,22,6,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#b5383b'; ctx.beginPath();
+  ctx.moveTo(-18,22); ctx.quadraticCurveTo(-20,-6,-12,-18); ctx.lineTo(12,-18);
+  ctx.quadraticCurveTo(20,-6,18,22); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#9ad1e6'; ctx.fillRect(-10,-14,20,10);
+  ctx.fillStyle = '#fff2b8'; ctx.fillRect(-14,16,6,5); ctx.fillRect(8,16,6,5);
+  ctx.restore();
+}
+function drawCoin(cx,cy,isPackage){
+  ctx.save(); ctx.translate(cx,cy);
+  if(isPackage){
+    ctx.fillStyle = '#c08a4a'; ctx.fillRect(-13,-11,26,22);
+    ctx.strokeStyle = '#8a5f2e'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(-13,0); ctx.lineTo(13,0); ctx.moveTo(0,-11); ctx.lineTo(0,11); ctx.stroke();
+  } else {
+    const g = ctx.createRadialGradient(-3,-3,2,0,0,14); g.addColorStop(0,'#fff6c8'); g.addColorStop(1,'#d9a62a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,13,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#8a6a1a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('$',0,1);
+  }
+  ctx.restore();
+}
+
+/* ===================== DRIVE PHASE ===================== */
+let driveActive = false;
+let currentLane = 1, carX = LANE_X[1];
+let obstacles = [], spawnTimer = 0, obstSpeed = 160;
+let drivePerItem = 50;
+
+function startDrive(){
+  const trip = TRIPS[G.tripIdx];
+  showPanel('drivePanel');
+  $('driveTitle').textContent = `${trip.type==='commercial'?'🚚':'🚗'} ${trip.title}`;
+  const growthBonus = G.tripIdx * 6;
+  const catchUp = G.cash < 500;
+  drivePerItem = 50 + growthBonus + (catchUp ? 25 : 0);
+  $('driveSub').textContent = catchUp
+    ? `Tight on cash — every fare is worth extra on this trip: ${money(drivePerItem)} each.`
+    : `Change lanes to grab ${trip.type==='commercial'?'delivery fares':'errand fares'} and dodge hazards.`;
+  let earned = 0, count = 0;
+  $('driveCount').textContent = '0';
+  $('driveEarned').textContent = '$0';
+  $('driveHint').style.display = '';
+  const DURATION = 12500;
+  const start = performance.now();
+  driveActive = true;
+  currentLane = 1; carX = LANE_X[1];
+  obstacles = []; spawnTimer = 0;
+  obstSpeed = 150 + G.tripIdx*10;
+
+  function finishDrive(){
+    driveActive = false;
+    $('driveHint').style.display = 'none';
+    $('driveBarFill').style.width = '0%';
+    G.cash += earned;
+    openShop();
+  }
+
+  let barRaf = null;
+  function animateBar(){
+    const elapsed = performance.now() - start;
+    const pct = Math.max(0, 100 - (elapsed/DURATION)*100);
+    $('driveBarFill').style.width = pct + '%';
+    if(elapsed < DURATION) barRaf = requestAnimationFrame(animateBar);
+  }
+  barRaf = requestAnimationFrame(animateBar);
+  // Phase change runs on setTimeout, not tied to the rAF game loop — a
+  // throttled/suspended background tab must not freeze the game here,
+  // same reasoning as games/harvest_hedge.html's Tend phase.
+  setTimeout(() => { cancelAnimationFrame(barRaf); finishDrive(); }, DURATION);
+
+  drivePhase = {
+    get earned(){ return earned; },
+    addFare(){ earned += drivePerItem; count++; $('driveCount').textContent=String(count); $('driveEarned').textContent=money(earned); },
+    addHit(){ earned = Math.max(0, earned-30); $('driveEarned').textContent=money(earned); }
+  };
+}
+let drivePhase = null;
+
+function changeLane(dir){
+  if(!driveActive) return;
+  currentLane = Math.max(0, Math.min(LANES-1, currentLane+dir));
+}
+window.addEventListener('keydown', (e)=>{
+  if(['ArrowLeft','KeyA'].includes(e.code)) changeLane(-1);
+  if(['ArrowRight','KeyD'].includes(e.code)) changeLane(1);
+});
+$('laneTapLeft').addEventListener('pointerdown', ()=>changeLane(-1));
+$('laneTapRight').addEventListener('pointerdown', ()=>changeLane(1));
+
+function updateDrive(dt){
+  carX += (LANE_X[currentLane]-carX) * Math.min(1, dt*10);
+  spawnTimer -= dt;
+  if(spawnTimer <= 0){
+    spawnTimer = 0.55 + Math.random()*0.35;
+    const lane = Math.floor(Math.random()*LANES);
+    const roll = Math.random();
+    const type = roll<0.45 ? 'coin' : roll<0.68 ? 'cone' : roll<0.86 ? 'pothole' : 'car';
+    obstacles.push({ lane, y:-50, type, hit:false });
+  }
+  obstacles.forEach(o=>{ o.y += obstSpeed*dt; });
+  obstacles = obstacles.filter(o=>o.y < H+40);
+  const trip = TRIPS[G.tripIdx];
+  obstacles.forEach(o=>{
+    if(o.hit) return;
+    if(o.lane===currentLane && Math.abs(o.y-PLAYER_Y) < 30){
+      o.hit = true;
+      if(o.type==='coin'){ drivePhase && drivePhase.addFare(); }
+      else { drivePhase && drivePhase.addHit(); shakeT = 0.25; }
+    }
+  });
+}
+
+/* ===================== MAIN RENDER LOOP ===================== */
+let lastTs = 0;
+function loop(ts){
+  const dt = Math.min(0.1, (ts-lastTs)/1000 || 0);
+  lastTs = ts;
+  roadScroll += (driveActive ? obstSpeed : 40) * dt;
+  if(driveActive) updateDrive(dt);
+  drawRoad(dt);
+  const trip = TRIPS[G ? G.tripIdx : 0] || TRIPS[0];
+  if(driveActive){
+    obstacles.forEach(o=>{
+      const x = LANE_X[o.lane];
+      if(o.type==='coin') drawCoin(x,o.y, trip.type==='commercial');
+      else if(o.type==='cone') drawCone(x,o.y);
+      else if(o.type==='pothole') drawPothole(x,o.y);
+      else drawOncomingCar(x,o.y);
+    });
+    carShape(carX, PLAYER_Y, trip.type==='commercial' ? 'van' : 'sedan');
+  } else {
+    carShape(LANE_X[1], PLAYER_Y, trip.type==='commercial' ? 'van' : 'sedan');
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ===================== Shop phase ===================== */
+let tripAvailable = [];
+function openShop(){
+  const trip = TRIPS[G.tripIdx];
+  trip.newPolicies.forEach(k=>{ if(!tripAvailable.includes(k)) tripAvailable.push(k); });
+  showPanel('shopPanel');
+  updateHud();
+  $('shopTitle').innerHTML = `🧾 ${escHtml(trip.title)} — Insurance Shop`;
+  $('shopCash').textContent = money(G.cash);
+  const grid = $('policyGrid');
+  grid.innerHTML = `<div class="trip-type-chip ${trip.type}">${trip.type==='commercial'?'🚚 Business use':'🚗 Personal use'}</div>` +
+    tripAvailable.map(key=>{
+      const pol = POLICIES[key];
+      const isNew = trip.newPolicies.includes(key);
+      const active = G.owned.has(key);
+      return `<div class="policy-card${active?' active':''}${isNew?' new-badge':''}" data-key="${key}">
+        <div class="icon">${pol.icon}</div><div style="flex:1;min-width:0">
+        <div class="name-row"><span>${escHtml(pol.label)}</span><span class="cost">${money(pol.premium)}/trip</span></div>
+        <div class="blurb">${escHtml(pol.blurb)}</div></div></div>`;
+    }).join('');
+  grid.querySelectorAll('.policy-card[data-key]').forEach(card=>{
+    const key = card.dataset.key;
+    card.onclick = () => {
+      if(G.owned.has(key)) G.owned.delete(key); else G.owned.add(key);
+      card.classList.toggle('active');
+      refreshShopBudget();
+    };
+  });
+  refreshShopBudget();
+}
+function refreshShopBudget(){
+  let spend = 0; G.owned.forEach(k=>{ if(tripAvailable.includes(k)) spend += POLICIES[k].premium; });
+  const remaining = G.cash - spend;
+  $('shopCash').innerHTML = `${money(G.cash)} &nbsp;→&nbsp; <span style="color:${remaining<0?'var(--warn)':'var(--money)'}">${money(remaining)} after premiums</span>`;
+  const affordable = Math.max(0, G.cash);
+  $('lockInBtn').disabled = spend > affordable;
+}
+$('lockInBtn').onclick = () => {
+  let spend = 0; G.owned.forEach(k=>{ if(tripAvailable.includes(k)) spend += POLICIES[k].premium; });
+  G.cash -= spend;
+  G.eventIdx = 0;
+  updateHud();
+  playNextEvent();
+};
+
+/* ===================== Event phase ===================== */
+function playNextEvent(){
+  const trip = TRIPS[G.tripIdx];
+  if(G.eventIdx >= trip.events.length){
+    G.tripIdx++;
+    if(G.tripIdx >= TRIPS.length){ finishGame(); return; }
+    startDrive();
+    return;
+  }
+  const ev = trip.events[G.eventIdx];
+  showPanel('eventPanel');
+  $('eventIcon').textContent = trip.fx || '⚡';
+  $('eventTitle').textContent = ev.title;
+  $('eventDesc').textContent = ev.desc;
+  $('outcomeBox').className = 'outcome-box';
+  $('outcomeParts').innerHTML = '';
+  $('eventContinueBtn').style.display = 'none';
+  setTimeout(() => resolveEvent(ev), 900);
+}
+
+function resolveEvent(ev){
+  let totalLoss = 0, linesHtml = '', allCovered = true, lessonBits = [];
+  ev.parts.forEach(part=>{
+    const covered = G.owned.has(part.policy);
+    const lineLoss = covered ? Math.min(75, part.loss) : part.loss;
+    totalLoss += lineLoss;
+    if(!covered) allCovered = false;
+    linesHtml += `<div class="part-line"><span>${escHtml(part.label)} (${POLICIES[part.policy].label})</span><span class="${covered?'ok':'bad'}">${covered?'Covered — '+money(lineLoss)+' deductible':'Uncovered — '+money(lineLoss)}</span></div>`;
+    lessonBits.push(covered
+      ? `${POLICIES[part.policy].label} covered the ${part.label.toLowerCase()}.`
+      : `Without ${POLICIES[part.policy].label}, the ${part.label.toLowerCase()} was all out of pocket.`);
+  });
+
+  G.cash -= totalLoss;
+  G.log.push({ title: TRIPS[G.tripIdx].title + ' — ' + document.getElementById('eventTitle').textContent, covered: allCovered, loss: totalLoss });
+  updateHud();
+  triggerFx(allCovered);
+
+  const box = $('outcomeBox');
+  box.className = 'outcome-box ' + (allCovered ? 'covered' : 'uncovered');
+  $('outcomeTag').textContent = allCovered ? '✅ Fully Covered' : (totalLoss>0 ? '⚠️ Gap in Coverage' : '✅ Covered');
+  $('outcomeAmt').textContent = totalLoss>0 ? ('Loss: ' + money(totalLoss)) : 'No out-of-pocket loss';
+  $('outcomeParts').innerHTML = linesHtml;
+  $('outcomeLesson').textContent = lessonBits.join(' ');
+  $('eventContinueBtn').style.display = '';
+}
+$('eventContinueBtn').onclick = () => { G.eventIdx++; playNextEvent(); };
+
+/* ===================== Results ===================== */
+function finishGame(){
+  showPanel('resultsOverlay');
+  const final = Math.max(0, Math.round(G.cash));
+  const scoreEl = $('finalScoreEl');
+  scoreEl.textContent = money(G.cash);
+  scoreEl.classList.toggle('neg', G.cash < 0);
+  $('recapList').innerHTML = G.log.map(l=>`<div class="recap-row"><span>${escHtml(l.title)}</span><span class="${l.covered?'ok':'bad'}">${l.covered ? 'Covered' : '-'+money(l.loss)}</span></div>`).join('') || '<div class="recap-row"><span>No events recorded.</span></div>';
+  saveHighScore(final);
+}
+
+/* ===================== Start / restart ===================== */
+$('startBtn').onclick = () => { G = freshGame(); tripAvailable = []; updateHud(); $('hud').classList.add('show'); startDrive(); };
+$('playAgainBtn').onclick = () => { G = freshGame(); tripAvailable = []; updateHud(); startDrive(); };
+
+/* ===================== Leaderboard bridge (same protocol as every
+   other Insurance Game — see games/peril_defender.html) ===================== */
+const GAME_SLUG = 'fender-fine-print';
+function saveHighScore(score){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null);
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+function renderLeaderboard(entries){
+  const lists = [$('lbListStart'), $('lbListResults')];
+  let html;
+  if(entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+  else if(entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+  else if(!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+  else { html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escHtml(e.name)}</span><span class="lb-score">${money(e.score)}</span></li>`).join(''); }
+  lists.forEach(el => { if(el) el.innerHTML = html; });
+}
+window.addEventListener('message', (e) => {
+  if(e.origin !== window.location.origin) return;
+  const data = e.data;
+  if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+  clearTimeout(requestLeaderboard._t);
+  renderLeaderboard(data.entries || []);
+});
+
+/* ===================== Init ===================== */
+showPanel('startOverlay');
+requestLeaderboard();
+</script>
+</body>
+</html>
