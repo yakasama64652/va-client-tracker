@@ -371,6 +371,12 @@
   SPRITES.house.src = 'risk_quest_assets/house.png';
   SPRITES.tree.src = 'risk_quest_assets/tree.png';
   SPRITES.grass.src = 'risk_quest_assets/grass.png';
+  // 6 frames of a real character's idle animation (CraftPix's free
+  // "Valkyrie" pack, downsized from the source 900x900 art to 220x220 —
+  // every 3rd frame of its 18-frame idle loop is plenty for a convincing
+  // animated portrait) in place of the hand-drawn procedural-shape monster
+  // art in drawMonster() below.
+  SPRITES.valk = [0,1,2,3,4,5].map(i=>{ const img = new Image(); img.src = `risk_quest_assets/valk_${i}.png`; return img; });
   // A real 16x16 grass tile cropped straight from Sunnyside World's own
   // tileset (verified against its own grid to tile with itself with no
   // visible seam) in place of the old flat gradient ground — turned into a
@@ -960,71 +966,51 @@
   }
 
   /* ===================== MONSTER DRAWING ===================== */
+  // A real animated character (CraftPix's free "Valkyrie" idle loop, see
+  // SPRITES.valk above) replaces the old hand-drawn procedural shapes —
+  // the same 6 frames are reused for every monster, recolored per type via
+  // the offscreen-buffer tint trick (so the tint never bleeds onto the
+  // canvas behind it — see drawTinted() earlier for why that buffer is
+  // needed), with a soft radial glow in the monster's own original color
+  // pair behind it so each encounter still reads as visually distinct.
   const monCtx = document.getElementById('monsterCanvas').getContext('2d');
+  const monTintBuf = document.createElement('canvas');
+  monTintBuf.width = 220; monTintBuf.height = 220;
+  const monTintCtx = monTintBuf.getContext('2d');
+  function drawMonsterTinted(img, dw, dh, tint){
+    monTintCtx.clearRect(0,0,dw,dh);
+    monTintCtx.drawImage(img, 0,0,dw,dh);
+    monTintCtx.globalCompositeOperation = 'source-atop';
+    monTintCtx.globalAlpha = 0.4;
+    monTintCtx.fillStyle = tint;
+    monTintCtx.fillRect(0,0,dw,dh);
+    monTintCtx.globalCompositeOperation = 'source-over';
+    monTintCtx.globalAlpha = 1;
+    return monTintBuf;
+  }
+  const MONSTER_LOOK = {
+    waterWraith:        { glow:['#bfe7f2','#2f86b8'], tint:'#2f86b8' },
+    collisionSpecter:    { glow:['#c3c9d1','#5c636b'], tint:'#7a828c' },
+    shadowOfUncertainty: { glow:['#8a6fd0','#3a2a66'], tint:'#5a3a9e' },
+    infernoGolem:        { glow:['#ffdf6e','#e8502a'], tint:'#e8502a' },
+    litigationWraith:    { glow:['#5a3a74','#241433'], tint:'#5a3a74' },
+    glitchPhantom:       { glow:['#3fd3c6','#16202a'], tint:'#1f8f84' },
+  };
   function drawMonster(type){
     const c = monCtx; c.clearRect(0,0,140,140);
-    const t = performance.now()/400;
-    c.save(); c.translate(70,76);
-    if(type==='waterWraith'){
-      const g = c.createRadialGradient(0,-10,6,0,0,46);
-      g.addColorStop(0,'#bfe7f2'); g.addColorStop(1,'#2f86b8');
-      c.fillStyle=g;
-      c.beginPath(); c.moveTo(0,-46);
-      c.quadraticCurveTo(38,-6,30,26);
-      c.quadraticCurveTo(14,44,0,38);
-      c.quadraticCurveTo(-14,44,-30,26);
-      c.quadraticCurveTo(-38,-6,0,-46);
-      c.closePath(); c.fill();
-      c.fillStyle='#0d2a3a'; c.beginPath(); c.arc(-10,-4,4,0,Math.PI*2); c.arc(10,-4,4,0,Math.PI*2); c.fill();
-      c.strokeStyle='#0d2a3a'; c.lineWidth=2; c.beginPath(); c.arc(0,10,8,0.2,Math.PI-0.2); c.stroke();
-    } else if(type==='collisionSpecter'){
-      c.fillStyle='#7a828c';
-      c.beginPath();
-      for(let i=0;i<10;i++){ const a=i/10*Math.PI*2; const r=34+((i%2)?10:0); c.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
-      c.closePath(); c.fill();
-      c.strokeStyle='#e14b4b'; c.lineWidth=2;
-      for(let i=0;i<5;i++){ const a=Math.random()*Math.PI*2; c.beginPath(); c.moveTo(0,0); c.lineTo(Math.cos(a)*40,Math.sin(a)*40); c.stroke(); }
-      c.fillStyle='#fff'; c.beginPath(); c.arc(-9,-4,4,0,Math.PI*2); c.arc(9,-4,4,0,Math.PI*2); c.fill();
-      c.fillStyle='#e14b4b'; c.beginPath(); c.arc(-9,-4,2,0,Math.PI*2); c.arc(9,-4,2,0,Math.PI*2); c.fill();
-    } else if(type==='shadowOfUncertainty'){
-      c.globalAlpha=0.88;
-      const g = c.createLinearGradient(0,-40,0,40); g.addColorStop(0,'#8a6fd0'); g.addColorStop(1,'#3a2a66');
-      c.fillStyle=g;
-      c.beginPath(); c.arc(0,-6,32,Math.PI,0);
-      c.lineTo(32,30);
-      for(let i=0;i<5;i++){ c.quadraticCurveTo(32-i*12.8-6,40,32-i*12.8-12.8,30); }
-      c.closePath(); c.fill(); c.globalAlpha=1;
-      c.fillStyle='#fff'; c.beginPath(); c.arc(-10,-8,4,0,Math.PI*2); c.arc(10,-8,4,0,Math.PI*2); c.fill();
-      c.strokeStyle='#e8c35a'; c.lineWidth=2;
-      c.beginPath(); c.moveTo(-8,8); c.lineTo(8,8); c.lineTo(-8,22); c.lineTo(8,22); c.closePath(); c.stroke();
-    } else if(type==='infernoGolem'){
-      c.fillStyle='#5a3a2a';
-      c.beginPath(); c.arc(0,10,30,0,Math.PI*2); c.fill();
-      for(let i=0;i<4;i++){
-        const fx = -22+i*15, fh = 20+Math.sin(t+i)*8;
-        const g = c.createLinearGradient(0,-20-fh,0,-10);
-        g.addColorStop(0,'#ffdf6e'); g.addColorStop(1,'#e8502a');
-        c.fillStyle=g;
-        c.beginPath(); c.moveTo(fx-7,-10); c.quadraticCurveTo(fx,-10-fh,fx+7,-10); c.closePath(); c.fill();
-      }
-      c.fillStyle='#ffdf6e'; c.beginPath(); c.arc(-9,8,4,0,Math.PI*2); c.arc(9,8,4,0,Math.PI*2); c.fill();
-    } else if(type==='litigationWraith'){
-      const g = c.createLinearGradient(0,-40,0,38); g.addColorStop(0,'#5a3a74'); g.addColorStop(1,'#241433');
-      c.fillStyle=g;
-      c.beginPath(); c.moveTo(0,-40); c.lineTo(30,38); c.lineTo(-30,38); c.closePath(); c.fill();
-      c.fillStyle='#1a0f24'; c.fillRect(-5,-54,10,16);
-      c.fillStyle='#e8c35a'; c.fillRect(-16,-40,32,8);
-      c.fillStyle='#fff'; c.beginPath(); c.arc(-9,-8,4,0,Math.PI*2); c.arc(9,-8,4,0,Math.PI*2); c.fill();
-      c.fillStyle='#e14b4b'; c.beginPath(); c.arc(-9,-8,2,0,Math.PI*2); c.arc(9,-8,2,0,Math.PI*2); c.fill();
-    } else if(type==='glitchPhantom'){
-      c.fillStyle='#16202a';
-      c.beginPath(); c.arc(0,0,32,0,Math.PI*2); c.fill();
-      c.strokeStyle='#3fd3c6'; c.lineWidth=2;
-      for(let i=0;i<6;i++){ const y=-24+i*9; c.beginPath(); c.moveTo(-26,y); c.lineTo(26,y+(Math.random()-0.5)*8); c.stroke(); }
-      c.fillStyle = Math.random()>0.5 ? '#3fd3c6' : '#fff';
-      c.beginPath(); c.arc(-9,-2,4,0,Math.PI*2); c.arc(9,-2,4,0,Math.PI*2); c.fill();
-    }
+    const look = MONSTER_LOOK[type] || MONSTER_LOOK.infernoGolem;
+    c.save(); c.translate(70,70);
+    const g = c.createRadialGradient(0,0,8,0,0,56);
+    g.addColorStop(0, look.glow[0]); g.addColorStop(1, look.glow[1]);
+    c.fillStyle = g; c.beginPath(); c.arc(0,0,56,0,Math.PI*2); c.fill();
     c.restore();
+    const frames = SPRITES.valk;
+    if(frames && frames[0] && frames[0].complete && frames[0].naturalWidth){
+      const idx = Math.floor(performance.now()/160) % frames.length;
+      const size = 132;
+      const buf = drawMonsterTinted(frames[idx], 220, 220, look.tint);
+      c.drawImage(buf, 0,0,220,220, (140-size)/2, (140-size)/2+4, size, size);
+    }
   }
   let monsterAnimId = null;
   function startMonsterAnim(type){
