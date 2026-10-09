@@ -569,9 +569,20 @@
   let keys = { up:false, down:false, left:false, right:false };
   let lastTs = 0;
 
+  // Collision boxes are inset from each building's full visual footprint —
+  // verified by simulating the exact movement/collision logic offline that
+  // without this, the office's NPC (Marcus) sat just outside the 54px
+  // interaction range from EVERY reachable standing position (closest
+  // approach ~63.5px, since the office's own corner plus the canvas's
+  // bottom/right clamp left no room to get closer) — an inset-free hitbox
+  // on a building tucked into a corner can block interaction outright, not
+  // just feel cramped. 12px keeps every building solidly blocking its own
+  // core footprint while giving enough standing room on every building's
+  // edge to always reach a corner-placed NPC.
   function solids(){
-    const list = BUILDINGS.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}));
-    list.push({x:HQ.x,y:HQ.y,w:HQ.w,h:HQ.h});
+    const INSET = 12;
+    const list = BUILDINGS.map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}));
+    list.push({x:HQ.x+INSET,y:HQ.y+INSET,w:HQ.w-INSET*2,h:HQ.h-INSET*2});
     list.push(CAR);
     return list;
   }
