@@ -104,21 +104,27 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .overlay-backdrop.open{display:flex}
 .overlay-card{background:var(--cream);border:2.5px solid var(--wood-dk);border-radius:18px;padding:20px;max-width:440px;width:100%;max-height:86vh;overflow-y:auto}
 .overlay-card h3{font-size:1.2rem;color:#3d6b2f;margin-bottom:4px}
-.shop-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px dashed var(--line)}
+.shop-row{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px dashed var(--line);border-radius:8px;border-left:3px solid transparent}
 .shop-row:last-child{border-bottom:0}
+.shop-row.selected{background:#eaf6ea;border-left-color:#3d6b2f}
 .shop-row .name{flex:1;font-weight:700;font-size:13.5px}
 .shop-row .price{font-family:var(--font-m);font-size:12px;color:var(--gold)}
+.shop-row .qty-stepper{font-family:var(--font-m);font-size:13px;font-weight:700;color:#3d6b2f;min-width:52px;text-align:center}
+.shop-msg{color:var(--warn);font-size:12px;font-weight:700;min-height:16px;margin:4px 0 0}
 .seed-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
 .seed-opt{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--cream-2);border:2px solid var(--line);border-radius:10px;padding:8px 4px;cursor:pointer;font-size:11px}
 .seed-opt:hover{border-color:#6fb155}
+.seed-opt.selected{border-color:#3d6b2f;background:#eaf6ea;box-shadow:0 0 0 2px rgba(63,107,47,.25)}
 .seed-opt img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated}
 .quiz-opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .quiz-opt{text-align:left;background:var(--cream-2);border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;font-size:13px;font-family:var(--font-b)}
 .quiz-opt:hover{border-color:#6fb155}
+.quiz-opt.selected{border-color:var(--energy);box-shadow:0 0 0 2px rgba(63,168,211,.25)}
 .quiz-opt.correct{border-color:var(--money);background:#eaf6ea}
 .quiz-opt.wrong{border-color:var(--warn);background:#fbe9e7}
 .quiz-feedback{font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin-top:8px;display:none}
 .quiz-feedback.show{display:block}
+.key-hint{font-family:var(--font-m);font-size:10.5px;color:var(--ink-soft);margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -162,7 +168,16 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
       <div class="li">💾 Your farm saves itself — close the tab any time</div>
       <div class="li">🏢 Visit the Insurance Office for optional bonus gold</div>
     </div>
-    <button class="btn" id="startBtn">🌻 Loading your farm…</button>
+    <div id="startButtons" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <button class="btn" id="startBtn">🌻 Loading your farm…</button>
+    </div>
+    <div id="newGameConfirm" style="display:none;flex-direction:column;gap:8px;align-items:center">
+      <p class="sub" style="color:var(--warn);font-weight:700">This will erase your current farm and start fresh — are you sure?</p>
+      <div style="display:flex;gap:8px">
+        <button class="btn gold" id="confirmNewGameBtn">Yes, start fresh</button>
+        <button class="btn ghost" id="cancelNewGameBtn">Cancel</button>
+      </div>
+    </div>
     <div class="leaderboard">
       <div class="lb-title">🏆 Leaderboard — Best Net Worth</div>
       <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
@@ -179,7 +194,9 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     <div id="shopSellList"></div>
     <div style="height:10px"></div>
     <div id="shopBuyList"></div>
-    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+    <p class="shop-msg" id="shopMsg"></p>
+    <p class="key-hint">W/S: choose &nbsp; A/D: quantity &nbsp; Space: buy/sell &nbsp; Esc: close</p>
+    <div style="display:flex;justify-content:flex-end;margin-top:6px">
       <button class="btn small ghost" id="shopCloseBtn">Close</button>
     </div>
   </div>
@@ -191,6 +208,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     <h3>🌱 Plant a Seed</h3>
     <p class="sub">Pick a seed from your inventory to plant here.</p>
     <div class="seed-grid" id="seedGrid"></div>
+    <p class="key-hint">W/A/S/D or arrows: choose &nbsp; Space: plant &nbsp; Esc: cancel</p>
     <div style="display:flex;justify-content:flex-end;margin-top:6px">
       <button class="btn small ghost" id="seedCloseBtn">Cancel</button>
     </div>
@@ -204,7 +222,8 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     <p class="sub" id="quizQuestion"></p>
     <div class="quiz-opts" id="quizOpts"></div>
     <div class="quiz-feedback" id="quizFeedback"></div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+    <p class="key-hint">W/S: choose &nbsp; Space: confirm &nbsp; Esc: close</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px">
       <button class="btn small ghost" id="quizCloseBtn">Close</button>
     </div>
   </div>
@@ -348,14 +367,18 @@ function drawTree(x,y){
 
 function drawHuman(x,y,frame,dir,moving){
   ctx.save(); ctx.translate(x,y);
-  ctx.fillStyle='rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0,28,11,4,0,0,Math.PI*2); ctx.fill();
+  // Shadow sits right under the sprite's own feet (same anchoring already
+  // proven in risk_quest.html's drawHuman()) — the sprite draw offset here
+  // previously put the character's feet ~17px above the shadow, which is
+  // exactly what read as "floating."
+  ctx.fillStyle='rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0,30,11,4,0,0,Math.PI*2); ctx.fill();
   const sheet = moving ? SPRITES.walk : SPRITES.idle;
   const cols = moving ? 6 : 4;
   const row = charRow(dir);
   const col = Math.floor(frame)%cols;
   const sx = col*CHAR_CELL, sy = row*CHAR_CELL;
   if(dir==='left') ctx.scale(-1,1);
-  ctx.drawImage(sheet, sx,sy,CHAR_CELL,CHAR_CELL, -24,-37,48,48);
+  ctx.drawImage(sheet, sx,sy,CHAR_CELL,CHAR_CELL, -24,-13,48,48);
   ctx.restore();
 }
 
@@ -424,7 +447,7 @@ function render(){
   ctx.fillStyle = 'rgba(255,255,255,.5)';
   ctx.beginPath(); ctx.arc(BED.x, BED.y, 6, 0, Math.PI*2); ctx.fill();
 
-  drawHuman(player.x+player.w/2, player.y+player.h-4, player.frame, player.dir, player.moving);
+  drawHuman(player.x+player.w/2, player.y+player.h-2, player.frame, player.dir, player.moving);
 }
 
 function loop(ts){
@@ -512,6 +535,15 @@ function updateHint(){
 
 /* ===================== ACTIONS ===================== */
 let uiState = 'loading'; // loading | explore | overlay
+let activeOverlay = null; // null | 'seed' | 'shop' | 'quiz' | 'sleep'
+function closeActiveOverlay(){
+  if(activeOverlay==='seed') setOverlay('seedOverlay', false);
+  else if(activeOverlay==='shop') setOverlay('shopOverlay', false);
+  else if(activeOverlay==='quiz') setOverlay('quizOverlay', false);
+  else if(activeOverlay==='sleep') setOverlay('sleepOverlay', false);
+  activeOverlay = null;
+  uiState = 'explore';
+}
 function spendEnergy(n){
   if(G.energy < n){ flashHint('Too tired — go Sleep to restore energy'); return false; }
   G.energy -= n; updateHudQuick(); return true;
@@ -594,7 +626,7 @@ function updateHudQuick(){
 }
 
 function openSleep(){
-  uiState = 'overlay';
+  uiState = 'overlay'; activeOverlay = 'sleep';
   const grew = sleepNow();
   $('sleepSummary').textContent = grew
     ? `${grew} crop${grew===1?'':'s'} grew overnight. Energy restored — good morning!`
@@ -602,67 +634,125 @@ function openSleep(){
   updateHudQuick();
   setOverlay('sleepOverlay', true);
 }
-$('sleepContinueBtn').onclick = () => { setOverlay('sleepOverlay', false); uiState='explore'; };
+$('sleepContinueBtn').onclick = () => closeActiveOverlay();
 
+/* ---- Seed picker: W/A/S/D or arrows cycle the selection, Space plants,
+   Esc cancels — mouse click still works on a row, same end result. ---- */
+let seedList = [], seedSelIdx = 0, seedPlotIdx = -1;
 function openSeedPicker(plotIdx){
-  uiState = 'overlay';
-  const grid = $('seedGrid');
-  grid.innerHTML = '';
-  let any = false;
-  CROP_IDS.forEach(id=>{
-    const count = G.inventory[id+'_seed']||0;
-    if(count<=0) return;
-    any = true;
-    const opt = document.createElement('div');
-    opt.className = 'seed-opt';
-    opt.innerHTML = `<img src="sunnyside_farm_assets/${id}_05.png" alt=""><span>${CROPS[id].label}</span><span style="color:var(--ink-soft)">x${count}</span>`;
-    opt.onclick = () => { plantSeed(plotIdx, id); setOverlay('seedOverlay', false); uiState='explore'; };
-    grid.appendChild(opt);
-  });
-  if(!any){ grid.innerHTML = '<p class="sub">No seeds left — visit the Shop to buy more.</p>'; }
+  uiState = 'overlay'; activeOverlay = 'seed';
+  seedPlotIdx = plotIdx;
+  seedList = CROP_IDS.filter(id => (G.inventory[id+'_seed']||0) > 0);
+  seedSelIdx = 0;
+  renderSeedList();
   setOverlay('seedOverlay', true);
 }
-$('seedCloseBtn').onclick = () => { setOverlay('seedOverlay', false); uiState='explore'; };
+function renderSeedList(){
+  const grid = $('seedGrid');
+  if(!seedList.length){ grid.innerHTML = '<p class="sub">No seeds left — visit the Shop to buy more.</p>'; return; }
+  grid.innerHTML = seedList.map((id,i)=>{
+    const count = G.inventory[id+'_seed']||0;
+    return `<div class="seed-opt${i===seedSelIdx?' selected':''}" data-i="${i}"><img src="sunnyside_farm_assets/${id}_05.png" alt=""><span>${escHtml(CROPS[id].label)}</span><span style="color:var(--ink-soft)">x${count}</span></div>`;
+  }).join('');
+  Array.from(grid.children).forEach(el=>{ el.onclick = () => { seedSelIdx = Number(el.dataset.i); confirmSeedPick(); }; });
+}
+function handleSeedKey(code){
+  if(!seedList.length) return;
+  if(['ArrowUp','KeyW','ArrowLeft','KeyA'].includes(code)){ seedSelIdx = (seedSelIdx-1+seedList.length)%seedList.length; renderSeedList(); }
+  else if(['ArrowDown','KeyS','ArrowRight','KeyD'].includes(code)){ seedSelIdx = (seedSelIdx+1)%seedList.length; renderSeedList(); }
+  else if(code==='Space'||code==='Enter'){ confirmSeedPick(); }
+}
+function confirmSeedPick(){
+  if(!seedList.length) return;
+  plantSeed(seedPlotIdx, seedList[seedSelIdx]);
+  closeActiveOverlay();
+}
+$('seedCloseBtn').onclick = () => closeActiveOverlay();
 
-function openShop(){
-  uiState = 'overlay';
-  $('shopGold').textContent = money(G.gold);
-  const sellList = $('shopSellList');
-  let sellHtml = '<p class="sub" style="margin-bottom:4px">Sell</p>';
-  let anySell = false;
+/* ---- Shop: W/S choose a row (sell goods, then buy seeds, one flat
+   list), A/D adjust quantity, Space buys/sells that quantity, Esc
+   closes. Mouse click on a row selects it (still needs a keyboard/click
+   Space-equivalent to actually transact — kept deliberately keyboard-
+   first per the request this implements). ---- */
+let shopItems = [], shopSelIdx = 0, shopQty = 1;
+function buildShopItems(){
+  const items = [];
   CROP_IDS.forEach(id=>{
     const count = G.inventory[id]||0;
-    if(count<=0) return;
-    anySell = true;
-    sellHtml += `<div class="shop-row"><span class="name">${CROPS[id].label} x${count}</span><span class="price">${money(CROPS[id].sellPrice)} ea</span><button class="btn small" data-sell="${id}">Sell 1</button></div>`;
+    if(count>0) items.push({ kind:'sell', id, label:CROPS[id].label, unitPrice:CROPS[id].sellPrice, maxQty:count });
   });
   for(const type in ANIMAL_PRODUCTS){
     const item = ANIMAL_PRODUCTS[type].item, count = G.inventory[item]||0;
-    if(count<=0) continue;
-    anySell = true;
-    sellHtml += `<div class="shop-row"><span class="name">${item[0].toUpperCase()+item.slice(1)} x${count}</span><span class="price">${money(ANIMAL_PRODUCTS[type].price)} ea</span><button class="btn small" data-sell-item="${item}" data-sell-price="${ANIMAL_PRODUCTS[type].price}">Sell 1</button></div>`;
+    if(count>0) items.push({ kind:'sell', id:item, label:item[0].toUpperCase()+item.slice(1), unitPrice:ANIMAL_PRODUCTS[type].price, maxQty:count });
   }
-  sellList.innerHTML = anySell ? sellHtml : '<p class="sub">Nothing to sell yet.</p>';
-  sellList.querySelectorAll('[data-sell]').forEach(btn=>{
-    btn.onclick = () => { const id=btn.dataset.sell; G.inventory[id]--; G.gold += CROPS[id].sellPrice; refreshShop(); scheduleSave(); };
-  });
-  sellList.querySelectorAll('[data-sell-item]').forEach(btn=>{
-    btn.onclick = () => { const item=btn.dataset.sellItem; G.inventory[item]--; G.gold += Number(btn.dataset.sellPrice); refreshShop(); scheduleSave(); };
-  });
-
-  const buyList = $('shopBuyList');
-  let buyHtml = '<p class="sub" style="margin-bottom:4px">Buy seeds</p>';
   CROP_IDS.forEach(id=>{
-    buyHtml += `<div class="shop-row"><span class="name">${CROPS[id].label} seed</span><span class="price">${money(CROPS[id].seedCost)}</span><button class="btn small gold" data-buy="${id}" ${G.gold<CROPS[id].seedCost?'disabled':''}>Buy</button></div>`;
+    items.push({ kind:'buy', id, label:CROPS[id].label+' seed', unitPrice:CROPS[id].seedCost, maxQty:20 });
   });
-  buyList.innerHTML = buyHtml;
-  buyList.querySelectorAll('[data-buy]').forEach(btn=>{
-    btn.onclick = () => { const id=btn.dataset.buy; if(G.gold<CROPS[id].seedCost) return; G.gold -= CROPS[id].seedCost; G.inventory[id+'_seed'] = (G.inventory[id+'_seed']||0)+1; refreshShop(); scheduleSave(); };
-  });
+  return items;
+}
+function openShop(){
+  uiState = 'overlay'; activeOverlay = 'shop';
+  shopItems = buildShopItems(); shopSelIdx = 0; shopQty = 1;
+  $('shopMsg').textContent = '';
+  renderShop();
   setOverlay('shopOverlay', true);
 }
-function refreshShop(){ updateHudQuick(); openShop(); }
-$('shopCloseBtn').onclick = () => { setOverlay('shopOverlay', false); uiState='explore'; };
+function renderShop(){
+  $('shopGold').textContent = money(G.gold);
+  let sellHtml = '<p class="sub" style="margin-bottom:4px">Sell</p>';
+  let buyHtml = '<p class="sub" style="margin-bottom:4px">Buy seeds</p>';
+  let anySell = false;
+  shopItems.forEach((item,i)=>{
+    const selected = i===shopSelIdx;
+    const qty = selected ? shopQty : 1;
+    const row = `<div class="shop-row${selected?' selected':''}" data-i="${i}">
+      <span class="name">${escHtml(item.label)}${item.kind==='sell'?' (x'+item.maxQty+' owned)':''}</span>
+      ${selected?`<span class="qty-stepper">◀ ${qty} ▶</span>`:''}
+      <span class="price">${money(item.unitPrice*qty)}${selected?'':''}</span>
+    </div>`;
+    if(item.kind==='sell'){ anySell = true; sellHtml += row; } else { buyHtml += row; }
+  });
+  $('shopSellList').innerHTML = anySell ? sellHtml : '<p class="sub">Nothing to sell yet.</p>';
+  $('shopBuyList').innerHTML = buyHtml;
+  document.querySelectorAll('#shopSellList .shop-row, #shopBuyList .shop-row').forEach(el=>{
+    el.onclick = () => { shopSelIdx = Number(el.dataset.i); shopQty = 1; renderShop(); };
+  });
+}
+function flashShopMsg(msg){
+  const el = $('shopMsg'); el.textContent = msg;
+  setTimeout(()=>{ if(el.textContent===msg) el.textContent=''; }, 1800);
+}
+function handleShopKey(code){
+  if(!shopItems.length) return;
+  const item = shopItems[shopSelIdx];
+  if(['ArrowUp','KeyW'].includes(code)){ shopSelIdx = (shopSelIdx-1+shopItems.length)%shopItems.length; shopQty=1; renderShop(); }
+  else if(['ArrowDown','KeyS'].includes(code)){ shopSelIdx = (shopSelIdx+1)%shopItems.length; shopQty=1; renderShop(); }
+  else if(['ArrowLeft','KeyA'].includes(code)){ shopQty = Math.max(1, shopQty-1); renderShop(); }
+  else if(['ArrowRight','KeyD'].includes(code)){ shopQty = Math.min(item.maxQty, shopQty+1); renderShop(); }
+  else if(code==='Space'||code==='Enter'){ confirmShopAction(); }
+}
+function confirmShopAction(){
+  const item = shopItems[shopSelIdx];
+  if(!item) return;
+  if(item.kind==='sell'){
+    const qty = Math.min(shopQty, G.inventory[item.id]||0);
+    if(qty<=0) return;
+    G.inventory[item.id] -= qty;
+    G.gold += qty*item.unitPrice;
+  } else {
+    const total = shopQty*item.unitPrice;
+    if(G.gold < total){ flashShopMsg('Not enough gold'); return; }
+    G.gold -= total;
+    G.inventory[item.id+'_seed'] = (G.inventory[item.id+'_seed']||0) + shopQty;
+  }
+  scheduleSave();
+  updateHudQuick();
+  shopItems = buildShopItems();
+  shopSelIdx = Math.min(shopSelIdx, Math.max(0, shopItems.length-1));
+  shopQty = 1;
+  renderShop();
+}
+$('shopCloseBtn').onclick = () => closeActiveOverlay();
 
 /* ---- Insurance Office: optional bite-sized bonus questions ---- */
 const INSURANCE_QUESTIONS = [
@@ -682,35 +772,50 @@ const INSURANCE_QUESTIONS = [
     opts:["Workers' compensation covers their injury","They're responsible for their own medical bills"], correct:0,
     explain:"Workers' comp covers employees injured on the job, regardless of fault." },
 ];
-let activeQuizIdx = -1;
+/* ---- Insurance Office quiz: W/S move the highlighted answer, Space
+   confirms it, Esc closes without answering. ---- */
+let activeQuizQuestion = null, quizSelIdx = 0, quizAnswered = false;
 function openQuiz(){
-  uiState = 'overlay';
-  const next = INSURANCE_QUESTIONS.find(q => !G.insuranceAnswered.includes(q.id));
-  if(!next){
-    $('quizQuestion').textContent = "You've already gone through every question here — thanks for stopping by!";
-    $('quizOpts').innerHTML = '';
-    $('quizFeedback').className = 'quiz-feedback';
-    setOverlay('quizOverlay', true);
-    return;
-  }
-  activeQuizIdx = INSURANCE_QUESTIONS.indexOf(next);
-  $('quizQuestion').textContent = next.q;
-  $('quizFeedback').className = 'quiz-feedback';
-  const optsEl = $('quizOpts');
-  optsEl.innerHTML = '';
-  next.opts.forEach((text, i) => {
-    const btn = document.createElement('button');
-    btn.className = 'quiz-opt'; btn.textContent = text;
-    btn.onclick = () => answerQuiz(next, i, btn, optsEl);
-    optsEl.appendChild(btn);
-  });
+  uiState = 'overlay'; activeOverlay = 'quiz';
+  activeQuizQuestion = INSURANCE_QUESTIONS.find(q => !G.insuranceAnswered.includes(q.id)) || null;
+  quizSelIdx = 0; quizAnswered = false;
+  renderQuiz();
   setOverlay('quizOverlay', true);
 }
-function answerQuiz(q, choice, btn, optsEl){
-  optsEl.querySelectorAll('button').forEach(b=>b.disabled = true);
-  const correct = choice === q.correct;
-  btn.classList.add(correct ? 'correct' : 'wrong');
-  if(!correct){ optsEl.children[q.correct].classList.add('correct'); }
+function renderQuiz(){
+  $('quizFeedback').className = 'quiz-feedback';
+  if(!activeQuizQuestion){
+    $('quizQuestion').textContent = "You've already gone through every question here — thanks for stopping by!";
+    $('quizOpts').innerHTML = '';
+    return;
+  }
+  const q = activeQuizQuestion;
+  $('quizQuestion').textContent = q.q;
+  $('quizOpts').innerHTML = q.opts.map((text,i)=>{
+    let cls = 'quiz-opt';
+    if(!quizAnswered && i===quizSelIdx) cls += ' selected';
+    if(quizAnswered){
+      if(i===q.correct) cls += ' correct';
+      else if(i===quizSelIdx) cls += ' wrong';
+    }
+    return `<button class="${cls}" data-i="${i}" ${quizAnswered?'disabled':''}>${escHtml(text)}</button>`;
+  }).join('');
+  Array.from($('quizOpts').children).forEach(btn=>{
+    btn.onclick = () => { quizSelIdx = Number(btn.dataset.i); confirmQuizAnswer(); };
+  });
+}
+function handleQuizKey(code){
+  if(!activeQuizQuestion || quizAnswered) return;
+  const n = activeQuizQuestion.opts.length;
+  if(['ArrowUp','KeyW'].includes(code)){ quizSelIdx = (quizSelIdx-1+n)%n; renderQuiz(); }
+  else if(['ArrowDown','KeyS'].includes(code)){ quizSelIdx = (quizSelIdx+1)%n; renderQuiz(); }
+  else if(code==='Space'||code==='Enter'){ confirmQuizAnswer(); }
+}
+function confirmQuizAnswer(){
+  if(!activeQuizQuestion || quizAnswered) return;
+  quizAnswered = true;
+  const q = activeQuizQuestion, correct = quizSelIdx === q.correct;
+  renderQuiz();
   if(!G.insuranceAnswered.includes(q.id)){
     G.insuranceAnswered.push(q.id);
     if(correct){ G.gold += 20; updateHudQuick(); }
@@ -720,12 +825,28 @@ function answerQuiz(q, choice, btn, optsEl){
   fb.textContent = (correct ? '✅ +$20 — ' : '') + q.explain;
   fb.className = 'quiz-feedback show';
 }
-$('quizCloseBtn').onclick = () => { setOverlay('quizOverlay', false); uiState='explore'; };
+$('quizCloseBtn').onclick = () => closeActiveOverlay();
 
 function setOverlay(id, open){ $(id).classList.toggle('open', open); }
 
 /* ===================== INPUT ===================== */
+// While an overlay is open, every key it cares about (WASD/arrows/Space/
+// Esc) is routed to that overlay's own selection logic instead of player
+// movement/handleAction() — movement wouldn't actually apply anyway
+// (update() only runs when uiState==='explore'), but this keeps the two
+// input modes from fighting over the same keys.
 window.addEventListener('keydown', (e)=>{
+  if(activeOverlay){
+    if(e.code==='Escape'){ e.preventDefault(); closeActiveOverlay(); return; }
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space','Enter'].includes(e.code)){
+      e.preventDefault();
+      if(activeOverlay==='seed') handleSeedKey(e.code);
+      else if(activeOverlay==='shop') handleShopKey(e.code);
+      else if(activeOverlay==='quiz') handleQuizKey(e.code);
+      else if(activeOverlay==='sleep' && (e.code==='Space'||e.code==='Enter')) closeActiveOverlay();
+    }
+    return;
+  }
   if(['ArrowUp','KeyW'].includes(e.code)) keys.up = true;
   if(['ArrowDown','KeyS'].includes(e.code)) keys.down = true;
   if(['ArrowLeft','KeyA'].includes(e.code)) keys.left = true;
@@ -807,7 +928,7 @@ function loadFromSaved(saved){
   player.x = G.playerX; player.y = G.playerY;
 }
 
-let loadResolved = false;
+let loadResolved = false, hasSavedGame = false;
 function requestLoad(){
   $('startBtn').textContent = '🌻 Loading your farm…';
   $('startBtn').disabled = true;
@@ -817,18 +938,37 @@ function requestLoad(){
 function beginReady(saved){
   if(loadResolved) return;
   loadResolved = true;
+  hasSavedGame = !!saved;
   if(saved) loadFromSaved(saved);
   updateHudQuick();
-  $('startBtn').textContent = saved ? '🌻 Continue Farming' : '🌻 Start Farming';
-  $('startBtn').disabled = false;
+  const buttons = $('startButtons');
+  if(hasSavedGame){
+    buttons.innerHTML = `<button class="btn" id="startBtn">🌻 Continue Farming</button><button class="btn ghost" id="newGameBtn">Start a New Game</button>`;
+    $('startBtn').onclick = launchGame;
+    $('newGameBtn').onclick = () => { buttons.style.display='none'; $('newGameConfirm').style.display='flex'; };
+  } else {
+    buttons.innerHTML = `<button class="btn" id="startBtn">🌻 Start Farming</button>`;
+    $('startBtn').onclick = launchGame;
+  }
 }
-$('startBtn').onclick = () => {
+function launchGame(){
   if(!loadResolved) return;
   $('startOverlay').style.display = 'none';
   $('hud').classList.add('show');
   $('sceneWrap').style.display = 'block';
   uiState = 'explore';
   requestAnimationFrame(loop);
+}
+$('confirmNewGameBtn').onclick = () => {
+  G = freshState();
+  player = { x:G.playerX, y:G.playerY, w:26, h:32, dir:'down', moving:false, frame:0 };
+  updateHudQuick();
+  scheduleSave(true);
+  launchGame();
+};
+$('cancelNewGameBtn').onclick = () => {
+  $('newGameConfirm').style.display = 'none';
+  $('startButtons').style.display = 'flex';
 };
 
 window.addEventListener('message', (e) => {
