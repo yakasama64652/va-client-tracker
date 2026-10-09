@@ -320,8 +320,13 @@ function buildPageForestBackground(){
   tctx.fillStyle = '#3f7a38'; tctx.fillRect(0,0,tile.width,tile.height);
   tctx.fillStyle = 'rgba(255,255,255,.05)';
   for(let i=0;i<60;i++){ tctx.fillRect((i*37)%tile.width, (i*53)%tile.height, 3,3); }
+  // Positions checked (20px clear on every side of the drawn box, not
+  // just the point) against the 220px tile's own repeat boundary — a
+  // tree with no margin here gets visibly sliced in half where one tile
+  // repetition meets the next, which is exactly the "cut tree" artifact
+  // reported against the previous [190,190]/[40,190] positions.
   const s = TREE_SPRITE, SCALE = 1.4, w = s.w*SCALE, h = s.h*SCALE;
-  [[50,90],[170,80],[100,180],[190,190],[40,190]].forEach(([gx,gy])=>{
+  [[50,90],[170,80],[100,180],[165,190],[60,190]].forEach(([gx,gy])=>{
     tctx.fillStyle='rgba(0,0,0,.2)'; tctx.beginPath(); tctx.ellipse(gx,gy,w*0.4,6,0,0,Math.PI*2); tctx.fill();
     tctx.drawImage(SPRITES.tree, s.x,s.y,s.w,s.h, gx-w/2, gy-h+8, w, h);
   });
@@ -353,7 +358,12 @@ const INS_OFFICE = { x:110, y:40, w:90, h:80 };
 const PEN = { x:60, y:370, w:220, h:150 };
 const FIELD = { x:420, y:210, w:360, h:260, cols:6, rows:4 };
 const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
-const TREES = [[30,20],[200,20],[330,160],[20,320],[900,30],[900,420],[880,520],[600,30],[60,540],[340,540],[700,540],[920,480]];
+// Every position here is checked (20px clear on all sides of the drawn
+// sprite box, not just the ground-point coordinate) against the canvas
+// edges — a tree with no margin gets its canopy sliced off by
+// .scene-wrap's overflow:hidden, which is exactly the "cut tree" look
+// reported against the previous positions.
+const TREES = [[35,50],[250,50],[600,50],[900,50],[35,320],[330,160],[900,420],[860,460],[300,480],[340,480],[700,500],[905,480]];
 const ANIMAL_SPOTS = [
   { type:'cow', x:120, y:430 },
   { type:'chicken', x:190, y:460 },
