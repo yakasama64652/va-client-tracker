@@ -155,10 +155,13 @@
      560px cap, so it fills whatever room is actually on screen and the
      right rail (still a fixed 260px) sits flush against the right edge
      instead of floating in from the center with empty space past it.
-     Submit an SOP and every game need this for their embedded content's
-     real working width; Home/Profile/PTO get it too since their content
-     otherwise sat needlessly boxed in on a wide screen — toggled in
-     setActiveNav() per section. */
+     setActiveNav() adds this unconditionally for every section it
+     renders (Home, Profile, a "coming soon" stub, Submit an SOP, any
+     game) — leaving even one of them on the old narrow cap made the page
+     visibly shrink/grow as you clicked between sidebar items. The one
+     still-narrow layout is "viewing someone else's profile" — a separate
+     detail view, not one of setActiveNav()'s sections — which removes
+     this class itself (see viewUserProfile()). */
   @media (min-width:981px){ .dash.wide-main{grid-template-columns:220px minmax(0,1fr) 260px} }
   .dash.show{display:grid}
   /* z-index:2 (not just position:sticky's own implicit stacking context)
@@ -1587,7 +1590,6 @@
     document.querySelectorAll('.dash-nav-item').forEach(b=>b.classList.toggle('active', b.dataset.nav===key));
     const isHome = key==='home';
     const isProfile = key==='profile';
-    const isPto = key==='pto';
     const isSopSubmit = key==='sop-submit';
     const gameSlug = key && key.indexOf('game-')===0 ? key.slice(5) : null;
     $('feedPanel').style.display = isHome ? '' : 'none';
@@ -1601,7 +1603,13 @@
     revealPanel($('sopPortalPanel'), isSopSubmit);
     revealPanel($('gamePortalPanel'), !!gameSlug);
     $('comingSoonPanel').style.display = (isHome || isProfile || isSopSubmit || gameSlug) ? 'none' : '';
-    document.querySelector('.dash').classList.toggle('wide-main', isHome || isProfile || isPto || isSopSubmit || !!gameSlug);
+    // Every section setActiveNav() renders (including the "coming soon"
+    // stubs like Schedule) uses the wide layout now — leaving any one of
+    // them on the old narrow cap just made the page visibly shrink/grow
+    // as you clicked between sidebar items. The only still-narrow layout
+    // is the separate "viewing someone else's profile" state, which
+    // explicitly removes this class itself (see viewUserProfile()).
+    document.querySelector('.dash').classList.add('wide-main');
     if(isSopSubmit) ensureSopPortalEmbeddable();
     if(gameSlug) loadGame(gameSlug);
     if(!isHome && !isProfile && !isSopSubmit && !gameSlug){
