@@ -1766,6 +1766,13 @@
     $('loadingState').classList.remove('show');
     document.body.classList.add('dashboard-mode');
     $('dashView').classList.add('show');
+    // "Home" being the active sidebar item on a fresh load/refresh is
+    // otherwise just the nav button's own hardcoded HTML class — nothing
+    // actually ran setActiveNav()'s own side effects (the wide-layout
+    // class among them) until the user clicked a sidebar item themselves,
+    // which is why the page looked narrower on refresh than after
+    // navigating away and back.
+    setActiveNav('home');
     renderProfile(email, null);
     loadHomeFeed(token);
     loadNotifications();
