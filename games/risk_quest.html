@@ -365,11 +365,20 @@
      was found once by scanning the sheet for its sprites' real pixel
      bounds, then verified by eye against a cropped preview — not
      guessed off the thumbnail. */
-  const SPRITES = { walk: new Image(), idle: new Image(), house: new Image(), tree: new Image() };
+  const SPRITES = { walk: new Image(), idle: new Image(), house: new Image(), tree: new Image(), grass: new Image() };
   SPRITES.walk.src = 'risk_quest_assets/walk.png';
   SPRITES.idle.src = 'risk_quest_assets/idle.png';
   SPRITES.house.src = 'risk_quest_assets/house.png';
   SPRITES.tree.src = 'risk_quest_assets/tree.png';
+  SPRITES.grass.src = 'risk_quest_assets/grass.png';
+  // A real 16x16 grass tile cropped straight from Sunnyside World's own
+  // tileset (verified against its own grid to tile with itself with no
+  // visible seam) in place of the old flat gradient ground — turned into a
+  // repeating canvas pattern once it loads, since drawBackground() runs
+  // every frame and building a pattern is cheap but re-decoding the image
+  // every frame would not be.
+  let grassPattern = null;
+  SPRITES.grass.onload = () => { grassPattern = ctx.createPattern(SPRITES.grass, 'repeat'); };
   // walk.png / idle.png are a 32x32-cell grid: row 0 faces down, row 1
   // faces sideways (this file's own default happens to face right — see
   // the dir==='left' flip below), row 2 faces up. walk has 6 frame
@@ -417,7 +426,11 @@
   /* ===================== WORLD LAYOUT ===================== */
   const RIVER = { x:460, y:112, w:40, h:448 };
   const BRIDGE = { x:452, y:266, w:56, h:72 };
-  const HQ = { x:410, y:14, w:200, h:98 };
+  // w/h match HOUSE_SPRITES[2]'s own 72:95 aspect ratio scaled up ~1.6x
+  // (bigger than a regular house's ~1.4x, to still read as "grander" HQ)
+  // instead of the old 200x98 box, which force-stretched the portrait
+  // sprite into a wide, flattened shape.
+  const HQ = { x:410, y:14, w:115, h:152 };
 
   const BUILDINGS = [
     { id:'house1', x:40,  y:158, w:100, h:76, type:'house', variant:1 },
@@ -665,13 +678,25 @@
   buildSpecks();
 
   function drawBackground(){
-    // base grass gradient, personal (left) slightly warmer, commercial (right) slightly cooler
-    const gL = ctx.createLinearGradient(0,0,0,H);
-    gL.addColorStop(0,'#2f6b3c'); gL.addColorStop(1,'#265a32');
-    ctx.fillStyle = gL; ctx.fillRect(0,0,RIVER.x,H);
-    const gR = ctx.createLinearGradient(0,0,0,H);
-    gR.addColorStop(0,'#3c6b55'); gR.addColorStop(1,'#2f5744');
-    ctx.fillStyle = gR; ctx.fillRect(RIVER.x+RIVER.w,0,W-(RIVER.x+RIVER.w),H);
+    if(grassPattern){
+      // real sprite-tile ground, with a translucent per-zone tint over it
+      // to keep the personal (warmer)/commercial (cooler) split the old
+      // flat gradient used to carry on its own
+      ctx.fillStyle = grassPattern;
+      ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = 'rgba(70,130,50,.15)';
+      ctx.fillRect(0,0,RIVER.x,H);
+      ctx.fillStyle = 'rgba(30,90,110,.15)';
+      ctx.fillRect(RIVER.x+RIVER.w,0,W-(RIVER.x+RIVER.w),H);
+    } else {
+      // fallback flat gradient while the grass sprite is still loading
+      const gL = ctx.createLinearGradient(0,0,0,H);
+      gL.addColorStop(0,'#2f6b3c'); gL.addColorStop(1,'#265a32');
+      ctx.fillStyle = gL; ctx.fillRect(0,0,RIVER.x,H);
+      const gR = ctx.createLinearGradient(0,0,0,H);
+      gR.addColorStop(0,'#3c6b55'); gR.addColorStop(1,'#2f5744');
+      ctx.fillStyle = gR; ctx.fillRect(RIVER.x+RIVER.w,0,W-(RIVER.x+RIVER.w),H);
+    }
 
     // speckles
     for(const [x,y,light] of grassSpecks){
