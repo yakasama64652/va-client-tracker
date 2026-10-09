@@ -6,7 +6,7 @@
 <title>LAVA Farm</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
 /* ============================================================
    SUNNYSIDE FARM — a persistent recreational farm sim.
@@ -58,8 +58,12 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .save-indicator{font-family:var(--font-m);font-size:10px;color:var(--ink-soft);opacity:0;transition:opacity .3s}
 .save-indicator.show{opacity:1}
 
-/* ---------- Scene ---------- */
-.scene-wrap{position:relative;width:100%;height:560px;border-radius:20px;overflow:hidden;border:3px solid var(--wood-dk);box-shadow:0 14px 34px -18px rgba(20,15,10,.5)}
+/* ---------- Scene ----------
+   No border/box-shadow/radius — the canvas's own edge trees are meant to
+   blend straight into the page's forest background (see
+   buildPageForestBackground()) so the whole thing reads as one continuous
+   map instead of a framed box sitting on the page. */
+.scene-wrap{position:relative;width:100%;height:560px;overflow:hidden}
 #scene{display:block;width:100%;height:100%;cursor:pointer}
 .hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-family:var(--font-m);font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
 
@@ -75,7 +79,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 
 /* ---------- panel shell ---------- */
 .panel{background:var(--cream);border:2.5px solid var(--wood-dk);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(20,15,10,.4)}
-.panel h2{font-size:1.5rem;color:#3d6b2f;text-wrap:balance}
+.panel h2{font-family:'Press Start 2P',cursive;font-size:1.35rem;line-height:1.6;color:#3d6b2f;text-wrap:balance}
 .panel .sub{color:var(--ink-soft);font-size:13.5px;line-height:1.55;margin:6px 0 0}
 .btn{font-family:var(--font-d);font-weight:700;font-size:1rem;cursor:pointer;color:#fff;border:none;border-radius:13px;padding:13px 26px;transition:transform .12s;background:linear-gradient(100deg,#6fb155,#3d6b2f);box-shadow:0 10px 24px -10px rgba(63,107,47,.7)}
 .btn:hover{transform:translateY(-2px)}
@@ -116,6 +120,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .seed-opt:hover{border-color:#6fb155}
 .seed-opt.selected{border-color:#3d6b2f;background:#eaf6ea;box-shadow:0 0 0 2px rgba(63,107,47,.25)}
 .seed-opt img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated}
+.animal-icon{width:28px;height:28px;background-size:112px 28px;background-position:0 0;background-repeat:no-repeat;image-rendering:pixelated}
 .quiz-opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .quiz-opt{text-align:left;background:var(--cream-2);border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;font-size:13px;font-family:var(--font-b)}
 .quiz-opt:hover{border-color:#6fb155}
@@ -229,6 +234,44 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
   </div>
 </div>
 
+<!-- Animal Trader quiz overlay -->
+<div class="overlay-backdrop" id="animalQuizOverlay">
+  <div class="overlay-card">
+    <h3>🐾 Animal Trader</h3>
+    <p class="kicker" id="animalQuizTitle" style="margin:4px 0"></p>
+    <p class="sub" id="animalQuizQuestion"></p>
+    <div class="quiz-opts" id="animalQuizOpts"></div>
+    <div class="quiz-feedback" id="animalQuizFeedback"></div>
+    <p class="key-hint">W/S: choose &nbsp; Space: confirm &nbsp; Esc: close</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px">
+      <button class="btn small ghost" id="animalQuizCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Animal picker overlay (shown after 3/3 correct) -->
+<div class="overlay-backdrop" id="animalPickOverlay">
+  <div class="overlay-card">
+    <h3>🐾 Choose Your Animal</h3>
+    <p class="sub">Great job! Pick an animal for the barn.</p>
+    <div class="seed-grid" id="animalPickGrid"></div>
+    <p class="key-hint">W/A/S/D or arrows: choose &nbsp; Space: confirm &nbsp; Esc: cancel</p>
+    <div style="display:flex;justify-content:flex-end;margin-top:6px">
+      <button class="btn small ghost" id="animalPickCloseBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic success-confirmation popup (shop purchases, animal adoption) -->
+<div class="overlay-backdrop" id="confirmOverlay">
+  <div class="overlay-card" style="text-align:center;max-width:360px">
+    <h3 id="confirmTitle">✅ Success!</h3>
+    <p class="sub" id="confirmText"></p>
+    <p class="key-hint">Space: OK</p>
+    <button class="btn small" id="confirmOkBtn" style="margin-top:6px">OK</button>
+  </div>
+</div>
+
 <!-- Sleep / new-day overlay -->
 <div class="overlay-backdrop" id="sleepOverlay">
   <div class="overlay-card" style="text-align:center">
@@ -245,7 +288,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','sheep','egg','milk'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','sheep','pig','egg','milk'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -285,8 +328,12 @@ function buildPageForestBackground(){
   document.body.style.backgroundImage = `url(${tile.toDataURL()})`;
   document.body.style.backgroundRepeat = 'repeat';
 }
-if(SPRITES.tree.complete && SPRITES.tree.naturalWidth) buildPageForestBackground();
-else SPRITES.tree.addEventListener('load', buildPageForestBackground, { once:true });
+// Applied only once gameplay actually starts (see launchGame()) — the
+// Main Menu keeps the plain page color/retro title treatment instead.
+function applyPageForestBackground(){
+  if(SPRITES.tree.complete && SPRITES.tree.naturalWidth) buildPageForestBackground();
+  else SPRITES.tree.addEventListener('load', buildPageForestBackground, { once:true });
+}
 
 const CROPS = {
   wheat:    { label:'Wheat',     seedCost:10, sellPrice:25 },
@@ -296,7 +343,7 @@ const CROPS = {
   cabbage:  { label:'Cabbage',   seedCost:18, sellPrice:40 },
   sunflower:{ label:'Sunflower', seedCost:20, sellPrice:45 },
 };
-const ANIMAL_PRODUCTS = { cow:{item:'milk', price:15}, chicken:{item:'egg', price:8}, sheep:{item:'wool', price:12} };
+const ANIMAL_PRODUCTS = { cow:{item:'milk', price:15}, chicken:{item:'egg', price:8}, sheep:{item:'wool', price:12}, pig:{item:'truffle', price:20} };
 
 /* ===================== FARM LAYOUT ===================== */
 const W = 960, H = 560;
@@ -306,13 +353,26 @@ const INS_OFFICE = { x:110, y:40, w:90, h:80 };
 const PEN = { x:60, y:370, w:220, h:150 };
 const FIELD = { x:420, y:210, w:360, h:260, cols:6, rows:4 };
 const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
-const TREES = [[30,20],[200,20],[330,160],[20,320],[900,30],[900,160],[880,520],[600,30],[60,540],[340,540],[700,540],[920,480]];
+const TREES = [[30,20],[200,20],[330,160],[20,320],[900,30],[900,420],[880,520],[600,30],[60,540],[340,540],[700,540],[920,480]];
 const ANIMAL_SPOTS = [
   { type:'cow', x:120, y:430 },
   { type:'chicken', x:190, y:460 },
   { type:'sheep', x:250, y:430 },
 ];
 const BED = { x: FARMHOUSE.x+FARMHOUSE.w/2, y: FARMHOUSE.y+FARMHOUSE.h+14 };
+
+// Animal Barn — a second, separate pen for animals bought from the
+// Animal Trader NPC (the starting PEN/ANIMAL_SPOTS above are untouched).
+// Placed in the only fully open area of the map (right of the field,
+// below the shop) so nothing else needed to move.
+const ANIMAL_BARN = { x:820, y:150, w:110, h:85 };
+const BARN_YARD = { x:790, y:250, w:160, h:110 };
+const BARN_CAPACITY = 6;
+function barnSlotPos(i){
+  const col = i % 3, row = Math.floor(i/3);
+  return { x: BARN_YARD.x + 35 + col*55, y: BARN_YARD.y + 35 + row*45 };
+}
+const ANIMAL_TRADER = { x: BARN_YARD.x+BARN_YARD.w/2, y: BARN_YARD.y+BARN_YARD.h+28 };
 
 function plotRect(i){
   const col = i % FIELD.cols, row = Math.floor(i/FIELD.cols);
@@ -328,6 +388,7 @@ function freshState(){
     inventory: { wheat_seed:3, potato_seed:2 },
     plots: Array.from({length:PLOT_COUNT}, ()=>({ tilled:false, cropId:null, plantedDay:0, lastWateredDay:-1, growthStage:0 })),
     animals: ANIMAL_SPOTS.map(a=>({ type:a.type, lastFedDay:-1, lastCollectedDay:-1 })),
+    boughtAnimals: [],
     playerX: 480, playerY: 300,
     insuranceAnswered: [],
     bestNetWorth: 150,
@@ -391,7 +452,7 @@ function drawTree(x,y){
   ctx.drawImage(SPRITES.tree, s.x,s.y,s.w,s.h, gx-w/2, gy-h+8, w, h);
 }
 
-function drawHuman(x,y,frame,dir,moving){
+function drawHuman(x,y,frame,dir,moving,tint){
   ctx.save(); ctx.translate(x,y);
   // Shadow sits right under the sprite's own feet (same anchoring already
   // proven in risk_quest.html's drawHuman()) — the sprite draw offset here
@@ -404,7 +465,7 @@ function drawHuman(x,y,frame,dir,moving){
   const col = Math.floor(frame)%cols;
   const sx = col*CHAR_CELL, sy = row*CHAR_CELL;
   if(dir==='left') ctx.scale(-1,1);
-  ctx.drawImage(sheet, sx,sy,CHAR_CELL,CHAR_CELL, -24,-13,48,48);
+  drawTinted(sheet, sx,sy,CHAR_CELL,CHAR_CELL, -24,-13,48,48, tint);
   ctx.restore();
 }
 
@@ -463,11 +524,21 @@ function render(){
   drawBuilding(FARMHOUSE, '#d8a53f', null, 2);
   drawBuilding(SHOP, '#c75fd0', 'SHOP', 1);
   drawBuilding(INS_OFFICE, '#4f5f8a', 'INSURANCE OFFICE', 1);
+  drawBuilding(ANIMAL_BARN, '#b5383b', 'BARN', 1);
 
   // pen fence (simple drawn rectangle, no verified fence asset)
   ctx.strokeStyle = '#8a6240'; ctx.lineWidth = 4;
   ctx.strokeRect(PEN.x, PEN.y, PEN.w, PEN.h);
   G.animals.forEach((a,idx)=>{ const spot = ANIMAL_SPOTS[idx]; drawAnimal(a, spot.x, spot.y, animT); });
+
+  // barn yard fence + bought animals
+  ctx.strokeRect(BARN_YARD.x, BARN_YARD.y, BARN_YARD.w, BARN_YARD.h);
+  G.boughtAnimals.forEach((a,idx)=>{ const spot = barnSlotPos(idx); drawAnimal(a, spot.x, spot.y, animT); });
+
+  // Animal Trader — a static NPC (idle frame, slow sway), tinted apart
+  // from the player's own natural sprite colors, same reuse-the-sheet
+  // trick as Risk Quest's tinted NPCs.
+  drawHuman(ANIMAL_TRADER.x, ANIMAL_TRADER.y, Math.floor(animT*2), 'down', false, '#6b7f3a');
 
   // bed marker outside the farmhouse door
   ctx.fillStyle = 'rgba(255,255,255,.5)';
@@ -487,10 +558,16 @@ function loop(ts){
 
 /* ===================== MOVEMENT / COLLISION ===================== */
 function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+// Pen/barn-yard fences are drawn (render()'s strokeRect calls) but
+// deliberately NOT solid — verified by simulating this exact collision
+// logic offline that a fully-enclosed fence makes every animal inside
+// unreachable (the pen is wider than the 40px feed/collect interaction
+// radius, so standing just outside the wall is still ~70-80px from any
+// animal in the middle). The player needs to actually walk inside to
+// tend animals, same as the field's plots have no perimeter wall either.
 function solids(){
   const INSET = 10;
-  return [FARMHOUSE, SHOP, INS_OFFICE].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}))
-    .concat([{x:PEN.x,y:PEN.y,w:PEN.w,h:8},{x:PEN.x,y:PEN.y+PEN.h-8,w:PEN.w,h:8},{x:PEN.x,y:PEN.y,w:8,h:PEN.h},{x:PEN.x+PEN.w-8,y:PEN.y,w:8,h:PEN.h}]);
+  return [FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}));
 }
 function update(dt){
   const speed = 150*dt;
@@ -529,18 +606,29 @@ function nearBuilding(b, range){
   return Math.hypot(cx-bcx, cy-bcy) < (range||60);
 }
 function nearBed(){ return Math.hypot((player.x+player.w/2)-BED.x, (player.y+player.h/2)-BED.y) < 40; }
+// Combines the starting pen (G.animals/ANIMAL_SPOTS) and the Animal
+// Barn's bought animals (G.boughtAnimals/barnSlotPos) into one indexable
+// list — `.a` is a REFERENCE into the real array, so mutating it (feeding/
+// collecting) mutates the actual save state, not a copy.
+function allAnimalEntries(){
+  const list = G.animals.map((a,i)=>({ a, pos: ANIMAL_SPOTS[i] }));
+  G.boughtAnimals.forEach((a,i)=>list.push({ a, pos: barnSlotPos(i) }));
+  return list;
+}
 function nearAnimal(){
   const cx = player.x+player.w/2, cy = player.y+player.h/2;
-  for(let idx=0; idx<ANIMAL_SPOTS.length; idx++){
-    const a = ANIMAL_SPOTS[idx];
-    if(Math.hypot(cx-a.x, cy-a.y) < 40) return idx;
+  const entries = allAnimalEntries();
+  for(let idx=0; idx<entries.length; idx++){
+    if(Math.hypot(cx-entries[idx].pos.x, cy-entries[idx].pos.y) < 40) return idx;
   }
   return -1;
 }
+function nearAnimalTrader(){ return Math.hypot((player.x+player.w/2)-ANIMAL_TRADER.x, (player.y+player.h/2)-ANIMAL_TRADER.y) < 44; }
 
 function updateHint(){
   let text = '';
   const plotIdx = nearestPlot();
+  const animalIdx = nearAnimal();
   if(plotIdx >= 0){
     const p = G.plots[plotIdx];
     if(!p.tilled) text = 'SPACE: Till soil';
@@ -548,28 +636,50 @@ function updateHint(){
     else if(p.growthStage >= 5) text = 'SPACE: Harvest';
     else if(p.lastWateredDay !== G.currentDay) text = 'SPACE: Water';
     else text = 'Growing nicely — check back after you sleep';
-  } else if(nearAnimal() >= 0){
-    const a = G.animals[nearAnimal()];
+  } else if(animalIdx >= 0){
+    const a = allAnimalEntries()[animalIdx].a;
     const fed = a.lastFedDay === G.currentDay;
     const collected = a.lastCollectedDay === G.currentDay;
     text = !fed ? 'SPACE: Feed' : !collected ? 'SPACE: Collect' : 'Already tended today';
   } else if(nearBed()) text = 'SPACE: Sleep';
   else if(nearBuilding(SHOP)) text = 'SPACE: Open Shop';
   else if(nearBuilding(INS_OFFICE)) text = 'SPACE: Insurance Office';
+  else if(nearAnimalTrader()) text = 'SPACE: Talk to the Animal Trader';
   $('hint').textContent = text;
 }
 
 /* ===================== ACTIONS ===================== */
 let uiState = 'loading'; // loading | explore | overlay
-let activeOverlay = null; // null | 'seed' | 'shop' | 'quiz' | 'sleep'
+let activeOverlay = null; // null | 'seed' | 'shop' | 'quiz' | 'sleep' | 'confirm' | 'animalQuiz' | 'animalPick'
 function closeActiveOverlay(){
   if(activeOverlay==='seed') setOverlay('seedOverlay', false);
   else if(activeOverlay==='shop') setOverlay('shopOverlay', false);
   else if(activeOverlay==='quiz') setOverlay('quizOverlay', false);
   else if(activeOverlay==='sleep') setOverlay('sleepOverlay', false);
+  else if(activeOverlay==='confirm') setOverlay('confirmOverlay', false);
+  else if(activeOverlay==='animalQuiz') setOverlay('animalQuizOverlay', false);
+  else if(activeOverlay==='animalPick') setOverlay('animalPickOverlay', false);
   activeOverlay = null;
   uiState = 'explore';
 }
+// A small success popup reused by both the shop (purchase confirmation)
+// and the Animal Trader (adoption confirmation) — `onClose` runs after
+// the player dismisses it (Space/Enter/click), e.g. to return to the shop
+// list instead of just dropping back to free exploration.
+let confirmCloseCallback = null;
+function showConfirmPopup(title, text, onClose){
+  activeOverlay = 'confirm'; uiState = 'overlay';
+  confirmCloseCallback = onClose || null;
+  $('confirmTitle').textContent = title;
+  $('confirmText').textContent = text;
+  setOverlay('confirmOverlay', true);
+}
+function dismissConfirmPopup(){
+  setOverlay('confirmOverlay', false);
+  const cb = confirmCloseCallback; confirmCloseCallback = null;
+  if(cb){ cb(); } else { activeOverlay = null; uiState = 'explore'; }
+}
+$('confirmOkBtn').onclick = dismissConfirmPopup;
 function spendEnergy(n){
   if(G.energy < n){ flashHint('Too tired — go Sleep to restore energy'); return false; }
   G.energy -= n; updateHudQuick(); return true;
@@ -585,6 +695,7 @@ function handleAction(){
   if(nearBed()){ openSleep(); return; }
   if(nearBuilding(SHOP)){ openShop(); return; }
   if(nearBuilding(INS_OFFICE)){ openQuiz(); return; }
+  if(nearAnimalTrader()){ openAnimalTrader(); return; }
 }
 
 function actOnPlot(i){
@@ -615,7 +726,7 @@ function plantSeed(i, cropId){
   scheduleSave();
 }
 function actOnAnimal(idx){
-  const a = G.animals[idx];
+  const a = allAnimalEntries()[idx].a;
   const fed = a.lastFedDay === G.currentDay;
   if(!fed){
     if(!spendEnergy(1)) return;
@@ -765,18 +876,30 @@ function confirmShopAction(){
     if(qty<=0) return;
     G.inventory[item.id] -= qty;
     G.gold += qty*item.unitPrice;
-  } else {
-    const total = shopQty*item.unitPrice;
-    if(G.gold < total){ flashShopMsg('Not enough gold'); return; }
-    G.gold -= total;
-    G.inventory[item.id+'_seed'] = (G.inventory[item.id+'_seed']||0) + shopQty;
+    scheduleSave();
+    updateHudQuick();
+    shopItems = buildShopItems();
+    shopSelIdx = Math.min(shopSelIdx, Math.max(0, shopItems.length-1));
+    shopQty = 1;
+    renderShop();
+    return;
   }
+  const total = shopQty*item.unitPrice;
+  if(G.gold < total){ flashShopMsg('Not enough gold'); return; }
+  G.gold -= total;
+  G.inventory[item.id+'_seed'] = (G.inventory[item.id+'_seed']||0) + shopQty;
   scheduleSave();
   updateHudQuick();
+  const boughtQty = shopQty, boughtLabel = item.label;
   shopItems = buildShopItems();
   shopSelIdx = Math.min(shopSelIdx, Math.max(0, shopItems.length-1));
   shopQty = 1;
-  renderShop();
+  setOverlay('shopOverlay', false);
+  showConfirmPopup('✅ Purchase Successful!', `You bought ${boughtQty}x ${boughtLabel}!`, () => {
+    activeOverlay = 'shop'; uiState = 'overlay';
+    setOverlay('shopOverlay', true);
+    renderShop();
+  });
 }
 $('shopCloseBtn').onclick = () => closeActiveOverlay();
 
@@ -853,6 +976,112 @@ function confirmQuizAnswer(){
 }
 $('quizCloseBtn').onclick = () => closeActiveOverlay();
 
+/* ---- Animal Trader: answer 3 questions correctly in a row to unlock
+   choosing a new animal for the barn. Unlike the Insurance Office, this
+   isn't a permanent per-question record — a wrong answer just ends that
+   attempt, and the player can walk up and try again any time. ---- */
+const ANIMAL_QUIZ_QUESTIONS = [
+  { q:"How often should young crops be watered for healthy growth?", opts:["Once a month","Every day"], correct:1,
+    explain:"Regular daily watering is what keeps a crop's growth on track." },
+  { q:"What do chickens need daily to stay healthy and keep laying?", opts:["Fresh feed and water","Nothing, they're fine alone"], correct:0,
+    explain:"Daily feed and water is what keeps any farm animal healthy and productive." },
+  { q:"Why is it important to keep animal pens clean?", opts:["It doesn't really matter","It prevents disease and keeps animals healthy"], correct:1,
+    explain:"Clean pens are one of the simplest ways to prevent illness in livestock." },
+];
+let animalQuizStep = 0, animalQuizCorrect = 0, animalQuizSelIdx = 0, animalQuizAnswered = false;
+function openAnimalTrader(){
+  uiState = 'overlay'; activeOverlay = 'animalQuiz';
+  animalQuizStep = 0; animalQuizCorrect = 0; animalQuizSelIdx = 0; animalQuizAnswered = false;
+  renderAnimalQuiz();
+  setOverlay('animalQuizOverlay', true);
+}
+function renderAnimalQuiz(){
+  const q = ANIMAL_QUIZ_QUESTIONS[animalQuizStep];
+  $('animalQuizTitle').textContent = `Question ${animalQuizStep+1} of ${ANIMAL_QUIZ_QUESTIONS.length}`;
+  $('animalQuizQuestion').textContent = q.q;
+  $('animalQuizOpts').innerHTML = q.opts.map((text,i)=>{
+    let cls = 'quiz-opt';
+    if(!animalQuizAnswered && i===animalQuizSelIdx) cls += ' selected';
+    if(animalQuizAnswered){
+      if(i===q.correct) cls += ' correct';
+      else if(i===animalQuizSelIdx) cls += ' wrong';
+    }
+    return `<button class="${cls}" data-i="${i}" ${animalQuizAnswered?'disabled':''}>${escHtml(text)}</button>`;
+  }).join('');
+  Array.from($('animalQuizOpts').children).forEach(btn=>{
+    btn.onclick = () => { animalQuizSelIdx = Number(btn.dataset.i); confirmAnimalQuizAnswer(); };
+  });
+  $('animalQuizFeedback').className = 'quiz-feedback';
+}
+function handleAnimalQuizKey(code){
+  if(animalQuizAnswered){ if(code==='Space'||code==='Enter') advanceAnimalQuiz(); return; }
+  const n = ANIMAL_QUIZ_QUESTIONS[animalQuizStep].opts.length;
+  if(['ArrowUp','KeyW'].includes(code)){ animalQuizSelIdx = (animalQuizSelIdx-1+n)%n; renderAnimalQuiz(); }
+  else if(['ArrowDown','KeyS'].includes(code)){ animalQuizSelIdx = (animalQuizSelIdx+1)%n; renderAnimalQuiz(); }
+  else if(code==='Space'||code==='Enter'){ confirmAnimalQuizAnswer(); }
+}
+function confirmAnimalQuizAnswer(){
+  const q = ANIMAL_QUIZ_QUESTIONS[animalQuizStep];
+  animalQuizAnswered = true;
+  const correct = animalQuizSelIdx === q.correct;
+  if(correct) animalQuizCorrect++;
+  renderAnimalQuiz();
+  const fb = $('animalQuizFeedback');
+  fb.textContent = (correct ? '✅ Correct — ' : '❌ Not quite — ') + q.explain + '  (Space to continue)';
+  fb.className = 'quiz-feedback show';
+}
+function advanceAnimalQuiz(){
+  animalQuizStep++;
+  if(animalQuizStep >= ANIMAL_QUIZ_QUESTIONS.length){
+    setOverlay('animalQuizOverlay', false);
+    if(animalQuizCorrect >= ANIMAL_QUIZ_QUESTIONS.length){ openAnimalPicker(); }
+    else { activeOverlay = null; uiState = 'explore'; flashHint("Didn't quite pass this time — come back and try again!"); }
+    return;
+  }
+  animalQuizSelIdx = 0; animalQuizAnswered = false;
+  renderAnimalQuiz();
+}
+$('animalQuizCloseBtn').onclick = () => closeActiveOverlay();
+
+const BARN_ANIMAL_TYPES = ['chicken','cow','pig'];
+let animalPickIdx = 0;
+function openAnimalPicker(){
+  activeOverlay = 'animalPick'; uiState = 'overlay'; animalPickIdx = 0;
+  renderAnimalPicker();
+  setOverlay('animalPickOverlay', true);
+}
+function renderAnimalPicker(){
+  const labels = { chicken:'Chicken', cow:'Cow', pig:'Pig' };
+  $('animalPickGrid').innerHTML = BARN_ANIMAL_TYPES.map((type,i)=>`
+    <div class="seed-opt${i===animalPickIdx?' selected':''}" data-i="${i}">
+      <div class="animal-icon" style="background-image:url('sunnyside_farm_assets/${type}.png')"></div>
+      <span>${labels[type]}</span>
+    </div>`).join('');
+  Array.from($('animalPickGrid').children).forEach(el=>{
+    el.onclick = () => { animalPickIdx = Number(el.dataset.i); confirmAnimalPick(); };
+  });
+}
+function handleAnimalPickKey(code){
+  const n = BARN_ANIMAL_TYPES.length;
+  if(['ArrowUp','KeyW','ArrowLeft','KeyA'].includes(code)){ animalPickIdx = (animalPickIdx-1+n)%n; renderAnimalPicker(); }
+  else if(['ArrowDown','KeyS','ArrowRight','KeyD'].includes(code)){ animalPickIdx = (animalPickIdx+1)%n; renderAnimalPicker(); }
+  else if(code==='Space'||code==='Enter'){ confirmAnimalPick(); }
+}
+function confirmAnimalPick(){
+  const type = BARN_ANIMAL_TYPES[animalPickIdx];
+  setOverlay('animalPickOverlay', false);
+  if(G.boughtAnimals.length >= BARN_CAPACITY){
+    activeOverlay = null; uiState = 'explore';
+    flashHint('The barn is full!');
+    return;
+  }
+  G.boughtAnimals.push({ type, lastFedDay:-1, lastCollectedDay:-1 });
+  scheduleSave();
+  const label = type[0].toUpperCase()+type.slice(1);
+  showConfirmPopup('🐾 New Animal!', `You got a new ${label} for the barn!`, null);
+}
+$('animalPickCloseBtn').onclick = () => closeActiveOverlay();
+
 function setOverlay(id, open){ $(id).classList.toggle('open', open); }
 
 /* ===================== INPUT ===================== */
@@ -869,6 +1098,9 @@ window.addEventListener('keydown', (e)=>{
       if(activeOverlay==='seed') handleSeedKey(e.code);
       else if(activeOverlay==='shop') handleShopKey(e.code);
       else if(activeOverlay==='quiz') handleQuizKey(e.code);
+      else if(activeOverlay==='animalQuiz') handleAnimalQuizKey(e.code);
+      else if(activeOverlay==='animalPick') handleAnimalPickKey(e.code);
+      else if(activeOverlay==='confirm' && (e.code==='Space'||e.code==='Enter')) dismissConfirmPopup();
       else if(activeOverlay==='sleep' && (e.code==='Space'||e.code==='Enter')) closeActiveOverlay();
     }
     return;
@@ -910,7 +1142,7 @@ let saveInFlight = false, saveQueued = false, saveTimer = null;
 function toSaveState(){
   return {
     currentDay: G.currentDay, energy: G.energy, maxEnergy: G.maxEnergy, gold: G.gold,
-    inventory: G.inventory, plots: G.plots, animals: G.animals,
+    inventory: G.inventory, plots: G.plots, animals: G.animals, boughtAnimals: G.boughtAnimals,
     playerX: player.x, playerY: player.y,
     insuranceAnswered: G.insuranceAnswered, bestNetWorth: G.bestNetWorth,
     savedAt: new Date().toISOString(),
@@ -947,6 +1179,7 @@ function loadFromSaved(saved){
   G.inventory = saved.inventory || G.inventory;
   if(Array.isArray(saved.plots) && saved.plots.length === PLOT_COUNT) G.plots = saved.plots;
   if(Array.isArray(saved.animals) && saved.animals.length === G.animals.length) G.animals = saved.animals;
+  if(Array.isArray(saved.boughtAnimals)) G.boughtAnimals = saved.boughtAnimals.slice(0, BARN_CAPACITY);
   G.playerX = saved.playerX ?? G.playerX;
   G.playerY = saved.playerY ?? G.playerY;
   G.insuranceAnswered = saved.insuranceAnswered || [];
@@ -982,6 +1215,7 @@ function launchGame(){
   $('startOverlay').style.display = 'none';
   $('hud').classList.add('show');
   $('sceneWrap').style.display = 'block';
+  applyPageForestBackground();
   uiState = 'explore';
   requestAnimationFrame(loop);
 }
