@@ -151,12 +151,14 @@
     to{ opacity:1; transform:none; }
   }
   .mini-browser.panel-enter{ animation:panelReveal .46s cubic-bezier(.34,1.56,.64,1) .04s both; }
-  /* Submit an SOP needs real working width for the embedded portal —
-     the center column becomes a flexible 1fr track instead of a fixed
+  /* The center column becomes a flexible 1fr track instead of a fixed
      560px cap, so it fills whatever room is actually on screen and the
      right rail (still a fixed 260px) sits flush against the right edge
      instead of floating in from the center with empty space past it.
-     Toggled in setActiveNav(), only for that one section. */
+     Submit an SOP and every game need this for their embedded content's
+     real working width; Home/Profile/PTO get it too since their content
+     otherwise sat needlessly boxed in on a wide screen — toggled in
+     setActiveNav() per section. */
   @media (min-width:981px){ .dash.wide-main{grid-template-columns:220px minmax(0,1fr) 260px} }
   .dash.show{display:grid}
   /* z-index:2 (not just position:sticky's own implicit stacking context)
@@ -1585,6 +1587,7 @@
     document.querySelectorAll('.dash-nav-item').forEach(b=>b.classList.toggle('active', b.dataset.nav===key));
     const isHome = key==='home';
     const isProfile = key==='profile';
+    const isPto = key==='pto';
     const isSopSubmit = key==='sop-submit';
     const gameSlug = key && key.indexOf('game-')===0 ? key.slice(5) : null;
     $('feedPanel').style.display = isHome ? '' : 'none';
@@ -1598,7 +1601,7 @@
     revealPanel($('sopPortalPanel'), isSopSubmit);
     revealPanel($('gamePortalPanel'), !!gameSlug);
     $('comingSoonPanel').style.display = (isHome || isProfile || isSopSubmit || gameSlug) ? 'none' : '';
-    document.querySelector('.dash').classList.toggle('wide-main', isSopSubmit || !!gameSlug);
+    document.querySelector('.dash').classList.toggle('wide-main', isHome || isProfile || isPto || isSopSubmit || !!gameSlug);
     if(isSopSubmit) ensureSopPortalEmbeddable();
     if(gameSlug) loadGame(gameSlug);
     if(!isHome && !isProfile && !isSopSubmit && !gameSlug){

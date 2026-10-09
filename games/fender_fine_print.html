@@ -16,16 +16,36 @@
   --cream:#fff8ec; --cream-2:#fff1da; --ink:#2c2420; --ink-soft:#786b5e;
   --line:#e8dcc4;
   --money:#2e7d32; --warn:#c0392b; --gold:#b8860b;
+  --neon-pink:#ff3fb0; --neon-cyan:#3ff0ff; --arcade-dk:#160b28; --arcade-dk2:#0a0514;
   --font-d:'Baloo 2',sans-serif; --font-b:'Nunito',sans-serif; --font-m:'JetBrains Mono',monospace;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;font-family:var(--font-b);color:var(--ink);background:var(--cream);overflow-x:hidden}
+/* Outer page reads like a dark arcade cabinet around the bright road
+   scene/panels — a neon-glow radial pair over a near-black gradient, plus
+   a faint perspective-less grid overlay (the classic synthwave/arcade-
+   racer cue), instead of the plain flat page color every other Insurance
+   Game uses. The panels themselves stay light/readable (same cream cards
+   as before) so this is purely the surrounding chrome, not a full re-skin. */
+body{margin:0;min-height:100%;font-family:var(--font-b);color:var(--ink);overflow-x:hidden;
+  background:
+    radial-gradient(circle at 15% -10%, rgba(255,63,176,.28), transparent 42%),
+    radial-gradient(circle at 85% 110%, rgba(63,240,255,.24), transparent 42%),
+    linear-gradient(180deg, var(--arcade-dk), var(--arcade-dk2));
+}
+body::before{
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, transparent 1px 30px);
+  mask-image: radial-gradient(circle at 50% 20%, #000 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle at 50% 20%, #000 0%, transparent 72%);
+}
 h1,h2,h3{font-family:var(--font-d);margin:0}
-#app{max-width:980px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+#app{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:14px}
 
 /* ---------- HUD ---------- */
-.hud{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--cream-2);border:2px solid var(--line);border-radius:16px;padding:10px 16px}
+.hud{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--cream-2);border:2px solid var(--line);border-radius:16px;padding:10px 16px;box-shadow:0 0 0 1px rgba(255,63,176,.25), 0 0 18px -4px rgba(63,240,255,.5)}
 .hud.show{display:flex}
 .hud-item{display:flex;flex-direction:column;gap:1px}
 .hud-item .lbl{font-family:var(--font-m);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft)}
@@ -46,7 +66,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
    Drawn every frame regardless of phase (idle parked car between phases,
    active scrolling minigame during "Drive"), so the scene never goes
    blank the way it would if the canvas only rendered on demand. */
-.road-wrap{position:relative;width:100%;height:280px;border-radius:20px;overflow:hidden;border:3px solid var(--asphalt-dk);box-shadow:0 14px 34px -18px rgba(20,15,10,.5)}
+.road-wrap{position:relative;width:100%;height:280px;border-radius:20px;overflow:hidden;border:3px solid var(--asphalt-dk);box-shadow:0 14px 34px -18px rgba(20,15,10,.5), 0 0 0 2px rgba(63,240,255,.35), 0 0 36px -4px rgba(255,63,176,.45)}
 #scene{display:block;width:100%;height:100%}
 .drive-hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-family:var(--font-m);font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none;opacity:.9}
 .lane-tap{position:absolute;top:0;bottom:0;width:33.33%;z-index:2}
@@ -54,8 +74,8 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .lane-tap.right{right:0}
 
 /* ---------- panel shell (used by every overlay card) ---------- */
-.panel{background:var(--cream);border:2.5px solid var(--asphalt-dk);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(20,15,10,.4)}
-.panel h2{font-size:1.5rem;color:var(--accent-dark);text-wrap:balance}
+.panel{background:var(--cream);border:2.5px solid var(--asphalt-dk);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(20,15,10,.4), 0 0 0 1px rgba(63,240,255,.2), 0 0 26px -8px rgba(255,63,176,.4)}
+.panel h2{font-size:1.5rem;color:var(--accent-dark);text-wrap:balance;text-shadow:0 0 14px rgba(255,63,176,.35)}
 .panel .sub{color:var(--ink-soft);font-size:13.5px;line-height:1.55;margin:6px 0 0}
 .btn{font-family:var(--font-d);font-weight:700;font-size:1rem;cursor:pointer;color:#fff;border:none;border-radius:13px;padding:13px 26px;transition:transform .12s,box-shadow .12s;background:linear-gradient(100deg,var(--sedan),var(--sedan-dk));box-shadow:0 10px 24px -10px rgba(59,120,194,.7)}
 .btn:hover{transform:translateY(-2px)}
