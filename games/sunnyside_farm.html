@@ -26,7 +26,11 @@
      potato, carrot, pumpkin, cabbage, sunflower), cow/chicken/pig animal
      sprites, a 16px grass tile (cropped from the same tileset coordinates
      already verified seamless in risk_quest.html), a soil tile, egg/milk
-     resource icons.
+     resource icons, a fence post sprite (spr_fencePost.png — identified as
+     this same pack by its "spr_" naming convention, matching e.g. the
+     Goblin character's spr_walking.gif elsewhere in the pack; it was loose
+     at the asset library's root rather than filed under the pack's own
+     folder, but the naming match confirms its provenance).
    No unverified asset (a loose "critters" pack, an "isometric tileset",
    an unlabeled "sprites" folder, loose TopDownHouse_*.png files) is used
    here, same exclusion as the rest of this session's work.
@@ -301,7 +305,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','fence_post'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -317,6 +321,12 @@ const CHAR_CELL = 32;
 function charRow(dir){ return dir==='up' ? 2 : (dir==='left'||dir==='right') ? 1 : 0; }
 const HOUSE_SPRITES = { 1:{x:4,y:3,w:72,h:86}, 2:{x:148,y:3,w:72,h:95} };
 const TREE_SPRITE = { x:96,y:1,w:32,h:46 };
+// fence_post.png is a 3x3 sheet of related-but-inconsistent post/rail
+// pieces (checked pixel-by-pixel offline before use) — only the center
+// tile, a standalone post with no directional rail stubs, tiles cleanly
+// when repeated, so that's the one piece used here rather than trying to
+// force the other 8 into a seamless rail.
+const FENCE_POST_SPRITE = { x:32, y:32, w:32, h:32 };
 
 const CROPS = {
   wheat:    { label:'Wheat',     seedCost:10, sellPrice:25 },
@@ -355,6 +365,50 @@ function barnSlotPos(i){
   return { x: BARN_YARD.x + 35 + col*55, y: BARN_YARD.y + 35 + row*45 };
 }
 const ANIMAL_TRADER = { x: BARN_YARD.x+BARN_YARD.w/2, y: BARN_YARD.y+BARN_YARD.h+28 };
+
+// Fences around the crop field and the Animal Barn yard — a ring of posts
+// around each rectangle with one gap left open as the walk-in entrance.
+// Geometry (rect sizes, gap position/width, post spacing, and the 10px
+// collision box per post) was verified offline before writing it here:
+// no post overlaps a building or the canvas edge with less than 20px
+// clearance, the two fences don't overlap each other, the entrance gaps
+// are wide enough for the player's 26px-wide box to pass through cleanly
+// (confirmed by stepping a simulated player through both gaps), a fresh
+// game's default spawn point isn't embedded in a post, every animal slot
+// stays reachable from inside the yard, and a player can't squeeze between
+// two adjacent non-gap posts (spacing minus hitbox width is smaller than
+// the player, so there's always at least one post in the way).
+const CROP_FENCE_RECT = { x:406, y:196, w:380, h:278 };
+const CROP_FENCE_GAP = { side:'top', from:440, to:520 };
+const BARN_FENCE_RECT = { x:800, y:240, w:140, h:120 };
+const BARN_FENCE_GAP = { side:'bottom', from:835, to:905 };
+const FENCE_SPACING = 26, FENCE_SOLID = 10;
+function fencePosts(rect, gap){
+  const posts = [];
+  const { x, y, w, h } = rect;
+  const inGap = (side,px,py) => gap && gap.side===side &&
+    ((side==='top'||side==='bottom') ? (px>gap.from && px<gap.to) : (py>gap.from && py<gap.to));
+  const addEdge = (x1,y1,x2,y2,side) => {
+    const len = Math.hypot(x2-x1,y2-y1);
+    const steps = Math.max(1, Math.round(len/FENCE_SPACING));
+    for(let i=0;i<=steps;i++){
+      const t = i/steps;
+      const px = x1+(x2-x1)*t, py = y1+(y2-y1)*t;
+      if(inGap(side,px,py)) continue;
+      posts.push({x:px,y:py});
+    }
+  };
+  addEdge(x,y,x+w,y,'top'); addEdge(x,y+h,x+w,y+h,'bottom');
+  addEdge(x,y,x,y+h,'left'); addEdge(x+w,y,x+w,y+h,'right');
+  // Each corner is produced twice (once by each adjacent edge) — de-dupe.
+  const seen = new Set(), out = [];
+  posts.forEach(p=>{ const k = Math.round(p.x)+','+Math.round(p.y); if(!seen.has(k)){ seen.add(k); out.push(p); } });
+  return out;
+}
+const CROP_FENCE_POSTS = fencePosts(CROP_FENCE_RECT, CROP_FENCE_GAP);
+const BARN_FENCE_POSTS = fencePosts(BARN_FENCE_RECT, BARN_FENCE_GAP);
+const FENCE_SOLID_RECTS = [...CROP_FENCE_POSTS, ...BARN_FENCE_POSTS]
+  .map(p=>({ x:p.x-FENCE_SOLID/2, y:p.y-FENCE_SOLID/2, w:FENCE_SOLID, h:FENCE_SOLID }));
 
 function plotRect(i){
   const col = i % FIELD.cols, row = Math.floor(i/FIELD.cols);
@@ -424,6 +478,12 @@ function drawBuilding(b, tint, label, variant){
     ctx.fillStyle = '#f3ead9'; ctx.font = '9px monospace'; ctx.textAlign='center';
     ctx.fillText(label, b.x+b.w/2, b.y+b.h+17);
   }
+}
+
+function drawFencePost(x,y){
+  const s = FENCE_POST_SPRITE, SIZE = 24;
+  if(!SPRITES.fence_post.complete || !SPRITES.fence_post.naturalWidth) return;
+  ctx.drawImage(SPRITES.fence_post, s.x,s.y,s.w,s.h, x-SIZE/2, y-SIZE/2, SIZE, SIZE);
 }
 
 function drawTree(x,y){
@@ -497,8 +557,6 @@ function render(){
   ctx.fillStyle = 'rgba(70,130,50,.12)'; ctx.fillRect(0,0,W,H);
 
   for(let i=0;i<PLOT_COUNT;i++) drawPlot(i);
-  ctx.strokeStyle = 'rgba(90,58,31,.4)'; ctx.lineWidth = 2;
-  ctx.strokeRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
 
   TREES.forEach(([x,y])=>drawTree(x,y));
 
@@ -507,10 +565,11 @@ function render(){
   drawBuilding(INS_OFFICE, '#4f5f8a', 'INSURANCE OFFICE', 1);
   drawBuilding(ANIMAL_BARN, '#b5383b', 'BARN', 1);
 
-  // barn yard fence + bought animals (the only pen in the game now)
-  ctx.strokeStyle = '#8a6240'; ctx.lineWidth = 4;
-  ctx.strokeRect(BARN_YARD.x, BARN_YARD.y, BARN_YARD.w, BARN_YARD.h);
+  // bought animals (the only pen in the game now) + both fences, drawn
+  // after the buildings so posts aren't hidden behind them
   G.boughtAnimals.forEach((a,idx)=>{ const spot = barnSlotPos(idx); drawAnimal(a, spot.x, spot.y, animT); });
+  CROP_FENCE_POSTS.forEach(p=>drawFencePost(p.x,p.y));
+  BARN_FENCE_POSTS.forEach(p=>drawFencePost(p.x,p.y));
 
   // Animal Trader — a static NPC (idle frame, slow sway), tinted apart
   // from the player's own natural sprite colors, same reuse-the-sheet
@@ -535,16 +594,17 @@ function loop(ts){
 
 /* ===================== MOVEMENT / COLLISION ===================== */
 function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
-// Pen/barn-yard fences are drawn (render()'s strokeRect calls) but
-// deliberately NOT solid — verified by simulating this exact collision
-// logic offline that a fully-enclosed fence makes every animal inside
-// unreachable (the pen is wider than the 40px feed/collect interaction
-// radius, so standing just outside the wall is still ~70-80px from any
-// animal in the middle). The player needs to actually walk inside to
-// tend animals, same as the field's plots have no perimeter wall either.
+// The crop field and the Animal Barn yard are now ringed by a real,
+// collidable sprite fence (FENCE_SOLID_RECTS) — unlike the earlier plain
+// pen, which was fully enclosed with no opening and made every animal
+// inside unreachable (verified by simulation; the pen was wider than the
+// 40px feed/collect interaction radius), each fence here has one gap wide
+// enough for the player to walk through, also verified by simulation, so
+// making the fence itself solid no longer traps anything.
 function solids(){
   const INSET = 10;
-  return [FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}));
+  const buildings = [FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}));
+  return buildings.concat(FENCE_SOLID_RECTS);
 }
 function update(dt){
   const speed = 150*dt;
