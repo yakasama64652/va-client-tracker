@@ -1647,9 +1647,9 @@
       el.classList.remove('panel-enter');
     }
   }
-  // Same embeddability check the main dashboard's own SOP Portal tab
-  // uses (shared /api/check-sop-portal) — a browser gives no error event
-  // when the target silently blocks being framed, so this asks the
+  // Same embeddability check the main dashboard's own SOP Portal tab uses
+  // (shared api/check-embed.js, ?target=sop) — a browser gives no error
+  // event when the target silently blocks being framed, so this asks the
   // question server-side first instead of leaving a dead iframe behind.
   // Checked once per page load, not once per visit to this tab.
   const SOP_PORTAL_URL = 'https://lava-insurance-sop-portal.vercel.app/portal';
@@ -1667,7 +1667,7 @@
     const frame = $('sopPortalFrame');
     const blocked = $('sopPortalBlocked');
     try{
-      const r = await fetch('/api/check-sop-portal');
+      const r = await fetch('/api/check-embed?target=sop');
       const data = await r.json().catch(()=>({embeddable:true}));
       if(data && data.embeddable === false){
         if(frame) frame.style.display = 'none';
@@ -1717,8 +1717,11 @@
   // Insurance Simulators (Progressive, EZLynx) — same embeddability-check
   // pattern as the SOP portal above, just without that one's SSO token
   // minting/admin-URL split (these are plain public simulator links, no
-  // sign-in handoff needed). Each checked once per page load via its own
-  // /api/check-* endpoint (api/check-progressive.js, api/check-ezlynx.js).
+  // sign-in handoff needed). Checked once per page load via the shared
+  // api/check-embed.js (?target=progressive / ?target=ezlynx) — one
+  // generic endpoint for all three targets rather than one file each,
+  // since Vercel's Hobby plan caps a deployment at 12 Serverless
+  // Functions and this project was already right at that limit.
   let _progressiveChecked = false, _ezlynxChecked = false;
   async function ensureProgressiveEmbeddable(){
     if(_progressiveChecked) return;
@@ -1726,7 +1729,7 @@
     const frame = $('progressivePortalFrame');
     const blocked = $('progressivePortalBlocked');
     try{
-      const r = await fetch('/api/check-progressive');
+      const r = await fetch('/api/check-embed?target=progressive');
       const data = await r.json().catch(()=>({embeddable:true}));
       if(data && data.embeddable === false){
         if(frame) frame.style.display = 'none';
@@ -1742,7 +1745,7 @@
     const frame = $('ezlynxPortalFrame');
     const blocked = $('ezlynxPortalBlocked');
     try{
-      const r = await fetch('/api/check-ezlynx');
+      const r = await fetch('/api/check-embed?target=ezlynx');
       const data = await r.json().catch(()=>({embeddable:true}));
       if(data && data.embeddable === false){
         if(frame) frame.style.display = 'none';

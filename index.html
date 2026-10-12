@@ -10582,17 +10582,19 @@ let _sopPortalChecked=false;
 /* The target app can turn on X-Frame-Options/CSP embedding protection on
    its own end at any time (it did — see the blocked panel this guards),
    and a browser gives no error event when that silently blocks the
-   iframe, just an empty/broken frame. /api/check-sop-portal asks the
-   question server-side (reads the same response headers a browser would)
-   so the fallback message can show up front instead. Checked once per
-   page load; fails open (attempts the embed) on any hiccup checking. */
+   iframe, just an empty/broken frame. api/check-embed.js (shared with
+   other embedded-iframe targets elsewhere in this project; ?target=sop
+   picks this one) asks the question server-side (reads the same response
+   headers a browser would) so the fallback message can show up front
+   instead. Checked once per page load; fails open (attempts the embed)
+   on any hiccup checking. */
 async function ensureSopPortalEmbeddable(){
   if(_sopPortalChecked) return;
   _sopPortalChecked=true;
   const frame=document.getElementById('sopPortalFrame');
   const blocked=document.getElementById('sopPortalBlocked');
   try{
-    const r=await fetch('/api/check-sop-portal');
+    const r=await fetch('/api/check-embed?target=sop');
     const data=await r.json().catch(()=>({embeddable:true}));
     if(data && data.embeddable===false){
       if(frame) frame.style.display='none';

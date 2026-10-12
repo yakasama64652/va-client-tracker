@@ -8,9 +8,10 @@
 // while on the Portal tab doesn't silently swap the view back to the
 // Tracker, and — the colleague's app can turn on iframe-embedding
 // protection on its own end at any time, which is exactly what happened
-// once already — that /api/check-sop-portal is consulted first and, when
-// it reports the target isn't embeddable, the iframe is skipped in favor
-// of a fallback message instead of silently showing a blank/broken frame.
+// once already — that api/check-embed.js (?target=sop) is consulted first
+// and, when it reports the target isn't embeddable, the iframe is skipped
+// in favor of a fallback message instead of silently showing a blank/
+// broken frame.
 // Also: leaving the SOP view entirely (Reports, Internal Data, Main
 // Dashboard) while the Portal sub-tab was open must hide it too —
 // setView() used to only toggle #sopView, so #sopPortalView stayed
@@ -27,7 +28,7 @@ module.exports = async function run() {
     // harness has no real /api/* functions running, so without this route
     // the embeddability check would 404 and only pass via its fail-open
     // fallback, which isn't what this test is meant to be checking.
-    await page.route('**/api/check-sop-portal', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ embeddable: true }) }));
+    await page.route('**/api/check-embed*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ embeddable: true }) }));
 
     await page.goto(`${BASE_URL}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
@@ -118,8 +119,8 @@ module.exports = async function run() {
     // instead of a blank/broken iframe, and the iframe is never even given
     // a src. _sopPortalChecked only checks once per page load, so this
     // needs a fresh navigation to re-trigger it.
-    await page.unroute('**/api/check-sop-portal');
-    await page.route('**/api/check-sop-portal', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ embeddable: false }) }));
+    await page.unroute('**/api/check-embed*');
+    await page.route('**/api/check-embed*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ embeddable: false }) }));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
     await page.evaluate(() => { const ov = document.getElementById('loginOverlay'); if (ov) ov.style.display = 'none'; });
