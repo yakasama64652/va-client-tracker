@@ -1120,7 +1120,13 @@
     else if(action === 'vote-poll' && postId) votePollFlow(postId, Number(btn.dataset.optionIndex));
     else if(action === 'remove-poll-option') {
       const builder = $('statusPollBuilder');
+      // A poll needs at least 2 options, so removal is blocked once only 2
+      // rows are left — but it was blocked silently, with no indication of
+      // why the button appeared to do nothing. Reported as "the X button
+      // doesn't work," which is exactly what a silent no-op looks like
+      // from a poll already down to its last 2 options.
       if(builder.querySelectorAll('.status-poll-option-row').length > 2) btn.closest('.status-poll-option-row').remove();
+      else showStatusNote('A poll needs at least 2 options.');
     }
     else if(action === 'view-author-profile' && btn.dataset.email) openUserProfile(btn.dataset.email);
     else if(action === 'back-to-feed') setActiveNav('home');
