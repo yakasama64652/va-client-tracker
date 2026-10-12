@@ -410,8 +410,18 @@ function fencePosts(rect, gap){
 // generous gap-side clearance didn't carry over to the other three sides).
 // Rather than re-space those whole edges, these specific posts are dropped
 // by exact position, leaving small gaps there — same precedent as the
-// entrance gaps, just smaller ones.
-const CROP_FENCE_REMOVE = [[406,322.36],[406,347.64],[786,297.09],[786,322.36],[786,347.64],[558,474],[583.33,474],[608.67,474]];
+// entrance gaps, just smaller ones. [786,398.18] and [786,423.45] are a
+// second, deliberate pair: with only the top gap (facing the farmhouse)
+// and the barn yard's own bottom gap (facing the trader) to work with,
+// getting from the field to the barn meant leaving through the top, going
+// all the way around the outside, and back up the far side — a long trip
+// that dips below the visible play area. Those two posts sit right below
+// the barn yard's own fenced height (y 240-360), so removing them opens a
+// direct route: east out of the field, then north straight into the barn
+// yard's bottom gap — verified clear by simulation, including that the
+// barn yard's own left wall (which blocks that corridor at the barn
+// yard's own height) never factors in since this gap is below it.
+const CROP_FENCE_REMOVE = [[406,322.36],[406,347.64],[786,297.09],[786,322.36],[786,347.64],[558,474],[583.33,474],[608.67,474],[786,372.91],[786,398.18],[786,423.45]];
 function dropPosts(posts, remove){
   return posts.filter(p => !remove.some(([rx,ry]) => Math.abs(p.x-rx)<0.5 && Math.abs(p.y-ry)<0.5));
 }
