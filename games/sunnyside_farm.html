@@ -23,10 +23,10 @@
      House.png sheet (two building silhouettes tinted per use, same trick
      already proven in risk_quest.html/harvest_hedge.html), Maple Tree.
    - Sunnyside World Assets — 6 crop types x 6 growth stages each (wheat,
-     potato, carrot, pumpkin, cabbage, sunflower), cow/chicken/sheep
-     animal sprites, a 16px grass tile (cropped from the same tileset
-     coordinates already verified seamless in risk_quest.html), a soil
-     tile, egg/milk resource icons.
+     potato, carrot, pumpkin, cabbage, sunflower), cow/chicken/pig animal
+     sprites, a 16px grass tile (cropped from the same tileset coordinates
+     already verified seamless in risk_quest.html), a soil tile, egg/milk
+     resource icons.
    No unverified asset (a loose "critters" pack, an "isometric tileset",
    an unlabeled "sprites" folder, loose TopDownHouse_*.png files) is used
    here, same exclusion as the rest of this session's work.
@@ -41,9 +41,15 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;font-family:var(--font-b);color:var(--ink);background:#3f7a38;overflow-x:hidden}
+body{margin:0;font-family:var(--font-b);color:var(--ink);background:#3f7a38;overflow:hidden}
 h1,h2,h3{font-family:var(--font-d);margin:0}
-#app{max-width:1000px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+/* Fills whatever iframe this is loaded into — `vh` inside an iframe is
+   relative to the IFRAME's own viewport, not the outer VA Dashboard page,
+   so this is "fullscreen within the mini-browser panel" without touching
+   the real Fullscreen API (which would take over the whole browser
+   window, sidebar included — not what was asked for). The scene below
+   grows to fill whatever's left after the HUD via flex:1. */
+#app{max-width:none;width:100%;height:100vh;margin:0;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:10px}
 
 /* ---------- HUD ---------- */
 .hud{display:none;align-items:center;gap:14px;flex-wrap:wrap;background:var(--cream-2);border:2px solid var(--line);border-radius:16px;padding:10px 16px}
@@ -63,8 +69,13 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
    blend straight into the page's forest background (see
    buildPageForestBackground()) so the whole thing reads as one continuous
    map instead of a framed box sitting on the page. */
-.scene-wrap{position:relative;width:100%;height:560px;overflow:hidden}
-#scene{display:block;width:100%;height:100%;cursor:pointer}
+.scene-wrap{position:relative;flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+/* object-fit:contain scales the canvas's fixed 960x560 drawing buffer up
+   to fill whatever space flex:1 above gives it, letterboxing rather than
+   stretching/distorting if the iframe's own aspect ratio doesn't match —
+   the internal 960x560 resolution (and every collision/plot coordinate in
+   this file) never changes, only the on-screen display size does. */
+#scene{display:block;width:100%;height:100%;object-fit:contain;cursor:pointer}
 .hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-family:var(--font-m);font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
 
 /* ---------- D-pad (touch) ---------- */
@@ -78,7 +89,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 @media (hover:hover) and (pointer:fine){ #touchControls{display:none} }
 
 /* ---------- panel shell ---------- */
-.panel{background:var(--cream);border:2.5px solid var(--wood-dk);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(20,15,10,.4)}
+.panel{background:var(--cream);border:2.5px solid var(--wood-dk);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(20,15,10,.4);max-width:640px;width:100%;align-self:center;overflow-y:auto;max-height:100%}
 .panel h2{font-family:'Press Start 2P',cursive;font-size:1.35rem;line-height:1.6;color:#3d6b2f;text-wrap:balance}
 .panel .sub{color:var(--ink-soft);font-size:13.5px;line-height:1.55;margin:6px 0 0}
 .btn{font-family:var(--font-d);font-weight:700;font-size:1rem;cursor:pointer;color:#fff;border:none;border-radius:13px;padding:13px 26px;transition:transform .12s;background:linear-gradient(100deg,#6fb155,#3d6b2f);box-shadow:0 10px 24px -10px rgba(63,107,47,.7)}
@@ -288,7 +299,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','sheep','pig','egg','milk'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -348,14 +359,13 @@ const CROPS = {
   cabbage:  { label:'Cabbage',   seedCost:18, sellPrice:40 },
   sunflower:{ label:'Sunflower', seedCost:20, sellPrice:45 },
 };
-const ANIMAL_PRODUCTS = { cow:{item:'milk', price:15}, chicken:{item:'egg', price:8}, sheep:{item:'wool', price:12}, pig:{item:'truffle', price:20} };
+const ANIMAL_PRODUCTS = { cow:{item:'milk', price:15}, chicken:{item:'egg', price:8}, pig:{item:'truffle', price:20} };
 
 /* ===================== FARM LAYOUT ===================== */
 const W = 960, H = 560;
 const FARMHOUSE = { x:430, y:16, w:100, h:90 };
 const SHOP = { x:760, y:40, w:90, h:80 };
 const INS_OFFICE = { x:110, y:40, w:90, h:80 };
-const PEN = { x:60, y:370, w:220, h:150 };
 const FIELD = { x:420, y:210, w:360, h:260, cols:6, rows:4 };
 const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
 // Every position here is checked (20px clear on all sides of the drawn
@@ -364,15 +374,10 @@ const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
 // .scene-wrap's overflow:hidden, which is exactly the "cut tree" look
 // reported against the previous positions.
 const TREES = [[35,50],[250,50],[600,50],[900,50],[35,320],[330,160],[900,420],[860,460],[300,480],[340,480],[700,500],[905,480]];
-const ANIMAL_SPOTS = [
-  { type:'cow', x:120, y:430 },
-  { type:'chicken', x:190, y:460 },
-  { type:'sheep', x:250, y:430 },
-];
 const BED = { x: FARMHOUSE.x+FARMHOUSE.w/2, y: FARMHOUSE.y+FARMHOUSE.h+14 };
 
-// Animal Barn — a second, separate pen for animals bought from the
-// Animal Trader NPC (the starting PEN/ANIMAL_SPOTS above are untouched).
+// Animal Barn — the only pen in the game; animals come exclusively from
+// the Animal Trader NPC now (the original free starter pen was removed).
 // Placed in the only fully open area of the map (right of the field,
 // below the shop) so nothing else needed to move.
 const ANIMAL_BARN = { x:820, y:150, w:110, h:85 };
@@ -397,7 +402,6 @@ function freshState(){
     currentDay: 1, energy: 20, maxEnergy: 20, gold: 150,
     inventory: { wheat_seed:3, potato_seed:2 },
     plots: Array.from({length:PLOT_COUNT}, ()=>({ tilled:false, cropId:null, plantedDay:0, lastWateredDay:-1, growthStage:0 })),
-    animals: ANIMAL_SPOTS.map(a=>({ type:a.type, lastFedDay:-1, lastCollectedDay:-1 })),
     boughtAnimals: [],
     playerX: 480, playerY: 300,
     insuranceAnswered: [],
@@ -536,12 +540,8 @@ function render(){
   drawBuilding(INS_OFFICE, '#4f5f8a', 'INSURANCE OFFICE', 1);
   drawBuilding(ANIMAL_BARN, '#b5383b', 'BARN', 1);
 
-  // pen fence (simple drawn rectangle, no verified fence asset)
+  // barn yard fence + bought animals (the only pen in the game now)
   ctx.strokeStyle = '#8a6240'; ctx.lineWidth = 4;
-  ctx.strokeRect(PEN.x, PEN.y, PEN.w, PEN.h);
-  G.animals.forEach((a,idx)=>{ const spot = ANIMAL_SPOTS[idx]; drawAnimal(a, spot.x, spot.y, animT); });
-
-  // barn yard fence + bought animals
   ctx.strokeRect(BARN_YARD.x, BARN_YARD.y, BARN_YARD.w, BARN_YARD.h);
   G.boughtAnimals.forEach((a,idx)=>{ const spot = barnSlotPos(idx); drawAnimal(a, spot.x, spot.y, animT); });
 
@@ -601,14 +601,28 @@ function update(dt){
   updateHint();
 }
 
+// Picks whichever plot the player is actually standing on/in front of —
+// previously this returned the FIRST plot within a flat 46px radius, not
+// the closest one, and since each plot is only 60x65px, a 46px catchment
+// overlapped its neighbors' — standing near a boundary could plant on the
+// wrong adjacent tile instead of the one directly under the player.
 function nearestPlot(){
-  const cx = player.x+player.w/2, cy = player.y+player.h/2;
+  const cx = player.x+player.w/2, cy = player.y+player.h-6; // feet point, not full-body center
+  // Exact match first: the player's feet are literally inside a plot's
+  // own cell — this is the common case and is unambiguous by construction.
   for(let i=0;i<PLOT_COUNT;i++){
     const r = plotRect(i);
-    const rcx = r.x+r.w/2, rcy = r.y+r.h/2;
-    if(Math.hypot(cx-rcx, cy-rcy) < 46) return i;
+    if(cx>=r.x && cx<r.x+r.w && cy>=r.y && cy<r.y+r.h) return i;
   }
-  return -1;
+  // Fallback for standing just outside the field's edge: the single
+  // CLOSEST plot center, not the first one found within range.
+  let best = -1, bestDist = 34;
+  for(let i=0;i<PLOT_COUNT;i++){
+    const r = plotRect(i);
+    const d = Math.hypot(cx-(r.x+r.w/2), cy-(r.y+r.h/2));
+    if(d < bestDist){ bestDist = d; best = i; }
+  }
+  return best;
 }
 function nearBuilding(b, range){
   const cx = player.x+player.w/2, cy = player.y+player.h/2;
@@ -616,12 +630,14 @@ function nearBuilding(b, range){
   return Math.hypot(cx-bcx, cy-bcy) < (range||60);
 }
 function nearBed(){ return Math.hypot((player.x+player.w/2)-BED.x, (player.y+player.h/2)-BED.y) < 40; }
-// Combines the starting pen (G.animals/ANIMAL_SPOTS) and the Animal
-// Barn's bought animals (G.boughtAnimals/barnSlotPos) into one indexable
-// list — `.a` is a REFERENCE into the real array, so mutating it (feeding/
-// collecting) mutates the actual save state, not a copy.
+// Maps G.boughtAnimals (the Animal Barn, the only pen now) to an
+// indexable {a, pos} list — `.a` is a REFERENCE into the real array, so
+// mutating it (feeding/collecting) mutates the actual save state, not a
+// copy. Kept as its own helper (rather than just indexing G.boughtAnimals
+// directly) since nearAnimal()/actOnAnimal() used to need to combine two
+// separate animal collections and may again if a second pen comes back.
 function allAnimalEntries(){
-  const list = G.animals.map((a,i)=>({ a, pos: ANIMAL_SPOTS[i] }));
+  const list = [];
   G.boughtAnimals.forEach((a,i)=>list.push({ a, pos: barnSlotPos(i) }));
   return list;
 }
@@ -1159,7 +1175,7 @@ let saveInFlight = false, saveQueued = false, saveTimer = null;
 function toSaveState(){
   return {
     currentDay: G.currentDay, energy: G.energy, maxEnergy: G.maxEnergy, gold: G.gold,
-    inventory: G.inventory, plots: G.plots, animals: G.animals, boughtAnimals: G.boughtAnimals,
+    inventory: G.inventory, plots: G.plots, boughtAnimals: G.boughtAnimals,
     playerX: player.x, playerY: player.y,
     insuranceAnswered: G.insuranceAnswered, bestNetWorth: G.bestNetWorth,
     savedAt: new Date().toISOString(),
@@ -1195,7 +1211,9 @@ function loadFromSaved(saved){
   G.gold = saved.gold ?? G.gold;
   G.inventory = saved.inventory || G.inventory;
   if(Array.isArray(saved.plots) && saved.plots.length === PLOT_COUNT) G.plots = saved.plots;
-  if(Array.isArray(saved.animals) && saved.animals.length === G.animals.length) G.animals = saved.animals;
+  // saved.animals is a leftover field from before the starting pen was
+  // removed — old saves may still carry it, but there's nothing to load
+  // it into anymore, so it's simply ignored rather than erroring.
   if(Array.isArray(saved.boughtAnimals)) G.boughtAnimals = saved.boughtAnimals.slice(0, BARN_CAPACITY);
   G.playerX = saved.playerX ?? G.playerX;
   G.playerY = saved.playerY ?? G.playerY;
