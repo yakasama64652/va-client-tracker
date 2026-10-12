@@ -706,6 +706,13 @@
 
   <aside class="dash-rail">
     <div class="rail-card">
+      <h3>World Clock</h3>
+      <div class="rail-row"><span>Eastern</span><span id="clockET">—</span></div>
+      <div class="rail-row"><span>Pacific</span><span id="clockPT">—</span></div>
+      <div class="rail-row"><span>Mountain</span><span id="clockMT">—</span></div>
+      <div class="rail-row"><span>Philippines</span><span id="clockPH">—</span></div>
+    </div>
+    <div class="rail-card">
       <h3>Account</h3>
       <div class="rail-row"><span>Status</span><span class="rail-pill">Active</span></div>
       <div class="rail-row"><span>Signed in as</span><span id="railEmail">—</span></div>
@@ -736,6 +743,32 @@
   let currentVaToken = '';
   let currentNickname = '';
   function $(id){ return document.getElementById(id); }
+
+  // World Clock rail card — purely client-side, no backend involved.
+  // IANA zone names (rather than hardcoded "EST"/"PST"/"MST" labels) so
+  // the displayed abbreviation automatically flips to EDT/PDT/MDT during
+  // daylight saving instead of silently going stale for half the year.
+  const WORLD_CLOCK_ZONES = [
+    { id:'clockET', zone:'America/New_York' },
+    { id:'clockPT', zone:'America/Los_Angeles' },
+    { id:'clockMT', zone:'America/Denver' },
+    // Fixed UTC+8 year-round (no DST), and browsers' Intl short name for
+    // this zone renders as "GMT+8" rather than the familiar "PHT" — so
+    // this one label is hardcoded instead of Intl-derived like the others.
+    { id:'clockPH', zone:'Asia/Manila', label:'PHT' },
+  ];
+  function updateWorldClock(){
+    const now = new Date();
+    WORLD_CLOCK_ZONES.forEach(({ id, zone, label }) => {
+      const el = $(id);
+      if(!el) return;
+      const time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour:'numeric', minute:'2-digit', hour12:true }).format(now);
+      const tzName = label || new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName:'short' }).formatToParts(now).find(p => p.type === 'timeZoneName').value;
+      el.textContent = `${time} ${tzName}`;
+    });
+  }
+  updateWorldClock();
+  setInterval(updateWorldClock, 1000);
 
   // Light/dark toggle for the signed-in dashboard only — the login
   // screen's own dark animated background is a fixed brand choice, not
