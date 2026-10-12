@@ -482,6 +482,7 @@
             <button id="btn-check">✓ Check Answers</button>
             <button id="btn-reveal" class="secondary">💡 Reveal Letters</button>
             <button id="btn-reset" class="secondary">↺ Reset</button>
+            <button id="btn-main-menu" class="secondary">🏠 Main Menu</button>
         </div>
         
         <div id="win-message">
@@ -532,6 +533,7 @@
         // ---- Scoring / start-gate state ----
         let startTime = null;   // set when the player clicks Start; used to compute elapsed solve time
         let usedReveal = false; // true once Reveal Letters is used — disqualifies the run from scoring
+        let gridInitialized = false; // true once the grid/clue DOM has been built — guards against double-building it if the player quits to Main Menu and presses Start again
 
         // Standard crossword numbering: scan top-to-bottom, left-to-right and number any
         // cell that begins an across word and/or a down word. This guarantees the numbers
@@ -698,8 +700,26 @@
             document.getElementById('startOverlay').hidden = true;
             usedReveal = false;
             startTime = Date.now();
-            createGrid();
-            renderClues();
+            // createGrid()/renderClues() append DOM nodes rather than replacing them, so only
+            // build them once — otherwise quitting to Main Menu and pressing Start again would
+            // duplicate every cell and clue.
+            if (!gridInitialized) {
+                createGrid();
+                renderClues();
+                gridInitialized = true;
+            }
+        });
+
+        // ---- Main Menu: an honest quit-to-title. This game has no backend persistence
+        // (score is only ever posted on a genuine solve, via saveHighScore below), so
+        // backing out just re-shows the start overlay and leaves the in-progress board as-is
+        // underneath it — same precedent as risk_quest.html's mainMenuBtn handler. There are
+        // no countdown timers or other deferred panel-switching callbacks in this game to guard
+        // against (requestLeaderboard's setTimeout only ever updates the leaderboard list, never
+        // a panel), so no extra "gameLive" guard is needed here.
+        document.getElementById('btn-main-menu').addEventListener('click', () => {
+            document.getElementById('win-message').style.display = 'none';
+            document.getElementById('startOverlay').hidden = false;
         });
 
         /* Reports the final score to the VA Dashboard (the parent page this file

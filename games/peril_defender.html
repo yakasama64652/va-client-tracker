@@ -217,6 +217,7 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
       </div>
     </div>
     <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="menuBtn">🏠 Main Menu</button>
       <button class="icon-btn" id="guideBtn">📘 Field Guide</button>
       <button class="icon-btn" id="pauseBtn">⏸ Pause</button>
       <button class="icon-btn" id="muteBtn">🔊</button>
@@ -637,6 +638,23 @@ function togglePause(){
   if(S.paused) flashBanner('⏸ Paused');
 }
 
+/* Quit the current run and return to the title screen (no save/resume —
+   this game has no backend persistence beyond the end-of-run leaderboard
+   post in saveHighScore(), which we deliberately do NOT call here since
+   backing out isn't a completed shift). Stops the rAF loop immediately
+   (S.running=false makes loop() bail on its next tick, and
+   cancelAnimationFrame belts-and-braces that) and clears the pending
+   banner timeout so a delayed paintTarget()/flashBanner() can't scribble
+   onto the field after we've already left it. */
+function quitToMenu(){
+  S.running=false; S.paused=false;
+  cancelAnimationFrame(S.raf);
+  clearTimeout(bannerTimer);
+  $('overOverlay').hidden=true; $('guideOverlay').hidden=true;
+  $('startOverlay').hidden=false;
+  $('pauseBtn').textContent='⏸ Pause';
+}
+
 /* Reports the final score to the VA Dashboard (the parent page this file
    is framed inside of) over postMessage — this file has no Supabase
    access or auth token of its own. Opened standalone (outside the
@@ -682,6 +700,7 @@ requestLeaderboard();
 $('startBtn').addEventListener('click', startGame);
 $('restartBtn').addEventListener('click', startGame);
 $('pauseBtn').addEventListener('click', togglePause);
+$('menuBtn').addEventListener('click', quitToMenu);
 $('muteBtn').addEventListener('click', ()=>{ S.audio=!S.audio; $('muteBtn').textContent=S.audio?'🔊':'🔇'; });
 function openGuide(){ $('guideOverlay').hidden=false; }
 function closeGuide(){ $('guideOverlay').hidden=true; }

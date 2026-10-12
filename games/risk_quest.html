@@ -75,6 +75,7 @@
   #xpBarInner{height:100%;width:0%;background:linear-gradient(90deg,#4fd1c5,#2fa89c);transition:width .3s ease}
   #goldWrap{flex:none;display:flex;align-items:center;gap:6px;font-family:'Press Start 2P';font-size:11px;color:var(--gold)}
   #questCounter{flex:none;font-family:'Press Start 2P';font-size:10px;color:var(--teal);cursor:pointer;border:2px solid var(--teal);border-radius:6px;padding:6px 8px;background:rgba(63,211,198,.08)}
+  #mainMenuBtn{flex:none;font-family:'Press Start 2P';font-size:10px;color:var(--gold);cursor:pointer;border:2px solid var(--gold);border-radius:6px;padding:6px 8px;background:rgba(232,195,90,.08)}
   #questCounter:hover{background:rgba(63,211,198,.18)}
 
   /* ---------- Stage ---------- */
@@ -245,6 +246,7 @@
       <span id="goldCount">0</span>
     </div>
     <div id="questCounter">QUESTS <span id="questCounterNum">0/6</span></div>
+    <div id="mainMenuBtn">MAIN MENU</div>
   </div>
 
   <div id="stageWrap">
@@ -1195,6 +1197,20 @@
     resetGame();
     setOverlay('endOverlay', false);
     state = 'explore';
+  });
+  // Risk Quest has no save/persistence at all — unlike LAVA Farm, there's
+  // nothing to preserve, so "Main Menu" is just an honest quit-to-title:
+  // close whatever overlay is open, stop a battle's animation loop if one
+  // was running, and let the existing startBtn handler's resetGame() wipe
+  // the old run the next time they press START QUEST.
+  $('mainMenuBtn').addEventListener('click', ()=>{
+    stopMonsterAnim();
+    setOverlay('dialogueOverlay', false);
+    setOverlay('battleOverlay', false);
+    setOverlay('questLogOverlay', false);
+    setOverlay('endOverlay', false);
+    state = 'menu';
+    setOverlay('menuOverlay', true);
   });
 
   function finishGame(victory){

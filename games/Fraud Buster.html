@@ -296,6 +296,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button class="pill" id="menuBtn" style="display:none">🏠 Main Menu</button>
       <button class="pill" id="soundBtn">🔊 Sound</button>
       <button class="pill" id="guideBtn">📖 Guide</button>
     </div>
@@ -712,6 +713,9 @@ const $=id=>document.getElementById(id);
 const ROUND_LEN=12, CASE_TIME=25, XP_PER_LVL=500;
 const LEVELS=["Rookie","Trainee","Adjuster","Investigator","Senior Sleuth","SIU Ace","Fraud Buster","Legend"];
 let S={};
+// Guards a case's in-flight setInterval/setTimeout callbacks so backing out to the
+// main menu mid-case can't be undone later when a deferred timer finally fires.
+let gameLive=false;
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
 function start(){
@@ -719,13 +723,27 @@ function start(){
   const pool=shuffle(CASES).slice(0,Math.min(ROUND_LEN,CASES.length));
   S={deck:pool,idx:0,score:0,combo:0,bestCombo:0,lives:3,correct:0,fraudCaught:0,
      fraudTotal:pool.filter(c=>c.isFraud).length,answered:false,timerOn:$('timerToggle').checked,
-     history:[],t:null,timeLeft:CASE_TIME,examinedThisCase:0};
+     history:[],t:null,endT:null,timeLeft:CASE_TIME,examinedThisCase:0};
+  gameLive=true;
   setMascot('idle');
   switchPanel('gamePanel');
   $('timerWrap').style.display=S.timerOn?'block':'none';
   renderDots(); updateHUD(); renderCase();
 }
-function switchPanel(id){['startPanel','gamePanel','endPanel'].forEach(p=>$(p).classList.toggle('active',p===id));window.scrollTo({top:0,behavior:'smooth'});}
+function switchPanel(id){
+  ['startPanel','gamePanel','endPanel'].forEach(p=>$(p).classList.toggle('active',p===id));
+  $('menuBtn').style.display=(id==='gamePanel')?'':'none';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+// "Main Menu" button: quit the current shift cleanly and return to the title
+// screen — no save/resume, no score submission, just stop the run honestly.
+function quitToMenu(){
+  SFX.click();
+  gameLive=false;
+  clearInterval(S.t);
+  clearTimeout(S.endT);
+  switchPanel('startPanel');
+}
 
 function renderDots(){
   $('dots').innerHTML=S.deck.map((_,i)=>`<span class="dot" data-i="${i}"></span>`).join('');
@@ -796,6 +814,7 @@ function renderCase(){
 function startTimer(){
   const f=$('timerFill'); f.style.width='100%'; f.classList.remove('warn');
   S.t=setInterval(()=>{
+    if(!gameLive){ clearInterval(S.t); return; }
     S.timeLeft-=0.1;
     const pct=Math.max(0,S.timeLeft/CASE_TIME*100); f.style.width=pct+'%';
     if(S.timeLeft<=8) f.classList.add('warn');
@@ -835,7 +854,7 @@ function decide(saysFraud,timeout=false){
   S.history[S.idx]={title:c.title,policy:c.policy,correct,isFraud:c.isFraud};
   updateHUD();
   renderFeedback(c,correct,timeout,gained);
-  if(S.lives<=0){ setTimeout(end,60); }
+  if(S.lives<=0){ S.endT=setTimeout(()=>{ if(gameLive) end(); },60); }
 }
 
 function renderFeedback(c,correct,timeout,gained){
@@ -949,6 +968,7 @@ document.querySelectorAll('.mascot').forEach(m=>{ if(m.textContent.trim()==='__M
 
 $('startBtn').addEventListener('click',start);
 $('replayBtn').addEventListener('click',start);
+$('menuBtn').addEventListener('click',quitToMenu);
 $('guideBtn').addEventListener('click',openGuide);
 $('closeGuide').addEventListener('click',closeGuide);
 $('guideModal').addEventListener('click',e=>{if(e.target===$('guideModal'))closeGuide();});

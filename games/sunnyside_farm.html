@@ -157,6 +157,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     </div>
     <div class="hud-spacer"></div>
     <span class="save-indicator" id="saveIndicator">Saved</span>
+    <button type="button" class="btn small ghost" id="mainMenuBtn" style="padding:6px 12px;font-size:11px">☰ Main Menu</button>
   </div>
 
   <div class="scene-wrap" id="sceneWrap" style="display:none">
@@ -1195,13 +1196,10 @@ function requestLoad(){
   try{ window.parent.postMessage({ source:'lava-game', type:'farmSimLoad', game:GAME_SLUG }, window.location.origin); }catch(e){}
   setTimeout(()=>{ if(!loadResolved) beginReady(null); }, 2500);
 }
-function beginReady(saved){
-  if(loadResolved) return;
-  loadResolved = true;
-  hasSavedGame = !!saved;
-  if(saved) loadFromSaved(saved);
-  updateHudQuick();
+function renderStartButtons(){
   const buttons = $('startButtons');
+  buttons.style.display = '';
+  $('newGameConfirm').style.display = 'none';
   if(hasSavedGame){
     buttons.innerHTML = `<button class="btn" id="startBtn">🌻 Continue Farming</button><button class="btn ghost" id="newGameBtn">Start a New Game</button>`;
     $('startBtn').onclick = launchGame;
@@ -1211,14 +1209,42 @@ function beginReady(saved){
     $('startBtn').onclick = launchGame;
   }
 }
+function beginReady(saved){
+  if(loadResolved) return;
+  loadResolved = true;
+  hasSavedGame = !!saved;
+  if(saved) loadFromSaved(saved);
+  updateHudQuick();
+  renderStartButtons();
+}
+let loopStarted = false;
 function launchGame(){
   if(!loadResolved) return;
   $('startOverlay').style.display = 'none';
   $('hud').classList.add('show');
   $('sceneWrap').style.display = 'block';
   uiState = 'explore';
-  requestAnimationFrame(loop);
+  // requestAnimationFrame(loop) schedules itself forever once started
+  // (see loop()) — calling it again on a second "Continue" after visiting
+  // the Main Menu would run two overlapping loops at once (double-speed
+  // animation/frame counters), so it's only ever kicked off the first time.
+  if(!loopStarted){ loopStarted = true; requestAnimationFrame(loop); }
 }
+// Main Menu button (visible during play): saves immediately so "Continue
+// Farming" always reflects the latest state, closes whatever overlay was
+// open, and shows the start screen again — the game itself keeps running
+// in memory (not reloaded), same farm instance resumes on re-entry.
+function returnToMainMenu(){
+  if(activeOverlay) closeActiveOverlay();
+  doSave();
+  uiState = 'menu';
+  $('hud').classList.remove('show');
+  $('sceneWrap').style.display = 'none';
+  hasSavedGame = true;
+  renderStartButtons();
+  $('startOverlay').style.display = '';
+}
+$('mainMenuBtn').onclick = returnToMainMenu;
 $('confirmNewGameBtn').onclick = () => {
   G = freshState();
   player = { x:G.playerX, y:G.playerY, w:26, h:32, dir:'down', moving:false, frame:0 };

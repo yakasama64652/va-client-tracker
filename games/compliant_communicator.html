@@ -91,6 +91,31 @@
             color: #fff;
         }
 
+        .header-stats {
+            display: flex;
+            gap: 20px;
+        }
+
+        .menu-btn {
+            background-color: transparent;
+            border: 2px solid var(--terminal-light);
+            color: var(--terminal-light);
+            font-size: 9px;
+            padding: 5px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.15s ease;
+            align-self: center;
+        }
+
+        .menu-btn:hover {
+            background-color: var(--terminal-light);
+            color: #050510;
+            box-shadow: 0 0 8px rgba(52, 232, 158, 0.5);
+        }
+
         /* Visual Arena with retro scanline grid pattern */
         .visual-stage {
             display: flex;
@@ -531,8 +556,11 @@
         else if (node.type === "dialogue") {
             screen.innerHTML = `
                 <div class="header-ui">
-                    <div>ROLE: P&C PRODUCER</div>
-                    <div>COMPLIANCE SCORE: <span class="stat-val" id="score-display">${currentScore}%</span></div>
+                    <div class="header-stats">
+                        <div>ROLE: P&C PRODUCER</div>
+                        <div>COMPLIANCE SCORE: <span class="stat-val" id="score-display">${currentScore}%</span></div>
+                    </div>
+                    <button class="menu-btn" onclick="goToMainMenu()">Main Menu</button>
                 </div>
 
                 <div class="visual-stage">
@@ -602,6 +630,23 @@
     }
 
     function resetGame() {
+        currentScore = 100;
+        currentNode = "start";
+        renderNode();
+    }
+
+    /* Quit the current run from the "Main Menu" button and return to the
+       title screen (the same node the game opens on). This game has no
+       timers/intervals/rAF loops driving gameplay (it's purely turn-based
+       dialogue triggered by button clicks), so there's no running loop to
+       stop and no armed setTimeout that could later force a different panel
+       — the only setTimeout in this file is requestLeaderboard()'s 2.5s
+       "give up waiting" timer, which only ever rewrites the leaderboard
+       list HTML (a safe no-op on whichever screen is showing) and never
+       touches currentNode. Score is reset here (not preserved) because
+       "Main Menu" discards the run, same as clicking "Play Again"; no score
+       is submitted since only renderGameOver() calls reportFinalScore(). */
+    function goToMainMenu() {
         currentScore = 100;
         currentNode = "start";
         renderNode();

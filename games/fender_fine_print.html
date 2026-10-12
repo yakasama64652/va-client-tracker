@@ -54,6 +54,8 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .hud-item .val.money.neg{color:var(--warn)}
 .hud-spacer{flex:1}
 .hud-trip-track{display:flex;gap:4px}
+#mainMenuBtn{font-family:var(--font-m);font-size:10.5px;font-weight:700;letter-spacing:.5px;color:var(--ink);background:none;border:2px solid var(--line);border-radius:10px;padding:6px 12px;cursor:pointer}
+#mainMenuBtn:hover{border-color:var(--sedan)}
 .hud-dot{width:9px;height:9px;border-radius:50%;background:var(--line);border:1px solid var(--ink-soft)}
 .hud-dot.done{background:var(--shoulder);border-color:var(--shoulder-dk)}
 .hud-dot.now{background:var(--lane);border-color:var(--gold)}
@@ -158,6 +160,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     <div class="hud-item"><span class="lbl">Garage Value</span><span class="val money" id="hudCash">$1,000</span></div>
     <div class="hud-spacer"></div>
     <div class="hud-trip-track" id="hudTrack"></div>
+    <button type="button" id="mainMenuBtn">☰ Main Menu</button>
   </div>
 
   <div class="road-wrap" id="roadWrap">
@@ -482,6 +485,12 @@ function drawCoin(cx,cy,isPackage){
 }
 
 /* ===================== DRIVE PHASE ===================== */
+// Tracks whether a trip is actually in progress, separate from driveActive
+// (which is only true during the lane-dodging portion of a trip). Quitting
+// to the Main Menu flips this off so the setTimeout-driven phase advances
+// armed by startDrive()/playNextEvent() below no-op instead of yanking the
+// player back into the shop/event panel after they've already left.
+let gameLive = false;
 let driveActive = false;
 let currentLane = 1, carX = LANE_X[1];
 let obstacles = [], spawnTimer = 0, obstSpeed = 160;
@@ -527,7 +536,7 @@ function startDrive(){
   // Phase change runs on setTimeout, not tied to the rAF game loop — a
   // throttled/suspended background tab must not freeze the game here,
   // same reasoning as games/harvest_hedge.html's Tend phase.
-  setTimeout(() => { cancelAnimationFrame(barRaf); finishDrive(); }, DURATION);
+  setTimeout(() => { cancelAnimationFrame(barRaf); if(!gameLive) return; finishDrive(); }, DURATION);
 
   drivePhase = {
     get earned(){ return earned; },
@@ -658,7 +667,7 @@ function playNextEvent(){
   $('outcomeBox').className = 'outcome-box';
   $('outcomeParts').innerHTML = '';
   $('eventContinueBtn').style.display = 'none';
-  setTimeout(() => resolveEvent(ev), 900);
+  setTimeout(() => { if(!gameLive) return; resolveEvent(ev); }, 900);
 }
 
 function resolveEvent(ev){
@@ -701,8 +710,16 @@ function finishGame(){
 }
 
 /* ===================== Start / restart ===================== */
-$('startBtn').onclick = () => { G = freshGame(); tripAvailable = []; updateHud(); $('hud').classList.add('show'); startDrive(); };
-$('playAgainBtn').onclick = () => { G = freshGame(); tripAvailable = []; updateHud(); startDrive(); };
+$('startBtn').onclick = () => { gameLive = true; G = freshGame(); tripAvailable = []; updateHud(); $('hud').classList.add('show'); startDrive(); };
+$('playAgainBtn').onclick = () => { gameLive = true; G = freshGame(); tripAvailable = []; updateHud(); startDrive(); };
+$('mainMenuBtn').onclick = () => {
+  gameLive = false;
+  driveActive = false;
+  $('driveHint').style.display = 'none';
+  $('hud').classList.remove('show');
+  showPanel('startOverlay');
+  requestLeaderboard();
+};
 
 /* ===================== Leaderboard bridge (same protocol as every
    other Insurance Game — see games/peril_defender.html) ===================== */
