@@ -405,7 +405,17 @@ function fencePosts(rect, gap){
   posts.forEach(p=>{ const k = Math.round(p.x)+','+Math.round(p.y); if(!seen.has(k)){ seen.add(k); out.push(p); } });
   return out;
 }
-const CROP_FENCE_POSTS = fencePosts(CROP_FENCE_RECT, CROP_FENCE_GAP);
+// A handful of posts on the left/right/bottom edges sat close enough to the
+// tilled plots to look crowded/overlapping against them (the top edge's
+// generous gap-side clearance didn't carry over to the other three sides).
+// Rather than re-space those whole edges, these specific posts are dropped
+// by exact position, leaving small gaps there — same precedent as the
+// entrance gaps, just smaller ones.
+const CROP_FENCE_REMOVE = [[406,322.36],[406,347.64],[786,297.09],[786,322.36],[786,347.64],[558,474],[583.33,474],[608.67,474]];
+function dropPosts(posts, remove){
+  return posts.filter(p => !remove.some(([rx,ry]) => Math.abs(p.x-rx)<0.5 && Math.abs(p.y-ry)<0.5));
+}
+const CROP_FENCE_POSTS = dropPosts(fencePosts(CROP_FENCE_RECT, CROP_FENCE_GAP), CROP_FENCE_REMOVE);
 const BARN_FENCE_POSTS = fencePosts(BARN_FENCE_RECT, BARN_FENCE_GAP);
 const FENCE_SOLID_RECTS = [...CROP_FENCE_POSTS, ...BARN_FENCE_POSTS]
   .map(p=>({ x:p.x-FENCE_SOLID/2, y:p.y-FENCE_SOLID/2, w:FENCE_SOLID, h:FENCE_SOLID }));
