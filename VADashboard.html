@@ -23,20 +23,20 @@
        either way, since that's a fixed brand choice, not a theme. */
     --dash-bg:#F2F1F6; --dash-surface:#FFFFFF; --dash-surface-2:#ECEAF2; --dash-border:#E4E1EC;
     --dash-text:#17131F; --dash-muted:#6E6980; --dash-shadow:rgba(23,19,31,.12);
-    /* One color per top-level sidebar item (sub-items inherit their
-       parent's) — each picked to hold a >=4.5:1 contrast ratio against
-       this theme's own --dash-surface, verified independently per theme
-       rather than just flipped, since a pastel that reads fine on the
-       dark surface below washes out on white. The active item still
-       always renders white-on-red regardless (see .active below). */
+    /* One color per top-level sidebar item — each picked to hold a
+       >=4.5:1 contrast ratio against this theme's own --dash-surface,
+       verified independently per theme rather than just flipped, since a
+       pastel that reads fine on the dark surface below washes out on
+       white. The active item still always renders white-on-red
+       regardless (see .active below). */
     --nav-home:#db334f; --nav-profile:#986a1b; --nav-schedule:#217aba;
-    --nav-games:#18866b; --nav-sop:#7f3cdd; --nav-pto:#d42594;
+    --nav-games:#18866b; --nav-sims:#3c49dd; --nav-sop:#7f3cdd; --nav-pto:#d42594;
   }
   html[data-theme="dark"]{
     --dash-bg:#15131C; --dash-surface:#1F1C28; --dash-surface-2:#272330; --dash-border:#332E40;
     --dash-text:#F4F2FB; --dash-muted:#A8A3BD; --dash-shadow:rgba(0,0,0,.45);
     --nav-home:#dc5b70; --nav-profile:#d7a042; --nav-schedule:#4299d7;
-    --nav-games:#42d7b2; --nav-sop:#a274e2; --nav-pto:#da52a9;
+    --nav-games:#42d7b2; --nav-sims:#747de2; --nav-sop:#a274e2; --nav-pto:#da52a9;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;height:100%}
@@ -234,6 +234,7 @@
   .dash-nav-item[data-nav="profile"]:not(.active){color:var(--nav-profile)}
   .dash-nav-item[data-nav="schedule"]:not(.active){color:var(--nav-schedule)}
   #gamesToggleBtn:not(.active){color:var(--nav-games)}
+  #simsToggleBtn:not(.active){color:var(--nav-sims)}
   #sopToggleBtn:not(.active){color:var(--nav-sop)}
   .dash-nav-item[data-nav="pto"]:not(.active){color:var(--nav-pto)}
   /* "SOP" is a clickable group toggle, not a content destination itself
@@ -624,6 +625,11 @@
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-risk-quest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 3v6c0 5.2-3.4 9.2-8 11-4.6-1.8-8-5.8-8-11V5z"/><path d="M9 12l2 2 4-4"/></svg><span>Risk Quest</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-fender-fine-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="10" width="20" height="7" rx="2"/><path d="M5 10 7 5h10l2 5"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/></svg><span>Fender &amp; Fine Print</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-sunnyside-farm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22V12"/><path d="M12 12C12 12 5 12 5 5c7 0 7 7 7 7Z"/><path d="M12 12C12 12 19 12 19 5c-7 0-7 7-7 7Z"/></svg><span>LAVA Farm</span></button>
+      </div>
+      <button type="button" class="dash-nav-item dash-nav-toggle" id="simsToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Insurance Simulators</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="dash-nav-subgroup" id="simsSubgroup">
+        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sim-progressive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4V8z"/></svg><span>Progressive</span></button>
+        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sim-ezlynx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a5 5 0 007.07 0l2-2a5 5 0 00-7.07-7.07l-1 1"/><path d="M14 10a5 5 0 00-7.07 0l-2 2a5 5 0 007.07 7.07l1-1"/></svg><span>EZLynx</span></button>
       </div>
       <button type="button" class="dash-nav-item dash-nav-toggle" id="sopToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg><span>SOP</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="dash-nav-subgroup" id="sopSubgroup">
@@ -1487,6 +1493,8 @@
     schedule: ['Schedule', 'Your schedule and upcoming sessions will show up here.'],
     'sop-submitted': ['SOP Submitted', 'Your submitted SOPs will show up here.'],
     pto: ['PTO', 'Your PTO requests and balance will show up here.'],
+    'sim-progressive': ['Progressive Simulator', 'A Progressive rating/quoting simulator will show up here.'],
+    'sim-ezlynx': ['EZLynx Simulator', 'An EZLynx simulator will show up here.'],
   };
   // Each game is its own self-contained HTML file already sitting in
   // games/ (no build step, no other dependency) — loaded into the same
@@ -1716,9 +1724,9 @@
   // The sidebar's own compact profile shortcut jumps straight to Profile
   // — same idea as clicking your own name/photo in Facebook's sidebar.
   $('sidebarProfileBtn').onclick = () => setActiveNav('profile');
-  // "SOP" and "Insurance Games" aren't content destinations themselves —
-  // they just expand/collapse their real sub-sections, collapsed by
-  // default until clicked.
+  // "SOP", "Insurance Games", and "Insurance Simulators" aren't content
+  // destinations themselves — they just expand/collapse their real
+  // sub-sections, collapsed by default until clicked.
   $('sopToggleBtn').onclick = () => {
     const isOpen = $('sopSubgroup').classList.toggle('open');
     $('sopToggleBtn').classList.toggle('open', isOpen);
@@ -1726,6 +1734,10 @@
   $('gamesToggleBtn').onclick = () => {
     const isOpen = $('gamesSubgroup').classList.toggle('open');
     $('gamesToggleBtn').classList.toggle('open', isOpen);
+  };
+  $('simsToggleBtn').onclick = () => {
+    const isOpen = $('simsSubgroup').classList.toggle('open');
+    $('simsToggleBtn').classList.toggle('open', isOpen);
   };
 
   // Posting is open to any signed-in VA (createPost no longer gates on
