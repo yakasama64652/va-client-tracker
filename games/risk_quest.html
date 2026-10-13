@@ -377,8 +377,8 @@
   // asphalt road tileset — verified piece-by-piece against its raw pixel
   // data for which edges each tile connects to, same diligence as every
   // other tile-based asset this session): a straight vertical (used for
-  // the RIVER strip, in place of the old animated water fill — same rect/
-  // BRIDGE crossing, only the surface changed), a straight horizontal, a
+  // the RIVER strip, in place of the old animated water fill — same rect,
+  // only the surface changed), a straight horizontal, a
   // 4-way cross, and two dead-end caps (one capped on its left side, one
   // on its right) — together these build the HQ-to-building road network
   // in drawBackground() below: a single vertical "main street" down the
@@ -452,9 +452,11 @@
   /* ===================== WORLD LAYOUT ===================== */
   // Kept the name RIVER (collision/zone-split logic all key off it) even
   // though drawBackground() now renders this rect as a paved road, not
-  // water — purely a visual reskin, same rect, same BRIDGE crossing.
+  // water — purely a visual reskin, same rect. The old BRIDGE — the one
+  // narrow gap that used to be the only crossable point in an otherwise
+  // solid river — is gone along with its collision special-case: a road
+  // is walkable along its whole length, not just at one spot.
   const RIVER = { x:460, y:112, w:40, h:448 };
-  const BRIDGE = { x:452, y:266, w:56, h:72 };
   // w/h match HOUSE_SPRITES[2]'s own 72:95 aspect ratio scaled up ~1.6x
   // (bigger than a regular house's ~1.4x, to still read as "grander" HQ)
   // instead of the old 200x98 box, which force-stretched the portrait
@@ -697,7 +699,8 @@
     const tryMove = (nx, ny)=>{
       const box = { x:nx, y:ny, w:player.w, h:player.h };
       for(const s of solids()){ if(rectsOverlap(box,s)) return false; }
-      if(rectsOverlap(box,RIVER) && !rectsOverlap(box,BRIDGE)) return false;
+      // RIVER (now a paved road, see drawBackground()) is walkable
+      // everywhere along its length — no bridge needed to cross it.
       return true;
     };
     if(dx && tryMove(player.x+dx, player.y)) player.x += dx;
@@ -808,15 +811,6 @@
       ctx.fillStyle = '#4a4a4f';
       ctx.fillRect(RIVER.x,RIVER.y,RIVER.w,RIVER.h);
     }
-
-    // bridge
-    ctx.fillStyle = '#8a5a35';
-    ctx.fillRect(BRIDGE.x, BRIDGE.y, BRIDGE.w, BRIDGE.h);
-    ctx.fillStyle = '#6e452a';
-    for(let y=BRIDGE.y+4;y<BRIDGE.y+BRIDGE.h;y+=10){ ctx.fillRect(BRIDGE.x+2,y,BRIDGE.w-4,5); }
-    ctx.fillStyle = '#4a2f1c';
-    ctx.fillRect(BRIDGE.x-3, BRIDGE.y, 4, BRIDGE.h);
-    ctx.fillRect(BRIDGE.x+BRIDGE.w-1, BRIDGE.y, 4, BRIDGE.h);
   }
 
   // A building's ground shadow is centered right at its own bottom edge
