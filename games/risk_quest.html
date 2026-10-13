@@ -367,19 +367,30 @@
      was found once by scanning the sheet for its sprites' real pixel
      bounds, then verified by eye against a cropped preview — not
      guessed off the thumbnail. */
-  const SPRITES = { walk: new Image(), idle: new Image(), house: new Image(), tree: new Image(), grass: new Image(), road: new Image() };
+  const SPRITES = { walk: new Image(), idle: new Image(), house: new Image(), tree: new Image(), grass: new Image(), road: new Image(), roadH: new Image(), roadCross: new Image(), roadEndLeft: new Image(), roadEndRight: new Image() };
   SPRITES.walk.src = 'risk_quest_assets/walk.png';
   SPRITES.idle.src = 'risk_quest_assets/idle.png';
   SPRITES.house.src = 'risk_quest_assets/house.png';
   SPRITES.tree.src = 'risk_quest_assets/tree.png';
   SPRITES.grass.src = 'risk_quest_assets/grass.png';
-  // A single 64x64 straight-road tile cropped from game assets/roads.png
-  // (a top-down asphalt road tileset — edge lines + dashed yellow center),
-  // in place of the old hand-drawn animated "river" water fill. Drawn
-  // rotated 90° and tiled down the strip (see drawBackground() below) —
-  // the RIVER rect/BRIDGE crossing's geometry and collision are untouched,
-  // only the surface it depicts changed.
+  // Five 64x64 tiles cropped from game assets/roads.png (a top-down
+  // asphalt road tileset — verified piece-by-piece against its raw pixel
+  // data for which edges each tile connects to, same diligence as every
+  // other tile-based asset this session): a straight vertical (used for
+  // the RIVER strip, in place of the old animated water fill — same rect/
+  // BRIDGE crossing, only the surface changed), a straight horizontal, a
+  // 4-way cross, and two dead-end caps (one capped on its left side, one
+  // on its right) — together these build the HQ-to-building road network
+  // in drawBackground() below: a single vertical "main street" down the
+  // RIVER strip with a cross-intersection branching left (personal-zone
+  // houses) and right (commercial-zone buildings) at each of 3 levels,
+  // each branch a straight run ending in the matching end-cap at the
+  // building's doorstep.
   SPRITES.road.src = 'risk_quest_assets/road.png';
+  SPRITES.roadH.src = 'risk_quest_assets/road_h.png';
+  SPRITES.roadCross.src = 'risk_quest_assets/road_cross.png';
+  SPRITES.roadEndLeft.src = 'risk_quest_assets/road_end_left.png';
+  SPRITES.roadEndRight.src = 'risk_quest_assets/road_end_right.png';
   // 6 frames of a real character's idle animation (CraftPix's free
   // "Valkyrie" pack, downsized from the source 900x900 art to 220x220 —
   // every 3rd frame of its 18-frame idle loop is plenty for a convincing
@@ -482,6 +493,20 @@
     { id:'fire',   name:'Dale',         color:'#f0b37a', role:'ware',  zone:'commercial', x:636, y:268, bld:'warehouse' },
     { id:'liab',   name:'Priya',        color:'#d7b6ea', role:'shop',  zone:'commercial', x:826, y:398, bld:'shop' },
     { id:'cyber',  name:'Marcus',       color:'#9fe0d6', role:'office',zone:'commercial', x:648, y:548, bld:'office' },
+  ];
+
+  // Road network branching off the main vertical road (the RIVER strip,
+  // see drawBackground()) — one cross-intersection per row of buildings,
+  // branching left to a personal-zone house and right to a commercial-
+  // zone building, replacing the old straight dirt-path lines from HQ.
+  // `i` is which 40px slice of the vertical road (0-based from RIVER.y)
+  // gets a cross tile instead of a plain straight one — picked to land
+  // close to each pair's actual building edge, not grid-perfect; a few
+  // px of gap or overlap at the doorstep is normal for a decorative path.
+  const ROAD_BRANCHES = [
+    { i:3,  leftX: rid('house1').x+rid('house1').w/2,       rightX: rid('warehouse').x+rid('warehouse').w/2 },
+    { i:7,  leftX: rid('house2').x+rid('house2').w/2,       rightX: rid('shop').x+rid('shop').w/2 },
+    { i:10, leftX: rid('house3').x+rid('house3').w/2,       rightX: rid('office').x+rid('office').w/2 },
   ];
 
   function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
@@ -739,33 +764,45 @@
       ctx.fillRect(x,y,3,3);
     }
 
-    // dirt paths from HQ to each building
-    ctx.strokeStyle = 'rgba(196,164,112,.55)';
-    ctx.lineWidth = 14;
-    ctx.lineCap = 'round';
-    NPCS.forEach(n=>{
-      ctx.beginPath();
-      ctx.moveTo(HQ.x+HQ.w/2, HQ.y+HQ.h);
-      ctx.lineTo(n.x, n.y+10);
-      ctx.stroke();
-    });
-
-    // road (RIVER rect, unchanged geometry — now a paved road instead of
-    // water). The sprite's own pavement already runs top-to-bottom through
-    // its tile (verified against the raw pixel data — grass margins sit
-    // left/right, not top/bottom), so it tiles vertically with no
-    // rotation needed.
+    // Main vertical road (RIVER rect, unchanged geometry — now a paved
+    // road instead of water). The straight-road sprite's own pavement
+    // already runs top-to-bottom through its tile (verified against the
+    // raw pixel data — grass margins sit left/right, not top/bottom), so
+    // it tiles vertically with no rotation needed. A cross-intersection
+    // tile replaces the plain straight one at each ROAD_BRANCHES row.
+    const roadTile = RIVER.w;
+    const branchRows = new Set(ROAD_BRANCHES.map(b=>b.i));
     if(SPRITES.road.complete && SPRITES.road.naturalWidth){
-      const tile = RIVER.w;
       const natW = SPRITES.road.naturalWidth, natH = SPRITES.road.naturalHeight;
-      for(let y=RIVER.y; y<RIVER.y+RIVER.h; y+=tile){
-        const segH = Math.min(tile, RIVER.y+RIVER.h-y);
-        // A shorter-than-a-full-tile last segment samples just the matching
-        // top fraction of the source tile instead of squashing the whole
-        // thing into the remaining space.
-        const srcH = natH * (segH/tile);
-        ctx.drawImage(SPRITES.road, 0,0,natW,srcH, RIVER.x, y, RIVER.w, segH);
+      let rowI = 0;
+      for(let y=RIVER.y; y<RIVER.y+RIVER.h; y+=roadTile, rowI++){
+        const segH = Math.min(roadTile, RIVER.y+RIVER.h-y);
+        if(branchRows.has(rowI) && segH===roadTile && SPRITES.roadCross.complete && SPRITES.roadCross.naturalWidth){
+          ctx.drawImage(SPRITES.roadCross, RIVER.x, y, RIVER.w, roadTile);
+        } else {
+          // A shorter-than-a-full-tile last segment samples just the
+          // matching top fraction of the source tile instead of
+          // squashing the whole thing into the remaining space.
+          const srcH = natH * (segH/roadTile);
+          ctx.drawImage(SPRITES.road, 0,0,natW,srcH, RIVER.x, y, RIVER.w, segH);
+        }
       }
+      // Branch roads: a straight run of horizontal tiles from each cross
+      // intersection out to a building, ending in the matching end-cap
+      // (roadEndLeft for a branch running left, roadEndRight for one
+      // running right) at the doorstep.
+      const drawTile = (img,x,y)=>{ if(img.complete && img.naturalWidth) ctx.drawImage(img, x, y, roadTile, roadTile); };
+      ROAD_BRANCHES.forEach(b=>{
+        const by = RIVER.y + b.i*roadTile;
+        const leftCount = Math.max(1, Math.round((RIVER.x - b.leftX)/roadTile));
+        for(let k=0;k<leftCount;k++){
+          drawTile(k===leftCount-1 ? SPRITES.roadEndLeft : SPRITES.roadH, RIVER.x-(k+1)*roadTile, by);
+        }
+        const rightCount = Math.max(1, Math.round((b.rightX - (RIVER.x+RIVER.w))/roadTile));
+        for(let k=0;k<rightCount;k++){
+          drawTile(k===rightCount-1 ? SPRITES.roadEndRight : SPRITES.roadH, RIVER.x+RIVER.w+k*roadTile, by);
+        }
+      });
     } else {
       // flat asphalt-gray fallback while the sprite is still loading
       ctx.fillStyle = '#4a4a4f';
