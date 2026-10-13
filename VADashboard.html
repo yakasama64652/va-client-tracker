@@ -463,16 +463,18 @@
   .mini-browser-body{position:relative;height:720px}
   .mini-browser-body iframe{width:100%;height:100%;border:0;display:block;background:var(--dash-bg)}
   .mini-browser-blocked{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:40px;background:var(--dash-surface)}
-  /* "Submit an SOP" now reads as a native part of the dashboard instead of
-     a browser-inside-a-browser — the toy traffic-light bar + fake address
-     pill are hidden here, leaving only "open in a new tab" as a small
-     floating icon over the iframe's corner. gamePortalPanel keeps the
-     original mini-browser chrome untouched. */
-  #sopPortalPanel{position:relative}
-  #sopPortalPanel .mini-browser-bar{position:absolute;top:10px;right:10px;left:auto;z-index:5;width:auto;padding:0;gap:0;background:none;border:0}
-  #sopPortalPanel .mini-browser-dot,
-  #sopPortalPanel .mini-browser-url{display:none}
-  #sopPortalPanel .mini-browser-open{background:var(--dash-surface);border:1px solid var(--dash-border);box-shadow:0 4px 14px -6px var(--dash-shadow)}
+  /* Every mini-browser panel (SOP, each game, Progressive, EZLynx) now
+     reads as a native part of the dashboard instead of a
+     browser-inside-a-browser — the toy traffic-light dots + fake address
+     bar are hidden, leaving only "open in a new tab" as a small floating
+     icon over the iframe's corner. Was SOP-only (#sopPortalPanel) at
+     first; generalized to a shared class once games and the two
+     simulator panels needed the exact same treatment. */
+  .mini-browser-clean{position:relative}
+  .mini-browser-clean .mini-browser-bar{position:absolute;top:10px;right:10px;left:auto;z-index:5;width:auto;padding:0;gap:0;background:none;border:0}
+  .mini-browser-clean .mini-browser-dot,
+  .mini-browser-clean .mini-browser-url{display:none}
+  .mini-browser-clean .mini-browser-open{background:var(--dash-surface);border:1px solid var(--dash-border);box-shadow:0 4px 14px -6px var(--dash-shadow)}
   .mini-browser-blocked svg{width:30px;height:30px;stroke:var(--xt-accent)}
   .mini-browser-blocked p{margin:0;font-size:13px;color:var(--dash-muted);max-width:320px}
   @media (max-width:980px){ .mini-browser-body{height:540px} }
@@ -701,7 +703,7 @@
       <div class="feed-wrap" id="profileOwnPostsList"></div>
     </div>
     <div id="viewedProfilePanel" style="display:none"></div>
-    <div class="mini-browser" id="sopPortalPanel" style="display:none">
+    <div class="mini-browser mini-browser-clean" id="sopPortalPanel" style="display:none">
       <div class="mini-browser-bar">
         <span class="mini-browser-dot red"></span>
         <span class="mini-browser-dot yellow"></span>
@@ -717,7 +719,7 @@
         </div>
       </div>
     </div>
-    <div class="mini-browser" id="gamePortalPanel" style="display:none">
+    <div class="mini-browser mini-browser-clean" id="gamePortalPanel" style="display:none">
       <div class="mini-browser-bar">
         <span class="mini-browser-dot red"></span>
         <span class="mini-browser-dot yellow"></span>
@@ -729,7 +731,7 @@
         <iframe id="gamePortalFrame" title="Insurance Game"></iframe>
       </div>
     </div>
-    <div class="mini-browser" id="progressivePortalPanel" style="display:none">
+    <div class="mini-browser mini-browser-clean" id="progressivePortalPanel" style="display:none">
       <div class="mini-browser-bar">
         <span class="mini-browser-dot red"></span>
         <span class="mini-browser-dot yellow"></span>
@@ -745,7 +747,7 @@
         </div>
       </div>
     </div>
-    <div class="mini-browser" id="ezlynxPortalPanel" style="display:none">
+    <div class="mini-browser mini-browser-clean" id="ezlynxPortalPanel" style="display:none">
       <div class="mini-browser-bar">
         <span class="mini-browser-dot red"></span>
         <span class="mini-browser-dot yellow"></span>
