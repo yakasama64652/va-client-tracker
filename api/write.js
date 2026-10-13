@@ -55,6 +55,18 @@ module.exports = async function handler(req, res) {
     if (!['insert', 'update', 'delete', 'upsert'].includes(op)) { res.status(400).json({ error: 'Unknown operation.' }); return; }
   }
 
+  // A VA tagged Terminated/Resigned/AWOL always loses their profile photo
+  // too — enforced here, not in index.html's own retention-dropdown
+  // handler, so the invariant holds no matter which UI code path sets
+  // retention (the photo column is shared as-is with VADashboard.html's
+  // own profile display, per findVaProfile() in api/va-session.js, so
+  // clearing it here clears it everywhere at once — there's only the one
+  // column, not a separate copy per app).
+  const INACTIVE_RETENTION = new Set(['Terminated', 'Resigned', 'AWOL']);
+  if (table === 'agency_vas' && (op === 'update' || op === 'upsert') && payload && !Array.isArray(payload) && INACTIVE_RETENTION.has(payload.retention)) {
+    payload.photoUrl = '';
+  }
+
   const email = await verifyToken(credentialHash);
   if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }
 

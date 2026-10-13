@@ -200,7 +200,7 @@
    access; every other action still independently re-checks via
    verifyVaToken(). */
 const crypto = require('crypto');
-const { mintVaToken, verifyVaToken, verifyVaTokenSignature, emailAllowedForBranch } = require('./_session');
+const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, emailAllowedForBranch } = require('./_session');
 const { sendMail } = require('./_mail');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
@@ -355,6 +355,14 @@ async function checkVaEligibility(serviceKey, email) {
   const va = await findMainVaByEmail(serviceKey, email);
   if (!va) {
     return { ok: false, error: 'This e-mail isn’t on file as one of LAVA Automation’s Virtual Assistants. Please reach out to the LAVA team for assistance.' };
+  }
+  // A VA tagged Terminated/Resigned/AWOL in Main Dashboard's Retention
+  // field can no longer request a code at all (covers both login and
+  // signup) — verifyVaToken() also re-checks this on every later request
+  // as a backstop, but rejecting here gives an honest message right at
+  // sign-in instead of a confusing bounce right after.
+  if (!(await vaStillActive(email))) {
+    return { ok: false, error: 'This VA account is no longer active. Contact your admin if you believe this is a mistake.' };
   }
   return { ok: true, name: va.name || '' };
 }
@@ -1603,6 +1611,11 @@ module.exports = async function handler(req, res) {
       const status = existing[0].status;
       if (status === 'pending') { res.status(200).json({ ok: false, pending: true, error: 'Your account is still pending admin approval.' }); return; }
       if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your signup request was denied. Contact your admin if you believe this is a mistake.' }); return; }
+      // Re-checked here too (requestCode already checked it above, via
+      // checkVaEligibility) in case retention flipped to
+      // Terminated/Resigned/AWOL in the few minutes between requesting the
+      // code and typing it back in.
+      if (!(await vaStillActive(email))) { res.status(200).json({ ok: false, error: 'This VA account is no longer active. Contact your admin if you believe this is a mistake.' }); return; }
       res.status(200).json({ ok: true, email, name: existing[0].name || '', token: mintVaToken(email) });
     } catch (e) {
       console.error('VA login failed', e);

@@ -170,6 +170,38 @@ async function vaAccountApproved(email) {
   }
 }
 
+// Employment-status gate for VA Dashboard access — a separate concept
+// from vaAccountApproved() above (that's "has an admin approved this
+// dashboard signup"; this is "is this VA still actually working here").
+// Keyed off agency_vas.retention (Main Dashboard's Retention field, set
+// in the VA drawer) rather than any va_accounts column, since that's
+// where Terminated/Resigned/AWOL is actually recorded. Only applies to
+// external VAs: internal (@lavaautomation.com) staff signing in through
+// this same VA Dashboard have no agency_vas row at all, so a missing row
+// means "not applicable," not "blocked." Fails OPEN (true) on a missing
+// row or lookup error — the opposite posture from vaAccountApproved(),
+// deliberately: that gate gets stricter by default since its whole job is
+// keeping unapproved people out, while this one's risk runs the other
+// way (wrongly locking out someone this check was never meant to cover).
+const INACTIVE_RETENTION = new Set(['Terminated', 'Resigned', 'AWOL']);
+async function vaStillActive(email) {
+  const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+  const e = String(email || '').trim().toLowerCase();
+  if (!serviceKey || !e) return true;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(e)}&select=retention&limit=1`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    });
+    if (!r.ok) return true;
+    const rows = await r.json();
+    if (!rows.length) return true;
+    return !INACTIVE_RETENTION.has(rows[0].retention);
+  } catch (e) {
+    console.error('VA retention lookup failed', e);
+    return true;
+  }
+}
+
 function mintVaToken(email) {
   const e = String(email).trim().toLowerCase();
   const payload = `va|${e}`;
@@ -208,6 +240,7 @@ async function verifyVaToken(token) {
   const email = verifyVaTokenSignature(token);
   if (!email) return null;
   if (!(await vaAccountApproved(email))) return null;
+  if (!(await vaStillActive(email))) return null;
   return email;
 }
 
@@ -216,5 +249,6 @@ module.exports = {
   TRAINING_ROLES, mintTrainingToken, verifyTrainingToken,
   mintTeamLeadToken, verifyTeamLeadToken,
   mintVaToken, verifyVaToken, verifyVaTokenSignature, vaAccountApproved,
+  vaStillActive,
   emailAllowedForBranch
 };

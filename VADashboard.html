@@ -253,6 +253,8 @@
   .rail-row span:first-child{color:var(--dash-muted)}
   .rail-row span:last-child{font-weight:700;color:var(--dash-text);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rail-pill{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(61,220,132,.16);color:#1E9A5B;font-weight:700!important}
+  .rail-pill.inactive{background:rgba(220,60,60,.16);color:#C0392B}
+  .feed-post-admin-badge.inactive-badge{background:rgba(220,60,60,.14);color:#C0392B}
   .rail-card p{margin:0;font-size:12.5px;color:var(--dash-muted);line-height:1.6}
   .coming-soon{background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:52px 28px;text-align:center;box-shadow:0 10px 30px -18px var(--dash-shadow)}
   .coming-soon svg{width:32px;height:32px;stroke:var(--xt-accent);margin-bottom:14px}
@@ -776,7 +778,7 @@
     </div>
     <div class="rail-card">
       <h3>Account</h3>
-      <div class="rail-row"><span>Status</span><span class="rail-pill">Active</span></div>
+      <div class="rail-row"><span>Status</span><span class="rail-pill" id="accountStatusPill">Active</span></div>
       <div class="rail-row"><span>Signed in as</span><span id="railEmail">—</span></div>
     </div>
     <div class="rail-card">
@@ -805,6 +807,14 @@
   let currentVaToken = '';
   let currentNickname = '';
   function $(id){ return document.getElementById(id); }
+  // Mirrors the same set checked server-side (api/_session.js's
+  // vaStillActive(), api/va-session.js's checkVaEligibility()) — a VA
+  // tagged one of these in Main Dashboard's Retention field can no longer
+  // log in, and shows as "Inactive" wherever their status is displayed
+  // (their own Account card, and their profile as seen by others). Never
+  // applies to internal (@lavaautomation.com) accounts, which have no
+  // retention field at all.
+  const INACTIVE_RETENTION = ['Terminated', 'Resigned', 'AWOL'];
 
   // World Clock rail card — purely client-side, no backend involved.
   // IANA zone names (rather than hardcoded "EST"/"PST"/"MST" labels) so
@@ -1395,6 +1405,10 @@
     const followBtn = data.isSelf ? '' : `<button type="button" class="follow-btn${data.isFollowing ? ' following' : ''}" data-action="toggle-follow" data-email="${escHtml(data.email)}">${data.isFollowing ? 'Following' : 'Follow'}</button>`;
     const adminBadge = data.isAdmin ? '<span class="feed-post-admin-badge">LAVA Automation</span>' : '';
     const followsYouBadge = (!data.isSelf && data.followsYou) ? '<span class="feed-post-admin-badge">Follows you</span>' : '';
+    // Viewing someone else's profile never hides it for being inactive —
+    // only login itself is blocked — but the status should still be
+    // honestly shown here the same way it is on the viewer's own card.
+    const inactiveBadge = (!isInternal && INACTIVE_RETENTION.includes(va.retention)) ? '<span class="feed-post-admin-badge inactive-badge">Inactive</span>' : '';
     const firstName = (va.nickname || va.name || 'This person').split(' ')[0];
     const lockNote = data.morePostsHidden
       ? `<div class="view-profile-lock-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Follow each other to see ${escHtml(firstName)}&rsquo;s other posts.</div>`
@@ -1405,7 +1419,7 @@
       <div class="view-profile-head">
         <div class="view-profile-avatar">${avatarHtml}</div>
         <div class="view-profile-info">
-          <div class="view-profile-name">${escHtml(name)}${adminBadge}${followsYouBadge}</div>
+          <div class="view-profile-name">${escHtml(name)}${adminBadge}${followsYouBadge}${inactiveBadge}</div>
           <div class="view-profile-sub">${escHtml(position)}</div>
           <div class="view-profile-stats">
             <button type="button" data-action="view-follows" data-kind="followers" data-email="${escHtml(data.email)}"><b>${data.followers || 0}</b> Followers</button>
@@ -1486,6 +1500,11 @@
     $('railEmail').textContent = email || '—';
     currentNickname = (va && va.nickname) || '';
     closeNicknameEdit();
+
+    const isInactive = !isInternal && va && INACTIVE_RETENTION.includes(va.retention);
+    const statusPill = $('accountStatusPill');
+    statusPill.textContent = isInactive ? 'Inactive' : 'Active';
+    statusPill.classList.toggle('inactive', isInactive);
 
     const subEl = $('profileSub');
     const roleEl = $('profileRole');
