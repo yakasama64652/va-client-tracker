@@ -30,7 +30,12 @@
      this same pack by its "spr_" naming convention, matching e.g. the
      Goblin character's spr_walking.gif elsewhere in the pack; it was loose
      at the asset library's root rather than filed under the pack's own
-     folder, but the naming match confirms its provenance).
+     folder, but the naming match confirms its provenance), a seamless
+     64x64 water tile (cropped from the pack's own master tileset,
+     spr_tileset_sunnysideworld_16px.png — verified pixel-for-pixel that
+     its top/bottom and left/right edges match exactly before using it
+     tiled) and a small coracle boat sprite (spr_deco_coracle_land.png)
+     for the new pond.
    No unverified asset (a loose "critters" pack, an "isometric tileset",
    an unlabeled "sprites" folder, loose TopDownHouse_*.png files) is used
    here, same exclusion as the rest of this session's work.
@@ -305,7 +310,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','fence_post'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','fence_post','pond_water','pond_boat'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -352,6 +357,38 @@ const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
 // reported against the previous positions.
 const TREES = [[35,50],[250,50],[600,50],[900,50],[35,320],[330,160],[900,420],[860,460],[300,480],[340,480],[700,500],[905,480]];
 const BED = { x: FARMHOUSE.x+FARMHOUSE.w/2, y: FARMHOUSE.y+FARMHOUSE.h+14 };
+
+// Pond — a 12x10 grid of 15px cells, each cell marked "water" only if its
+// center falls inside an inscribed ellipse (classic rasterized-ellipse
+// technique for a round pixel-art shape with clean stepped edges, rather
+// than a plain rectangle or a smooth/anti-aliased canvas ellipse, which
+// would read as a flat shape, not tile-based pixel art). Position checked
+// against every nearby tree's actual drawn canopy bounds (same margin
+// discipline as this file's existing TREES placement) and against the
+// canvas edge — not just eyeballed.
+const POND_CELL = 15, POND_COLS = 12, POND_ROWS = 10;
+const POND_X = 85, POND_Y = 375;
+const POND_GRID = [];
+for(let r=0;r<POND_ROWS;r++){
+  const row = [];
+  for(let c=0;c<POND_COLS;c++){
+    const nx = (c+0.5-POND_COLS/2)/(POND_COLS/2*0.96), ny = (r+0.5-POND_ROWS/2)/(POND_ROWS/2*0.96);
+    row.push(nx*nx+ny*ny <= 1 ? 1 : 0);
+  }
+  POND_GRID.push(row);
+}
+function pondIsWater(r,c){ return r>=0 && r<POND_ROWS && c>=0 && c<POND_COLS && POND_GRID[r][c]===1; }
+// One solid rect per row, spanning only that row's actual water columns —
+// blocks the water itself without also blocking the grass visible in the
+// shape's corner notches, same "don't over-claim collision" care as the
+// fence posts' own small per-post hitboxes elsewhere in this file.
+const POND_SOLID_RECTS = [];
+for(let r=0;r<POND_ROWS;r++){
+  let minC = -1, maxC = -1;
+  for(let c=0;c<POND_COLS;c++){ if(POND_GRID[r][c]===1){ if(minC<0) minC=c; maxC=c; } }
+  if(minC>=0) POND_SOLID_RECTS.push({ x: POND_X+minC*POND_CELL, y: POND_Y+r*POND_CELL, w:(maxC-minC+1)*POND_CELL, h: POND_CELL });
+}
+const POND_BOAT = { x: POND_X+4.5*POND_CELL, y: POND_Y+3.7*POND_CELL };
 
 // Animal Barn — the only pen in the game; animals come exclusively from
 // the Animal Trader NPC now (the original free starter pen was removed).
@@ -513,6 +550,36 @@ function drawTree(x,y){
   ctx.drawImage(SPRITES.tree, s.x,s.y,s.w,s.h, gx-w/2, gy-h+8, w, h);
 }
 
+// Fills every water cell with the seamless pond_water tile, then outlines
+// the shape's actual stepped perimeter (a border segment wherever a water
+// cell borders a non-water cell or the grid's own edge) — not a bounding
+// box, so the outline hugs the round shape instead of drawing a square
+// around it.
+const POND_BORDER = 2, POND_BORDER_COLOR = '#14466e';
+function drawPond(){
+  if(!(SPRITES.pond_water.complete && SPRITES.pond_water.naturalWidth)) return;
+  for(let r=0;r<POND_ROWS;r++){
+    for(let c=0;c<POND_COLS;c++){
+      if(!pondIsWater(r,c)) continue;
+      ctx.drawImage(SPRITES.pond_water, POND_X+c*POND_CELL, POND_Y+r*POND_CELL, POND_CELL, POND_CELL);
+    }
+  }
+  ctx.fillStyle = POND_BORDER_COLOR;
+  for(let r=0;r<POND_ROWS;r++){
+    for(let c=0;c<POND_COLS;c++){
+      if(!pondIsWater(r,c)) continue;
+      const x = POND_X+c*POND_CELL, y = POND_Y+r*POND_CELL;
+      if(!pondIsWater(r-1,c)) ctx.fillRect(x, y, POND_CELL, POND_BORDER);
+      if(!pondIsWater(r+1,c)) ctx.fillRect(x, y+POND_CELL-POND_BORDER, POND_CELL, POND_BORDER);
+      if(!pondIsWater(r,c-1)) ctx.fillRect(x, y, POND_BORDER, POND_CELL);
+      if(!pondIsWater(r,c+1)) ctx.fillRect(x+POND_CELL-POND_BORDER, y, POND_BORDER, POND_CELL);
+    }
+  }
+  if(SPRITES.pond_boat.complete && SPRITES.pond_boat.naturalWidth){
+    ctx.drawImage(SPRITES.pond_boat, POND_BOAT.x, POND_BOAT.y, 32, 30);
+  }
+}
+
 function drawHuman(x,y,frame,dir,moving,tint){
   ctx.save(); ctx.translate(x,y);
   // Shadow sits right under the sprite's own feet (same anchoring already
@@ -576,6 +643,8 @@ function render(){
   else { ctx.fillStyle = '#5a9450'; ctx.fillRect(0,0,W,H); }
   ctx.fillStyle = 'rgba(70,130,50,.12)'; ctx.fillRect(0,0,W,H);
 
+  drawPond();
+
   for(let i=0;i<PLOT_COUNT;i++) drawPlot(i);
 
   TREES.forEach(([x,y])=>drawTree(x,y));
@@ -624,7 +693,7 @@ function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b
 function solids(){
   const INSET = 10;
   const buildings = [FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}));
-  return buildings.concat(FENCE_SOLID_RECTS);
+  return buildings.concat(FENCE_SOLID_RECTS, POND_SOLID_RECTS);
 }
 function update(dt){
   const speed = 150*dt;
