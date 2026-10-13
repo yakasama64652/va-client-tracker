@@ -200,7 +200,7 @@
    access; every other action still independently re-checks via
    verifyVaToken(). */
 const crypto = require('crypto');
-const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, emailAllowedForBranch } = require('./_session');
+const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, internalStillActive, accountStillActive, emailAllowedForBranch } = require('./_session');
 const { sendMail } = require('./_mail');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
@@ -350,6 +350,13 @@ async function checkVaEligibility(serviceKey, email) {
     if (!member) {
       return { ok: false, error: 'This e-mail isn’t on file as one of LAVA Internal Teams. Please reach out to the LAVA team admin for assistance.' };
     }
+    // Same treatment as the external-VA branch below: a member tagged
+    // Inactive in Internal Data's own Status field can't request a code
+    // either, with verifyVaToken() as the backstop for an already-open
+    // session.
+    if (!(await internalStillActive(email))) {
+      return { ok: false, error: 'This account is no longer active. Contact your admin if you believe this is a mistake.' };
+    }
     return { ok: true, name: member.name || '' };
   }
   const va = await findMainVaByEmail(serviceKey, email);
@@ -416,7 +423,7 @@ async function findVaBasicProfile(serviceKey, email) {
 // does). kind:'internal' tells the front end to render the simpler
 // name/e-mail/position layout instead of the VA one.
 async function findInternalProfile(serviceKey, email) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(email)}&select=name,photo_url,nickname,designation,designation_other&limit=1`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(email)}&select=name,photo_url,nickname,designation,designation_other,status&limit=1`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return null;
@@ -424,7 +431,7 @@ async function findInternalProfile(serviceKey, email) {
   if (!Array.isArray(rows) || !rows.length) return null;
   const row = rows[0];
   const position = row.designation === 'Others' ? (row.designation_other || 'Others') : (row.designation || '');
-  return { kind: 'internal', name: row.name || '', photoUrl: row.photo_url || '', nickname: row.nickname || '', position };
+  return { kind: 'internal', name: row.name || '', photoUrl: row.photo_url || '', nickname: row.nickname || '', position, status: row.status || 'active' };
 }
 
 // Saves a nickname to whichever table this account's profile actually
@@ -1612,10 +1619,11 @@ module.exports = async function handler(req, res) {
       if (status === 'pending') { res.status(200).json({ ok: false, pending: true, error: 'Your account is still pending admin approval.' }); return; }
       if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your signup request was denied. Contact your admin if you believe this is a mistake.' }); return; }
       // Re-checked here too (requestCode already checked it above, via
-      // checkVaEligibility) in case retention flipped to
-      // Terminated/Resigned/AWOL in the few minutes between requesting the
-      // code and typing it back in.
-      if (!(await vaStillActive(email))) { res.status(200).json({ ok: false, error: 'This VA account is no longer active. Contact your admin if you believe this is a mistake.' }); return; }
+      // checkVaEligibility) in case retention/status flipped in the few
+      // minutes between requesting the code and typing it back in. This
+      // branch doesn't already know if the email is external VA or
+      // internal staff, so it checks both via accountStillActive().
+      if (!(await accountStillActive(email))) { res.status(200).json({ ok: false, error: 'This account is no longer active. Contact your admin if you believe this is a mistake.' }); return; }
       res.status(200).json({ ok: true, email, name: existing[0].name || '', token: mintVaToken(email) });
     } catch (e) {
       console.error('VA login failed', e);

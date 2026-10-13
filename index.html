@@ -2814,6 +2814,7 @@
       <button class="icon-btn" id="internalMemberClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="sc-body">
+      <div class="field"><label>Status</label><select id="imStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
       <div class="field"><label>Name</label><input type="text" id="imName" placeholder="Full name…"></div>
       <div class="field"><label>Email</label><input type="email" id="imEmail" placeholder="name@lavaautomation.com"></div>
       <div class="field"><label>Team</label><select id="imTeam"></select></div>
@@ -10739,7 +10740,7 @@ function saveInternalTeamLocal(){ try{ localStorage.setItem(INTERNAL_TEAM_KEY, J
 let internalTeamMembers=loadInternalTeamLocal();
 let internalTeamLoaded=false;
 function normalizeInternalTeamRow(row){
-  return { id:row.id, team:row.team||'', name:row.name||'', email:row.email||'', designation:row.designation||'', designationOther:row.designation_other||'', eaFor:row.ea_for||'', pos:row.pos||0, securityLevel:row.security_level||0, allowedBranches:Array.isArray(row.allowed_branches)?row.allowed_branches:[], photoUrl:row.photo_url||'' };
+  return { id:row.id, status:row.status==='inactive'?'inactive':'active', team:row.team||'', name:row.name||'', email:row.email||'', designation:row.designation||'', designationOther:row.designation_other||'', eaFor:row.ea_for||'', pos:row.pos||0, securityLevel:row.security_level||0, allowedBranches:Array.isArray(row.allowed_branches)?row.allowed_branches:[], photoUrl:row.photo_url||'' };
 }
 async function loadInternalTeam(){
   if(!(CLOUD && supa)){ internalTeamLoaded=true; renderInternalDataArea(); return; }
@@ -10962,11 +10963,11 @@ function onVaAccountsRemote(payload){
 }
 function internalMemberCloudSync(row){
   if(!(CLOUD && supa)) return;
-  dbFrom(TABLES.internalTeam).upsert({ id:row.id, team:row.team, name:row.name||'', email:row.email||'', designation:row.designation||'', designation_other:row.designationOther||'', ea_for:row.eaFor||'', pos:row.pos||0, security_level:row.securityLevel||0, allowed_branches:row.allowedBranches||[], photo_url:row.photoUrl||'' }, {onConflict:'id'})
+  dbFrom(TABLES.internalTeam).upsert({ id:row.id, status:row.status==='inactive'?'inactive':'active', team:row.team, name:row.name||'', email:row.email||'', designation:row.designation||'', designation_other:row.designationOther||'', ea_for:row.eaFor||'', pos:row.pos||0, security_level:row.securityLevel||0, allowed_branches:row.allowedBranches||[], photo_url:row.photoUrl||'' }, {onConflict:'id'})
     .catch(err=>{ console.warn('Internal team member cloud sync failed — saved locally only.', err); toast('⚠ "'+(row.name||'This member')+'" saved locally, but could not sync to the cloud yet.'); });
 }
 function internalMemberAdd(rec){
-  const row={ id:genId(), team:rec.team, name:rec.name||'', email:rec.email||'', designation:rec.designation||'', designationOther:rec.designationOther||'', eaFor:rec.eaFor||'', pos:internalTeamMembers.length, securityLevel:rec.securityLevel||0, allowedBranches:rec.allowedBranches||[] };
+  const row={ id:genId(), status:rec.status==='inactive'?'inactive':'active', team:rec.team, name:rec.name||'', email:rec.email||'', designation:rec.designation||'', designationOther:rec.designationOther||'', eaFor:rec.eaFor||'', pos:internalTeamMembers.length, securityLevel:rec.securityLevel||0, allowedBranches:rec.allowedBranches||[] };
   internalTeamMembers.push(row);
   saveInternalTeamLocal();
   internalMemberCloudSync(row);
@@ -10975,6 +10976,11 @@ function internalMemberAdd(rec){
 function internalMemberSet(id, patch){
   const row=internalTeamMembers.find(r=>r.id===id); if(!row) return;
   Object.assign(row, patch);
+  // An Inactive member always loses their profile photo too — enforced
+  // here (the one place status actually changes on an existing record),
+  // not just in the edit drawer's own save handler, so the invariant
+  // holds no matter which caller flips status to inactive.
+  if(row.status==='inactive') row.photoUrl='';
   saveInternalTeamLocal();
   internalMemberCloudSync(row);
 }
@@ -11294,6 +11300,7 @@ function openInternalMemberDrawer(teamKey, editId){
   const rec=editId ? internalTeamMembers.find(r=>r.id===editId) : null;
   const team=rec ? rec.team : teamKey;
   document.getElementById('internalMemberTitle').textContent = editId ? 'Edit Team Member' : 'Add Team Member';
+  document.getElementById('imStatus').value = (rec && rec.status==='inactive') ? 'inactive' : 'active';
   document.getElementById('imName').value = rec ? rec.name||'' : '';
   document.getElementById('imEmail').value = rec ? rec.email||'' : '';
   document.getElementById('imTeam').innerHTML = INTERNAL_TEAMS.map(t=>`<option value="${esc(t.key)}"${t.key===team?' selected':''}>${esc(t.label)}</option>`).join('');
@@ -11316,6 +11323,7 @@ function closeInternalMemberDrawer(){
   a11yModalClosed();
 }
 function saveInternalMemberDrawer(){
+  const status=document.getElementById('imStatus').value==='inactive' ? 'inactive' : 'active';
   const name=(document.getElementById('imName').value||'').trim();
   if(!name){ alert('Please enter a name.'); return; }
   const email=(document.getElementById('imEmail').value||'').trim();
@@ -11344,7 +11352,7 @@ function saveInternalMemberDrawer(){
     if(!email){ alert('VA Dashboard admin access grants it by e-mail — please enter this person\'s e-mail first.'); return; }
     allowedBranches=allowedBranches.concat('va-dashboard');
   }
-  const rec={ team, name, email, designation, designationOther: designation==='Others'?designationOther:'', eaFor: designation==='Executive Assistant'?eaFor:'', securityLevel, allowedBranches };
+  const rec={ status, team, name, email, designation, designationOther: designation==='Others'?designationOther:'', eaFor: designation==='Executive Assistant'?eaFor:'', securityLevel, allowedBranches };
   if(_imEditId) internalMemberSet(_imEditId, rec); else internalMemberAdd(rec);
   const wasEdit=!!_imEditId;
   closeInternalMemberDrawer();

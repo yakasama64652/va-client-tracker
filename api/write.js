@@ -66,6 +66,14 @@ module.exports = async function handler(req, res) {
   if (table === 'agency_vas' && (op === 'update' || op === 'upsert') && payload && !Array.isArray(payload) && INACTIVE_RETENTION.has(payload.retention)) {
     payload.photoUrl = '';
   }
+  // Same invariant for Internal Data's own Status field — note the
+  // different (snake_case) column name, since internal_team_members is a
+  // separate table from agency_vas with its own naming convention.
+  // internalMemberCloudSync() in index.html only ever upserts this table
+  // (never a plain 'update'), so that's the only op checked here.
+  if (table === 'internal_team_members' && op === 'upsert' && payload && !Array.isArray(payload) && payload.status === 'inactive') {
+    payload.photo_url = '';
+  }
 
   const email = await verifyToken(credentialHash);
   if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }

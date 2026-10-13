@@ -202,6 +202,40 @@ async function vaStillActive(email) {
   }
 }
 
+// Same idea as vaStillActive() above, but for internal
+// (@lavaautomation.com) staff — keyed off internal_team_members.status
+// (Internal Data's own "Status" dropdown on the Edit Team Member drawer,
+// not any agency_vas field), since internal staff aren't in agency_vas at
+// all. Same fail-open posture: a missing row or lookup error means "not
+// applicable/can't tell," not "blocked."
+async function internalStillActive(email) {
+  const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+  const e = String(email || '').trim().toLowerCase();
+  if (!serviceKey || !e) return true;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(e)}&select=status&limit=1`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    });
+    if (!r.ok) return true;
+    const rows = await r.json();
+    if (!rows.length) return true;
+    return rows[0].status !== 'inactive';
+  } catch (e) {
+    console.error('Internal team member status lookup failed', e);
+    return true;
+  }
+}
+
+// Combines both of the above for call sites that don't already know
+// whether an email belongs to an external VA or internal staff (e.g.
+// verifyVaToken() below, and the login branch of verifyCode in
+// va-session.js) — whichever table actually has a matching row decides
+// it, since an email is never in both.
+async function accountStillActive(email) {
+  const [vaOk, internalOk] = await Promise.all([vaStillActive(email), internalStillActive(email)]);
+  return vaOk && internalOk;
+}
+
 function mintVaToken(email) {
   const e = String(email).trim().toLowerCase();
   const payload = `va|${e}`;
@@ -240,7 +274,7 @@ async function verifyVaToken(token) {
   const email = verifyVaTokenSignature(token);
   if (!email) return null;
   if (!(await vaAccountApproved(email))) return null;
-  if (!(await vaStillActive(email))) return null;
+  if (!(await accountStillActive(email))) return null;
   return email;
 }
 
@@ -249,6 +283,6 @@ module.exports = {
   TRAINING_ROLES, mintTrainingToken, verifyTrainingToken,
   mintTeamLeadToken, verifyTeamLeadToken,
   mintVaToken, verifyVaToken, verifyVaTokenSignature, vaAccountApproved,
-  vaStillActive,
+  vaStillActive, internalStillActive, accountStillActive,
   emailAllowedForBranch
 };

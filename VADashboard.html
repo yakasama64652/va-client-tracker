@@ -807,14 +807,21 @@
   let currentVaToken = '';
   let currentNickname = '';
   function $(id){ return document.getElementById(id); }
-  // Mirrors the same set checked server-side (api/_session.js's
-  // vaStillActive(), api/va-session.js's checkVaEligibility()) — a VA
-  // tagged one of these in Main Dashboard's Retention field can no longer
-  // log in, and shows as "Inactive" wherever their status is displayed
-  // (their own Account card, and their profile as seen by others). Never
-  // applies to internal (@lavaautomation.com) accounts, which have no
-  // retention field at all.
+  // Mirrors the same checks done server-side (api/_session.js's
+  // vaStillActive()/internalStillActive(), api/va-session.js's
+  // checkVaEligibility()) — an external VA tagged one of these in Main
+  // Dashboard's Retention field, or an internal (@lavaautomation.com)
+  // account tagged Inactive in Internal Data's own Status field, can no
+  // longer log in, and shows as "Inactive" wherever their status is
+  // displayed (their own Account card, and their profile as seen by
+  // others). Different source field per account kind — va.kind
+  // distinguishes which to check, same as every other kind-specific
+  // rendering choice in this file.
   const INACTIVE_RETENTION = ['Terminated', 'Resigned', 'AWOL'];
+  function vaIsInactive(va){
+    if(!va) return false;
+    return va.kind === 'internal' ? va.status === 'inactive' : INACTIVE_RETENTION.includes(va.retention);
+  }
 
   // World Clock rail card — purely client-side, no backend involved.
   // IANA zone names (rather than hardcoded "EST"/"PST"/"MST" labels) so
@@ -1408,7 +1415,7 @@
     // Viewing someone else's profile never hides it for being inactive —
     // only login itself is blocked — but the status should still be
     // honestly shown here the same way it is on the viewer's own card.
-    const inactiveBadge = (!isInternal && INACTIVE_RETENTION.includes(va.retention)) ? '<span class="feed-post-admin-badge inactive-badge">Inactive</span>' : '';
+    const inactiveBadge = vaIsInactive(va) ? '<span class="feed-post-admin-badge inactive-badge">Inactive</span>' : '';
     const firstName = (va.nickname || va.name || 'This person').split(' ')[0];
     const lockNote = data.morePostsHidden
       ? `<div class="view-profile-lock-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Follow each other to see ${escHtml(firstName)}&rsquo;s other posts.</div>`
@@ -1501,7 +1508,7 @@
     currentNickname = (va && va.nickname) || '';
     closeNicknameEdit();
 
-    const isInactive = !isInternal && va && INACTIVE_RETENTION.includes(va.retention);
+    const isInactive = vaIsInactive(va);
     const statusPill = $('accountStatusPill');
     statusPill.textContent = isInactive ? 'Inactive' : 'Active';
     statusPill.classList.toggle('inactive', isInactive);
