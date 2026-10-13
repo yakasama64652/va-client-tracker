@@ -479,7 +479,14 @@ async function saveNickname(serviceKey, email, nickname) {
 // waiting for one before starting the other — fetching never actually
 // depended on following; only the filtering step did.
 async function fetchRawHomePosts(serviceKey) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,feeling,photo,created_at,updated_at&order=created_at.desc&limit=200`, {
+  // select=* rather than an explicit column list — PostgREST 400s the
+  // *entire* request if any named column doesn't exist yet (this bit
+  // once already: feeling/photo were added here before their migration
+  // had actually been run, which silently emptied the whole feed, not
+  // just those two fields). A wildcard select degrades gracefully
+  // instead: a column that isn't there yet is simply absent from each
+  // row, read as undefined by the mapping code below either way.
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=*&order=created_at.desc&limit=200`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
@@ -507,7 +514,8 @@ function filterHomePosts(rows, viewerEmail, following, internalTeamEmails, viewe
 // the caller decides which of them this particular viewer is allowed to
 // see (see the 'viewProfile' handler's canSeeAll/mutualFollow check).
 async function fetchUserPosts(serviceKey, targetEmail) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?author_email=eq.${encodeURIComponent(targetEmail)}&select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,feeling,photo,created_at,updated_at&order=created_at.desc&limit=50`, {
+  // select=* — same reasoning as fetchRawHomePosts() above.
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?author_email=eq.${encodeURIComponent(targetEmail)}&select=*&order=created_at.desc&limit=50`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
