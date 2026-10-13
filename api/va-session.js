@@ -82,13 +82,20 @@
    a `poll` object (`options`, `counts` keyed by option index, `total`,
    and this viewer's own `myVote`, or null if they haven't voted).
 
-   POST body `{ action: 'createPost', token, body, pollOptions? }`:
+   POST body `{ action: 'createPost', token, body, pollOptions?, feeling?, photo? }`:
    publishes a new post to the feed — any signed-in VA, not just admins
    (isVaDashboardAdmin() is still checked, just to stamp author_is_admin
    on the row rather than to gate posting at all). Optional `pollOptions`
    (an array of 2-6 strings) turns it into a poll; anything else is
-   silently dropped as a plain text post. The post stores a snapshot of
-   the poster's current name/nickname and photo rather than looking them
+   silently dropped as a plain text post. `feeling` is an optional
+   Facebook-style mood tag (a single display-ready string like "😊 happy",
+   purely decorative — never affects visibility); `photo` is an optional
+   `data:image/...` URI, compressed client-side the same way every other
+   photo in this app is, with no Supabase Storage bucket. At least one of
+   body/feeling/photo must be present — same as Facebook, a post can be
+   just a photo or just a feeling with no text, but not completely empty.
+   The post stores a snapshot of the poster's current name/nickname and
+   photo rather than looking them
    up live on every read.
 
    POST body `{ action: 'votePoll', token, postId, optionIndex }`: casts
@@ -472,7 +479,7 @@ async function saveNickname(serviceKey, email, nickname) {
 // waiting for one before starting the other — fetching never actually
 // depended on following; only the filtering step did.
 async function fetchRawHomePosts(serviceKey) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,created_at,updated_at&order=created_at.desc&limit=200`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,feeling,photo,created_at,updated_at&order=created_at.desc&limit=200`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
@@ -500,7 +507,7 @@ function filterHomePosts(rows, viewerEmail, following, internalTeamEmails, viewe
 // the caller decides which of them this particular viewer is allowed to
 // see (see the 'viewProfile' handler's canSeeAll/mutualFollow check).
 async function fetchUserPosts(serviceKey, targetEmail) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?author_email=eq.${encodeURIComponent(targetEmail)}&select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,created_at,updated_at&order=created_at.desc&limit=50`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?author_email=eq.${encodeURIComponent(targetEmail)}&select=id,author_email,author_name,author_photo,author_is_admin,poll_options,body,feeling,photo,created_at,updated_at&order=created_at.desc&limit=50`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
@@ -532,8 +539,12 @@ async function countFollowers(serviceKey, email) {
 // check that used to gate posting outright) so the frontend can badge a
 // post "Company Update" and so filterHomePosts() above can always surface
 // it regardless of who's following whom. pollOptions is null for a plain
-// text post, or an array of 2-6 option strings for a poll post.
-async function createHomePost(serviceKey, email, text, pollOptions) {
+// text post, or an array of 2-6 option strings for a poll post. feeling
+// is a single ready-to-display string ("😊 happy") or null — Facebook-
+// style optional mood tag, purely decorative, never affects visibility.
+// photo is a data: URI (compressed client-side the same way every other
+// photo in this app is, no Supabase Storage bucket) or null.
+async function createHomePost(serviceKey, email, text, pollOptions, feeling, photo) {
   // The profile lookup and the admin check don't depend on each other —
   // running them one after another (as this used to) was an avoidable
   // extra round trip on every single post.
@@ -555,7 +566,8 @@ async function createHomePost(serviceKey, email, text, pollOptions) {
     body: JSON.stringify([{
       id, author_email: email, author_name: authorName, author_photo: authorPhoto,
       author_is_admin: authorIsAdmin, body: text,
-      poll_options: pollOptions && pollOptions.length ? pollOptions : null
+      poll_options: pollOptions && pollOptions.length ? pollOptions : null,
+      feeling: feeling || null, photo: photo || null
     }])
   });
   const responseText = await r.text();
@@ -565,6 +577,7 @@ async function createHomePost(serviceKey, email, text, pollOptions) {
   return {
     id: row.id, authorEmail: row.author_email, authorName: row.author_name, authorPhoto: row.author_photo,
     authorIsAdmin: !!row.author_is_admin, body: row.body, pollOptions: row.poll_options || null,
+    feeling: row.feeling || null, photo: row.photo || null,
     createdAt: row.created_at, updatedAt: row.updated_at
   };
 }
@@ -1112,7 +1125,7 @@ module.exports = async function handler(req, res) {
         id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
         authorIsAdmin: !!r.author_is_admin,
         authorFollowing: following.has(String(r.author_email || '').toLowerCase()),
-        body: r.body, createdAt: r.created_at, updatedAt: r.updated_at,
+        body: r.body, feeling: r.feeling || null, photo: r.photo || null, createdAt: r.created_at, updatedAt: r.updated_at,
         reactionCount: reactions[r.id].count, reacted: reactions[r.id].reacted,
         poll: Array.isArray(r.poll_options) && r.poll_options.length
           ? { options: r.poll_options, ...(tallies[r.id] || { counts: {}, total: 0, myVote: null }) }
@@ -1132,14 +1145,26 @@ module.exports = async function handler(req, res) {
     const email = await verifyVaToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     const text = String(body.body || '').trim().slice(0, 2000);
-    if (!text) { res.status(400).json({ ok: false, error: 'Post cannot be empty.' }); return; }
     let pollOptions = null;
     if (Array.isArray(body.pollOptions)) {
       pollOptions = body.pollOptions.map(o => String(o || '').trim().slice(0, 80)).filter(Boolean).slice(0, 6);
       if (pollOptions.length < 2) pollOptions = null;
     }
+    const feeling = body.feeling ? String(body.feeling).trim().slice(0, 40) : null;
+    // A generous but bounded cap on the whole data: URI — the client
+    // already compresses to a modest JPEG before sending (see
+    // compressImageDataUrl() in VADashboard.html), this is just a safety
+    // net against a broken/malicious client sending something huge.
+    let photo = null;
+    if (typeof body.photo === 'string' && body.photo.startsWith('data:image/') && body.photo.length <= 2_000_000) {
+      photo = body.photo;
+    }
+    // Facebook allows a post that's just a photo, or just a feeling, with
+    // no text — only an entirely empty post (no text, no photo, no
+    // feeling) is rejected.
+    if (!text && !photo && !feeling) { res.status(400).json({ ok: false, error: 'Post cannot be empty.' }); return; }
     try {
-      const post = await createHomePost(serviceKey, email, text, pollOptions);
+      const post = await createHomePost(serviceKey, email, text, pollOptions, feeling, photo);
       res.status(200).json({ ok: true, post });
     } catch (e) {
       console.error('VA createPost failed', e);
@@ -1475,7 +1500,7 @@ module.exports = async function handler(req, res) {
       const posts = visiblePosts.map(r => ({
         id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
         authorIsAdmin: !!r.author_is_admin, authorFollowing: isFollowing,
-        body: r.body, createdAt: r.created_at, updatedAt: r.updated_at,
+        body: r.body, feeling: r.feeling || null, photo: r.photo || null, createdAt: r.created_at, updatedAt: r.updated_at,
         reactionCount: reactions[r.id].count, reacted: reactions[r.id].reacted,
         poll: Array.isArray(r.poll_options) && r.poll_options.length
           ? { options: r.poll_options, ...(tallies[r.id] || { counts: {}, total: 0, myVote: null }) }

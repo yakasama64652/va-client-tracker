@@ -333,7 +333,8 @@
      composer's action row; 2-6 option inputs posted as createPost's
      optional pollOptions array (dropped silently if fewer than 2 are
      filled in). */
-  .status-poll-toggle{flex:none;width:30px;height:30px;margin-right:auto;border-radius:8px;border:1px solid var(--dash-border);background:var(--dash-bg);color:var(--dash-muted);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:color .15s,border-color .15s}
+  .status-action-icons{display:flex;align-items:center;gap:8px;margin-right:auto}
+  .status-poll-toggle{flex:none;width:30px;height:30px;border-radius:8px;border:1px solid var(--dash-border);background:var(--dash-bg);color:var(--dash-muted);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:color .15s,border-color .15s}
   .status-poll-toggle svg{width:15px;height:15px;stroke:currentColor}
   .status-poll-toggle:hover,.status-poll-toggle.active{color:var(--xt-accent);border-color:var(--xt-accent)}
   .status-poll-builder{display:none;flex-direction:column;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--dash-border)}
@@ -344,6 +345,25 @@
   .status-poll-remove-btn{flex:none;width:26px;height:26px;border-radius:7px;border:1px solid var(--dash-border);background:var(--dash-bg);color:var(--dash-muted);display:flex;align-items:center;justify-content:center;cursor:pointer}
   .status-poll-remove-btn svg{width:12px;height:12px;stroke:currentColor}
   .status-poll-add-btn{align-self:flex-start;background:none;border:0;color:var(--xt-accent);font-family:var(--body);font-size:12px;font-weight:700;cursor:pointer;padding:4px 0}
+  /* Feeling chip (shown once a feeling is picked) + the picker grid
+     itself, toggled by statusFeelingToggle the same way the poll
+     builder is toggled by statusPollToggle. */
+  .status-feeling-chip{display:flex;align-items:center;gap:8px;margin-top:10px;padding:7px 12px;background:rgba(201,48,74,.08);border:1px solid var(--dash-border);border-radius:12px;font-size:13px;color:var(--dash-text)}
+  .status-feeling-chip button{flex:none;margin-left:auto;width:20px;height:20px;border:0;background:none;color:var(--dash-muted);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .status-feeling-chip button svg{width:12px;height:12px;stroke:currentColor}
+  .status-feeling-picker{display:none;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px;padding-top:10px;border-top:1px solid var(--dash-border);max-height:180px;overflow-y:auto}
+  .status-feeling-picker.open{display:grid}
+  .status-feeling-opt{display:flex;align-items:center;gap:6px;background:none;border:1px solid transparent;border-radius:8px;padding:6px 8px;font-family:var(--body);font-size:12.5px;color:var(--dash-text);cursor:pointer;text-align:left}
+  .status-feeling-opt:hover{background:var(--dash-bg);border-color:var(--dash-border)}
+  .status-feeling-opt .emoji{font-size:15px}
+  /* Photo attachment preview in the composer, and the photo as it
+     appears on a published post. */
+  .status-photo-preview{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;max-height:260px;display:flex}
+  .status-photo-preview img{width:100%;max-height:260px;object-fit:cover;display:block}
+  .status-photo-preview button{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(20,15,10,.6);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .status-photo-preview button svg{width:13px;height:13px;stroke:currentColor}
+  .feed-post-photo{width:100%;max-height:420px;object-fit:cover;border-radius:10px;display:block;margin:0 0 10px}
+  .feed-post-feeling{color:var(--dash-muted);font-weight:400}
   /* A post's poll — plain clickable options before this viewer has
      voted, percentage bars (their own vote plus everyone else's) once
      they have. Re-clicking a different option changes the vote. */
@@ -685,15 +705,37 @@
         <div class="status-avatar" id="statusAvatar">VA</div>
         <textarea id="statusInput" class="status-input" placeholder="What's on your mind?" rows="1"></textarea>
       </div>
+      <div class="status-feeling-chip" id="statusFeelingChip" style="display:none">
+        <span id="statusFeelingChipText"></span>
+        <button type="button" id="statusFeelingChipRemove" aria-label="Remove feeling">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="status-photo-preview" id="statusPhotoPreview" style="display:none">
+        <img id="statusPhotoPreviewImg" alt="">
+        <button type="button" id="statusPhotoRemove" aria-label="Remove photo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
       <div class="status-poll-builder" id="statusPollBuilder">
         <div class="status-poll-option-row"><input type="text" class="status-poll-option-input" placeholder="Option 1" maxlength="80"><button type="button" class="status-poll-remove-btn" data-action="remove-poll-option" title="Remove option"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
         <div class="status-poll-option-row"><input type="text" class="status-poll-option-input" placeholder="Option 2" maxlength="80"><button type="button" class="status-poll-remove-btn" data-action="remove-poll-option" title="Remove option"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
         <button type="button" class="status-poll-add-btn" id="statusPollAddOption">+ Add option</button>
       </div>
+      <div class="status-feeling-picker" id="statusFeelingPicker"></div>
       <div class="status-actions">
-        <button type="button" class="status-poll-toggle" id="statusPollToggle" title="Add a poll" aria-label="Add a poll">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
-        </button>
+        <div class="status-action-icons">
+          <button type="button" class="status-poll-toggle" id="statusPollToggle" title="Add a poll" aria-label="Add a poll">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          </button>
+          <button type="button" class="status-poll-toggle" id="statusFeelingToggle" title="How are you feeling?" aria-label="How are you feeling?">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg>
+          </button>
+          <button type="button" class="status-poll-toggle" id="statusPhotoToggle" title="Add a photo" aria-label="Add a photo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-9 9"/></svg>
+          </button>
+          <input type="file" id="statusPhotoInput" accept="image/*" style="display:none">
+        </div>
         <span class="status-note" id="statusNote"></span>
         <button type="button" class="status-post-btn" id="statusPostBtn">Post</button>
       </div>
@@ -1001,19 +1043,25 @@
     // would also make clicking Follow bubble up into "view this
     // person's profile".
     const followBtn = (!isOwn && post.authorEmail) ? `<button type="button" class="follow-btn feed-post-follow-btn${post.authorFollowing ? ' following' : ''}" data-action="toggle-follow" data-email="${escHtml(post.authorEmail)}">${post.authorFollowing ? 'Following' : 'Follow'}</button>` : '';
+    // post.feeling is a single ready-to-display string ("😊 happy"), same
+    // "just a text column" pattern as every other free-text field here —
+    // Facebook-style "is feeling 😊 happy" appended right after the name.
+    const feelingHtml = post.feeling ? ` <span class="feed-post-feeling">is feeling ${escHtml(post.feeling)}</span>` : '';
+    const photoHtml = post.photo ? `<img class="feed-post-photo" src="${escHtml(post.photo)}" alt="">` : '';
     return `<div class="feed-post" data-post-id="${escHtml(post.id)}">
       <div class="feed-post-head">
         <button type="button" class="feed-post-identity" data-action="view-author-profile" data-email="${escHtml(post.authorEmail || '')}">
           <div class="feed-post-avatar${post.authorPhoto ? '' : ' feed-post-avatar-fallback'}">${avatarHtml}</div>
           <div class="feed-post-headtext">
-            <div class="feed-post-author">${escHtml(post.authorName || 'LAVA Automation')}${adminBadge}</div>
+            <div class="feed-post-author">${escHtml(post.authorName || 'LAVA Automation')}${adminBadge}${feelingHtml}</div>
             <div class="feed-post-meta">${escHtml(metaText)}</div>
           </div>
         </button>
         ${followBtn}
         ${ownerActions}
       </div>
-      <div class="feed-post-body" data-role="body"><p>${hashtagHTML(post.body)}</p></div>
+      ${post.body ? `<div class="feed-post-body" data-role="body"><p>${hashtagHTML(post.body)}</p></div>` : '<div class="feed-post-body" data-role="body"></div>'}
+      ${photoHtml}
       ${pollHTML(post)}
       <div class="feed-post-foot">
         <button type="button" class="feed-heart-btn${post.reacted ? ' active' : ''}" data-action="toggle-reaction" title="${post.reacted ? 'Remove your reaction' : 'React to this post'}">
@@ -1886,10 +1934,115 @@
     row.innerHTML = `<input type="text" class="status-poll-option-input" placeholder="Option ${n}" maxlength="80"><button type="button" class="status-poll-remove-btn" data-action="remove-poll-option" title="Remove option"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
     builder.insertBefore(row, $('statusPollAddOption'));
   };
+
+  // "Feeling" tag — Facebook-style optional mood attached to a post,
+  // purely decorative metadata (doesn't affect who can see the post). A
+  // fixed curated list rather than a free-text field, same reasoning as
+  // every other fixed-choice list in this app: easier to scan, and avoids
+  // moderation concerns an open "type your own feeling" field would raise.
+  const FEELINGS = [
+    {emoji:'😊',label:'happy'}, {emoji:'😢',label:'sad'}, {emoji:'😍',label:'loved'},
+    {emoji:'🥳',label:'celebrating'}, {emoji:'😴',label:'tired'}, {emoji:'😤',label:'frustrated'},
+    {emoji:'🙏',label:'grateful'}, {emoji:'😎',label:'cool'}, {emoji:'🤒',label:'sick'},
+    {emoji:'😇',label:'blessed'}, {emoji:'🤔',label:'thoughtful'}, {emoji:'😆',label:'excited'},
+  ];
+  let selectedFeeling = null; // { emoji, label } | null
+  function renderFeelingPicker(){
+    $('statusFeelingPicker').innerHTML = FEELINGS.map((f,i)=>
+      `<button type="button" class="status-feeling-opt" data-i="${i}"><span class="emoji">${f.emoji}</span><span>${escHtml(f.label)}</span></button>`
+    ).join('');
+    Array.from($('statusFeelingPicker').children).forEach(btn=>{
+      btn.onclick = () => {
+        selectedFeeling = FEELINGS[Number(btn.dataset.i)];
+        updateFeelingChip();
+        $('statusFeelingPicker').classList.remove('open');
+        $('statusFeelingToggle').classList.remove('active');
+      };
+    });
+  }
+  renderFeelingPicker();
+  function updateFeelingChip(){
+    const chip = $('statusFeelingChip');
+    if(selectedFeeling){
+      $('statusFeelingChipText').textContent = `Feeling ${selectedFeeling.emoji} ${selectedFeeling.label}`;
+      chip.style.display = 'flex';
+    } else {
+      chip.style.display = 'none';
+    }
+  }
+  function resetFeelingPicker(){
+    selectedFeeling = null;
+    updateFeelingChip();
+    $('statusFeelingPicker').classList.remove('open');
+    $('statusFeelingToggle').classList.remove('active');
+  }
+  $('statusFeelingToggle').onclick = () => {
+    const picker = $('statusFeelingPicker');
+    const opening = !picker.classList.contains('open');
+    picker.classList.toggle('open', opening);
+    $('statusFeelingToggle').classList.toggle('active', opening);
+  };
+  $('statusFeelingChipRemove').onclick = () => { selectedFeeling = null; updateFeelingChip(); };
+
+  // Photo attachment — compressed client-side the same way index.html
+  // compresses a VA/team-member profile photo (resize to a max dimension,
+  // re-encode as JPEG), just at a larger max size since a post photo is
+  // meant to be viewed at a readable size in the feed, not a small avatar.
+  // Stored as a data: URI directly in va_home_posts.photo — same "no
+  // Supabase Storage bucket, just a text column" pattern already used for
+  // every other photo in this app.
+  function compressImageDataUrl(file, maxSize, quality){
+    return new Promise((resolve, reject)=>{
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error);
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('bad image'));
+        img.onload = () => {
+          const scale = Math.min(1, maxSize/Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width*scale)), h = Math.max(1, Math.round(img.height*scale));
+          const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  let selectedPhotoDataUrl = null;
+  function updatePhotoPreview(){
+    const preview = $('statusPhotoPreview');
+    if(selectedPhotoDataUrl){
+      $('statusPhotoPreviewImg').src = selectedPhotoDataUrl;
+      preview.style.display = 'flex';
+    } else {
+      preview.style.display = 'none';
+      $('statusPhotoPreviewImg').src = '';
+    }
+  }
+  function resetPhotoAttachment(){
+    selectedPhotoDataUrl = null;
+    updatePhotoPreview();
+    $('statusPhotoInput').value = '';
+  }
+  $('statusPhotoToggle').onclick = () => $('statusPhotoInput').click();
+  $('statusPhotoInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    try{
+      selectedPhotoDataUrl = await compressImageDataUrl(file, 640, 0.72);
+      updatePhotoPreview();
+    }catch(err){
+      console.error('VA post photo compression failed', err);
+      showStatusNote('Could not use that image — please try a different one.');
+    }
+  });
+  $('statusPhotoRemove').onclick = () => resetPhotoAttachment();
+
   $('statusPostBtn').onclick = async () => {
     const input = $('statusInput');
     const val = input.value.trim();
-    if(!val) return;
     const pollOpen = $('statusPollBuilder').classList.contains('open');
     const pollOptions = pollOpen
       ? Array.from($('statusPollBuilder').querySelectorAll('.status-poll-option-input')).map(el => el.value.trim()).filter(Boolean)
@@ -1898,14 +2051,23 @@
       showStatusNote('A poll needs at least 2 filled-in options.');
       return;
     }
+    if(!val && !selectedFeeling && !selectedPhotoDataUrl){
+      showStatusNote("Write something, add a photo, or share how you're feeling first.");
+      return;
+    }
     $('statusPostBtn').disabled = true;
     try{
-      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'createPost', token: currentVaToken, body: val, pollOptions }) });
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+        action:'createPost', token: currentVaToken, body: val, pollOptions,
+        feeling: selectedFeeling ? `${selectedFeeling.emoji} ${selectedFeeling.label}` : null, photo: selectedPhotoDataUrl
+      }) });
       const data = await r.json().catch(()=>({}));
       if(data && data.ok){
         input.value = '';
         input.style.height = 'auto';
         resetPollBuilder();
+        resetFeelingPicker();
+        resetPhotoAttachment();
         showStatusNote('Posted to your Home feed!');
         loadHomeFeed(currentVaToken);
       } else {
