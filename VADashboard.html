@@ -232,7 +232,8 @@
   .feed-post-admin-badge.inactive-badge{background:rgba(220,60,60,.14);color:#C0392B}
   .rail-card p{margin:0;font-size:12.5px;color:var(--dash-muted);line-height:1.6}
   .event-poster-stage{position:relative;width:100%;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--dash-surface-2)}
-  .event-poster-img{width:100%;height:100%;object-fit:cover;display:block}
+  .event-poster-slide{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .42s cubic-bezier(.4,0,.2,1);will-change:transform}
+  @media (prefers-reduced-motion: reduce){ .event-poster-slide{transition:none} }
   .event-poster-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 16px;font-size:12.5px;color:var(--dash-muted)}
   .event-poster-nav{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:rgba(20,15,10,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .event-poster-nav svg{width:15px;height:15px;stroke:currentColor}
@@ -810,7 +811,8 @@
       <h3>Event Posters</h3>
       <div class="event-poster-stage" id="eventPosterStage">
         <div class="event-poster-empty" id="eventPosterEmpty">No event posters yet.</div>
-        <img id="eventPosterImg" class="event-poster-img" alt="" style="display:none">
+        <img id="eventPosterImgA" class="event-poster-slide" alt="" style="display:none">
+        <img id="eventPosterImgB" class="event-poster-slide" alt="" style="display:none">
         <button type="button" class="event-poster-nav event-poster-prev" id="eventPosterPrev" aria-label="Previous poster" style="display:none">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
@@ -889,45 +891,96 @@
   // isVaDashboardAdmin() on every write, same as every other admin-gated
   // action in this file, so hiding the buttons is not the real security
   // boundary.
+  //
+  // The slideshow swaps posters with a sliding transition (the current
+  // poster slides off one edge while the next slides in from the other)
+  // using two stacked <img> layers (eventPosterImgA/B) whose `transform`
+  // is animated — a single <img> whose src just changes would have no
+  // visual transition at all. goToEventPoster() drives that animated
+  // path (prev/next/dots/auto-advance); renderEventPosterCard() is the
+  // non-animated full rebuild used for initial load and whenever the
+  // poster list itself changes (add/delete).
   let eventPosters = [];
   let eventPosterIndex = 0;
   let eventPosterTimer = null;
-  function renderEventPosterCard(){
-    const img = $('eventPosterImg');
-    const empty = $('eventPosterEmpty');
+  let eventPosterActiveLayer = 'A';
+  let eventPosterAnimating = false;
+  function updateEventPosterChrome(){
     const prev = $('eventPosterPrev');
     const next = $('eventPosterNext');
     const del = $('eventPosterDelete');
     const dots = $('eventPosterDots');
     const caption = $('eventPosterCaption');
     $('eventPosterAddBtn').style.display = currentVaIsAdmin ? 'block' : 'none';
-    if(!eventPosters.length){
-      empty.style.display = 'flex';
-      img.style.display = 'none';
-      prev.style.display = 'none';
-      next.style.display = 'none';
-      del.style.display = 'none';
-      dots.innerHTML = '';
-      caption.textContent = '';
-      return;
-    }
-    if(eventPosterIndex >= eventPosters.length) eventPosterIndex = 0;
     const poster = eventPosters[eventPosterIndex];
-    empty.style.display = 'none';
-    img.style.display = 'block';
-    img.src = poster.image;
-    caption.textContent = poster.caption || '';
+    caption.textContent = (poster && poster.caption) || '';
     const multi = eventPosters.length > 1;
     prev.style.display = multi ? 'flex' : 'none';
     next.style.display = multi ? 'flex' : 'none';
-    del.style.display = currentVaIsAdmin ? 'flex' : 'none';
+    del.style.display = (poster && currentVaIsAdmin) ? 'flex' : 'none';
     dots.innerHTML = multi ? eventPosters.map((_, i) => `<button type="button" class="event-poster-dot${i===eventPosterIndex?' active':''}" data-index="${i}" aria-label="Go to poster ${i+1}"></button>`).join('') : '';
+  }
+  function renderEventPosterCard(){
+    const imgA = $('eventPosterImgA');
+    const imgB = $('eventPosterImgB');
+    const empty = $('eventPosterEmpty');
+    if(eventPosterIndex >= eventPosters.length) eventPosterIndex = 0;
+    if(!eventPosters.length){
+      empty.style.display = 'flex';
+      [imgA, imgB].forEach(img => { img.style.display = 'none'; img.removeAttribute('src'); });
+      updateEventPosterChrome();
+      return;
+    }
+    empty.style.display = 'none';
+    eventPosterActiveLayer = 'A';
+    imgA.style.transition = 'none';
+    imgA.style.transform = 'translateX(0)';
+    imgA.src = eventPosters[eventPosterIndex].image;
+    imgA.style.display = 'block';
+    imgB.style.transition = 'none';
+    imgB.style.display = 'none';
+    imgB.removeAttribute('src');
+    // Forces the "no transition" snap above to apply before anything
+    // later re-enables the transition — otherwise the browser can
+    // coalesce the two style writes and animate from a stale position.
+    void imgA.offsetWidth;
+    imgA.style.transition = '';
+    imgB.style.transition = '';
+    updateEventPosterChrome();
+  }
+  function goToEventPoster(newIndex, direction){
+    if(eventPosterAnimating || eventPosters.length < 2) return;
+    const len = eventPosters.length;
+    newIndex = ((newIndex % len) + len) % len;
+    if(newIndex === eventPosterIndex) return;
+    const incomingId = eventPosterActiveLayer === 'A' ? 'eventPosterImgB' : 'eventPosterImgA';
+    const activeImg = $(eventPosterActiveLayer === 'A' ? 'eventPosterImgA' : 'eventPosterImgB');
+    const incomingImg = $(incomingId);
+    eventPosterIndex = newIndex;
+    updateEventPosterChrome();
+    eventPosterAnimating = true;
+    incomingImg.style.transition = 'none';
+    incomingImg.style.transform = direction === 'back' ? 'translateX(-100%)' : 'translateX(100%)';
+    incomingImg.src = eventPosters[newIndex].image;
+    incomingImg.style.display = 'block';
+    void incomingImg.offsetWidth;
+    incomingImg.style.transition = '';
+    requestAnimationFrame(() => {
+      incomingImg.style.transform = 'translateX(0)';
+      activeImg.style.transform = direction === 'back' ? 'translateX(100%)' : 'translateX(-100%)';
+    });
+    const finish = () => {
+      activeImg.style.display = 'none';
+      eventPosterActiveLayer = incomingId === 'eventPosterImgA' ? 'A' : 'B';
+      eventPosterAnimating = false;
+    };
+    incomingImg.addEventListener('transitionend', finish, { once:true });
+    setTimeout(() => { if(eventPosterAnimating) finish(); }, 500);
   }
   function restartEventPosterSlideshow(){
     if(eventPosterTimer) clearInterval(eventPosterTimer);
     eventPosterTimer = eventPosters.length > 1 ? setInterval(() => {
-      eventPosterIndex = (eventPosterIndex + 1) % eventPosters.length;
-      renderEventPosterCard();
+      goToEventPoster(eventPosterIndex + 1, 'forward');
     }, 6000) : null;
   }
   async function loadEventPosters(){
@@ -952,21 +1005,22 @@
   }
   $('eventPosterPrev').onclick = () => {
     if(!eventPosters.length) return;
-    eventPosterIndex = (eventPosterIndex - 1 + eventPosters.length) % eventPosters.length;
-    renderEventPosterCard();
+    goToEventPoster(eventPosterIndex - 1, 'back');
     restartEventPosterSlideshow();
   };
   $('eventPosterNext').onclick = () => {
     if(!eventPosters.length) return;
-    eventPosterIndex = (eventPosterIndex + 1) % eventPosters.length;
-    renderEventPosterCard();
+    goToEventPoster(eventPosterIndex + 1, 'forward');
     restartEventPosterSlideshow();
   };
   $('eventPosterDots').addEventListener('click', (e) => {
     const btn = e.target.closest('.event-poster-dot');
     if(!btn) return;
-    eventPosterIndex = Number(btn.dataset.index) || 0;
-    renderEventPosterCard();
+    const target = Number(btn.dataset.index) || 0;
+    const len = eventPosters.length;
+    const forwardDist = (target - eventPosterIndex + len) % len;
+    const direction = forwardDist <= len - forwardDist ? 'forward' : 'back';
+    goToEventPoster(target, direction);
     restartEventPosterSlideshow();
   });
   $('eventPosterDelete').onclick = async () => {
