@@ -89,6 +89,8 @@ body{
 .hud-gold span{font-family:var(--font-display);font-size:14px;color:var(--gold)}
 .hud-icon-btn{font-family:var(--font-display);font-size:13px;color:var(--ink);background:none;border:1px solid var(--panel-border);border-radius:10px;padding:7px 10px;cursor:pointer;line-height:1}
 .hud-icon-btn:hover{border-color:var(--accent)}
+.hud-toggle-btn{font-family:var(--font-body);font-weight:700;font-size:12px;color:var(--ink);background:rgba(214,71,90,.14)}
+.hud-toggle-btn:hover{background:rgba(214,71,90,.26)}
 
 /* ---------- Two-up layout: the stage sits beside a shop panel that
    scrolls *within itself* — so neither answering a customer nor
@@ -198,6 +200,7 @@ body{
     <div class="hud">
       <div class="hud-title">LAVA ASSURANCE<small>Front Desk</small></div>
       <div class="hud-right">
+        <button type="button" class="hud-icon-btn hud-toggle-btn" id="viewToggleBtn" title="Switch view">🚪 Go Inside</button>
         <div class="hud-gold"><img src="agency_sim_assets/coins.png" alt=""><span id="goldCount">0</span></div>
         <button type="button" class="hud-icon-btn" id="lbBtn" title="Leaderboard">🏆</button>
         <button type="button" class="hud-icon-btn" id="menuBtn" title="Main menu">☰</button>
@@ -217,7 +220,7 @@ body{
           <div class="dialogue-choices" id="choices"></div>
           <div class="dialogue-feedback" id="feedback"></div>
         </div>
-        <p class="stage-hint">Bought decorations land beside the building — <b>drag them</b> to arrange your agency.</p>
+        <p class="stage-hint" id="stageHint">Bought decorations land beside the building — <b>drag them</b> to arrange your agency.</p>
       </div>
 
       <div class="col-right">
@@ -256,6 +259,14 @@ body{
   // (game assets/Tilesheets/roguelikeIndoor_transparent.png) — Kenney's
   // own bundled license.txt for that pack is CC0 (public domain,
   // commercial use explicitly allowed, no attribution required).
+  //
+  // The int_* assets (room walls/floor, lamps, bookshelf, sofa, etc.)
+  // are cropped from the "Bitglow Asset Pack" (floorswalls_LRK.png,
+  // decorations_LRK.png, cabinets_LRK.png, livingroom_LRK.png — Andy
+  // added these to game assets/). Its bundled license (4).txt grants
+  // personal and commercial use and allows modifying the assets within
+  // a project; it only disallows reselling/redistributing the files
+  // themselves, which cropping-and-shipping-inside-this-app doesn't do.
   var ASSETS = {
     house: 'agency_sim_assets/building.png',
     grass: 'agency_sim_assets/grass.png',
@@ -281,7 +292,22 @@ body{
     plantFurn: 'agency_sim_assets/deco_plant.png',
     rugFurn: 'agency_sim_assets/deco_rug.png',
     cabinetFurn: 'agency_sim_assets/deco_cabinet.png',
-    artFurn: 'agency_sim_assets/deco_art.png'
+    artFurn: 'agency_sim_assets/deco_art.png',
+    wallPaint: 'agency_sim_assets/int_wall_paint.png',
+    wallPanel: 'agency_sim_assets/int_wall_panel.png',
+    wallBase: 'agency_sim_assets/int_wall_base.png',
+    floorTile: 'agency_sim_assets/int_floor_tile.png',
+    floorLamp: 'agency_sim_assets/int_floorlamp.png',
+    tableLamp: 'agency_sim_assets/int_tablelamp.png',
+    indoorPlant: 'agency_sim_assets/int_plant.png',
+    picture: 'agency_sim_assets/int_picture.png',
+    clock: 'agency_sim_assets/int_clock.png',
+    bookshelf: 'agency_sim_assets/int_bookshelf.png',
+    cabinet: 'agency_sim_assets/int_cabinet.png',
+    coffeeTable: 'agency_sim_assets/int_coffeetable.png',
+    sofa: 'agency_sim_assets/int_sofa.png',
+    armchair: 'agency_sim_assets/int_armchair.png',
+    officeRug: 'agency_sim_assets/int_rug.png'
   };
   var IMG = {};
   Object.keys(ASSETS).forEach(function(k){
@@ -310,37 +336,68 @@ body{
   var CUSTOMER_OFF_X = 410;
   var GROUND_MIN_Y = 60, GROUND_MAX_Y = H - 6;
 
+  // ---------- interior room (walls/floor built from 1:1 pixel crops,
+  // tiled left-to-right — no scaling, so the brick/panel/tile patterns
+  // never show a stretch seam) ----------
+  var INTERIOR = {
+    wallPaintH: 31, wallPanelH: 32, wallBaseH: 52,
+    tileW: 62, floorTileH: 48
+  };
+  INTERIOR.wallsH = INTERIOR.wallPaintH + INTERIOR.wallPanelH + INTERIOR.wallBaseH;
+  var INTERIOR_MIN_Y = INTERIOR.wallsH, INTERIOR_MAX_Y = H - 4;
+
   // ---------- shop / decoration ----------
+  // Every item carries which scene it's placed in (the exterior lawn
+  // or the interior room) — the shop only ever shows the current
+  // scene's items, and dragging/hit-testing only ever considers that
+  // scene's placed decor, so switching views can't let you grab or buy
+  // something that doesn't belong where you're looking.
   var SHOP_ITEMS = [
-    { key:'rug',      name:'Welcome Mat', cost:15, w:30, h:20 },
-    { key:'flowers',  name:'Flower Box',  cost:20, w:22, h:30 },
-    { key:'flowers2', name:'Garden Flowers', cost:20, w:22, h:30 },
-    { key:'chair',    name:'Guest Chair', cost:35, w:20, h:26 },
-    { key:'sidetable',name:'Side Table',  cost:30, w:22, h:28 },
-    { key:'crate',    name:'Supply Crate', cost:25, w:22, h:22 },
-    { key:'barrel',   name:'Rain Barrel', cost:25, w:20, h:24 },
-    { key:'chest',    name:'Storage Chest', cost:40, w:24, h:22 },
-    { key:'sign',     name:'Wall Sign',   cost:50, w:26, h:26 },
-    { key:'sign2',    name:'Framed Certificate', cost:45, w:24, h:22 },
-    { key:'mug',      name:'Coffee Mug',  cost:10, w:14, h:14 },
-    { key:'book',     name:'Policy Binder', cost:10, w:16, h:16 },
-    { key:'deskFurn',    name:'Reception Desk', cost:60, w:50, h:16 },
-    { key:'chairFurn',   name:'Office Chair',   cost:20, w:16, h:16 },
-    { key:'plantFurn',   name:'Potted Plant',   cost:15, w:16, h:16 },
-    { key:'rugFurn',     name:'Office Rug',     cost:20, w:50, h:16 },
-    { key:'cabinetFurn', name:'Filing Cabinet', cost:35, w:16, h:16 },
-    { key:'artFurn',     name:'Office Artwork', cost:30, w:16, h:16 }
+    { key:'rug',      name:'Welcome Mat', cost:15, w:30, h:20, scene:'exterior' },
+    { key:'flowers',  name:'Flower Box',  cost:20, w:22, h:30, scene:'exterior' },
+    { key:'flowers2', name:'Garden Flowers', cost:20, w:22, h:30, scene:'exterior' },
+    { key:'chair',    name:'Guest Chair', cost:35, w:20, h:26, scene:'exterior' },
+    { key:'sidetable',name:'Side Table',  cost:30, w:22, h:28, scene:'exterior' },
+    { key:'crate',    name:'Supply Crate', cost:25, w:22, h:22, scene:'exterior' },
+    { key:'barrel',   name:'Rain Barrel', cost:25, w:20, h:24, scene:'exterior' },
+    { key:'chest',    name:'Storage Chest', cost:40, w:24, h:22, scene:'exterior' },
+    { key:'sign',     name:'Wall Sign',   cost:50, w:26, h:26, scene:'exterior' },
+    { key:'sign2',    name:'Framed Certificate', cost:45, w:24, h:22, scene:'exterior' },
+    { key:'mug',      name:'Coffee Mug',  cost:10, w:14, h:14, scene:'exterior' },
+    { key:'book',     name:'Policy Binder', cost:10, w:16, h:16, scene:'exterior' },
+    { key:'deskFurn',    name:'Reception Desk', cost:60, w:50, h:16, scene:'exterior' },
+    { key:'chairFurn',   name:'Office Chair',   cost:20, w:16, h:16, scene:'exterior' },
+    { key:'plantFurn',   name:'Potted Plant',   cost:15, w:16, h:16, scene:'exterior' },
+    { key:'rugFurn',     name:'Office Rug',     cost:20, w:50, h:16, scene:'exterior' },
+    { key:'cabinetFurn', name:'Filing Cabinet', cost:35, w:16, h:16, scene:'exterior' },
+    { key:'artFurn',     name:'Office Artwork', cost:30, w:16, h:16, scene:'exterior' },
+    { key:'floorLamp',   name:'Floor Lamp',     cost:20, w:32, h:48, scene:'interior' },
+    { key:'tableLamp',   name:'Table Lamp',     cost:12, w:32, h:32, scene:'interior' },
+    { key:'indoorPlant', name:'Indoor Plant',   cost:15, w:32, h:48, scene:'interior' },
+    { key:'picture',     name:'Framed Landscape', cost:25, w:48, h:32, scene:'interior' },
+    { key:'clock',       name:'Wall Clock',     cost:15, w:32, h:32, scene:'interior' },
+    { key:'bookshelf',   name:'Tall Bookshelf', cost:55, w:48, h:48, scene:'interior' },
+    { key:'cabinet',     name:'Office Cabinet', cost:35, w:48, h:48, scene:'interior' },
+    { key:'coffeeTable', name:'Coffee Table',   cost:20, w:48, h:48, scene:'interior' },
+    { key:'sofa',        name:'Waiting Sofa',   cost:60, w:48, h:48, scene:'interior' },
+    { key:'armchair',    name:'Lobby Armchair', cost:40, w:32, h:48, scene:'interior' },
+    { key:'officeRug',   name:'Office Carpet',  cost:20, w:64, h:32, scene:'interior' }
   ];
   var DECOR = {};
   SHOP_ITEMS.forEach(function(item){
-    DECOR[item.key] = { img: item.key, w: item.w, h: item.h, x: 0, y: 0, purchased:false, t:0 };
+    DECOR[item.key] = { img: item.key, w: item.w, h: item.h, x: 0, y: 0, purchased:false, t:0, scene: item.scene };
   });
-  var purchaseCount = 0;
-  var SPAWN_BASE = { x: BUILD.x + BUILD.w + 8, y: BUILD.y + BUILD.h - 28 };
-  function nextSpawnSpot(){
-    var cascade = purchaseCount % 6;
-    purchaseCount++;
-    return { x: SPAWN_BASE.x + (cascade % 3) * 10, y: SPAWN_BASE.y + Math.floor(cascade/3) * 16 };
+  var purchaseCount = { exterior: 0, interior: 0 };
+  var SPAWN_BASE = {
+    exterior: { x: BUILD.x + BUILD.w + 8, y: BUILD.y + BUILD.h - 28 },
+    interior: { x: 150, y: INTERIOR_MIN_Y + 20 }
+  };
+  function nextSpawnSpot(scene){
+    var n = purchaseCount[scene];
+    var cascade = n % 6;
+    purchaseCount[scene] = n + 1;
+    var base = SPAWN_BASE[scene];
+    return { x: base.x + (cascade % 3) * 10, y: base.y + Math.floor(cascade/3) * 16 };
   }
 
   // ---------- question bank (52 questions: Personal Auto, Personal
@@ -565,6 +622,7 @@ body{
   var dragKey = null, dragOffset = { x:0, y:0 };
   var hoverKey = null;
   var running = false;
+  var viewMode = 'exterior'; // 'exterior' | 'interior'
 
   function rand(a,b){ return a + Math.random()*(b-a); }
   function easeOutQuad(t){ return 1 - (1-t)*(1-t); }
@@ -677,10 +735,13 @@ body{
     }
   }
 
+  // Rebuilt every time the scene toggles — the shop only ever lists
+  // items for the scene currently on screen, so there's no way to buy
+  // something that would appear in a view you aren't looking at.
   function buildShop(){
     var grid = $('shopGrid');
     grid.innerHTML = '';
-    SHOP_ITEMS.forEach(function(item){
+    SHOP_ITEMS.filter(function(item){ return item.scene === viewMode; }).forEach(function(item){
       var card = document.createElement('div');
       card.className = 'shop-item';
       var img = document.createElement('img');
@@ -698,7 +759,7 @@ body{
         var d = DECOR[item.key];
         if (d.purchased || gold < item.cost) return;
         gold -= item.cost;
-        var spot = nextSpawnSpot();
+        var spot = nextSpawnSpot(item.scene);
         d.x = spot.x; d.y = spot.y;
         d.purchased = true;
         d.t = 0;
@@ -720,7 +781,7 @@ body{
     var keys = Object.keys(DECOR);
     for (var i = keys.length - 1; i >= 0; i--){
       var d = DECOR[keys[i]];
-      if (!d.purchased) continue;
+      if (!d.purchased || d.scene !== viewMode) continue;
       if (pt.x >= d.x && pt.x <= d.x + d.w && pt.y >= d.y && pt.y <= d.y + d.h) return keys[i];
     }
     return null;
@@ -739,8 +800,10 @@ body{
     var pt = canvasPoint(e);
     if (dragKey){
       var d = DECOR[dragKey];
+      var minY = d.scene === 'interior' ? INTERIOR_MIN_Y : GROUND_MIN_Y;
+      var maxY = d.scene === 'interior' ? INTERIOR_MAX_Y : GROUND_MAX_Y;
       d.x = Math.max(0, Math.min(W - d.w, pt.x - dragOffset.x));
-      d.y = Math.max(GROUND_MIN_Y, Math.min(GROUND_MAX_Y - d.h, pt.y - dragOffset.y));
+      d.y = Math.max(minY, Math.min(maxY - d.h, pt.y - dragOffset.y));
     } else {
       var hk = hitTest(pt);
       if (hk !== hoverKey){ hoverKey = hk; canvas.style.cursor = hk ? 'grab' : 'default'; }
@@ -777,6 +840,28 @@ body{
     if (!IMG.house.complete) return;
     ctx.drawImage(IMG.house, BUILD_SRC.x,BUILD_SRC.y,BUILD_SRC.w,BUILD_SRC.h, BUILD.x,BUILD.y,BUILD.w,BUILD.h);
   }
+  // Interior room background — three wall bands (paint/panel/base) and
+  // a floor tile, each tiled at native 1:1 scale (no stretching) so the
+  // brick/panel/grid patterns repeat cleanly; the far-right column just
+  // gets clipped by the canvas edge instead of a forced partial tile.
+  function drawInteriorRoom(){
+    if (!IMG.wallPaint.complete || !IMG.floorTile.complete) return;
+    var bands = [
+      { img: IMG.wallPaint, y: 0, h: INTERIOR.wallPaintH, srcW: INTERIOR.tileW },
+      { img: IMG.wallPanel, y: INTERIOR.wallPaintH, h: INTERIOR.wallPanelH, srcW: INTERIOR.tileW },
+      { img: IMG.wallBase, y: INTERIOR.wallPaintH + INTERIOR.wallPanelH, h: INTERIOR.wallBaseH, srcW: INTERIOR.tileW }
+    ];
+    bands.forEach(function(band){
+      for (var x = 0; x < W; x += band.srcW){
+        ctx.drawImage(band.img, 0, 0, band.srcW, band.h, x, band.y, band.srcW, band.h);
+      }
+    });
+    for (var fy = INTERIOR.wallsH; fy < H; fy += INTERIOR.floorTileH){
+      for (var fx = 0; fx < W; fx += INTERIOR.tileW){
+        ctx.drawImage(IMG.floorTile, 0, 0, INTERIOR.tileW, INTERIOR.floorTileH, fx, fy, INTERIOR.tileW, INTERIOR.floorTileH);
+      }
+    }
+  }
   function overshoot(t){
     var c4 = (2*Math.PI)/3;
     if (t <= 0 || t >= 1) return Math.max(0, Math.min(1, t));
@@ -785,7 +870,7 @@ body{
   function drawDecor(dt){
     Object.keys(DECOR).forEach(function(key){
       var d = DECOR[key];
-      if (!d.purchased) return;
+      if (!d.purchased || d.scene !== viewMode) return;
       d.t = Math.min(1, d.t + dt/320);
       var scale = d.t < 1 ? overshoot(d.t) : 1;
       var img = IMG[d.img];
@@ -863,14 +948,19 @@ body{
     }
 
     ctx.clearRect(0,0,W,H);
-    drawGround();
-    drawTree(28, 92, 1.3, false);
-    drawTree(312, 92, 1.3, true);
-    drawBuilding();
-    drawDecor(dt);
-    drawAgent();
-    drawCustomer();
-    drawCoinPop(dt);
+    if (viewMode === 'interior'){
+      drawInteriorRoom();
+      drawDecor(dt);
+    } else {
+      drawGround();
+      drawTree(28, 92, 1.3, false);
+      drawTree(312, 92, 1.3, true);
+      drawBuilding();
+      drawDecor(dt);
+      drawAgent();
+      drawCustomer();
+      drawCoinPop(dt);
+    }
     updateGoldDisplay(dt);
 
     requestAnimationFrame(tick);
@@ -895,6 +985,18 @@ body{
   $('lbBtn').onclick = () => $('lbModal').classList.add('show');
   $('lbModalClose').onclick = () => $('lbModal').classList.remove('show');
   $('lbModal').addEventListener('click', (e) => { if (e.target.id === 'lbModal') $('lbModal').classList.remove('show'); });
+
+  function setViewMode(mode){
+    viewMode = mode;
+    dragKey = null; hoverKey = null;
+    canvas.style.cursor = 'default';
+    $('viewToggleBtn').textContent = mode === 'interior' ? '🌳 Go Outside' : '🚪 Go Inside';
+    $('stageHint').innerHTML = mode === 'interior'
+      ? 'Bought furniture lands near the door — <b>drag it</b> to arrange the room.'
+      : 'Bought decorations land beside the building — <b>drag them</b> to arrange your agency.';
+    buildShop();
+  }
+  $('viewToggleBtn').onclick = () => setViewMode(viewMode === 'interior' ? 'exterior' : 'interior');
 
   /* ===================== Leaderboard bridge (same protocol as every
      other Insurance Game — see games/peril_defender.html). Score is the
