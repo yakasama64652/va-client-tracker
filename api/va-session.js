@@ -628,6 +628,50 @@ async function deleteHomePost(serviceKey, email, postId) {
   if (!Array.isArray(data) || !data.length) throw new Error('That post no longer exists, or isn’t yours to delete.');
 }
 
+// Event poster rail-card slideshow (shown above World Clock in the
+// dashboard sidebar). Flat one-row-per-poster table, same "no Supabase
+// Storage bucket, just a data: URI in a text column" pattern as every
+// other photo in this app. Read access is any signed-in account; write
+// access (add/delete) is gated server-side by isVaDashboardAdmin() in
+// the action handlers below — this file has no per-row ownership check
+// to make, unlike home posts, since posters are company-wide content.
+async function fetchEventPosters(serviceKey) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_event_posters?select=id,image,caption,created_at&order=created_at.asc`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  const rows = await r.json();
+  return Array.isArray(rows) ? rows.map(row => ({ id: row.id, image: row.image, caption: row.caption || '', createdAt: row.created_at })) : [];
+}
+async function createEventPoster(serviceKey, email, image, caption) {
+  const id = crypto.randomUUID();
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_event_posters`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    },
+    body: JSON.stringify([{ id, image, caption: caption || null, created_by: email }])
+  });
+  const responseText = await r.text();
+  const data = responseText ? JSON.parse(responseText) : null;
+  if (!r.ok) throw new Error((data && (data.message || JSON.stringify(data))) || 'Could not save that poster.');
+  const row = Array.isArray(data) ? data[0] : data;
+  return { id: row.id, image: row.image, caption: row.caption || '', createdAt: row.created_at };
+}
+async function deleteEventPosterRow(serviceKey, posterId) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_event_posters?id=eq.${encodeURIComponent(posterId)}`, {
+    method: 'DELETE',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=representation' }
+  });
+  const responseText = await r.text();
+  const data = responseText ? JSON.parse(responseText) : null;
+  if (!r.ok) throw new Error((data && (data.message || JSON.stringify(data))) || 'Could not remove that poster.');
+  if (!Array.isArray(data) || !data.length) throw new Error('That poster no longer exists.');
+}
+
 // Whichever table this account's profile actually comes from — used
 // for the name shown on a reaction notification (the reactor, not the
 // post's author).
@@ -1230,6 +1274,64 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA reactPost failed', e);
       res.status(500).json({ ok: false, error: 'Could not react to that post right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'eventPosters') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const posters = await fetchEventPosters(serviceKey);
+      res.status(200).json({ ok: true, posters });
+    } catch (e) {
+      console.error('VA eventPosters fetch failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load event posters right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'addEventPoster') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    if (!(await isVaDashboardAdmin(email))) { res.status(403).json({ ok: false, error: 'Only LAVA Automation admins can add event posters.' }); return; }
+    // Posters are the focal content of the slideshow (not a thumbnail
+    // alongside text like a post photo), so a slightly larger cap than
+    // createPost's 2,000,000 — still just a safety net against a broken/
+    // malicious client, the real size limiting happens client-side via
+    // compressImageDataUrl() before this ever gets sent.
+    if (typeof body.image !== 'string' || !body.image.startsWith('data:image/') || body.image.length > 2_500_000) {
+      res.status(400).json({ ok: false, error: 'Please attach a valid image.' }); return;
+    }
+    const caption = body.caption ? String(body.caption).trim().slice(0, 120) : '';
+    try {
+      const poster = await createEventPoster(serviceKey, email, body.image, caption);
+      res.status(200).json({ ok: true, poster });
+    } catch (e) {
+      console.error('VA addEventPoster failed', e);
+      res.status(500).json({ ok: false, error: 'Could not save that poster right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'deleteEventPoster') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    if (!(await isVaDashboardAdmin(email))) { res.status(403).json({ ok: false, error: 'Only LAVA Automation admins can remove event posters.' }); return; }
+    const posterId = String(body.posterId || '');
+    if (!posterId) { res.status(400).json({ ok: false, error: 'Missing poster.' }); return; }
+    try {
+      await deleteEventPosterRow(serviceKey, posterId);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('VA deleteEventPoster failed', e);
+      res.status(400).json({ ok: false, error: e.message || 'Could not remove that poster right now.' });
     }
     return;
   }

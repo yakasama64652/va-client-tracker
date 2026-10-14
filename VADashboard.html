@@ -231,6 +231,21 @@
   .rail-pill.inactive{background:rgba(220,60,60,.16);color:#C0392B}
   .feed-post-admin-badge.inactive-badge{background:rgba(220,60,60,.14);color:#C0392B}
   .rail-card p{margin:0;font-size:12.5px;color:var(--dash-muted);line-height:1.6}
+  .event-poster-stage{position:relative;width:100%;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--dash-surface-2)}
+  .event-poster-img{width:100%;height:100%;object-fit:cover;display:block}
+  .event-poster-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 16px;font-size:12.5px;color:var(--dash-muted)}
+  .event-poster-nav{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:rgba(20,15,10,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .event-poster-nav svg{width:15px;height:15px;stroke:currentColor}
+  .event-poster-prev{left:8px}
+  .event-poster-next{right:8px}
+  .event-poster-delete{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(192,57,43,.85);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .event-poster-delete svg{width:13px;height:13px;stroke:currentColor}
+  .event-poster-dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
+  .event-poster-dot{width:6px;height:6px;border-radius:50%;background:var(--dash-border);border:0;padding:0;cursor:pointer}
+  .event-poster-dot.active{background:var(--xt-accent)}
+  .event-poster-caption{margin-top:8px;font-size:12px;color:var(--dash-muted);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .event-poster-add-btn{display:block;width:100%;margin-top:12px;padding:8px;border-radius:10px;border:1px dashed var(--dash-border);background:transparent;color:var(--dash-muted);font-size:12.5px;font-weight:600;cursor:pointer}
+  .event-poster-add-btn:hover{border-color:var(--xt-accent);color:var(--xt-accent)}
   .coming-soon{background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:52px 28px;text-align:center;box-shadow:0 10px 30px -18px var(--dash-shadow)}
   .coming-soon svg{width:32px;height:32px;stroke:var(--xt-accent);margin-bottom:14px}
   .coming-soon h3{font-family:var(--display);font-size:17px;margin:0 0 8px;color:var(--dash-text)}
@@ -792,6 +807,26 @@
 
   <aside class="dash-rail">
     <div class="rail-card">
+      <h3>Event Posters</h3>
+      <div class="event-poster-stage" id="eventPosterStage">
+        <div class="event-poster-empty" id="eventPosterEmpty">No event posters yet.</div>
+        <img id="eventPosterImg" class="event-poster-img" alt="" style="display:none">
+        <button type="button" class="event-poster-nav event-poster-prev" id="eventPosterPrev" aria-label="Previous poster" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button type="button" class="event-poster-nav event-poster-next" id="eventPosterNext" aria-label="Next poster" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <button type="button" class="event-poster-delete" id="eventPosterDelete" aria-label="Remove this poster" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="event-poster-dots" id="eventPosterDots"></div>
+      <div class="event-poster-caption" id="eventPosterCaption"></div>
+      <button type="button" class="event-poster-add-btn" id="eventPosterAddBtn" style="display:none">+ Add event poster</button>
+      <input type="file" id="eventPosterInput" accept="image/*" style="display:none">
+    </div>
+    <div class="rail-card">
       <h3>World Clock</h3>
       <div class="rail-row"><span>Eastern</span><span id="clockET">—</span></div>
       <div class="rail-row"><span>Pacific</span><span id="clockPT">—</span></div>
@@ -828,6 +863,7 @@
   let currentVaEmail = '';
   let currentVaToken = '';
   let currentNickname = '';
+  let currentVaIsAdmin = false;
   function $(id){ return document.getElementById(id); }
   // Mirrors the same checks done server-side (api/_session.js's
   // vaStillActive()/internalStillActive(), api/va-session.js's
@@ -844,6 +880,138 @@
     if(!va) return false;
     return va.kind === 'internal' ? va.status === 'inactive' : INACTIVE_RETENTION.includes(va.retention);
   }
+
+  // Event Poster rail card — an admin-managed, portrait-format slideshow
+  // shown above World Clock. Every signed-in account (VA or admin) sees
+  // the same read-only slideshow; only currentVaIsAdmin (set from the
+  // 'profile' fetch's isAdmin flag in showDashboard()) reveals the Add/
+  // Remove controls. That's UX only — the server re-checks
+  // isVaDashboardAdmin() on every write, same as every other admin-gated
+  // action in this file, so hiding the buttons is not the real security
+  // boundary.
+  let eventPosters = [];
+  let eventPosterIndex = 0;
+  let eventPosterTimer = null;
+  function renderEventPosterCard(){
+    const img = $('eventPosterImg');
+    const empty = $('eventPosterEmpty');
+    const prev = $('eventPosterPrev');
+    const next = $('eventPosterNext');
+    const del = $('eventPosterDelete');
+    const dots = $('eventPosterDots');
+    const caption = $('eventPosterCaption');
+    $('eventPosterAddBtn').style.display = currentVaIsAdmin ? 'block' : 'none';
+    if(!eventPosters.length){
+      empty.style.display = 'flex';
+      img.style.display = 'none';
+      prev.style.display = 'none';
+      next.style.display = 'none';
+      del.style.display = 'none';
+      dots.innerHTML = '';
+      caption.textContent = '';
+      return;
+    }
+    if(eventPosterIndex >= eventPosters.length) eventPosterIndex = 0;
+    const poster = eventPosters[eventPosterIndex];
+    empty.style.display = 'none';
+    img.style.display = 'block';
+    img.src = poster.image;
+    caption.textContent = poster.caption || '';
+    const multi = eventPosters.length > 1;
+    prev.style.display = multi ? 'flex' : 'none';
+    next.style.display = multi ? 'flex' : 'none';
+    del.style.display = currentVaIsAdmin ? 'flex' : 'none';
+    dots.innerHTML = multi ? eventPosters.map((_, i) => `<button type="button" class="event-poster-dot${i===eventPosterIndex?' active':''}" data-index="${i}" aria-label="Go to poster ${i+1}"></button>`).join('') : '';
+  }
+  function restartEventPosterSlideshow(){
+    if(eventPosterTimer) clearInterval(eventPosterTimer);
+    eventPosterTimer = eventPosters.length > 1 ? setInterval(() => {
+      eventPosterIndex = (eventPosterIndex + 1) % eventPosters.length;
+      renderEventPosterCard();
+    }, 6000) : null;
+  }
+  async function loadEventPosters(){
+    if(!currentVaToken) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'eventPosters', token: currentVaToken }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        eventPosters = Array.isArray(data.posters) ? data.posters : [];
+        eventPosterIndex = 0;
+        renderEventPosterCard();
+        restartEventPosterSlideshow();
+      }
+    }catch(e){ console.error('VA eventPosters fetch failed', e); }
+  }
+  function resetEventPosters(){
+    if(eventPosterTimer) clearInterval(eventPosterTimer);
+    eventPosterTimer = null;
+    eventPosters = [];
+    eventPosterIndex = 0;
+    renderEventPosterCard();
+  }
+  $('eventPosterPrev').onclick = () => {
+    if(!eventPosters.length) return;
+    eventPosterIndex = (eventPosterIndex - 1 + eventPosters.length) % eventPosters.length;
+    renderEventPosterCard();
+    restartEventPosterSlideshow();
+  };
+  $('eventPosterNext').onclick = () => {
+    if(!eventPosters.length) return;
+    eventPosterIndex = (eventPosterIndex + 1) % eventPosters.length;
+    renderEventPosterCard();
+    restartEventPosterSlideshow();
+  };
+  $('eventPosterDots').addEventListener('click', (e) => {
+    const btn = e.target.closest('.event-poster-dot');
+    if(!btn) return;
+    eventPosterIndex = Number(btn.dataset.index) || 0;
+    renderEventPosterCard();
+    restartEventPosterSlideshow();
+  });
+  $('eventPosterDelete').onclick = async () => {
+    if(!eventPosters.length) return;
+    const poster = eventPosters[eventPosterIndex];
+    if(!confirm('Remove this event poster?')) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'deleteEventPoster', token: currentVaToken, posterId: poster.id }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        eventPosters.splice(eventPosterIndex, 1);
+        if(eventPosterIndex >= eventPosters.length) eventPosterIndex = 0;
+        renderEventPosterCard();
+        restartEventPosterSlideshow();
+      } else {
+        alert((data && data.error) || 'Could not remove that poster right now.');
+      }
+    }catch(e){
+      console.error('VA deleteEventPoster failed', e);
+      alert('Could not remove that poster right now.');
+    }
+  };
+  $('eventPosterAddBtn').onclick = () => $('eventPosterInput').click();
+  $('eventPosterInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    try{
+      const image = await compressImageDataUrl(file, 900, 0.78);
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'addEventPoster', token: currentVaToken, image }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && data.poster){
+        eventPosters.push(data.poster);
+        eventPosterIndex = eventPosters.length - 1;
+        renderEventPosterCard();
+        restartEventPosterSlideshow();
+      } else {
+        alert((data && data.error) || 'Could not add that poster right now.');
+      }
+    }catch(err){
+      console.error('VA addEventPoster failed', err);
+      alert('Could not use that image — please try a different one.');
+    }finally{
+      $('eventPosterInput').value = '';
+    }
+  });
 
   // World Clock rail card — purely client-side, no backend involved.
   // IANA zone names (rather than hardcoded "EST"/"PST"/"MST" labels) so
@@ -2130,11 +2298,16 @@
     renderProfile(email, null);
     loadHomeFeed(token);
     loadNotifications();
+    loadEventPosters();
     if(!token) return;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });
       const data = await r.json().catch(()=>({}));
-      if(data && data.ok){ renderProfile(data.email || email, data.va, data.followers, data.following); }
+      if(data && data.ok){
+        renderProfile(data.email || email, data.va, data.followers, data.following);
+        currentVaIsAdmin = !!data.isAdmin;
+        renderEventPosterCard();
+      }
     }catch(e){ console.error('VA profile fetch failed', e); }
   }
 
@@ -2253,6 +2426,8 @@
     $('authHero').style.display = '';
     setActiveNav('home');
     setMode('login');
+    currentVaIsAdmin = false;
+    resetEventPosters();
   };
 
   // Shared by authInit() (every page load) and the pending screen's
