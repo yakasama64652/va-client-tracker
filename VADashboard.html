@@ -338,7 +338,8 @@
   .status-photo-preview-name{font-size:13px;color:var(--dash-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .status-photo-preview button{position:absolute;top:50%;right:8px;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;border:0;background:rgba(20,15,10,.6);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .status-photo-preview button svg{width:13px;height:13px;stroke:currentColor}
-  .feed-post-photo{width:100%;max-height:420px;object-fit:cover;border-radius:10px;display:block;margin:0 0 10px}
+  .feed-post-photo-wrap{width:100%;max-height:460px;min-height:120px;border-radius:10px;overflow:hidden;background:var(--dash-surface-2);display:flex;align-items:center;justify-content:center;margin:0 0 10px}
+  .feed-post-photo{max-width:100%;max-height:460px;width:auto;height:auto;object-fit:contain;display:block}
   .feed-post-feeling{color:var(--dash-muted);font-weight:400}
   /* A post's poll — plain clickable options before this viewer has
      voted, percentage bars (their own vote plus everyone else's) once
@@ -1021,7 +1022,7 @@
     // "just a text column" pattern as every other free-text field here —
     // Facebook-style "is feeling 😊 happy" appended right after the name.
     const feelingHtml = post.feeling ? ` <span class="feed-post-feeling">is feeling ${escHtml(post.feeling)}</span>` : '';
-    const photoHtml = post.photo ? `<img class="feed-post-photo" src="${escHtml(post.photo)}" alt="">` : '';
+    const photoHtml = post.photo ? `<div class="feed-post-photo-wrap"><img class="feed-post-photo" src="${escHtml(post.photo)}" alt=""></div>` : '';
     return `<div class="feed-post" data-post-id="${escHtml(post.id)}">
       <div class="feed-post-head">
         <button type="button" class="feed-post-identity" data-action="view-author-profile" data-email="${escHtml(post.authorEmail || '')}">
