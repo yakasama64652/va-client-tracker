@@ -967,9 +967,6 @@
       <span class="profile-chip-val">${escHtml(count != null ? String(count) : '0')}</span>
     </button>`;
   }
-  function infoRowHTML(label, val){
-    return `<div class="profile-info-row"><span class="lbl">${escHtml(label)}</span><span class="val" title="${escHtml(val||'')}">${escHtml(val||'—')}</span></div>`;
-  }
   function postDateLabel(iso){
     if(!iso) return '';
     const d = new Date(iso);
@@ -1554,19 +1551,20 @@
       return;
     }
     roleEl.style.display = 'none';
-    infoEl.style.display = '';
     subEl.style.display = '';
     subEl.textContent = position;
     // Check-in status, Status, Next Check-in, Retention, and E-mail
     // (already shown in the rail's "Signed in as", same reasoning as the
     // isInternal branch above) were trimmed from this card — just Type
-    // and Start Date remain.
+    // and Start Date remain, both now shown as chips alongside Followers/
+    // Following instead of Start Date sitting alone in its own wide bar
+    // below. infoEl has nothing left to show, so it's hidden the same way
+    // the isInternal branch above already hides it.
     $('profileStats').innerHTML = [
       chipHTML('Type', va && va.typeOfVa),
-    ].join('') + followStatsHTML;
-    infoEl.innerHTML = [
-      infoRowHTML('Start Date', va && va.startDate),
-    ].join('');
+    ].join('') + followStatsHTML + chipHTML('Start Date', va && va.startDate);
+    infoEl.innerHTML = '';
+    infoEl.style.display = 'none';
   }
 
   // Schedule/SOP submitted/PTO are real nav destinations, just not built
