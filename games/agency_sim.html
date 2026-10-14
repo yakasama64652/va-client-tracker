@@ -36,7 +36,7 @@ body{
   align-items:center;
   gap:16px;
 }
-.wrap{width:100%;max-width:860px;display:flex;flex-direction:column;gap:14px}
+.wrap{width:100%;max-width:720px;display:flex;flex-direction:column;gap:14px}
 
 /* ---------- Start overlay (same "rules + leaderboard + Start button"
    shape every other Insurance Game opens with, see games/peril_defender
@@ -74,21 +74,36 @@ body{
 .lb-list li .lb-score{font-family:var(--font-display);font-size:11px;color:var(--gold)}
 .lb-list li.lb-empty,.lb-list li.lb-note{color:var(--muted);font-size:11.5px}
 
-#gameUI{display:none;flex-direction:column;gap:14px}
+#gameUI{display:none;flex-direction:column;gap:10px}
 #gameUI.show{display:flex}
 
 .hud{
   display:flex;align-items:center;justify-content:space-between;gap:12px;
-  background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:12px 16px;
+  background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:10px 14px;
 }
 .hud-title{font-family:var(--font-display);font-size:11px;line-height:1.6;color:var(--ink)}
 .hud-title small{display:block;font-family:var(--font-body);font-weight:600;font-size:12px;color:var(--muted);letter-spacing:.02em;margin-top:4px}
-.hud-right{display:flex;align-items:center;gap:10px}
+.hud-right{display:flex;align-items:center;gap:8px}
 .hud-gold{display:flex;align-items:center;gap:8px;background:rgba(240,185,74,.12);border:1px solid rgba(240,185,74,.4);border-radius:999px;padding:6px 14px 6px 8px}
 .hud-gold img{width:22px;height:22px;image-rendering:pixelated}
 .hud-gold span{font-family:var(--font-display);font-size:14px;color:var(--gold)}
-#menuBtn{font-family:var(--font-display);font-size:9px;color:var(--ink);background:none;border:1px solid var(--panel-border);border-radius:10px;padding:8px 10px;cursor:pointer}
-#menuBtn:hover{border-color:var(--accent)}
+.hud-icon-btn{font-family:var(--font-display);font-size:13px;color:var(--ink);background:none;border:1px solid var(--panel-border);border-radius:10px;padding:7px 10px;cursor:pointer;line-height:1}
+.hud-icon-btn:hover{border-color:var(--accent)}
+
+/* ---------- Two-up layout: the stage (with the question dialogue
+   docked to its own bottom edge, not pushing the page taller) sits
+   beside a shop panel that scrolls *within itself* — so neither
+   answering a customer nor buying a decoration ever requires
+   scrolling the page, only the small shop list scrolls once it has
+   more items than fit. Narrow/phone widths fall back to a single
+   stacked column, where normal page scrolling is expected. ---------- */
+.game-row{display:flex;gap:12px;align-items:stretch}
+.col-left{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px}
+.col-right{flex:0 0 228px;display:flex;flex-direction:column;min-height:0}
+@media (max-width:640px){
+  .game-row{flex-direction:column}
+  .col-right{flex:none}
+}
 
 .stage-frame{
   position:relative;width:100%;aspect-ratio:384/240;border-radius:16px;overflow:hidden;
@@ -97,40 +112,66 @@ body{
   background:var(--stage-sky);
 }
 .stage-frame canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
-.stage-hint{text-align:center;font-size:12px;color:var(--muted)}
+.stage-hint{text-align:center;font-size:11.5px;color:var(--muted);margin:0}
 .stage-hint b{color:var(--ink)}
 
-.dialogue{background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:16px 18px;display:none;flex-direction:column;gap:12px}
-.dialogue.show{display:flex}
+/* Docked to the stage's own bottom edge as a sliding sheet — a
+   question never adds page height, it just rises over the lower part
+   of the scene the way a dialogue box does in any top-down RPG. */
+.dialogue{
+  position:absolute;left:0;right:0;bottom:0;
+  background:rgba(20,13,8,.95);
+  padding:10px 12px 12px;
+  display:flex;flex-direction:column;gap:7px;
+  max-height:80%;
+  overflow-y:auto;
+  border-top:1px solid var(--panel-border);
+  transform:translateY(100%);
+  visibility:hidden;
+  transition:transform .22s ease;
+}
+.dialogue.show{transform:translateY(0);visibility:visible}
 .dialogue.shake{animation:shake .4s ease}
 @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
-.dialogue-q{font-size:16px;font-weight:700;line-height:1.4}
-.dialogue-q .tag{font-family:var(--font-display);font-size:9px;color:var(--accent);display:block;margin-bottom:8px;letter-spacing:.04em}
-.dialogue-choices{display:grid;gap:8px}
-.choice-btn{font-family:var(--font-body);font-weight:600;font-size:14.5px;text-align:left;padding:11px 14px;border-radius:10px;border:1px solid var(--panel-border);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:background .12s,border-color .12s,transform .08s}
-.choice-btn:hover:not(:disabled){background:rgba(214,71,90,.16);border-color:var(--accent);transform:translateY(-1px)}
+.dialogue-q{font-size:14.5px;font-weight:700;line-height:1.4}
+.dialogue-q .tag{font-family:var(--font-display);font-size:8.5px;color:var(--accent);display:block;margin-bottom:6px;letter-spacing:.04em}
+.dialogue-choices{display:grid;gap:6px}
+.choice-btn{font-family:var(--font-body);font-weight:600;font-size:13px;text-align:left;padding:8px 11px;border-radius:9px;border:1px solid var(--panel-border);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;transition:background .12s,border-color .12s,transform .08s}
+.choice-btn:hover:not(:disabled){background:rgba(214,71,90,.22);border-color:var(--accent);transform:translateY(-1px)}
 .choice-btn:active:not(:disabled){transform:translateY(0)}
-.choice-btn:disabled{opacity:.45;cursor:default}
-.choice-btn.correct{background:rgba(91,184,118,.22);border-color:var(--good);color:#dff5e4}
-.choice-btn.wrong{background:rgba(224,86,106,.22);border-color:var(--bad);color:#ffe1e5}
-.dialogue-feedback{font-size:13.5px;font-weight:700;min-height:18px}
+.choice-btn:disabled{opacity:.5;cursor:default}
+.choice-btn.correct{background:rgba(91,184,118,.28);border-color:var(--good);color:#dff5e4}
+.choice-btn.wrong{background:rgba(224,86,106,.28);border-color:var(--bad);color:#ffe1e5}
+.dialogue-feedback{font-size:12.5px;font-weight:700;min-height:16px}
 .dialogue-feedback.good{color:var(--good)}
 .dialogue-feedback.bad{color:var(--bad)}
 
-.shop{background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:16px 18px 18px}
-.shop h2{font-family:var(--font-display);font-size:12px;margin:0 0 4px;color:var(--ink)}
-.shop p.sub2{margin:0 0 14px;font-size:13px;color:var(--muted)}
-.shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.shop-item{background:rgba(255,255,255,.04);border:1px solid var(--panel-border);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
-.shop-item img{width:36px;height:36px;object-fit:contain;image-rendering:pixelated}
-.shop-item .name{font-weight:700;font-size:13px}
-.shop-item .cost{font-family:var(--font-display);font-size:10.5px;color:var(--gold);display:flex;align-items:center;gap:5px}
-.shop-item .cost img{width:12px;height:12px}
-.buy-btn{width:100%;font-family:var(--font-body);font-weight:700;font-size:12.5px;padding:8px 10px;border-radius:8px;border:0;cursor:pointer;background:var(--accent);color:#fff;transition:background .12s,transform .08s}
+.shop{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:12px 12px 10px}
+.shop h2{font-family:var(--font-display);font-size:10.5px;margin:0 0 4px;color:var(--ink)}
+.shop p.sub2{margin:0 0 8px;font-size:11px;color:var(--muted);line-height:1.4}
+.shop-scroll{flex:1;min-height:0;overflow-y:auto;padding-right:2px}
+.shop-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.shop-item{background:rgba(255,255,255,.04);border:1px solid var(--panel-border);border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.shop-item img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated}
+.shop-item .name{font-weight:700;font-size:10.5px;line-height:1.25}
+.shop-item .cost{font-family:var(--font-display);font-size:9px;color:var(--gold);display:flex;align-items:center;gap:4px}
+.shop-item .cost img{width:10px;height:10px}
+.buy-btn{width:100%;font-family:var(--font-body);font-weight:700;font-size:10.5px;padding:6px 6px;border-radius:7px;border:0;cursor:pointer;background:var(--accent);color:#fff;transition:background .12s,transform .08s}
 .buy-btn:hover:not(:disabled){background:var(--accent-deep)}
 .buy-btn:active:not(:disabled){transform:scale(.97)}
 .buy-btn:disabled{background:rgba(255,255,255,.08);color:var(--muted);cursor:default}
 .buy-btn.placed{background:rgba(91,184,118,.22);color:#dff5e4}
+
+/* ---------- Leaderboard modal (the in-game leaderboard moved out of
+   the main flow entirely, opened from the HUD's trophy button, so it
+   never competes with the stage/shop for space) ---------- */
+.modal-backdrop{position:fixed;inset:0;background:rgba(10,6,4,.62);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal-backdrop.show{display:flex}
+.modal-box{background:var(--panel);border:1px solid var(--panel-border);border-radius:16px;padding:16px 18px;max-width:360px;width:100%}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.modal-head h3{font-family:var(--font-display);font-size:11px;margin:0;color:var(--gold);line-height:1.5}
+.modal-close{background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer;line-height:1;padding:2px}
+.modal-close:hover{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -158,33 +199,41 @@ body{
       <div class="hud-title">LAVA ASSURANCE<small>Front Desk</small></div>
       <div class="hud-right">
         <div class="hud-gold"><img src="agency_sim_assets/coins.png" alt=""><span id="goldCount">0</span></div>
-        <button type="button" id="menuBtn">☰ MENU</button>
+        <button type="button" class="hud-icon-btn" id="lbBtn" title="Leaderboard">🏆</button>
+        <button type="button" class="hud-icon-btn" id="menuBtn" title="Main menu">☰</button>
       </div>
     </div>
 
-    <div class="stage-frame">
-      <canvas id="stage" width="384" height="240"></canvas>
-    </div>
-    <p class="stage-hint">Bought decorations land beside the building — <b>drag them</b> anywhere on the lawn to arrange your agency.</p>
+    <div class="game-row">
+      <div class="col-left">
+        <div class="stage-frame">
+          <canvas id="stage" width="384" height="240"></canvas>
+          <div class="dialogue" id="dialogue">
+            <div class="dialogue-q"><span class="tag" id="qTag">A CUSTOMER ASKS</span><span id="qText"></span></div>
+            <div class="dialogue-choices" id="choices"></div>
+            <div class="dialogue-feedback" id="feedback"></div>
+          </div>
+        </div>
+        <p class="stage-hint">Bought decorations land beside the building — <b>drag them</b> to arrange your agency.</p>
+      </div>
 
-    <div class="dialogue" id="dialogue">
-      <div class="dialogue-q"><span class="tag" id="qTag">A CUSTOMER ASKS</span><span id="qText"></span></div>
-      <div class="dialogue-choices" id="choices"></div>
-      <div class="dialogue-feedback" id="feedback"></div>
-    </div>
-
-    <div class="shop">
-      <h2>DECORATE THE AGENCY</h2>
-      <p class="sub2">Answer customers correctly to earn gold, then spend it here. Every item can be dragged into place.</p>
-      <div class="shop-grid" id="shopGrid"></div>
-    </div>
-
-    <div class="leaderboard">
-      <div class="lb-title">🏆 LEADERBOARD — BEST GOLD EARNED</div>
-      <ol class="lb-list" id="lbListGame"><li class="lb-empty">Loading…</li></ol>
+      <div class="col-right">
+        <div class="shop">
+          <h2>DECORATE THE AGENCY</h2>
+          <p class="sub2">Answer correctly to earn gold, then spend it here.</p>
+          <div class="shop-scroll"><div class="shop-grid" id="shopGrid"></div></div>
+        </div>
+      </div>
     </div>
   </div>
 
+</div>
+
+<div class="modal-backdrop" id="lbModal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🏆 LEADERBOARD<br>BEST GOLD EARNED</h3><button type="button" class="modal-close" id="lbModalClose" aria-label="Close">✕</button></div>
+    <ol class="lb-list" id="lbListGame"><li class="lb-empty">Loading…</li></ol>
+  </div>
 </div>
 
 <script>
@@ -828,6 +877,9 @@ body{
 
   $('startBtn').onclick = startGame;
   $('menuBtn').onclick = returnToMenu;
+  $('lbBtn').onclick = () => $('lbModal').classList.add('show');
+  $('lbModalClose').onclick = () => $('lbModal').classList.remove('show');
+  $('lbModal').addEventListener('click', (e) => { if (e.target.id === 'lbModal') $('lbModal').classList.remove('show'); });
 
   /* ===================== Leaderboard bridge (same protocol as every
      other Insurance Game — see games/peril_defender.html). Score is the
