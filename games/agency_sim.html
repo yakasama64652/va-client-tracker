@@ -30,13 +30,13 @@ body{
   background:var(--bg);
   color:var(--ink);
   font-family:var(--font-body);
-  padding:18px 16px 40px;
+  padding:12px 14px 16px;
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:16px;
+  gap:12px;
 }
-.wrap{width:100%;max-width:720px;display:flex;flex-direction:column;gap:14px}
+.wrap{width:100%;max-width:1000px;display:flex;flex-direction:column;gap:12px}
 
 /* ---------- Start overlay (same "rules + leaderboard + Start button"
    shape every other Insurance Game opens with, see games/peril_defender
@@ -90,19 +90,21 @@ body{
 .hud-icon-btn{font-family:var(--font-display);font-size:13px;color:var(--ink);background:none;border:1px solid var(--panel-border);border-radius:10px;padding:7px 10px;cursor:pointer;line-height:1}
 .hud-icon-btn:hover{border-color:var(--accent)}
 
-/* ---------- Two-up layout: the stage (with the question dialogue
-   docked to its own bottom edge, not pushing the page taller) sits
-   beside a shop panel that scrolls *within itself* — so neither
-   answering a customer nor buying a decoration ever requires
-   scrolling the page, only the small shop list scrolls once it has
-   more items than fit. Narrow/phone widths fall back to a single
-   stacked column, where normal page scrolling is expected. ---------- */
-.game-row{display:flex;gap:12px;align-items:stretch}
-.col-left{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px}
-.col-right{flex:0 0 228px;display:flex;flex-direction:column;min-height:0}
+/* ---------- Two-up layout: the stage sits beside a shop panel that
+   scrolls *within itself* — so neither answering a customer nor
+   buying a decoration ever requires scrolling the page, only the
+   small shop list scrolls once it has more items than fit. The stage
+   column is capped at a sane width (a huge canvas on a wide screen
+   would also be a huge, question-covering overlay if it grew
+   unchecked) and the shop column fills whatever width is left, with
+   its grid reflowing to use that space instead of sitting mostly
+   empty. Narrow/phone widths fall back to a single stacked column,
+   where normal page scrolling is expected. ---------- */
+.game-row{display:grid;grid-template-columns:minmax(240px,400px) 1fr;gap:12px;align-items:start}
+.col-left{min-width:0;display:flex;flex-direction:column;gap:6px}
+.col-right{min-width:0;min-height:0;display:flex;flex-direction:column;align-self:stretch}
 @media (max-width:640px){
-  .game-row{flex-direction:column}
-  .col-right{flex:none}
+  .game-row{grid-template-columns:1fr}
 }
 
 .stage-frame{
@@ -112,45 +114,43 @@ body{
   background:var(--stage-sky);
 }
 .stage-frame canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
-.stage-hint{text-align:center;font-size:11.5px;color:var(--muted);margin:0}
+.stage-hint{text-align:center;font-size:11px;color:var(--muted);margin:0}
 .stage-hint b{color:var(--ink)}
 
-/* Docked to the stage's own bottom edge as a sliding sheet — a
-   question never adds page height, it just rises over the lower part
-   of the scene the way a dialogue box does in any top-down RPG. */
+/* A normal block below the stage, not an overlay on top of it — it
+   never covers the scene. Its height stays constant whether a
+   customer is present or not (an idle placeholder fills the same
+   space otherwise), so a question appearing never shifts anything
+   else on the page. */
 .dialogue{
-  position:absolute;left:0;right:0;bottom:0;
-  background:rgba(20,13,8,.95);
-  padding:10px 12px 12px;
-  display:flex;flex-direction:column;gap:7px;
-  max-height:80%;
-  overflow-y:auto;
-  border-top:1px solid var(--panel-border);
-  transform:translateY(100%);
-  visibility:hidden;
-  transition:transform .22s ease;
+  background:var(--panel);border:1px solid var(--panel-border);border-radius:12px;
+  padding:9px 11px;
+  display:flex;flex-direction:column;gap:5px;
+  min-height:150px;
+  justify-content:center;
 }
-.dialogue.show{transform:translateY(0);visibility:visible}
+.dialogue.active{justify-content:flex-start}
 .dialogue.shake{animation:shake .4s ease}
 @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
-.dialogue-q{font-size:14.5px;font-weight:700;line-height:1.4}
-.dialogue-q .tag{font-family:var(--font-display);font-size:8.5px;color:var(--accent);display:block;margin-bottom:6px;letter-spacing:.04em}
-.dialogue-choices{display:grid;gap:6px}
-.choice-btn{font-family:var(--font-body);font-weight:600;font-size:13px;text-align:left;padding:8px 11px;border-radius:9px;border:1px solid var(--panel-border);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;transition:background .12s,border-color .12s,transform .08s}
-.choice-btn:hover:not(:disabled){background:rgba(214,71,90,.22);border-color:var(--accent);transform:translateY(-1px)}
+.dialogue-idle{text-align:center;font-size:12.5px;color:var(--muted);line-height:1.5}
+.dialogue-q{font-size:13px;font-weight:700;line-height:1.35}
+.dialogue-q .tag{font-family:var(--font-display);font-size:8px;color:var(--accent);display:block;margin-bottom:5px;letter-spacing:.04em}
+.dialogue-choices{display:grid;gap:5px}
+.choice-btn{font-family:var(--font-body);font-weight:600;font-size:12.5px;text-align:left;padding:7px 10px;border-radius:8px;border:1px solid var(--panel-border);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:background .12s,border-color .12s,transform .08s}
+.choice-btn:hover:not(:disabled){background:rgba(214,71,90,.16);border-color:var(--accent);transform:translateY(-1px)}
 .choice-btn:active:not(:disabled){transform:translateY(0)}
 .choice-btn:disabled{opacity:.5;cursor:default}
-.choice-btn.correct{background:rgba(91,184,118,.28);border-color:var(--good);color:#dff5e4}
-.choice-btn.wrong{background:rgba(224,86,106,.28);border-color:var(--bad);color:#ffe1e5}
-.dialogue-feedback{font-size:12.5px;font-weight:700;min-height:16px}
+.choice-btn.correct{background:rgba(91,184,118,.22);border-color:var(--good);color:#dff5e4}
+.choice-btn.wrong{background:rgba(224,86,106,.22);border-color:var(--bad);color:#ffe1e5}
+.dialogue-feedback{font-size:11.5px;font-weight:700;min-height:14px}
 .dialogue-feedback.good{color:var(--good)}
 .dialogue-feedback.bad{color:var(--bad)}
 
-.shop{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:12px 12px 10px}
+.shop{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:10px 12px 10px}
 .shop h2{font-family:var(--font-display);font-size:10.5px;margin:0 0 4px;color:var(--ink)}
 .shop p.sub2{margin:0 0 8px;font-size:11px;color:var(--muted);line-height:1.4}
 .shop-scroll{flex:1;min-height:0;overflow-y:auto;padding-right:2px}
-.shop-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:7px}
 .shop-item{background:rgba(255,255,255,.04);border:1px solid var(--panel-border);border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
 .shop-item img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated}
 .shop-item .name{font-weight:700;font-size:10.5px;line-height:1.25}
@@ -208,11 +208,14 @@ body{
       <div class="col-left">
         <div class="stage-frame">
           <canvas id="stage" width="384" height="240"></canvas>
-          <div class="dialogue" id="dialogue">
-            <div class="dialogue-q"><span class="tag" id="qTag">A CUSTOMER ASKS</span><span id="qText"></span></div>
-            <div class="dialogue-choices" id="choices"></div>
-            <div class="dialogue-feedback" id="feedback"></div>
+        </div>
+        <div class="dialogue" id="dialogue">
+          <p class="dialogue-idle" id="dialogueIdle">A customer is walking up to the front desk…</p>
+          <div class="dialogue-q" id="dialogueQ" style="display:none">
+            <span class="tag" id="qTag">A CUSTOMER ASKS</span><span id="qText"></span>
           </div>
+          <div class="dialogue-choices" id="choices"></div>
+          <div class="dialogue-feedback" id="feedback"></div>
         </div>
         <p class="stage-hint">Bought decorations land beside the building — <b>drag them</b> to arrange your agency.</p>
       </div>
@@ -606,10 +609,22 @@ body{
       btn.onclick = function(){ handleAnswer(c, btn); };
       choicesEl.appendChild(btn);
     });
-    panel.classList.add('show');
+    $('dialogueIdle').style.display = 'none';
+    $('dialogueQ').style.display = '';
+    panel.classList.add('active');
   }
 
-  function hideDialogue(){ $('dialogue').classList.remove('show'); }
+  // Resets the dialogue block back to its idle placeholder — same box,
+  // same height, just different content, so nothing on the page shifts
+  // when a customer arrives or leaves.
+  function hideDialogue(){
+    $('dialogue').classList.remove('active');
+    $('dialogueQ').style.display = 'none';
+    $('dialogueIdle').style.display = '';
+    $('choices').innerHTML = '';
+    $('feedback').textContent = '';
+    $('feedback').className = 'dialogue-feedback';
+  }
 
   function handleAnswer(choice, btn){
     var feedback = $('feedback');
