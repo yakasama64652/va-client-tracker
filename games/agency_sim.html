@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agency Simulator · Front Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#1c130d;
+  --panel:#2c1e15;
+  --panel-border:#54392a;
+  --ink:#f5ead3;
+  --muted:#c3ab8c;
+  --accent:#d6475a;
+  --accent-deep:#7a1626;
+  --gold:#f0b94a;
+  --good:#5bb876;
+  --bad:#e0566a;
+  --stage-sky:#8fc7e8;
+  --font-display:'Press Start 2P', monospace;
+  --font-body:'Baloo 2', ui-rounded, system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-body);
+  padding:18px 16px 40px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:16px;
+}
+.wrap{width:100%;max-width:860px;display:flex;flex-direction:column;gap:14px}
+
+/* ---------- Start overlay (same "rules + leaderboard + Start button"
+   shape every other Insurance Game opens with, see games/peril_defender
+   .html's #startOverlay) ---------- */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--panel-border);
+  border-radius:16px;
+  padding:22px 22px 18px;
+  text-align:center;
+}
+.panel .kicker{font-family:var(--font-display);font-size:9.5px;letter-spacing:.08em;color:var(--accent);margin:0 0 10px}
+.panel h2{font-family:var(--font-display);font-size:16px;margin:0 0 12px;line-height:1.6}
+.panel .sub{font-size:14.5px;color:var(--muted);line-height:1.6;margin:0 0 16px;max-width:560px;margin-left:auto;margin-right:auto}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;text-align:left;margin:0 0 18px}
+.lesson-grid .li{background:rgba(255,255,255,.04);border:1px solid var(--panel-border);border-radius:10px;padding:9px 11px;font-size:13px;display:flex;gap:8px;align-items:baseline}
+.lesson-grid .n{font-family:var(--font-display);font-size:9px;color:var(--gold);flex:none}
+.btn{
+  font-family:var(--font-display);font-size:12px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-deep));
+  color:#fff;border:0;border-radius:12px;padding:13px 26px;cursor:pointer;
+  box-shadow:0 10px 24px -10px rgba(214,71,90,.6);
+  margin-bottom:16px;
+}
+.btn:hover{filter:brightness(1.08)}
+
+/* ---------- Leaderboard (shared look, reskinned to this game's
+   palette — see games/peril_defender.html's .leaderboard) ---------- */
+.leaderboard{width:100%;max-width:420px;margin:0 auto;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--panel-border);border-radius:13px;padding:12px 14px}
+.lb-title{font-family:var(--font-display);font-size:9.5px;letter-spacing:.06em;color:var(--gold);margin-bottom:8px}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 2px}
+.lb-list li .lb-rank{font-family:var(--font-display);font-size:9px;color:var(--muted);width:1.6em;flex:none}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list li .lb-score{font-family:var(--font-display);font-size:11px;color:var(--gold)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--muted);font-size:11.5px}
+
+#gameUI{display:none;flex-direction:column;gap:14px}
+#gameUI.show{display:flex}
+
+.hud{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:12px 16px;
+}
+.hud-title{font-family:var(--font-display);font-size:11px;line-height:1.6;color:var(--ink)}
+.hud-title small{display:block;font-family:var(--font-body);font-weight:600;font-size:12px;color:var(--muted);letter-spacing:.02em;margin-top:4px}
+.hud-right{display:flex;align-items:center;gap:10px}
+.hud-gold{display:flex;align-items:center;gap:8px;background:rgba(240,185,74,.12);border:1px solid rgba(240,185,74,.4);border-radius:999px;padding:6px 14px 6px 8px}
+.hud-gold img{width:22px;height:22px;image-rendering:pixelated}
+.hud-gold span{font-family:var(--font-display);font-size:14px;color:var(--gold)}
+#menuBtn{font-family:var(--font-display);font-size:9px;color:var(--ink);background:none;border:1px solid var(--panel-border);border-radius:10px;padding:8px 10px;cursor:pointer}
+#menuBtn:hover{border-color:var(--accent)}
+
+.stage-frame{
+  position:relative;width:100%;aspect-ratio:384/240;border-radius:16px;overflow:hidden;
+  border:3px solid var(--panel-border);
+  box-shadow:0 16px 40px -18px rgba(0,0,0,.7), inset 0 0 0 1px rgba(0,0,0,.2);
+  background:var(--stage-sky);
+}
+.stage-frame canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
+.stage-hint{text-align:center;font-size:12px;color:var(--muted)}
+.stage-hint b{color:var(--ink)}
+
+.dialogue{background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:16px 18px;display:none;flex-direction:column;gap:12px}
+.dialogue.show{display:flex}
+.dialogue.shake{animation:shake .4s ease}
+@keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+.dialogue-q{font-size:16px;font-weight:700;line-height:1.4}
+.dialogue-q .tag{font-family:var(--font-display);font-size:9px;color:var(--accent);display:block;margin-bottom:8px;letter-spacing:.04em}
+.dialogue-choices{display:grid;gap:8px}
+.choice-btn{font-family:var(--font-body);font-weight:600;font-size:14.5px;text-align:left;padding:11px 14px;border-radius:10px;border:1px solid var(--panel-border);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:background .12s,border-color .12s,transform .08s}
+.choice-btn:hover:not(:disabled){background:rgba(214,71,90,.16);border-color:var(--accent);transform:translateY(-1px)}
+.choice-btn:active:not(:disabled){transform:translateY(0)}
+.choice-btn:disabled{opacity:.45;cursor:default}
+.choice-btn.correct{background:rgba(91,184,118,.22);border-color:var(--good);color:#dff5e4}
+.choice-btn.wrong{background:rgba(224,86,106,.22);border-color:var(--bad);color:#ffe1e5}
+.dialogue-feedback{font-size:13.5px;font-weight:700;min-height:18px}
+.dialogue-feedback.good{color:var(--good)}
+.dialogue-feedback.bad{color:var(--bad)}
+
+.shop{background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:16px 18px 18px}
+.shop h2{font-family:var(--font-display);font-size:12px;margin:0 0 4px;color:var(--ink)}
+.shop p.sub2{margin:0 0 14px;font-size:13px;color:var(--muted)}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.shop-item{background:rgba(255,255,255,.04);border:1px solid var(--panel-border);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.shop-item img{width:36px;height:36px;object-fit:contain;image-rendering:pixelated}
+.shop-item .name{font-weight:700;font-size:13px}
+.shop-item .cost{font-family:var(--font-display);font-size:10.5px;color:var(--gold);display:flex;align-items:center;gap:5px}
+.shop-item .cost img{width:12px;height:12px}
+.buy-btn{width:100%;font-family:var(--font-body);font-weight:700;font-size:12.5px;padding:8px 10px;border-radius:8px;border:0;cursor:pointer;background:var(--accent);color:#fff;transition:background .12s,transform .08s}
+.buy-btn:hover:not(:disabled){background:var(--accent-deep)}
+.buy-btn:active:not(:disabled){transform:scale(.97)}
+.buy-btn:disabled{background:rgba(255,255,255,.08);color:var(--muted);cursor:default}
+.buy-btn.placed{background:rgba(91,184,118,.22);color:#dff5e4}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="panel" id="startOverlay">
+    <p class="kicker">Virtual Assistant Training Sim</p>
+    <h2>🏢 AGENCY SIMULATOR</h2>
+    <p class="sub">Run the front desk of a LAVA Assurance branch. Customers walk in asking real insurance questions — personal and commercial, auto and home. Answer correctly to earn gold, then spend it decorating the agency any way you like.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n">01</span>Personal Auto — liability, collision, comprehensive</div>
+      <div class="li"><span class="n">02</span>Personal Home — dwelling, liability, loss of use</div>
+      <div class="li"><span class="n">03</span>Commercial Auto — business-use vehicles &amp; fleets</div>
+      <div class="li"><span class="n">04</span>Commercial Property — general liability &amp; BOPs</div>
+    </div>
+    <button type="button" class="btn" id="startBtn">🏁 Open the Agency</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 LEADERBOARD — BEST GOLD EARNED</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div id="gameUI">
+    <div class="hud">
+      <div class="hud-title">LAVA ASSURANCE<small>Front Desk</small></div>
+      <div class="hud-right">
+        <div class="hud-gold"><img src="agency_sim_assets/coins.png" alt=""><span id="goldCount">0</span></div>
+        <button type="button" id="menuBtn">☰ MENU</button>
+      </div>
+    </div>
+
+    <div class="stage-frame">
+      <canvas id="stage" width="384" height="240"></canvas>
+    </div>
+    <p class="stage-hint">Bought decorations land beside the building — <b>drag them</b> anywhere on the lawn to arrange your agency.</p>
+
+    <div class="dialogue" id="dialogue">
+      <div class="dialogue-q"><span class="tag" id="qTag">A CUSTOMER ASKS</span><span id="qText"></span></div>
+      <div class="dialogue-choices" id="choices"></div>
+      <div class="dialogue-feedback" id="feedback"></div>
+    </div>
+
+    <div class="shop">
+      <h2>DECORATE THE AGENCY</h2>
+      <p class="sub2">Answer customers correctly to earn gold, then spend it here. Every item can be dragged into place.</p>
+      <div class="shop-grid" id="shopGrid"></div>
+    </div>
+
+    <div class="leaderboard">
+      <div class="lb-title">🏆 LEADERBOARD — BEST GOLD EARNED</div>
+      <ol class="lb-list" id="lbListGame"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  // ---------- assets ----------
+  // Every sprite here is a file this app has already used and cleared
+  // elsewhere: building/grass/tree/agent come from games/risk_quest_
+  // assets (the same "RISK QUEST AGENCY" building crop risk_quest.html
+  // itself uses), the customer and all the Sunnyside-style decor pieces
+  // are the same Sunnyside World pack already used in games/sunnyside_
+  // farm.html, and the six "office" pieces (desk/chair/plant/rug/
+  // cabinet/artwork) are cropped from Kenney's "Roguelike Indoor pack"
+  // (game assets/Tilesheets/roguelikeIndoor_transparent.png) — Kenney's
+  // own bundled license.txt for that pack is CC0 (public domain,
+  // commercial use explicitly allowed, no attribution required).
+  var ASSETS = {
+    house: 'agency_sim_assets/building.png',
+    grass: 'agency_sim_assets/grass.png',
+    tree: 'agency_sim_assets/tree.png',
+    agentIdle: 'agency_sim_assets/agent_idle.png',
+    customerWalk: 'agency_sim_assets/customer_walk.png',
+    coin: 'agency_sim_assets/coin.png',
+    coins: 'agency_sim_assets/coins.png',
+    rug: 'agency_sim_assets/deco_mat.png',
+    flowers: 'agency_sim_assets/deco_flowers.png',
+    chair: 'agency_sim_assets/deco_chair.png',
+    sign: 'agency_sim_assets/deco_sign.png',
+    flowers2: 'agency_sim_assets/deco_flowers2.png',
+    sidetable: 'agency_sim_assets/deco_sidetable.png',
+    crate: 'agency_sim_assets/deco_crate.png',
+    barrel: 'agency_sim_assets/deco_barrel.png',
+    sign2: 'agency_sim_assets/deco_sign2.png',
+    mug: 'agency_sim_assets/deco_mug.png',
+    book: 'agency_sim_assets/deco_book.png',
+    chest: 'agency_sim_assets/deco_chest.png',
+    deskFurn: 'agency_sim_assets/deco_desk.png',
+    chairFurn: 'agency_sim_assets/deco_officechair.png',
+    plantFurn: 'agency_sim_assets/deco_plant.png',
+    rugFurn: 'agency_sim_assets/deco_rug.png',
+    cabinetFurn: 'agency_sim_assets/deco_cabinet.png',
+    artFurn: 'agency_sim_assets/deco_art.png'
+  };
+  var IMG = {};
+  Object.keys(ASSETS).forEach(function(k){
+    var img = new Image();
+    img.src = ASSETS[k];
+    IMG[k] = img;
+  });
+
+  // ---------- canvas setup ----------
+  var canvas = $('stage');
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  var W = 384, H = 240, TILE = 16;
+
+  var BUILD_SRC = { x: 148, y: 3, w: 72, h: 95 };
+  var BUILD = { x: 137, y: 8, w: 110, h: 145 };
+  var TREE_SRC = { x: 96, y: 1, w: 32, h: 46 };
+
+  var CHAR_CELL_W = 96, CHAR_CELL_H = 64, CHAR_SCALE = 0.6;
+  var CHAR_DRAW_W = CHAR_CELL_W * CHAR_SCALE, CHAR_DRAW_H = CHAR_CELL_H * CHAR_SCALE;
+  var AGENT_IDLE_COLS = 4, AGENT_IDLE_CELL = 32;
+  var AGENT_SCALE = 1.7;
+
+  var COUNTER = { x: 202, y: 180 };
+  var AGENT_SPOT = { x: 160, y: 182 };
+  var CUSTOMER_OFF_X = 410;
+  var GROUND_MIN_Y = 60, GROUND_MAX_Y = H - 6;
+
+  // ---------- shop / decoration ----------
+  var SHOP_ITEMS = [
+    { key:'rug',      name:'Welcome Mat', cost:15, w:30, h:20 },
+    { key:'flowers',  name:'Flower Box',  cost:20, w:22, h:30 },
+    { key:'flowers2', name:'Garden Flowers', cost:20, w:22, h:30 },
+    { key:'chair',    name:'Guest Chair', cost:35, w:20, h:26 },
+    { key:'sidetable',name:'Side Table',  cost:30, w:22, h:28 },
+    { key:'crate',    name:'Supply Crate', cost:25, w:22, h:22 },
+    { key:'barrel',   name:'Rain Barrel', cost:25, w:20, h:24 },
+    { key:'chest',    name:'Storage Chest', cost:40, w:24, h:22 },
+    { key:'sign',     name:'Wall Sign',   cost:50, w:26, h:26 },
+    { key:'sign2',    name:'Framed Certificate', cost:45, w:24, h:22 },
+    { key:'mug',      name:'Coffee Mug',  cost:10, w:14, h:14 },
+    { key:'book',     name:'Policy Binder', cost:10, w:16, h:16 },
+    { key:'deskFurn',    name:'Reception Desk', cost:60, w:50, h:16 },
+    { key:'chairFurn',   name:'Office Chair',   cost:20, w:16, h:16 },
+    { key:'plantFurn',   name:'Potted Plant',   cost:15, w:16, h:16 },
+    { key:'rugFurn',     name:'Office Rug',     cost:20, w:50, h:16 },
+    { key:'cabinetFurn', name:'Filing Cabinet', cost:35, w:16, h:16 },
+    { key:'artFurn',     name:'Office Artwork', cost:30, w:16, h:16 }
+  ];
+  var DECOR = {};
+  SHOP_ITEMS.forEach(function(item){
+    DECOR[item.key] = { img: item.key, w: item.w, h: item.h, x: 0, y: 0, purchased:false, t:0 };
+  });
+  var purchaseCount = 0;
+  var SPAWN_BASE = { x: BUILD.x + BUILD.w + 8, y: BUILD.y + BUILD.h - 28 };
+  function nextSpawnSpot(){
+    var cascade = purchaseCount % 6;
+    purchaseCount++;
+    return { x: SPAWN_BASE.x + (cascade % 3) * 10, y: SPAWN_BASE.y + Math.floor(cascade/3) * 16 };
+  }
+
+  // ---------- question bank (52 questions: Personal Auto, Personal
+  // Home, Commercial Auto, Commercial Property — 13 each) ----------
+  var QUESTIONS = [
+    { cat:'Personal Auto', q:"What does 'liability coverage' pay for?", choices:[
+      { t:'Injury or damage you cause to others', ok:true },
+      { t:'Repairs to your own car after any accident', ok:false },
+      { t:'Theft of your car stereo', ok:false }]},
+    { cat:'Personal Auto', q:"What does 'collision coverage' pay for?", choices:[
+      { t:'Repairs to your own car after an accident, regardless of fault', ok:true },
+      { t:'Medical bills for the other driver', ok:false },
+      { t:'Your monthly premium', ok:false }]},
+    { cat:'Personal Auto', q:"What does 'comprehensive coverage' protect against?", choices:[
+      { t:'Late payment fees', ok:false },
+      { t:'Non-collision damage like theft, fire, or weather', ok:true },
+      { t:'Damage caused in an at-fault accident', ok:false }]},
+    { cat:'Personal Auto', q:"What is 'uninsured motorist coverage' for?", choices:[
+      { t:'Lowering your deductible', ok:false },
+      { t:'Covering rental cars', ok:false },
+      { t:"Protecting you if the at-fault driver has no insurance", ok:true }]},
+    { cat:'Personal Auto', q:"What is an auto insurance 'deductible'?", choices:[
+      { t:'The amount you pay before coverage kicks in', ok:true },
+      { t:'The total value of your car', ok:false },
+      { t:"The insurer's annual fee", ok:false }]},
+    { cat:'Personal Auto', q:"What does 'medical payments coverage' (MedPay) cover?", choices:[
+      { t:"The other driver's car repairs", ok:false },
+      { t:'Medical costs for you and passengers, regardless of fault', ok:true },
+      { t:'Towing costs only', ok:false }]},
+    { cat:'Personal Auto', q:"What is an 'SR-22'?", choices:[
+      { t:'A discount for bundling policies', ok:false },
+      { t:'A certificate proving you carry required minimum coverage', ok:true },
+      { t:'A type of comprehensive claim', ok:false }]},
+    { cat:'Personal Auto', q:"What does 'gap insurance' cover?", choices:[
+      { t:'The gap between what you owe on the car and its actual value', ok:true },
+      { t:'A gap in coverage between two policies', ok:false },
+      { t:'Windshield repairs', ok:false }]},
+    { cat:'Personal Auto', q:"What is 'bodily injury liability'?", choices:[
+      { t:'Covers your own injuries after an accident', ok:false },
+      { t:'Covers injuries you cause to another person', ok:true },
+      { t:'Covers a passenger in your own car only', ok:false }]},
+    { cat:'Personal Auto', q:"What is 'property damage liability'?", choices:[
+      { t:"Covers damage you cause to someone else's property", ok:true },
+      { t:'Covers damage to your own garage', ok:false },
+      { t:'Covers vandalism to your car', ok:false }]},
+    { cat:'Personal Auto', q:'What commonly affects an auto premium?', choices:[
+      { t:'The color of the car', ok:false },
+      { t:'Driving record, age, location, and vehicle type', ok:true },
+      { t:'The customer’s favorite insurance brand', ok:false }]},
+    { cat:'Personal Auto', q:"What is usually meant by 'full coverage'?", choices:[
+      { t:'Liability only', ok:false },
+      { t:'Liability plus collision and comprehensive', ok:true },
+      { t:'Roadside assistance only', ok:false }]},
+    { cat:'Personal Auto', q:"What does 'rental reimbursement coverage' provide?", choices:[
+      { t:'A free upgrade on your own car', ok:false },
+      { t:"Pays for a rental car while yours is repaired after a covered claim", ok:true },
+      { t:'Covers parking tickets', ok:false }]},
+
+    { cat:'Personal Home', q:"What does 'dwelling coverage' protect?", choices:[
+      { t:'The physical structure of the home', ok:true },
+      { t:'Belongings inside the home', ok:false },
+      { t:'The homeowner’s car in the driveway', ok:false }]},
+    { cat:'Personal Home', q:"What does 'personal property coverage' protect?", choices:[
+      { t:'The roof and foundation', ok:false },
+      { t:'Belongings like furniture and electronics', ok:true },
+      { t:'The detached garage', ok:false }]},
+    { cat:'Personal Home', q:"What is 'loss of use coverage' for?", choices:[
+      { t:'Additional living expenses if you can’t live at home after a covered loss', ok:true },
+      { t:'Replacing a lost house key', ok:false },
+      { t:'Lowering your premium', ok:false }]},
+    { cat:'Personal Home', q:"What does 'personal liability coverage' protect against?", choices:[
+      { t:'Flood damage to the home', ok:false },
+      { t:'Claims if someone is injured on your property', ok:true },
+      { t:'Theft of a neighbor’s belongings', ok:false }]},
+    { cat:'Personal Home', q:"What's the difference between 'replacement cost' and 'actual cash value'?", choices:[
+      { t:'They mean exactly the same thing', ok:false },
+      { t:'Replacement cost pays to replace an item new; ACV subtracts depreciation', ok:true },
+      { t:'ACV only applies to cars', ok:false }]},
+    { cat:'Personal Home', q:'Does a standard homeowners policy cover flood damage?', choices:[
+      { t:'Yes, automatically', ok:false },
+      { t:'No, flood insurance is a separate policy', ok:true },
+      { t:'Only during hurricane season', ok:false }]},
+    { cat:'Personal Home', q:'Does a standard homeowners policy cover earthquake damage?', choices:[
+      { t:'No, it typically needs a separate endorsement or policy', ok:true },
+      { t:'Yes, always included', ok:false }, { t:'Only for homes over 20 years old', ok:false }]},
+    { cat:'Personal Home', q:"What does 'other structures coverage' protect?", choices:[
+      { t:'Detached structures like a shed, fence, or garage', ok:true },
+      { t:'The main house only', ok:false }, { t:'Landscaping and trees', ok:false }]},
+    { cat:'Personal Home', q:"What is a homeowners 'deductible'?", choices:[
+      { t:'The amount the homeowner pays before the insurer pays a claim', ok:true },
+      { t:'The total coverage limit', ok:false }, { t:'A discount for new homes', ok:false }]},
+    { cat:'Personal Home', q:"What does 'medical payments to others' cover?", choices:[
+      { t:'The homeowner’s own medical bills', ok:false },
+      { t:'Minor medical expenses for a guest hurt on your property', ok:true },
+      { t:'Pet veterinary bills', ok:false }]},
+    { cat:'Personal Home', q:"What is an 'HO-3' policy?", choices:[
+      { t:'A renters-only policy', ok:false },
+      { t:'The most common homeowners policy, covering the home on an open-perils basis', ok:true },
+      { t:'A condo-specific policy', ok:false }]},
+    { cat:'Personal Home', q:"What is an insurance 'endorsement' (or rider)?", choices:[
+      { t:'A cancellation notice', ok:false },
+      { t:'An add-on that extends or modifies coverage', ok:true },
+      { t:'A type of deductible', ok:false }]},
+    { cat:'Personal Home', q:"What might raise a homeowner's premium?", choices:[
+      { t:"The home's age, location risk, and claims history", ok:true },
+      { t:'Having a newer phone number', ok:false }, { t:'Choosing a lower coverage amount', ok:false }]},
+
+    { cat:'Commercial Auto', q:'What is commercial auto insurance designed for?', choices:[
+      { t:'Vehicles used for business purposes', ok:true },
+      { t:'Personal commuting only', ok:false }, { t:'Motorcycles exclusively', ok:false }]},
+    { cat:'Commercial Auto', q:"What does 'hired and non-owned auto coverage' do?", choices:[
+      { t:'Covers vehicles the business rents or employees use for work but doesn’t own', ok:true },
+      { t:'Covers only vehicles titled to the business', ok:false },
+      { t:'Covers personal vacations', ok:false }]},
+    { cat:'Commercial Auto', q:'What does commercial auto liability cover?', choices:[
+      { t:'Bodily injury and property damage a business vehicle causes to others', ok:true },
+      { t:'The business owner’s health insurance', ok:false },
+      { t:'Office equipment inside the vehicle', ok:false }]},
+    { cat:'Commercial Auto', q:'Why does a vehicle need a business-use classification?', choices:[
+      { t:'It’s only a paperwork formality with no effect on rates', ok:false },
+      { t:'Business use carries different risk than personal use', ok:true },
+      { t:'It’s required only for trucks', ok:false }]},
+    { cat:'Commercial Auto', q:"What does 'cargo coverage' protect?", choices:[
+      { t:'Goods being transported in a commercial vehicle', ok:true },
+      { t:'The driver’s personal belongings', ok:false }, { t:'The vehicle’s paint job', ok:false }]},
+    { cat:'Commercial Auto', q:'Who typically needs commercial auto insurance?', choices:[
+      { t:'Only rideshare drivers', ok:false },
+      { t:'Businesses that own, lease, or use vehicles for work', ok:true },
+      { t:'Only businesses with over 100 employees', ok:false }]},
+    { cat:'Commercial Auto', q:"What does 'physical damage coverage' cover on a commercial policy?", choices:[
+      { t:"Damage to the business's own vehicle from collision or other perils", ok:true },
+      { t:'Damage the vehicle causes to a building', ok:false },
+      { t:'Lost cargo only', ok:false }]},
+    { cat:'Commercial Auto', q:'What often differs between personal and commercial auto policies?', choices:[
+      { t:'Commercial policies cover business-use vehicles, often with higher liability limits', ok:true },
+      { t:'Commercial policies never include liability coverage', ok:false },
+      { t:'There is no real difference', ok:false }]},
+    { cat:'Commercial Auto', q:"What is a 'fleet policy'?", choices:[
+      { t:'A policy for boats only', ok:false },
+      { t:'A single policy covering multiple vehicles owned by one business', ok:true },
+      { t:'A policy that excludes trucks', ok:false }]},
+    { cat:'Commercial Auto', q:"What does 'loss of use' coverage provide for a business vehicle?", choices:[
+      { t:'Compensation while a damaged vehicle is out of service', ok:true },
+      { t:'A permanent vehicle replacement', ok:false }, { t:'Free fuel', ok:false }]},
+    { cat:'Commercial Auto', q:'Why do premiums often vary by vehicle weight or type?', choices:[
+      { t:'Heavier or larger vehicles carry greater risk and potential damage', ok:true },
+      { t:'Heavier vehicles are always cheaper to insure', ok:false },
+      { t:'Vehicle weight has no effect on rates', ok:false }]},
+    { cat:'Commercial Auto', q:'What is typically required for drivers under a company policy?', choices:[
+      { t:'Nothing — any driver can use a company vehicle unlisted', ok:false },
+      { t:'Each driver is usually listed and must meet eligibility rules', ok:true },
+      { t:'Only the business owner may ever drive', ok:false }]},
+    { cat:'Commercial Auto', q:"What does 'non-trucking liability' cover for an owner-operator?", choices:[
+      { t:'Liability when the truck is used for personal reasons, not hauling freight', ok:true },
+      { t:'Cargo damage while hauling a load', ok:false },
+      { t:'Fuel costs', ok:false }]},
+
+    { cat:'Commercial Property', q:'What does commercial property insurance cover?', choices:[
+      { t:"The business's building and/or contents against covered perils", ok:true },
+      { t:'Only the business owner’s personal home', ok:false },
+      { t:'Employee salaries', ok:false }]},
+    { cat:'Commercial Property', q:'What is business interruption insurance?', choices:[
+      { t:'Replaces lost income if a covered event forces a temporary closure', ok:true },
+      { t:'Covers a business phone outage', ok:false },
+      { t:'Pays for a new business sign', ok:false }]},
+    { cat:'Commercial Property', q:'What does general liability insurance protect a business against?', choices:[
+      { t:'Claims of bodily injury or property damage to third parties', ok:true },
+      { t:'The business owner’s own car accidents', ok:false },
+      { t:'Lost inventory from theft only', ok:false }]},
+    { cat:'Commercial Property', q:"What's the difference between named-perils and open-perils coverage?", choices:[
+      { t:'Named-perils covers only listed risks; open-perils covers everything except what’s excluded', ok:true },
+      { t:'They are two names for the same coverage', ok:false },
+      { t:'Open-perils covers less than named-perils', ok:false }]},
+    { cat:'Commercial Property', q:"What does 'equipment breakdown coverage' cover?", choices:[
+      { t:'Repair or replacement of equipment that breaks down mechanically or electrically', ok:true },
+      { t:'Employee laptops lost while traveling', ok:false },
+      { t:'Equipment theft only', ok:false }]},
+    { cat:'Commercial Property', q:"What is 'inland marine insurance' used for in a business?", choices:[
+      { t:'Covers movable business property or equipment transported between locations', ok:true },
+      { t:'Covers ocean cargo ships only', ok:false },
+      { t:'Covers a company boat exclusively', ok:false }]},
+    { cat:'Commercial Property', q:"What does a Business Owner's Policy (BOP) typically combine?", choices:[
+      { t:'Property insurance and general liability in one package', ok:true },
+      { t:'Health insurance and auto insurance', ok:false },
+      { t:'Only workers’ compensation', ok:false }]},
+    { cat:'Commercial Property', q:'What does product liability coverage protect against?', choices:[
+      { t:'A product the business sells or makes causing injury or damage', ok:true },
+      { t:'Late product shipments', ok:false },
+      { t:'Product returns', ok:false }]},
+    { cat:'Commercial Property', q:"What does workers' compensation insurance cover?", choices:[
+      { t:'Medical costs and lost wages for employees injured on the job', ok:true },
+      { t:'Customer injuries on the premises', ok:false },
+      { t:'Employee commuting accidents', ok:false }]},
+    { cat:'Commercial Property', q:'What is professional liability (errors & omissions) insurance for?', choices:[
+      { t:'Protects against claims of negligence or mistakes in professional services', ok:true },
+      { t:'Covers office furniture damage', ok:false },
+      { t:'Covers employee theft only', ok:false }]},
+    { cat:'Commercial Property', q:'What commonly affects commercial property premiums?', choices:[
+      { t:'Building value, location, construction type, and claims history', ok:true },
+      { t:'The number of windows in the building', ok:false },
+      { t:'The business owner’s personal credit card limit', ok:false }]},
+    { cat:'Commercial Property', q:"What does 'tenant improvements and betterments coverage' protect?", choices:[
+      { t:'Improvements a tenant makes to a leased space', ok:true },
+      { t:'The landlord’s original structure', ok:false },
+      { t:'The tenant’s personal vehicle', ok:false }]},
+    { cat:'Commercial Property', q:'What is a certificate of insurance used for?', choices:[
+      { t:'Proof of active coverage, often required by clients or landlords', ok:true },
+      { t:'A discount coupon for renewal', ok:false },
+      { t:'A claim form', ok:false }]}
+  ];
+  var lastQuestionIndex = -1;
+
+  // ---------- state ----------
+  var gold = 0;
+  var displayedGold = 0;
+  var state = 'idle'; // idle | walkin | ask | leaving
+  var stateTimer = 0;
+  var customer = null;
+  var agentFrame = 0, agentTimer = 0;
+  var coinPop = null;
+  var spawnDelay = 900;
+  var dragKey = null, dragOffset = { x:0, y:0 };
+  var hoverKey = null;
+  var running = false;
+
+  function rand(a,b){ return a + Math.random()*(b-a); }
+  function easeOutQuad(t){ return 1 - (1-t)*(1-t); }
+
+  function pickQuestion(){
+    var idx;
+    do { idx = Math.floor(Math.random()*QUESTIONS.length); } while (idx === lastQuestionIndex && QUESTIONS.length > 1);
+    lastQuestionIndex = idx;
+    return QUESTIONS[idx];
+  }
+
+  function spawnCustomer(){
+    customer = {
+      x: CUSTOMER_OFF_X, y: COUNTER.y,
+      startX: CUSTOMER_OFF_X, targetX: COUNTER.x,
+      frame: 0, animTimer: 0, flip: true,
+      question: pickQuestion()
+    };
+    state = 'walkin';
+    stateTimer = 0;
+  }
+
+  function showDialogue(q){
+    var panel = $('dialogue');
+    var qText = $('qText');
+    var qTag = $('qTag');
+    var choicesEl = $('choices');
+    var feedback = $('feedback');
+    feedback.textContent = '';
+    feedback.className = 'dialogue-feedback';
+    qTag.textContent = 'A ' + q.cat.toUpperCase() + ' CUSTOMER ASKS';
+    qText.textContent = q.q;
+    choicesEl.innerHTML = '';
+    var order = q.choices.map(function(c,i){ return i; });
+    order.sort(function(){ return Math.random()-0.5; });
+    order.forEach(function(i){
+      var c = q.choices[i];
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice-btn';
+      btn.textContent = c.t;
+      btn.onclick = function(){ handleAnswer(c, btn); };
+      choicesEl.appendChild(btn);
+    });
+    panel.classList.add('show');
+  }
+
+  function hideDialogue(){ $('dialogue').classList.remove('show'); }
+
+  function handleAnswer(choice, btn){
+    var feedback = $('feedback');
+    var allBtns = document.querySelectorAll('.choice-btn');
+    if (choice.ok){
+      allBtns.forEach(function(b){ b.disabled = true; });
+      btn.classList.add('correct');
+      feedback.textContent = 'Correct! Customer is happy.';
+      feedback.className = 'dialogue-feedback good';
+      setTimeout(function(){
+        awardGold(15);
+        coinPop = { x: customer.x, y: customer.y - 30, t: 0 };
+      }, 250);
+      setTimeout(function(){
+        hideDialogue();
+        state = 'leaving';
+        stateTimer = 0;
+        customer.startX = customer.x;
+        customer.targetX = CUSTOMER_OFF_X;
+        customer.flip = false;
+      }, 950);
+    } else {
+      btn.classList.add('wrong');
+      btn.disabled = true;
+      var dlg = $('dialogue');
+      dlg.classList.remove('shake');
+      void dlg.offsetWidth;
+      dlg.classList.add('shake');
+      feedback.textContent = 'Not quite — try another answer.';
+      feedback.className = 'dialogue-feedback bad';
+    }
+  }
+
+  function awardGold(amount){
+    gold += amount;
+    document.querySelectorAll('.buy-btn').forEach(refreshBuyBtn);
+    saveHighScore(gold);
+  }
+
+  function refreshBuyBtn(btn){
+    var key = btn.dataset.key;
+    var item = SHOP_ITEMS.filter(function(i){ return i.key === key; })[0];
+    if (DECOR[key].purchased){
+      btn.disabled = true;
+      btn.textContent = 'Placed ✓';
+      btn.classList.add('placed');
+    } else {
+      btn.disabled = gold < item.cost;
+      btn.textContent = btn.disabled ? 'Need ' + item.cost : 'Buy for ' + item.cost;
+    }
+  }
+
+  function buildShop(){
+    var grid = $('shopGrid');
+    grid.innerHTML = '';
+    SHOP_ITEMS.forEach(function(item){
+      var card = document.createElement('div');
+      card.className = 'shop-item';
+      var img = document.createElement('img');
+      img.src = ASSETS[item.key]; img.alt = '';
+      var name = document.createElement('div');
+      name.className = 'name'; name.textContent = item.name;
+      var cost = document.createElement('div');
+      cost.className = 'cost';
+      var coinImg = document.createElement('img'); coinImg.src = ASSETS.coin; coinImg.alt = '';
+      cost.appendChild(coinImg);
+      cost.appendChild(document.createTextNode(item.cost));
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'buy-btn'; btn.dataset.key = item.key;
+      btn.onclick = function(){
+        var d = DECOR[item.key];
+        if (d.purchased || gold < item.cost) return;
+        gold -= item.cost;
+        var spot = nextSpawnSpot();
+        d.x = spot.x; d.y = spot.y;
+        d.purchased = true;
+        d.t = 0;
+        document.querySelectorAll('.buy-btn').forEach(refreshBuyBtn);
+      };
+      card.appendChild(img); card.appendChild(name); card.appendChild(cost); card.appendChild(btn);
+      grid.appendChild(card);
+      refreshBuyBtn(btn);
+    });
+  }
+
+  // ---------- drag to place ----------
+  function canvasPoint(e){
+    var rect = canvas.getBoundingClientRect();
+    var sx = W / rect.width, sy = H / rect.height;
+    return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
+  }
+  function hitTest(pt){
+    var keys = Object.keys(DECOR);
+    for (var i = keys.length - 1; i >= 0; i--){
+      var d = DECOR[keys[i]];
+      if (!d.purchased) continue;
+      if (pt.x >= d.x && pt.x <= d.x + d.w && pt.y >= d.y && pt.y <= d.y + d.h) return keys[i];
+    }
+    return null;
+  }
+  canvas.addEventListener('pointerdown', function(e){
+    var pt = canvasPoint(e);
+    var key = hitTest(pt);
+    if (!key) return;
+    dragKey = key;
+    dragOffset.x = pt.x - DECOR[key].x;
+    dragOffset.y = pt.y - DECOR[key].y;
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = 'grabbing';
+  });
+  canvas.addEventListener('pointermove', function(e){
+    var pt = canvasPoint(e);
+    if (dragKey){
+      var d = DECOR[dragKey];
+      d.x = Math.max(0, Math.min(W - d.w, pt.x - dragOffset.x));
+      d.y = Math.max(GROUND_MIN_Y, Math.min(GROUND_MAX_Y - d.h, pt.y - dragOffset.y));
+    } else {
+      var hk = hitTest(pt);
+      if (hk !== hoverKey){ hoverKey = hk; canvas.style.cursor = hk ? 'grab' : 'default'; }
+    }
+  });
+  function endDrag(e){
+    if (dragKey){
+      try { canvas.releasePointerCapture(e.pointerId); } catch(err){}
+      dragKey = null;
+      canvas.style.cursor = hoverKey ? 'grab' : 'default';
+    }
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  // ---------- render ----------
+  function drawGround(){
+    if (!IMG.grass.complete) return;
+    for (var gy=0; gy<H; gy+=TILE){
+      for (var gx=0; gx<W; gx+=TILE){
+        ctx.drawImage(IMG.grass, 0,0,16,16, gx, gy, TILE, TILE);
+      }
+    }
+  }
+  function drawTree(x, y, scale, flip){
+    if (!IMG.tree.complete) return;
+    var w = TREE_SRC.w*scale, h = TREE_SRC.h*scale;
+    ctx.save();
+    if (flip){ ctx.translate(x+w, y); ctx.scale(-1,1); ctx.drawImage(IMG.tree, TREE_SRC.x,TREE_SRC.y,TREE_SRC.w,TREE_SRC.h, 0,0,w,h); }
+    else { ctx.drawImage(IMG.tree, TREE_SRC.x,TREE_SRC.y,TREE_SRC.w,TREE_SRC.h, x,y,w,h); }
+    ctx.restore();
+  }
+  function drawBuilding(){
+    if (!IMG.house.complete) return;
+    ctx.drawImage(IMG.house, BUILD_SRC.x,BUILD_SRC.y,BUILD_SRC.w,BUILD_SRC.h, BUILD.x,BUILD.y,BUILD.w,BUILD.h);
+  }
+  function overshoot(t){
+    var c4 = (2*Math.PI)/3;
+    if (t <= 0 || t >= 1) return Math.max(0, Math.min(1, t));
+    return Math.pow(2,-8*t) * Math.sin((t*8-0.75)*c4) + 1;
+  }
+  function drawDecor(dt){
+    Object.keys(DECOR).forEach(function(key){
+      var d = DECOR[key];
+      if (!d.purchased) return;
+      d.t = Math.min(1, d.t + dt/320);
+      var scale = d.t < 1 ? overshoot(d.t) : 1;
+      var img = IMG[d.img];
+      if (!img || !img.complete) return;
+      var w = d.w*scale, h = d.h*scale;
+      if (key === dragKey){ ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 3; }
+      ctx.drawImage(img, d.x + (d.w-w)/2, d.y + (d.h-h), w, h);
+      if (key === dragKey) ctx.restore();
+    });
+  }
+  function drawCharacter(img, srcCellW, srcCellH, col, row, x, y, drawW, drawH, flip){
+    if (!img.complete) return;
+    var sx = col*srcCellW, sy = row*srcCellH;
+    ctx.save();
+    if (flip){ ctx.translate(x+drawW, 0); ctx.scale(-1,1); ctx.drawImage(img, sx,sy,srcCellW,srcCellH, 0, y, drawW, drawH); }
+    else { ctx.drawImage(img, sx,sy,srcCellW,srcCellH, x, y, drawW, drawH); }
+    ctx.restore();
+  }
+  function drawAgent(){
+    var col = agentFrame % AGENT_IDLE_COLS;
+    var w = AGENT_IDLE_CELL*AGENT_SCALE, h = AGENT_IDLE_CELL*AGENT_SCALE;
+    drawCharacter(IMG.agentIdle, AGENT_IDLE_CELL, AGENT_IDLE_CELL, col, 0, AGENT_SPOT.x - w/2, AGENT_SPOT.y - h, w, h, false);
+  }
+  function drawCustomer(){
+    if (!customer) return;
+    var col = customer.frame % 8;
+    drawCharacter(IMG.customerWalk, CHAR_CELL_W, CHAR_CELL_H, col, 0,
+      customer.x - CHAR_DRAW_W/2, customer.y - CHAR_DRAW_H, CHAR_DRAW_W, CHAR_DRAW_H, customer.flip);
+  }
+  function drawCoinPop(dt){
+    if (!coinPop) return;
+    coinPop.t += dt;
+    var p = Math.min(1, coinPop.t/650);
+    if (p >= 1){ coinPop = null; return; }
+    var rise = 26*easeOutQuad(p);
+    ctx.save();
+    ctx.globalAlpha = 1 - p;
+    ctx.drawImage(IMG.coin, 0,0,IMG.coin.naturalWidth||16,IMG.coin.naturalHeight||16, coinPop.x-8, coinPop.y-rise-16, 16, 16);
+    ctx.restore();
+  }
+  function updateGoldDisplay(dt){
+    if (displayedGold === gold) return;
+    var diff = gold - displayedGold;
+    var step = diff * Math.min(1, dt/180);
+    displayedGold += step;
+    if (Math.abs(gold - displayedGold) < 0.5) displayedGold = gold;
+    $('goldCount').textContent = Math.round(displayedGold);
+  }
+
+  // ---------- update loop ----------
+  var lastTime = null;
+  function tick(now){
+    if (!running) return;
+    if (lastTime === null) lastTime = now;
+    var dt = Math.min(50, now - lastTime);
+    lastTime = now;
+
+    agentTimer += dt;
+    if (agentTimer > 220){ agentTimer = 0; agentFrame++; }
+
+    if (state === 'idle'){
+      stateTimer += dt;
+      if (stateTimer > spawnDelay) spawnCustomer();
+    } else if (state === 'walkin' || state === 'leaving'){
+      stateTimer += dt;
+      var dur = 1100;
+      var p = Math.min(1, stateTimer/dur);
+      customer.x = customer.startX + (customer.targetX - customer.startX) * easeOutQuad(p);
+      customer.animTimer += dt;
+      if (customer.animTimer > 90){ customer.animTimer = 0; customer.frame++; }
+      if (p >= 1){
+        if (state === 'walkin'){ state = 'ask'; showDialogue(customer.question); }
+        else { customer = null; state = 'idle'; stateTimer = 0; spawnDelay = rand(900, 1500); }
+      }
+    }
+
+    ctx.clearRect(0,0,W,H);
+    drawGround();
+    drawTree(28, 92, 1.3, false);
+    drawTree(312, 92, 1.3, true);
+    drawBuilding();
+    drawDecor(dt);
+    drawAgent();
+    drawCustomer();
+    drawCoinPop(dt);
+    updateGoldDisplay(dt);
+
+    requestAnimationFrame(tick);
+  }
+
+  function startGame(){
+    if (running) return;
+    running = true;
+    lastTime = null;
+    $('startOverlay').style.display = 'none';
+    $('gameUI').classList.add('show');
+    requestAnimationFrame(tick);
+  }
+  function returnToMenu(){
+    running = false;
+    $('gameUI').classList.remove('show');
+    $('startOverlay').style.display = '';
+  }
+
+  $('startBtn').onclick = startGame;
+  $('menuBtn').onclick = returnToMenu;
+
+  /* ===================== Leaderboard bridge (same protocol as every
+     other Insurance Game — see games/peril_defender.html). Score is the
+     player's gold total — submitGameScore only ever keeps the highest
+     value ever submitted, so this naturally becomes a "best gold
+     earned" personal-best board, not a live/current total. ===================== */
+  var GAME_SLUG = 'agency-sim';
+  function saveHighScore(score){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+  }
+  function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+  }
+  function renderLeaderboard(entries){
+    var lists = [$('lbListStart'), $('lbListGame')];
+    var html;
+    if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+    else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+    else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+    else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'g</span></li>'; }).join(''); }
+    lists.forEach(function(el){ if (el) el.innerHTML = html; });
+  }
+  window.addEventListener('message', function(e){
+    if (e.origin !== window.location.origin) return;
+    var data = e.data;
+    if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+  });
+
+  /* ===================== Init ===================== */
+  buildShop();
+  requestLeaderboard();
+})();
+</script>
+</body>
+</html>
