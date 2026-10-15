@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claim Dash · Phaser 3 Reference Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<!-- Phaser 3, pinned, loaded straight from cdnjs — this app has no
+     npm/bundler pipeline for its client pages (every games/*.html file
+     is a flat static document), so there is no "npm install phaser"
+     step that would do anything: nothing here imports from
+     node_modules. A direct <script> tag, the same way every game in
+     this app already loads its Google Fonts, is the correct way to
+     bring in a third-party library here. See CLAUDE.md. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<style>
+:root{
+  --asphalt:#3a3d43; --lane:#f4c542;
+  --cream:#fff8ec; --cream-2:#fff1da; --ink:#2c2420; --ink-soft:#786b5e;
+  --line:#e8dcc4; --accent:#2f9e5c; --accent-dark:#1f7944; --gold:#b8860b; --warn:#c0392b;
+  --font-d:'Baloo 2',sans-serif; --font-b:'Baloo 2',sans-serif; --font-m:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;min-height:100%;font-family:var(--font-b);color:var(--ink);background:linear-gradient(180deg,#bfe8ff,#e8f7ff 60%,#eef9ff);display:flex;flex-direction:column;align-items:center}
+h1,h2,h3{font-family:var(--font-d);margin:0}
+#app{width:100%;max-width:640px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+
+.panel{background:var(--cream);border:2px solid var(--line);border-radius:18px;padding:22px 22px 18px;text-align:center;box-shadow:0 10px 30px -16px rgba(44,36,32,.3)}
+.panel .kicker{font-family:var(--font-m);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--accent-dark);margin:0 0 8px}
+.panel h2{font-size:22px;margin:0 0 10px}
+.panel .sub{font-size:14.5px;color:var(--ink-soft);line-height:1.6;margin:0 0 16px}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;text-align:left;margin:0 0 18px}
+.lesson-grid .li{background:var(--cream-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;display:flex;gap:8px;align-items:baseline}
+.lesson-grid .n{font-family:var(--font-m);font-size:9px;color:var(--gold);flex:none}
+.btn{font-family:var(--font-d);font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#fff;border:0;border-radius:12px;padding:13px 28px;cursor:pointer;box-shadow:0 10px 20px -10px rgba(31,121,68,.6);margin-bottom:14px}
+.btn:hover{filter:brightness(1.07)}
+
+.leaderboard{width:100%;max-width:420px;margin:0 auto;text-align:left;background:var(--cream-2);border:1px solid var(--line);border-radius:13px;padding:12px 14px}
+.lb-title{font-family:var(--font-m);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:2px}
+.lb-list li .lb-rank{font-family:var(--font-m);color:var(--ink-soft);width:1.4em;flex:none}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list li .lb-score{font-family:var(--font-m);font-weight:700;color:var(--gold)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--ink-soft);font-size:11px}
+
+.hud{display:none;align-items:center;justify-content:flex-end;background:var(--cream);border:2px solid var(--line);border-radius:14px;padding:9px 14px}
+.hud.show{display:flex}
+#menuBtn{font-family:var(--font-m);font-size:10px;font-weight:700;color:var(--ink);background:none;border:2px solid var(--line);border-radius:9px;padding:6px 10px;cursor:pointer}
+#menuBtn:hover{border-color:var(--accent)}
+
+.stage-wrap{display:none;position:relative;width:100%;aspect-ratio:480/320;border-radius:16px;overflow:hidden;border:3px solid var(--line);box-shadow:0 14px 34px -16px rgba(44,36,32,.4);background:#8cc96a}
+.stage-wrap.show{display:block}
+#gameContainer{position:absolute;inset:0}
+/* The actual crisp-pixel-art rule everything else here hinges on —
+   Phaser injects its own <canvas>, so this has to target it generically
+   rather than by id. pixelArt:true + roundPixels:true on the Phaser
+   config (below) handle the WebGL/Canvas-internal half of this; this
+   CSS rule handles the browser's own upscaling of the canvas element. */
+#gameContainer canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;width:100%;height:100%}
+
+.overlay{position:absolute;inset:0;background:rgba(20,20,16,.55);display:none;align-items:center;justify-content:center;padding:16px}
+.overlay.open{display:flex}
+.overlay-card{background:var(--cream);border:2px solid var(--line);border-radius:16px;padding:16px 18px;max-width:100%;width:340px;text-align:center;box-shadow:0 16px 36px -14px rgba(0,0,0,.5)}
+.overlay-card .tag{font-family:var(--font-m);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--warn);display:block;margin-bottom:8px}
+.overlay-card .win-score{font-family:var(--font-m);font-size:28px;color:var(--gold);margin:6px 0 14px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="panel" id="startOverlay">
+    <p class="kicker">Virtual Assistant Training Sim · Phaser 3 Reference</p>
+    <h2>⏱️ Claim Dash</h2>
+    <p class="sub">A quick 30-second dash: walk the block as a Risk Inspector and gather as many settlement coins as you can before time runs out. This one's built on Phaser 3 (Arcade Physics, tilemap-style rendering) with ZzFX for the pickup sound — a reference build for future top-down pixel-art Insurance Games, alongside the plain-Canvas games elsewhere in this menu.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n">01</span>WASD / Arrow keys to move</div>
+      <div class="li"><span class="n">02</span>Walk over a coin to collect it</div>
+      <div class="li"><span class="n">03</span>Grab as many as you can in 30s</div>
+    </div>
+    <button type="button" class="btn" id="startBtn">🏁 Start the Dash</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Best Coins in 30s</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div class="hud" id="hud">
+    <button type="button" id="menuBtn">☰ Main Menu</button>
+  </div>
+
+  <div class="stage-wrap" id="stageWrap">
+    <div id="gameContainer"></div>
+
+    <div class="overlay" id="endOverlay">
+      <div class="overlay-card">
+        <span class="tag">TIME'S UP</span>
+        <p>Dash complete!</p>
+        <div class="win-score" id="endScore">0 coins</div>
+        <button type="button" class="btn" id="playAgainBtn">🔁 Dash Again</button>
+        <div class="leaderboard">
+          <div class="lb-title">🏆 Leaderboard — Best Coins in 30s</div>
+          <ol class="lb-list" id="lbListEnd"><li class="lb-empty">Loading…</li></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  /* ===================== ZzFX (verbatim, MIT License, Frank Force —
+     https://github.com/KilledByAPixel/ZzFX, ZzFXMicro.js build).
+     Zero external assets, ~1KB — this is the whole sound engine. ===================== */
+  const zzfxV = .3;
+  const zzfxX = new (window.AudioContext || window.webkitAudioContext);
+  const zzfx = (volume=1,randomness=.05,frequency=220,attack=0,sustain=0,release=.1,shape=0,shapeCurve=1,slide=0,deltaSlide=0,pitchJump=0,pitchJumpTime=0,repeatTime=0,noise=0,modulation=0,bitCrush=0,delay=0,sustainVolume=1,decay=0,tremolo=0,filter=0)=>{
+    const sampleRate=44100;
+    let PI2=Math.PI*2,abs=Math.abs,sign=v=>v<0?-1:1,
+      startSlide=slide*=500*PI2/sampleRate/sampleRate,
+      startFrequency=frequency*=(1+randomness*2*Math.random()-randomness)*PI2/sampleRate,
+      modOffset=0,repeat=0,crush=0,jump=1,length,b=[],t=0,i=0,s=0,f,
+      source=zzfxX.createBufferSource(),buffer,
+      quality=2,w=PI2*abs(filter)*2/sampleRate,
+      cos=Math.cos(w),alpha=Math.sin(w)/2/quality,
+      a0=1+alpha,a1=-2*cos/a0,a2=(1-alpha)/a0,
+      b0=(1+sign(filter)*cos)/2/a0,b1=-(sign(filter)+cos)/a0,b2=b0,
+      x2=0,x1=0,y2=0,y1=0;
+    const minAttack=9;
+    attack=attack*sampleRate||minAttack;
+    decay*=sampleRate; sustain*=sampleRate; release*=sampleRate; delay*=sampleRate;
+    deltaSlide*=500*PI2/sampleRate**3; modulation*=PI2/sampleRate;
+    pitchJump*=PI2/sampleRate; pitchJumpTime*=sampleRate;
+    repeatTime=repeatTime*sampleRate|0; volume*=zzfxV;
+    for(length=attack+decay+sustain+release+delay|0; i<length; b[i++]=s*volume){
+      if(!(++crush%(bitCrush*100|0))){
+        s=shape?shape>1?shape>2?shape>3?shape>4?
+          (t/PI2%1<shapeCurve/2)*2-1:
+          Math.sin(t**3):
+          Math.max(Math.min(Math.tan(t),1),-1):
+          1-(2*t/PI2%2+2)%2:
+          1-4*abs(Math.round(t/PI2)-t/PI2):
+          Math.sin(t);
+        s=(repeatTime?1-tremolo+tremolo*Math.sin(PI2*i/repeatTime):1)*
+          (shape>4?s:sign(s)*abs(s)**shapeCurve)*
+          (i<attack?i/attack:
+          i<attack+decay?1-((i-attack)/decay)*(1-sustainVolume):
+          i<attack+decay+sustain?sustainVolume:
+          i<length-delay?(length-i-delay)/release*sustainVolume:
+          0);
+        s=delay?s/2+(delay>i?0:(i<length-delay?1:(length-i)/delay)*b[i-delay|0]/2/volume):s;
+        if(filter) s=y1=b2*x2+b1*(x2=x1)+b0*(x1=s)-a2*y2-a1*(y2=y1);
+      }
+      f=(frequency+=slide+=deltaSlide)*Math.cos(modulation*modOffset++);
+      t+=f+f*noise*(i*i*PI2%2-1);
+      if(jump && ++jump>pitchJumpTime){ frequency+=pitchJump; startFrequency+=pitchJump; jump=0; }
+      if(repeatTime && !(++repeat%repeatTime)){ frequency=startFrequency; slide=startSlide; jump=jump||1; }
+    }
+    buffer=zzfxX.createBuffer(1,b.length,sampleRate);
+    buffer.getChannelData(0).set(b);
+    source.buffer=buffer; source.connect(zzfxX.destination); source.start();
+    return source;
+  };
+  // A bright, short, rising "pickup blip" for grabbing a coin — plain
+  // parameters, not a copied preset, so it's easy to re-tune: volume
+  // .6, slight pitch randomness, 800Hz base tone, near-instant attack,
+  // short sustain/release, a rising pitch jump partway through for the
+  // classic coin-collect "ding-up" feel.
+  function playCoinSound(){
+    try{ zzfx(0.6, 0.05, 800, 0, 0.08, 0.15, 0, 1.4, 0, 0, 260, 0.04); }catch(e){}
+  }
+
+  /* ===================== Phaser 3 game ===================== */
+  var GAME_W = 480, GAME_H = 320;
+  var ROUND_SECONDS = 30;
+  var game = null;
+  var sceneRef = null;
+  var running = false;
+
+  function preload(){
+    // All three sprites are copies already used elsewhere in this app
+    // (games/risk_quest_assets/grass.png + idle.png, games/agency_sim_
+    // assets/coins.png) — same license status, just duplicated into
+    // this game's own assets folder per this app's per-game-assets
+    // convention. idle.png is a 32x32-cell, 4-col x 3-row sheet: row 0
+    // faces down, row 1 faces sideways (art faces right by default,
+    // flip for left), row 2 faces up.
+    this.load.image('grass', 'claim_dash_assets/grass.png');
+    this.load.spritesheet('player', 'claim_dash_assets/idle.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.image('coin', 'claim_dash_assets/coin.png');
+  }
+
+  function create(){
+    sceneRef = this;
+    this.timeLeft = ROUND_SECONDS;
+    this.score = 0;
+
+    // Tiled ground — this is the literal "tile rendering" a tilemap
+    // would also give you, via Phaser's own tileSprite, no tilemap JSON
+    // needed for a single flat ground layer.
+    this.add.tileSprite(0, 0, GAME_W, GAME_H, 'grass').setOrigin(0, 0);
+
+    this.player = this.physics.add.sprite(GAME_W/2, GAME_H/2, 'player', 0);
+    this.player.setCollideWorldBounds(true);
+    this.player.setSize(20, 24).setOffset(6, 6);
+    this.player.dir = 'down';
+
+    this.coins = this.physics.add.group();
+    spawnCoins(this, 10);
+
+    this.physics.add.overlap(this.player, this.coins, function(player, coin){
+      coin.destroy();
+      sceneRef.score++;
+      playCoinSound();
+      updateDomScore();
+      if (sceneRef.coins.countActive(true) === 0) spawnCoins(sceneRef, 6);
+    });
+
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.wasd = this.input.keyboard.addKeys('W,A,S,D');
+
+    this.timerText = this.add.text(GAME_W-10, 8, '30s', {
+      fontFamily: 'JetBrains Mono, monospace', fontSize: '16px', color: '#2c2420',
+      backgroundColor: '#fff8eccc', padding: { x:6, y:3 }
+    }).setOrigin(1, 0);
+    this.scoreText = this.add.text(10, 8, 'Coins: 0', {
+      fontFamily: 'JetBrains Mono, monospace', fontSize: '16px', color: '#2c2420',
+      backgroundColor: '#fff8eccc', padding: { x:6, y:3 }
+    }).setOrigin(0, 0);
+  }
+
+  function spawnCoins(scene, n){
+    for (var i = 0; i < n; i++){
+      var x = Phaser.Math.Between(24, GAME_W-24);
+      var y = Phaser.Math.Between(40, GAME_H-24);
+      scene.coins.create(x, y, 'coin').setScale(1.6);
+    }
+  }
+
+  function update(time, delta){
+    if (!running) return;
+    var speed = 140;
+    var vx = 0, vy = 0;
+    if (this.cursors.left.isDown || this.wasd.A.isDown){ vx = -speed; this.player.dir = 'left'; }
+    else if (this.cursors.right.isDown || this.wasd.D.isDown){ vx = speed; this.player.dir = 'left'; this.player.flipX = true; }
+    if (this.cursors.up.isDown || this.wasd.W.isDown){ vy = -speed; this.player.dir = 'up'; }
+    else if (this.cursors.down.isDown || this.wasd.S.isDown){ vy = speed; this.player.dir = 'down'; }
+    if (vx || vy){
+      var len = Math.hypot(vx, vy);
+      if (len > speed){ vx = vx/len*speed; vy = vy/len*speed; }
+    }
+    this.player.setVelocity(vx, vy);
+
+    if (vx < 0){ this.player.setFrame(4); this.player.flipX = true; }
+    else if (vx > 0){ this.player.setFrame(4); this.player.flipX = false; }
+    else if (vy < 0){ this.player.setFrame(8); this.player.flipX = false; }
+    else if (vy > 0 || !(vx||vy)){ this.player.setFrame(0); this.player.flipX = false; }
+
+    this.timeLeft -= delta/1000;
+    if (this.timeLeft <= 0){
+      this.timeLeft = 0;
+      this.timerText.setText('0s');
+      endRound();
+    } else {
+      this.timerText.setText(Math.ceil(this.timeLeft) + 's');
+    }
+  }
+
+  function updateDomScore(){
+    sceneRef.scoreText.setText('Coins: ' + sceneRef.score);
+  }
+
+  function endRound(){
+    if (!running) return;
+    running = false;
+    sceneRef.physics.pause();
+    var score = sceneRef.score;
+    saveHighScore(score);
+    $('endScore').textContent = score + ' coin' + (score===1?'':'s');
+    $('endOverlay').classList.add('open');
+  }
+
+  function buildGame(){
+    if (game) return;
+    game = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: 'gameContainer',
+      width: GAME_W,
+      height: GAME_H,
+      pixelArt: true,
+      roundPixels: true,
+      backgroundColor: '#8cc96a',
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      physics: { default: 'arcade', arcade: { gravity: { y: 0 }, debug: false } },
+      scene: { preload, create, update }
+    });
+  }
+  // Each game here is its own standalone HTML document living in the
+  // dashboard's game iframe — there's no persistent SPA/router to
+  // "unmount" from, so the browser already tears down this whole page
+  // (Phaser instance included) the moment the dashboard swaps the
+  // iframe to a different game. destroy() on menu-return and on
+  // pagehide is a tidy extra, not something load-bearing here the way
+  // it would be in a React/Vue embed.
+  function destroyGame(){
+    if (game){ game.destroy(true); game = null; sceneRef = null; }
+  }
+  window.addEventListener('pagehide', destroyGame);
+
+  function startGame(){
+    $('startOverlay').style.display = 'none';
+    $('hud').classList.add('show');
+    $('stageWrap').classList.add('show');
+    buildGame();
+    running = true;
+  }
+  function resetRound(){
+    $('endOverlay').classList.remove('open');
+    destroyGame();
+    buildGame();
+    running = true;
+  }
+  function returnToMenu(){
+    running = false;
+    destroyGame();
+    $('hud').classList.remove('show');
+    $('stageWrap').classList.remove('show');
+    $('endOverlay').classList.remove('open');
+    $('startOverlay').style.display = '';
+  }
+
+  $('startBtn').onclick = startGame;
+  $('menuBtn').onclick = returnToMenu;
+  $('playAgainBtn').onclick = resetRound;
+
+  /* ===================== Leaderboard bridge (same protocol as every
+     other Insurance Game — see CLAUDE.md / games/peril_defender.html).
+     Score is coins collected in one 30s round — submitGameScore only
+     ever keeps the highest value ever submitted, so this is a "best
+     coins in 30s" personal-best board. ===================== */
+  var GAME_SLUG = 'claim-dash';
+  function saveHighScore(score){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+  }
+  function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+  }
+  function renderLeaderboard(entries){
+    var lists = [$('lbListStart'), $('lbListEnd')];
+    var html;
+    if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+    else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+    else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+    else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'</span></li>'; }).join(''); }
+    lists.forEach(function(el){ if (el) el.innerHTML = html; });
+  }
+  window.addEventListener('message', function(e){
+    if (e.origin !== window.location.origin) return;
+    var data = e.data;
+    if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+  });
+
+  requestLeaderboard();
+})();
+</script>
+</body>
+</html>
