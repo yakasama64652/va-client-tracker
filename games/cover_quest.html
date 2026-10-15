@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cover Quest · Safehaven Borough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky:#bfe8ff; --sun:#ffe28a;
+  --cream:#fff8ec; --cream-2:#fff1da; --ink:#2c2420; --ink-soft:#786b5e;
+  --line:#e8dcc4; --accent:#2f9e5c; --accent-dark:#1f7944; --gold:#b8860b;
+  --warn:#c0392b;
+  --font-d:'Baloo 2',sans-serif; --font-b:'Baloo 2',sans-serif; --font-m:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;min-height:100%;font-family:var(--font-b);color:var(--ink);
+  background:linear-gradient(180deg,var(--sky),#e8f7ff 60%,#eef9ff);
+  display:flex;flex-direction:column;align-items:center;
+}
+h1,h2,h3{font-family:var(--font-d);margin:0}
+#app{width:100%;max-width:640px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+
+.panel{background:var(--cream);border:2px solid var(--line);border-radius:18px;padding:22px 22px 18px;text-align:center;box-shadow:0 10px 30px -16px rgba(44,36,32,.3)}
+.panel .kicker{font-family:var(--font-m);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--accent-dark);margin:0 0 8px}
+.panel h2{font-size:22px;margin:0 0 10px}
+.panel .sub{font-size:14.5px;color:var(--ink-soft);line-height:1.6;margin:0 0 16px}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;text-align:left;margin:0 0 18px}
+.lesson-grid .li{background:var(--cream-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;display:flex;gap:8px;align-items:baseline}
+.lesson-grid .n{font-family:var(--font-m);font-size:9px;color:var(--gold);flex:none}
+.btn{font-family:var(--font-d);font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#fff;border:0;border-radius:12px;padding:13px 28px;cursor:pointer;box-shadow:0 10px 20px -10px rgba(31,121,68,.6);margin-bottom:14px}
+.btn:hover{filter:brightness(1.07)}
+.btn.secondary{background:linear-gradient(135deg,#8a7a66,#5f5346)}
+
+.leaderboard{width:100%;max-width:420px;margin:0 auto;text-align:left;background:var(--cream-2);border:1px solid var(--line);border-radius:13px;padding:12px 14px}
+.lb-title{font-family:var(--font-m);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:2px}
+.lb-list li .lb-rank{font-family:var(--font-m);color:var(--ink-soft);width:1.4em;flex:none}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list li .lb-score{font-family:var(--font-m);font-weight:700;color:var(--gold)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--ink-soft);font-size:11px}
+
+.hud{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--cream);border:2px solid var(--line);border-radius:14px;padding:9px 14px}
+.hud.show{display:flex}
+.hud-item{display:flex;flex-direction:column;gap:1px}
+.hud-item .lbl{font-family:var(--font-m);font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft)}
+.hud-item .val{font-family:var(--font-m);font-size:15px;font-weight:700;color:var(--ink)}
+.hud-item .val.gold{color:var(--gold)}
+.hud-spacer{flex:1}
+#menuBtn{font-family:var(--font-m);font-size:10px;font-weight:700;color:var(--ink);background:none;border:2px solid var(--line);border-radius:9px;padding:6px 10px;cursor:pointer}
+#menuBtn:hover{border-color:var(--accent)}
+
+.stage-wrap{display:none;position:relative;width:100%;aspect-ratio:480/320;border-radius:16px;overflow:hidden;border:3px solid var(--line);box-shadow:0 14px 34px -16px rgba(44,36,32,.4)}
+.stage-wrap.show{display:block}
+.stage-wrap canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;background:#8cc96a}
+.dpad-hint{text-align:center;font-size:11.5px;color:var(--ink-soft);margin:0}
+.dpad-hint b{color:var(--ink)}
+
+.overlay{position:absolute;inset:0;background:rgba(20,20,16,.55);display:none;align-items:center;justify-content:center;padding:16px}
+.overlay.open{display:flex}
+.overlay-card{background:var(--cream);border:2px solid var(--line);border-radius:16px;padding:16px 18px;max-width:100%;width:340px;text-align:center;box-shadow:0 16px 36px -14px rgba(0,0,0,.5)}
+.overlay-card .tag{font-family:var(--font-m);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--warn);display:block;margin-bottom:8px}
+.overlay-card .scenario{font-size:14px;font-weight:700;line-height:1.4;margin:0 0 14px}
+.choices{display:grid;gap:7px;margin-bottom:8px}
+.choice-btn{font-family:var(--font-b);font-weight:700;font-size:13.5px;padding:9px 10px;border-radius:9px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.choice-btn:hover:not(:disabled){border-color:var(--accent);background:var(--cream-2)}
+.choice-btn:disabled{opacity:.55}
+.choice-btn.correct{background:rgba(47,158,92,.18);border-color:var(--accent)}
+.choice-btn.wrong{background:rgba(192,57,43,.18);border-color:var(--warn)}
+.feedback{font-size:12.5px;font-weight:700;min-height:16px;margin-bottom:4px}
+.feedback.good{color:var(--accent-dark)}
+.feedback.bad{color:var(--warn)}
+.overlay-card .win-score{font-family:var(--font-m);font-size:28px;color:var(--gold);margin:6px 0 14px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="panel" id="startOverlay">
+    <p class="kicker">Virtual Assistant Training Sim</p>
+    <h2>🛡️ Cover Quest</h2>
+    <p class="sub">Walk Sycamore Heights Cul-de-Sac as Penny Ledger, Risk Inspector. Spot each hazard, match it to the right coverage, and raise a golden Policy Shield over every house before the Rogue Zero-Turn causes more mischief.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n">01</span>Home — the house itself &amp; what's inside it</div>
+      <div class="li"><span class="n">02</span>Auto — a personal vehicle</div>
+      <div class="li"><span class="n">03</span>Commercial — a business vehicle or operation</div>
+    </div>
+    <button type="button" class="btn" id="startBtn">🏁 Start Inspecting</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Best Coins Earned</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div class="hud" id="hud">
+    <div class="hud-item"><span class="lbl">Coins</span><span class="val gold" id="hudCoins">0</span></div>
+    <div class="hud-item"><span class="lbl">Shielded</span><span class="val" id="hudShields">0/4</span></div>
+    <div class="hud-spacer"></div>
+    <button type="button" id="menuBtn">☰ Main Menu</button>
+  </div>
+
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="stage" width="480" height="320"></canvas>
+
+    <div class="overlay" id="quizOverlay">
+      <div class="overlay-card">
+        <span class="tag" id="quizTag">HAZARD SPOTTED</span>
+        <p class="scenario" id="quizScenario"></p>
+        <div class="choices" id="quizChoices"></div>
+        <div class="feedback" id="quizFeedback"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="winOverlay">
+      <div class="overlay-card">
+        <span class="tag">BOROUGH PROTECTED</span>
+        <p class="scenario">Every house on Sycamore Heights is shielded. The Deluge doesn't stand a chance.</p>
+        <div class="win-score" id="winScore">0g</div>
+        <button type="button" class="btn" id="playAgainBtn">🔁 Play Again</button>
+        <div class="leaderboard">
+          <div class="lb-title">🏆 Leaderboard — Best Coins Earned</div>
+          <ol class="lb-list" id="lbListWin"><li class="lb-empty">Loading…</li></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="dpad-hint" id="dpadHint" style="display:none">◀▲▼▶ or WASD to move · <b>Space</b> to inspect a hazard</p>
+
+</div>
+
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  // ---------- assets ----------
+  // All sprites here are cropped from coverquest.png, which Andy
+  // generated himself (confirmed commercial usage rights) and placed
+  // in game assets/COVER QUEST/. The dark generation backdrop was
+  // removed with a flood-fill (background is a contiguous region
+  // touching every edge; sprites are disconnected islands untouched by
+  // it), so every crop below is a clean transparent sprite. house.png
+  // is the one asset reused from elsewhere — the same Risk Quest
+  // Agency building sheet already used in games/risk_quest.html and
+  // games/agency_sim.html, reused here as the neighborhood's houses.
+  var ASSETS = {
+    playerIdle: 'cover_quest_assets/player_idle.png',
+    playerBack: 'cover_quest_assets/player_back.png',
+    mower: 'cover_quest_assets/mower.png',
+    hazardPipe: 'cover_quest_assets/hazard_pipe.png',
+    hazardSign: 'cover_quest_assets/hazard_sign.png',
+    hazardGutter: 'cover_quest_assets/hazard_gutter.png',
+    shield: 'cover_quest_assets/shield.png',
+    coin: 'cover_quest_assets/coin.png',
+    bgGrass: 'cover_quest_assets/bg_grass.png',
+    bgSidewalk: 'cover_quest_assets/bg_sidewalk.png',
+    bgRoad: 'cover_quest_assets/bg_road.png',
+    bgFence: 'cover_quest_assets/bg_fence.png',
+    house: 'cover_quest_assets/house.png'
+  };
+  var IMG = {};
+  Object.keys(ASSETS).forEach(function(k){ var img = new Image(); img.src = ASSETS[k]; IMG[k] = img; });
+
+  var HOUSE_SRC = { 1: { x:4, y:3, w:72, h:86 }, 2: { x:148, y:3, w:72, h:95 } };
+
+  // ---------- canvas ----------
+  var canvas = $('stage');
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  var W = 480, H = 320;
+
+  // ---------- map layout ----------
+  var ROAD_Y = 150, ROAD_H = 56;
+  var SIDEWALK_H = 18;
+  var HOUSE_W = 62;
+  var HOUSES = [
+    { id:'a', x:30, y:14, variant:1, hazard:'hazardPipe',
+      scenario:"Burst pipe! Water is spraying under the kitchen sink and soaking the floorboards.",
+      answer:'Home', explain:'A plumbing burst inside the house itself is a Home (dwelling) claim.' },
+    { id:'b', x:260, y:10, variant:2, hazard:'hazardGutter',
+      scenario:"Clogged gutters are overflowing, and rainwater is pooling right against the foundation.",
+      answer:'Home', explain:'Gutter and foundation trouble on the house falls under Home coverage.' },
+    { id:'c', x:36, y:234, variant:1, hazard:'hazardSign',
+      scenario:"A company delivery van backed into the mailbox while dropping off a package.",
+      answer:'Commercial', explain:'A business-owned vehicle on a delivery run needs Commercial Auto coverage.' },
+    { id:'d', x:270, y:228, variant:2, hazard:'hazardSign',
+      scenario:"The Rogue Zero-Turn clipped a neighbor's parked car while escaping across the yard.",
+      answer:'Auto', explain:"Damage to someone's personal vehicle is a job for Auto insurance." }
+  ];
+  HOUSES.forEach(function(h){
+    var src = HOUSE_SRC[h.variant];
+    h.w = HOUSE_W; h.h = Math.round(HOUSE_W * (src.h / src.w));
+    h.shielded = false; h.shieldT = 0;
+  });
+  function houseSolid(h){ return { x: h.x + 8, y: h.y + h.h - 20, w: h.w - 16, h: 18 }; }
+
+  var COINS = [
+    { x:140, y:70, got:false }, { x:340, y:70, got:false },
+    { x:140, y:250, got:false }, { x:340, y:250, got:false },
+    { x:240, y:160, got:false }
+  ];
+
+  var player = { x: 220, y: 160, w: 20, h: 26, dir:'down', moving:false, bobT:0 };
+  var SPEED = 120;
+  var keys = { up:false, down:false, left:false, right:false };
+  var mower = { x: 400, y: 60, tx: 400, ty: 60, speed: 70, cooldown: 0 };
+  function pickMowerTarget(){
+    mower.tx = 40 + Math.random() * (W - 80);
+    mower.ty = 30 + Math.random() * (H - 60);
+  }
+  pickMowerTarget();
+
+  var coins = 0;
+  var uiState = 'start'; // start | explore | overlay | win
+  var activeHouse = null;
+  var running = false;
+
+  function rectsOverlap(a, b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+  function solids(){ return HOUSES.map(houseSolid); }
+
+  function nearHouse(){
+    var cx = player.x + player.w/2, cy = player.y + player.h/2;
+    for (var i = 0; i < HOUSES.length; i++){
+      var h = HOUSES[i];
+      if (h.shielded) continue;
+      var hx = h.x + h.w/2, hy = h.y + h.h - 6;
+      if (Math.hypot(cx-hx, cy-hy) < 46) return h;
+    }
+    return null;
+  }
+
+  // ---------- quiz ----------
+  function openQuiz(house){
+    uiState = 'overlay';
+    activeHouse = house;
+    $('quizScenario').textContent = house.scenario;
+    var choicesEl = $('quizChoices');
+    choicesEl.innerHTML = '';
+    var feedback = $('quizFeedback');
+    feedback.textContent = ''; feedback.className = 'feedback';
+    ['Home','Auto','Commercial'].forEach(function(label){
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
+      btn.onclick = function(){ handleQuizAnswer(label, btn, house); };
+      choicesEl.appendChild(btn);
+    });
+    $('quizOverlay').classList.add('open');
+  }
+  function closeQuiz(){
+    $('quizOverlay').classList.remove('open');
+    activeHouse = null;
+    uiState = 'explore';
+  }
+  function handleQuizAnswer(label, btn, house){
+    var feedback = $('quizFeedback');
+    var allBtns = document.querySelectorAll('#quizChoices .choice-btn');
+    if (label === house.answer){
+      allBtns.forEach(function(b){ b.disabled = true; });
+      btn.classList.add('correct');
+      feedback.textContent = '✅ ' + house.explain;
+      feedback.className = 'feedback good';
+      house.shielded = true; house.shieldT = 0;
+      awardCoins(10);
+      setTimeout(closeQuiz, 1400);
+      setTimeout(checkWin, 1450);
+    } else {
+      btn.classList.add('wrong'); btn.disabled = true;
+      feedback.textContent = 'Not quite — try another answer.';
+      feedback.className = 'feedback bad';
+    }
+  }
+  function checkWin(){
+    if (HOUSES.every(function(h){ return h.shielded; })){
+      uiState = 'win';
+      $('winScore').textContent = coins + 'g';
+      $('winOverlay').classList.add('open');
+    }
+  }
+
+  function awardCoins(n){
+    coins += n;
+    $('hudCoins').textContent = coins;
+    $('hudShields').textContent = HOUSES.filter(function(h){ return h.shielded; }).length + '/' + HOUSES.length;
+    saveHighScore(coins);
+  }
+
+  // ---------- input ----------
+  window.addEventListener('keydown', function(e){
+    if (['ArrowUp','KeyW'].includes(e.code)) keys.up = true;
+    if (['ArrowDown','KeyS'].includes(e.code)) keys.down = true;
+    if (['ArrowLeft','KeyA'].includes(e.code)) keys.left = true;
+    if (['ArrowRight','KeyD'].includes(e.code)) keys.right = true;
+    if (e.code === 'Space' || e.code === 'Enter'){
+      e.preventDefault();
+      if (uiState === 'explore'){
+        var h = nearHouse();
+        if (h) openQuiz(h);
+      }
+    }
+  });
+  window.addEventListener('keyup', function(e){
+    if (['ArrowUp','KeyW'].includes(e.code)) keys.up = false;
+    if (['ArrowDown','KeyS'].includes(e.code)) keys.down = false;
+    if (['ArrowLeft','KeyA'].includes(e.code)) keys.left = false;
+    if (['ArrowRight','KeyD'].includes(e.code)) keys.right = false;
+  });
+  window.addEventListener('blur', function(){ keys.up = keys.down = keys.left = keys.right = false; });
+
+  // ---------- update ----------
+  function update(dt){
+    if (uiState !== 'explore'){ player.moving = false; return; }
+    var speed = SPEED * dt;
+    var dx = 0, dy = 0;
+    if (keys.up){ dy -= speed; player.dir = 'up'; }
+    if (keys.down){ dy += speed; player.dir = 'down'; }
+    if (keys.left){ dx -= speed; player.dir = 'left'; }
+    if (keys.right){ dx += speed; player.dir = 'right'; }
+    player.moving = !!(dx || dy);
+    if (player.moving) player.bobT += dt * 9;
+
+    function tryMove(nx, ny){
+      var box = { x:nx, y:ny, w:player.w, h:player.h };
+      var sl = solids();
+      for (var i=0;i<sl.length;i++) if (rectsOverlap(box, sl[i])) return false;
+      return true;
+    }
+    if (dx && tryMove(player.x+dx, player.y)) player.x += dx;
+    if (dy && tryMove(player.x, player.y+dy)) player.y += dy;
+    player.x = Math.max(4, Math.min(W-player.w-4, player.x));
+    player.y = Math.max(4, Math.min(H-player.h-4, player.y));
+
+    // coin pickups
+    COINS.forEach(function(c){
+      if (c.got) return;
+      if (Math.hypot((player.x+player.w/2)-c.x, (player.y+player.h/2)-c.y) < 18){
+        c.got = true;
+        awardCoins(5);
+      }
+    });
+
+    // mower patrol
+    var mdx = mower.tx - mower.x, mdy = mower.ty - mower.y;
+    var mdist = Math.hypot(mdx, mdy);
+    if (mdist < 4) pickMowerTarget();
+    else { mower.x += (mdx/mdist) * mower.speed * dt; mower.y += (mdy/mdist) * mower.speed * dt; }
+    if (mower.cooldown > 0) mower.cooldown -= dt;
+    else {
+      var pBox = { x:player.x, y:player.y, w:player.w, h:player.h };
+      var mBox = { x:mower.x-16, y:mower.y-16, w:32, h:32 };
+      if (rectsOverlap(pBox, mBox)){
+        mower.cooldown = 1.2;
+        var push = Math.hypot(player.x-mower.x, player.y-mower.y) || 1;
+        player.x = Math.max(4, Math.min(W-player.w-4, player.x + (player.x-mower.x)/push*18));
+        player.y = Math.max(4, Math.min(H-player.h-4, player.y + (player.y-mower.y)/push*18));
+      }
+    }
+
+    // shield pop-in progress
+    HOUSES.forEach(function(h){ if (h.shielded && h.shieldT < 1) h.shieldT = Math.min(1, h.shieldT + dt*3); });
+  }
+
+  // ---------- draw ----------
+  function drawTiled(img, x, y, w, h, srcW, srcH){
+    if (!img.complete) return;
+    for (var ty = y; ty < y+h; ty += srcH){
+      var th = Math.min(srcH, y+h-ty);
+      for (var tx = x; tx < x+w; tx += srcW){
+        var tw = Math.min(srcW, x+w-tx);
+        ctx.drawImage(img, 0, 0, tw, th, tx, ty, tw, th);
+      }
+    }
+  }
+  function drawScene(){
+    ctx.clearRect(0,0,W,H);
+    drawTiled(IMG.bgGrass, 0, 0, W, ROAD_Y-SIDEWALK_H, 250, 70);
+    drawTiled(IMG.bgSidewalk, 0, ROAD_Y-SIDEWALK_H, W, SIDEWALK_H, 190, 55);
+    drawTiled(IMG.bgRoad, 0, ROAD_Y, W, ROAD_H, 190, 80);
+    drawTiled(IMG.bgSidewalk, 0, ROAD_Y+ROAD_H, W, SIDEWALK_H, 190, 55);
+    drawTiled(IMG.bgGrass, 0, ROAD_Y+ROAD_H+SIDEWALK_H, W, H-(ROAD_Y+ROAD_H+SIDEWALK_H), 250, 70);
+    drawTiled(IMG.bgFence, 0, 0, W, 16, 192, 62);
+
+    HOUSES.forEach(function(h){
+      if (!IMG.house.complete) return;
+      var src = HOUSE_SRC[h.variant];
+      ctx.drawImage(IMG.house, src.x, src.y, src.w, src.h, h.x, h.y, h.w, h.h);
+      if (h.shielded){
+        var s = Math.min(1, h.shieldT);
+        var sw = 26*s, sh = 26*s;
+        if (IMG.shield.complete) ctx.drawImage(IMG.shield, 0,0,IMG.shield.naturalWidth,IMG.shield.naturalHeight, h.x+h.w/2-sw/2, h.y-10, sw, sh);
+      } else {
+        var icon = IMG[h.hazard];
+        if (icon && icon.complete){
+          var bob = Math.sin(performance.now()/260) * 2;
+          ctx.drawImage(icon, 0,0,icon.naturalWidth,icon.naturalHeight, h.x+h.w/2-11, h.y-24+bob, 22, 22);
+        }
+      }
+    });
+
+    COINS.forEach(function(c){
+      if (c.got || !IMG.coin.complete) return;
+      ctx.drawImage(IMG.coin, 0,0,IMG.coin.naturalWidth,IMG.coin.naturalHeight, c.x-9, c.y-9, 18, 18);
+    });
+
+    if (IMG.mower.complete){
+      var mw = 40, mh = mw * (IMG.mower.naturalHeight/IMG.mower.naturalWidth);
+      ctx.drawImage(IMG.mower, 0,0,IMG.mower.naturalWidth,IMG.mower.naturalHeight, mower.x-mw/2, mower.y-mh/2, mw, mh);
+    }
+
+    drawPlayer();
+  }
+  function drawPlayer(){
+    var img = (player.dir === 'up') ? IMG.playerBack : IMG.playerIdle;
+    if (!img.complete) return;
+    var pw = 26, ph = pw * (img.naturalHeight/img.naturalWidth);
+    var bob = player.moving ? Math.sin(player.bobT) * 1.6 : 0;
+    var cx = player.x + player.w/2, by = player.y + player.h;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(cx, by-2, 9, 3, 0, 0, Math.PI*2); ctx.fill();
+    ctx.translate(cx, by - ph + 6 + bob);
+    if (player.dir === 'left'){ ctx.scale(-1,1); ctx.drawImage(img, -pw/2, 0, pw, ph); }
+    else { ctx.drawImage(img, -pw/2, 0, pw, ph); }
+    ctx.restore();
+  }
+
+  // ---------- loop ----------
+  var lastTime = null;
+  function tick(now){
+    if (!running) return;
+    if (lastTime === null) lastTime = now;
+    var dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    drawScene();
+    requestAnimationFrame(tick);
+  }
+
+  function startGame(){
+    if (running) return;
+    running = true; lastTime = null; uiState = 'explore';
+    $('startOverlay').style.display = 'none';
+    $('hud').classList.add('show');
+    $('stageWrap').classList.add('show');
+    $('dpadHint').style.display = '';
+    requestAnimationFrame(tick);
+  }
+  function resetRun(){
+    HOUSES.forEach(function(h){ h.shielded = false; h.shieldT = 0; });
+    COINS.forEach(function(c){ c.got = false; });
+    coins = 0;
+    player.x = 220; player.y = 160; player.dir = 'down';
+    mower.x = 400; mower.y = 60; pickMowerTarget();
+    $('hudCoins').textContent = '0';
+    $('hudShields').textContent = '0/' + HOUSES.length;
+  }
+  function returnToMenu(){
+    running = false;
+    $('hud').classList.remove('show');
+    $('stageWrap').classList.remove('show');
+    $('dpadHint').style.display = 'none';
+    $('winOverlay').classList.remove('open');
+    $('quizOverlay').classList.remove('open');
+    uiState = 'start';
+    $('startOverlay').style.display = '';
+  }
+
+  $('startBtn').onclick = startGame;
+  $('menuBtn').onclick = returnToMenu;
+  $('playAgainBtn').onclick = function(){
+    $('winOverlay').classList.remove('open');
+    resetRun();
+    uiState = 'explore';
+  };
+
+  /* ===================== Leaderboard bridge (same protocol as every
+     other Insurance Game — see games/peril_defender.html). Score is
+     total coins collected — submitGameScore only ever keeps the
+     highest value ever submitted, so this is a "best coins earned"
+     personal-best board. ===================== */
+  var GAME_SLUG = 'cover-quest';
+  function saveHighScore(score){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+  }
+  function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+  }
+  function renderLeaderboard(entries){
+    var lists = [$('lbListStart'), $('lbListWin')];
+    var html;
+    if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+    else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+    else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+    else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'g</span></li>'; }).join(''); }
+    lists.forEach(function(el){ if (el) el.innerHTML = html; });
+  }
+  window.addEventListener('message', function(e){
+    if (e.origin !== window.location.origin) return;
+    var data = e.data;
+    if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+  });
+
+  /* ===================== Init ===================== */
+  requestLeaderboard();
+})();
+</script>
+</body>
+</html>
