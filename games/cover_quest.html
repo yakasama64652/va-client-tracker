@@ -88,7 +88,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     <div class="lesson-grid">
       <div class="li"><span class="n">01</span>Home — the house itself &amp; what's inside it</div>
       <div class="li"><span class="n">02</span>Auto — a personal vehicle</div>
-      <div class="li"><span class="n">03</span>Commercial — a business vehicle or operation</div>
+      <div class="li"><span class="n">03</span>Flood/Water Backup — water that backs up through a drain or sewer</div>
     </div>
     <button type="button" class="btn" id="startBtn">🏁 Start Inspecting</button>
     <div class="leaderboard">
@@ -99,7 +99,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 
   <div class="hud" id="hud">
     <div class="hud-item"><span class="lbl">Coins</span><span class="val gold" id="hudCoins">0</span></div>
-    <div class="hud-item"><span class="lbl">Shielded</span><span class="val" id="hudShields">0/4</span></div>
+    <div class="hud-item"><span class="lbl">Shielded</span><span class="val" id="hudShields">0/2</span></div>
     <div class="hud-spacer"></div>
     <button type="button" id="menuBtn">☰ Main Menu</button>
   </div>
@@ -180,19 +180,14 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
   var ROAD_Y = 150, ROAD_H = 56;
   var SIDEWALK_H = 18;
   var HOUSE_W = 62;
+  var COVERAGE_CHOICES = ['Home', 'Auto', 'Flood/Water Backup'];
   var HOUSES = [
-    { id:'a', x:30, y:14, variant:1, hazard:'hazardPipe',
+    { id:'a', x:70, y:14, variant:1, hazard:'hazardPipe',
       scenario:"Burst pipe! Water is spraying under the kitchen sink and soaking the floorboards.",
-      answer:'Home', explain:'A plumbing burst inside the house itself is a Home (dwelling) claim.' },
-    { id:'b', x:260, y:10, variant:2, hazard:'hazardGutter',
-      scenario:"Clogged gutters are overflowing, and rainwater is pooling right against the foundation.",
-      answer:'Home', explain:'Gutter and foundation trouble on the house falls under Home coverage.' },
-    { id:'c', x:36, y:234, variant:1, hazard:'hazardSign',
-      scenario:"A company delivery van backed into the mailbox while dropping off a package.",
-      answer:'Commercial', explain:'A business-owned vehicle on a delivery run needs Commercial Auto coverage.' },
-    { id:'d', x:270, y:228, variant:2, hazard:'hazardSign',
-      scenario:"The Rogue Zero-Turn clipped a neighbor's parked car while escaping across the yard.",
-      answer:'Auto', explain:"Damage to someone's personal vehicle is a job for Auto insurance." }
+      answer:'Home', explain:'A plumbing burst inside the house itself is a standard Home (dwelling) claim.' },
+    { id:'b', x:270, y:232, variant:2, hazard:'hazardGutter',
+      scenario:"Clogged gutters overflowed, and rainwater backed up through the basement floor drain.",
+      answer:'Flood/Water Backup', explain:'Water backing up through a drain or sewer line needs a Flood/Water Backup endorsement — a standard Home policy usually excludes it.' }
   ];
   HOUSES.forEach(function(h){
     var src = HOUSE_SRC[h.variant];
@@ -245,7 +240,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     choicesEl.innerHTML = '';
     var feedback = $('quizFeedback');
     feedback.textContent = ''; feedback.className = 'feedback';
-    ['Home','Auto','Commercial'].forEach(function(label){
+    COVERAGE_CHOICES.forEach(function(label){
       var btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
       btn.onclick = function(){ handleQuizAnswer(label, btn, house); };
@@ -393,7 +388,14 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
       if (h.shielded){
         var s = Math.min(1, h.shieldT);
         var sw = 26*s, sh = 26*s;
-        if (IMG.shield.complete) ctx.drawImage(IMG.shield, 0,0,IMG.shield.naturalWidth,IMG.shield.naturalHeight, h.x+h.w/2-sw/2, h.y-10, sw, sh);
+        if (IMG.shield.complete){
+          var pulse = 6 + Math.sin(performance.now()/300) * 3;
+          ctx.save();
+          ctx.shadowColor = 'rgba(255,205,60,.9)';
+          ctx.shadowBlur = pulse;
+          ctx.drawImage(IMG.shield, 0,0,IMG.shield.naturalWidth,IMG.shield.naturalHeight, h.x+h.w/2-sw/2, h.y-10, sw, sh);
+          ctx.restore();
+        }
       } else {
         var icon = IMG[h.hazard];
         if (icon && icon.complete){
@@ -512,6 +514,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
   });
 
   /* ===================== Init ===================== */
+  resetRun();
   requestLeaderboard();
 })();
 </script>
