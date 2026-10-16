@@ -306,12 +306,13 @@
   .profile-info-row:last-child{border-bottom:none}
   .profile-info-row .lbl{color:var(--dash-muted);font-family:var(--mono);font-size:10px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
   .profile-info-row .val{color:var(--dash-text);font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  /* Facebook-style "what's on your mind?" composer — shown only on the
-     Profile tab (see setActiveNav()), below the same profile card Home
-     also shows. No backend exists to save a status yet, so posting just
-     clears the box and shows a short, honest note instead of pretending
-     it was saved anywhere. */
-  .status-composer{width:100%;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:14px 16px;margin-top:16px;box-shadow:0 10px 30px -18px var(--dash-shadow)}
+  /* Facebook-style "what's on your mind?" composer — shown on both Home
+     (above the feed, via flex `order` set in setActiveNav() rather than
+     its DOM position) and Profile, below the profile card (its actual
+     DOM position, unchanged). Same element, same handler either way,
+     posting to the real Home feed backend (api/va-session.js's
+     createPost/homeFeed actions). */
+  .status-composer{width:100%;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:14px 16px;margin:16px 0;box-shadow:0 10px 30px -18px var(--dash-shadow)}
   .status-row{display:flex;align-items:flex-start;gap:10px}
   .status-avatar{width:36px;height:36px;border-radius:50%;flex:none;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:var(--display);font-weight:700;font-size:13px;color:#fff}
   .status-avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -2059,7 +2060,16 @@
     const isEzlynx = key==='sim-ezlynx';
     $('feedPanel').style.display = isHome ? '' : 'none';
     $('profileCard').style.display = isProfile ? '' : 'none';
-    $('statusComposer').style.display = isProfile ? '' : 'none';
+    // Shown on Home too (not just Profile) so a VA can post straight from
+    // the main feed — same composer/handler either way, just made visible
+    // in one more place; posting always lands on the Home feed regardless
+    // of which tab it was typed from (see statusPostBtn.onclick). Its DOM
+    // position stays right after #profileCard (correct for Profile); on
+    // Home, flex `order` puts it above #feedPanel instead of moving it in
+    // the DOM, since .dash-main is a flex column (order:-1 sorts before
+    // feedPanel's default order:0).
+    $('statusComposer').style.display = (isHome || isProfile) ? '' : 'none';
+    $('statusComposer').style.order = isHome ? '-1' : '';
     $('profileOwnPosts').style.display = 'none';
     $('viewedProfilePanel').style.display = 'none';
     $('viewedProfilePanel').innerHTML = '';
