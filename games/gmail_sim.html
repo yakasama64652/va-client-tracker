@@ -78,6 +78,7 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-topbar{flex:none;height:64px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--gm-surface);border-bottom:1px solid var(--gm-border)}
 .gm-icon-btn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gm-text-2)}
 .gm-icon-btn:hover{background:var(--gm-hover)}
+.gm-gemini .material-symbols-outlined{background:linear-gradient(135deg,#4285f4,#9b72cb,#d96570);-webkit-background-clip:text;background-clip:text;color:transparent}
 .gm-brand{display:flex;align-items:center;gap:9px;flex:none;user-select:none}
 .gm-brand-icon{width:30px;height:30px;border-radius:8px;background:#dc2626;color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none}
 .gm-brand-text{font-size:17px;font-weight:700;color:var(--gm-text);letter-spacing:-.2px;line-height:1.1}
@@ -92,6 +93,9 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-account-pop b{color:var(--gm-text);display:block;margin-bottom:4px}
 
 .gm-body{flex:1;display:flex;min-height:0}
+.gm-siderail{flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:22px;padding:16px 0;border-left:1px solid var(--gm-border)}
+.gm-siderail-icon{font-size:22px;color:var(--gm-text-2);cursor:pointer}
+.gm-siderail-icon:hover{color:var(--gm-text)}
 .gm-rail{flex:none;width:232px;padding:12px 8px;overflow-y:auto;display:flex;flex-direction:column}
 .gm-compose-btn{display:flex;align-items:center;gap:12px;background:#fff;border:0;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.2);padding:14px 18px;margin:4px 8px 18px;font-size:14px;font-weight:500;color:var(--gm-text);cursor:pointer}
 .gm-compose-btn:hover{box-shadow:0 2px 6px rgba(0,0,0,.3)}
@@ -100,6 +104,13 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-folder.active{background:var(--gm-blue-tint);color:var(--gm-blue-dark);font-weight:700}
 .gm-folder .count{margin-left:auto;font-size:11.5px}
 .gm-folder .count.bold{font-weight:700;color:var(--gm-text)}
+.gm-folder-toggle{display:flex;align-items:center;gap:16px;padding:8px 20px;cursor:pointer;color:var(--gm-text-2);font-size:12.5px}
+.gm-folder-toggle:hover{background:var(--gm-hover);border-radius:0 16px 16px 0}
+.gm-folder-util{display:flex;align-items:center;gap:16px;padding:7px 20px;cursor:pointer;color:var(--gm-text-2);font-size:12.5px}
+.gm-folder-util:hover{background:var(--gm-hover);border-radius:0 16px 16px 0}
+.gm-folder-util .material-symbols-outlined{font-size:17px}
+.gm-labels-head{padding:14px 20px 4px;font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--gm-text-2)}
+.gm-label-sw{flex:none;width:11px;height:11px;border-radius:2px}
 .gm-storage{padding:14px 20px 4px;margin-top:6px}
 .gm-storage-bar{height:4px;background:var(--gm-border);border-radius:2px;overflow:hidden;margin-bottom:7px}
 .gm-storage-fill{height:100%;width:38%;background:var(--gm-blue);border-radius:2px}
@@ -261,6 +272,7 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
       <span class="material-symbols-outlined" id="searchClear" style="display:none;cursor:pointer">close</span>
     </div>
     <div class="gm-topbar-spacer"></div>
+    <button type="button" class="gm-icon-btn gm-gemini"><span class="material-symbols-outlined filled">auto_awesome</span></button>
     <button type="button" class="gm-icon-btn"><span class="material-symbols-outlined">help</span></button>
     <button type="button" class="gm-icon-btn"><span class="material-symbols-outlined">settings</span></button>
     <button type="button" class="gm-icon-btn"><span class="material-symbols-outlined">apps</span></button>
@@ -290,6 +302,13 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
       </div>
     </div>
     <div class="gm-main" id="gmMain"></div>
+    <div class="gm-siderail">
+      <span class="material-symbols-outlined gm-siderail-icon" data-label="Calendar">calendar_month</span>
+      <span class="material-symbols-outlined gm-siderail-icon" data-label="Keep">lightbulb</span>
+      <span class="material-symbols-outlined gm-siderail-icon" data-label="Tasks">check_circle</span>
+      <span class="material-symbols-outlined gm-siderail-icon" data-label="Contacts">contacts</span>
+      <span class="material-symbols-outlined gm-siderail-icon" data-label="Meet">videocam</span>
+    </div>
   </div>
 </div>
 
@@ -454,26 +473,63 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
   }
 
   // ---------- folder rail ----------
-  var FOLDERS = [
-    { key:'inbox', label:'Inbox', icon:'inbox' },
-    { key:'starred', label:'Starred', icon:'star' },
-    { key:'sent', label:'Sent', icon:'send' },
-    { key:'drafts', label:'Drafts', icon:'drafts' },
-    { key:'allmail', label:'All Mail', icon:'mail' },
-    { key:'trash', label:'Trash', icon:'delete' }
+  // Real Gmail's full default folder set — only Inbox/Starred/Sent/
+  // Drafts/All Mail/Trash are wired to real functionality (fn:true);
+  // the rest are genuine Gmail folders shown for visual completeness
+  // that this training doesn't seed content for, so they show a short
+  // toast instead of silently doing nothing.
+  var FOLDERS_PRIMARY = [
+    { key:'inbox', label:'Inbox', icon:'inbox', fn:true },
+    { key:'starred', label:'Starred', icon:'star', fn:true },
+    { key:'snoozed', label:'Snoozed', icon:'schedule', fn:false },
+    { key:'sent', label:'Sent', icon:'send', fn:true },
+    { key:'drafts', label:'Drafts', icon:'drafts', fn:true }
   ];
+  var FOLDERS_SECONDARY = [
+    { key:'important', label:'Important', icon:'label_important', fn:false },
+    { key:'scheduled', label:'Scheduled', icon:'schedule_send', fn:false },
+    { key:'allmail', label:'All Mail', icon:'mail', fn:true },
+    { key:'spam', label:'Spam', icon:'report', fn:false },
+    { key:'trash', label:'Trash', icon:'delete', fn:true },
+    { key:'social', label:'Social', icon:'group', fn:false },
+    { key:'updates', label:'Updates', icon:'info', fn:false },
+    { key:'forums', label:'Forums', icon:'forum', fn:false },
+    { key:'promotions', label:'Promotions', icon:'sell', fn:false }
+  ];
+  var LABELS = [
+    { name:'Client Follow-ups', color:'#d93025' },
+    { name:'Escalations', color:'#e8710a' },
+    { name:'Archived Projects', color:'#7627bb' },
+    { name:'Internal', color:'#1a73e8' }
+  ];
+  var foldersExpanded = true;
+  function folderRowHtml(f){
+    var count = '';
+    if (f.key==='inbox'){ var unread = EMAILS.filter(function(e){ return e.inInbox && !e.inTrash && !e.read; }).length; if (unread>0) count = '<span class="count bold">'+unread+'</span>'; }
+    if (f.key==='drafts' && DRAFTS.length>0) count = '<span class="count">'+DRAFTS.length+'</span>';
+    return '<div class="gm-folder'+(currentFolder===f.key?' active':'')+'" data-folder="'+f.key+'" data-fn="'+(f.fn?'1':'0')+'"><span class="material-symbols-outlined'+(f.key==='starred'?' filled':'')+'" style="font-size:18px">'+f.icon+'</span><span class="label-text">'+escHtml(f.label)+'</span>'+count+'</div>';
+  }
   function renderFolders(){
-    var unread = EMAILS.filter(function(e){ return e.inInbox && !e.inTrash && !e.read; }).length;
-    var html = FOLDERS.map(function(f){
-      var count = '';
-      if (f.key==='inbox' && unread>0) count = '<span class="count bold">'+unread+'</span>';
-      if (f.key==='drafts' && DRAFTS.length>0) count = '<span class="count">'+DRAFTS.length+'</span>';
-      return '<div class="gm-folder'+(currentFolder===f.key?' active':'')+'" data-folder="'+f.key+'"><span class="material-symbols-outlined'+(f.key==='starred'?' filled':'')+'" style="font-size:18px">'+f.icon+'</span><span class="label-text">'+f.label+'</span>'+count+'</div>';
-    }).join('');
+    var html = FOLDERS_PRIMARY.map(folderRowHtml).join('');
+    html += '<div class="gm-folder-toggle" id="foldersToggle"><span class="material-symbols-outlined" style="font-size:18px">'+(foldersExpanded?'expand_less':'expand_more')+'</span><span class="label-text">'+(foldersExpanded?'Less':'More')+'</span></div>';
+    if (foldersExpanded) html += FOLDERS_SECONDARY.map(folderRowHtml).join('');
+    html += '<div class="gm-folder-util" data-util="1"><span class="material-symbols-outlined" style="font-size:18px">unsubscribe</span><span class="label-text">Manage subscriptions</span></div>';
+    html += '<div class="gm-folder-util" data-util="1"><span class="material-symbols-outlined" style="font-size:18px">sell</span><span class="label-text">Manage labels</span></div>';
+    html += '<div class="gm-folder-util" data-util="1"><span class="material-symbols-outlined" style="font-size:18px">add</span><span class="label-text">Create new label</span></div>';
+    html += '<div class="gm-labels-head label-text">Labels</div>';
+    html += LABELS.map(function(l){ return '<div class="gm-folder gm-label-row" data-util="1"><span class="gm-label-sw" style="background:'+l.color+'"></span><span class="label-text">'+escHtml(l.name)+'</span></div>'; }).join('');
     $('folderList').innerHTML = html;
-    Array.prototype.forEach.call(document.querySelectorAll('.gm-folder'), function(el){
-      el.onclick = function(){ currentFolder = el.getAttribute('data-folder'); openEmailId = null; openSentId = null; render(); };
+    Array.prototype.forEach.call(document.querySelectorAll('.gm-folder[data-folder]'), function(el){
+      el.onclick = function(){
+        if (el.getAttribute('data-fn')==='0'){ showToast('“'+el.querySelector('.label-text').textContent+'” isn’t seeded with content for this training.'); return; }
+        currentFolder = el.getAttribute('data-folder'); openEmailId = null; openSentId = null; render();
+      };
     });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-util="1"]'), function(el){
+      el.onclick = function(){ showToast('Not part of this training exercise.'); };
+    });
+    var toggle = $('foldersToggle');
+    if (toggle) toggle.onclick = function(){ foldersExpanded = !foldersExpanded; renderFolders(); };
   }
 
   // ---------- list building ----------
@@ -542,7 +598,9 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
       '</div>' : '') +
       '<div class="gm-toolbar">'+
         '<span class="gm-icon-btn" style="width:34px;height:34px" id="selectAllBtn"><span class="material-symbols-outlined" style="font-size:19px">check_box_outline_blank</span></span>'+
+        '<span class="gm-icon-btn" style="width:22px;height:34px" id="selectCaret"><span class="material-symbols-outlined" style="font-size:17px">arrow_drop_down</span></span>'+
         '<span class="gm-icon-btn" style="width:34px;height:34px" id="refreshBtn"><span class="material-symbols-outlined" style="font-size:19px">refresh</span></span>'+
+        '<span class="gm-icon-btn" style="width:34px;height:34px" id="moreBtn"><span class="material-symbols-outlined" style="font-size:19px">more_vert</span></span>'+
         '<span id="bulkActions" style="display:none">'+
           '<span class="gm-icon-btn" style="width:34px;height:34px" id="bulkArchive" title="Archive"><span class="material-symbols-outlined" style="font-size:19px">archive</span></span>'+
           '<span class="gm-icon-btn" style="width:34px;height:34px" id="bulkDelete" title="Delete"><span class="material-symbols-outlined" style="font-size:19px">delete</span></span>'+
@@ -610,6 +668,8 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
       var bulk = $('bulkActions'); if (bulk) bulk.style.display = !allSelected && rows.length ? 'inline' : 'none';
     };
     var refreshBtn = $('refreshBtn'); if (refreshBtn) refreshBtn.onclick = function(){ render(); };
+    var selectCaret = $('selectCaret'); if (selectCaret) selectCaret.onclick = function(){ if (selAll) selAll.onclick(); };
+    var moreBtn = $('moreBtn'); if (moreBtn) moreBtn.onclick = function(){ showToast('Not part of this training exercise.'); };
     var bArch = $('bulkArchive'); if (bArch) bArch.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e){ e.inInbox = false; } }); afterChange(); };
     var bDel = $('bulkDelete'); if (bDel) bDel.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e){ e.inTrash = true; e.inInbox = false; } }); afterChange(); };
     var bRead = $('bulkRead'); if (bRead) bRead.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e) e.read = true; }); afterChange(); };
@@ -680,6 +740,11 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
   });
   $('searchClear').onclick = function(){ $('searchInput').value=''; searchTerm=''; this.style.display='none'; render(); };
   $('accountBtn').onclick = function(ev){ ev.stopPropagation(); $('accountPop').classList.toggle('open'); };
+  var geminiBtn = document.querySelector('.gm-gemini');
+  if (geminiBtn) geminiBtn.onclick = function(){ showToast('AI features aren’t part of this training.'); };
+  Array.prototype.forEach.call(document.querySelectorAll('.gm-siderail-icon'), function(el){
+    el.onclick = function(){ showToast(el.getAttribute('data-label') + ' isn’t part of this training.'); };
+  });
   document.addEventListener('click', function(){ $('accountPop').classList.remove('open'); var mm=$('moveMenu'); if(mm) mm.classList.remove('open'); });
 
   // ---------- compose ----------
