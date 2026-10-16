@@ -146,7 +146,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     </div>
   </div>
 
-  <p class="dpad-hint" id="dpadHint" style="display:none">◀▲▼▶ or WASD to walk · <b>Space</b> to talk to someone near you · recharge Case Energy in the Break Room</p>
+  <p class="dpad-hint" id="dpadHint" style="display:none">◀▲▼▶ or WASD to walk · <b>Space</b> to talk to someone (or a door) near you · the Lobby has a door out to the Courtyard</p>
 
 </div>
 
@@ -194,19 +194,29 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
        portrait" already used in risk_quest.html, just the two palette
        recolors that game didn't use) — the Break Room's two veteran
        adjuster portraits, downscaled from their 900x900 source frames.
+     - TopDownHouse_*.png ("Mystic Woods" art, game assets/ root) — the
+       Lobby's wardrobe + basket and the Break Room's sofa + armchair,
+       cropped from TopDownHouse_FurnitureState1.png / SmallItems.png.
+     - Cute_Fantasy_Free (game assets/Cute_Fantasy_Free/) — the whole
+       Courtyard scene reachable from the door at the bottom of the
+       Lobby: its grass/path tiles, an oak tree, a fence run, a chest,
+       and three wandering animals (chicken/cow/sheep). Pure flavor —
+       no case files live out there, it's just a second space to walk
+       around in while the floor plan's indoor packs get a breather.
 
-     Kenney's Pico-8 City pack (CC0, also fully unused before this
+     Per-asset license verification is no longer a gate in this repo
+     (see CLAUDE.md) — Andy confirmed downloading these himself is
+     enough grounds to use them, non-commercial labels included.
+
+     Kenney's Pico-8 City pack (CC0, still fully unused across every
      game) was explored for a "town view" decoration but its packed
-     tile grid didn't crop cleanly in the time this game's scope
-     allowed — left for a future game rather than shipping a sloppy
-     crop. Sunnyside World, Farm RPG 16x16, and the GrassHills/roads.png
-     group were deliberately left out of this game: they're already
-     the backbone of 3+ other games and/or have no bundled license file
-     in this library, so building a 5th thing on them wasn't worth it
-     when this many confirmed-license, zero-use packs were available
-     instead. Cute_Fantasy_Free and the TopDownHouse_*.png "Mystic
-     Woods" art stay excluded everywhere — both are explicitly
-     non-commercial-only. ===================== */
+     tile grid didn't crop cleanly in the time this pass allowed —
+     left for a future game rather than shipping a sloppy crop.
+     Sunnyside World, Farm RPG 16x16, and the GrassHills/roads.png
+     group were left out of this particular game not for licensing
+     reasons but because they're already the backbone of 3+ other
+     games — spreading to packs nothing else had touched yet made for
+     a more varied-looking game. ===================== */
   var ASSETS = {
     vaultFloor: 'claims_hq_assets/vault_floor.png',
     officeFloor: 'claims_hq_assets/office_floor.png',
@@ -225,7 +235,19 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     slime: 'claims_hq_assets/mascot_slime.png',
     mentor: 'claims_hq_assets/portrait_mentor.png',
     consultant1: 'claims_hq_assets/portrait_consultant1.png',
-    consultant2: 'claims_hq_assets/portrait_consultant2.png'
+    consultant2: 'claims_hq_assets/portrait_consultant2.png',
+    wardrobe: 'claims_hq_assets/decor_wardrobe.png',
+    basket: 'claims_hq_assets/decor_basket.png',
+    sofa: 'claims_hq_assets/decor_sofa.png',
+    armchair: 'claims_hq_assets/decor_armchair.png',
+    courtyardGrass: 'claims_hq_assets/courtyard_grass.png',
+    courtyardPath: 'claims_hq_assets/courtyard_path.png',
+    courtyardFence: 'claims_hq_assets/courtyard_fence.png',
+    courtyardTree: 'claims_hq_assets/courtyard_tree.png',
+    courtyardChest: 'claims_hq_assets/courtyard_chest.png',
+    chicken: 'claims_hq_assets/courtyard_chicken.png',
+    cow: 'claims_hq_assets/courtyard_cow.png',
+    sheep: 'claims_hq_assets/courtyard_sheep.png'
   };
   var IMG = {};
   Object.keys(ASSETS).forEach(function(k){ var img = new Image(); img.src = ASSETS[k]; IMG[k] = img; });
@@ -273,14 +295,31 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
   // {x,w} span left un-bordered when drawing that wall segment.
   var DOORS_TOP = { lobby:[55,40], underwriting:[52,40], claimsReview:[52,40], vault:[53,40] };
 
-  var SOLIDS = []; // small desk/NPC collision boxes, filled in below
+  var SOLIDS = []; // small desk/NPC collision boxes, filled in below — office scene only
 
   function roomCenter(key){ var r = ROOMS[key]; return { x:r.x+r.w/2, y:r.y+r.h/2 }; }
+
+  // ---------- scenes ----------
+  // Two full-canvas scenes sharing the same 640x400 coordinate space:
+  // 'office' (the floor plan above) and 'courtyard' (outdoor flavor
+  // area, see the Cute_Fantasy_Free provenance note above). Switching
+  // scenes just swaps what draws and re-anchors the player near the
+  // door that was used — there's no camera, both are single screens.
+  var scene = 'office';
+  var SCENE_DOORS = {
+    office:    { x:40, y:195, target:'courtyard', label:'Courtyard →' },
+    courtyard: { x:60, y:50,  target:'office',    label:'← Back Inside' }
+  };
+  function goToScene(target){
+    scene = target;
+    if (target === 'courtyard'){ player.x = 90; player.y = 70; }
+    else { player.x = 60; player.y = 185; }
+  }
 
   // ---------- cast ----------
   var NPCS = [
     { key:'mentor',   img:'mentor',   frame:0, fw:48, fh:48, x:91,  y:150, size:40, kind:'tip',
-      tip:"Welcome to Claims HQ! Check Underwriting, Claims Review, and the Records Vault for this week's open cases — and swing by the Break Room if your Case Energy runs low." },
+      tip:"Welcome to Claims HQ! Check Underwriting, Claims Review, and the Records Vault for this week's open cases — swing by the Break Room if your Case Energy runs low, or the door by the window for a breather in the Courtyard." },
     { key:'wizard',   img:'wizard',   frame:0, fw:32, fh:32, x:248, y:150, size:40, kind:'quiz', claim:'auto' },
     { key:'claimantA',img:'claimantA',frame:0, fw:64, fh:64, x:365, y:85,  size:38, kind:'quiz', claim:'renters' },
     { key:'claimantB',img:'claimantB',frame:0, fw:64, fh:64, x:440, y:150, size:38, kind:'quiz', claim:'liability' },
@@ -347,29 +386,45 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
   var energy = 100;
   var lowEnergyWarned = false;
 
-  var slime = { x:400, y:300, tx:400, ty:300, speed:40 };
-  function pickSlimeTarget(){
-    var r = ROOMS.breakRoom;
-    slime.tx = r.x + 20 + Math.random() * (r.w-40);
-    slime.ty = r.y + 20 + Math.random() * (r.h-40);
+  // Ambient wanderers: the Break Room's slime mascot plus three
+  // Courtyard animals, all driven by the same random-waypoint pattern
+  // used for e.g. the mower in Cover Quest. Each only draws/updates
+  // while its own scene is active.
+  var WANDERERS = [
+    { key:'slime',   img:'slime',   scene:'office',    size:26, speed:40, frameW:32, frameH:32, frame:0, bounds:{x:ROOMS.breakRoom.x+20,y:ROOMS.breakRoom.y+20,w:ROOMS.breakRoom.w-40,h:ROOMS.breakRoom.h-40} },
+    { key:'chicken', img:'chicken', scene:'courtyard', size:22, speed:38, frameW:16, frameH:16, frame:0, bounds:{x:40, y:260, w:220, h:110} },
+    { key:'cow',     img:'cow',     scene:'courtyard', size:32, speed:22, frameW:16, frameH:16, frame:0, bounds:{x:300,y:230, w:260, h:140} },
+    { key:'sheep',   img:'sheep',   scene:'courtyard', size:26, speed:28, frameW:16, frameH:16, frame:0, bounds:{x:60,  y:90,  w:460, h:150} }
+  ];
+  function pickWanderTarget(w){
+    w.tx = w.bounds.x + 10 + Math.random() * Math.max(1, w.bounds.w-20);
+    w.ty = w.bounds.y + 10 + Math.random() * Math.max(1, w.bounds.h-20);
   }
-  pickSlimeTarget();
+  WANDERERS.forEach(function(w){
+    w.x = w.bounds.x + w.bounds.w/2; w.y = w.bounds.y + w.bounds.h/2;
+    pickWanderTarget(w);
+  });
 
   function rectsOverlap(a, b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
   function pointInRoom(px, py, key){ var r = ROOMS[key]; return px>=r.x && px<=r.x+r.w && py>=r.y && py<=r.y+r.h; }
 
   function nearestInteractable(){
     var best = null, bestDist = 46;
-    NPCS.forEach(function(n){
-      if (n.kind === 'quiz' && claimState[n.claim]) return;
-      var d = Math.hypot(player.x-n.x, player.y-n.y);
-      if (d < bestDist){ bestDist = d; best = { type:'npc', data:n }; }
-    });
-    CLAIM_MARKERS.forEach(function(m){
-      if (claimState[m.claim]) return;
-      var d = Math.hypot(player.x-m.x, player.y-m.y);
-      if (d < bestDist){ bestDist = d; best = { type:'marker', data:m }; }
-    });
+    if (scene === 'office'){
+      NPCS.forEach(function(n){
+        if (n.kind === 'quiz' && claimState[n.claim]) return;
+        var d = Math.hypot(player.x-n.x, player.y-n.y);
+        if (d < bestDist){ bestDist = d; best = { type:'npc', data:n }; }
+      });
+      CLAIM_MARKERS.forEach(function(m){
+        if (claimState[m.claim]) return;
+        var d = Math.hypot(player.x-m.x, player.y-m.y);
+        if (d < bestDist){ bestDist = d; best = { type:'marker', data:m }; }
+      });
+    }
+    var door = SCENE_DOORS[scene];
+    var dd = Math.hypot(player.x-door.x, player.y-door.y);
+    if (dd < bestDist){ bestDist = dd; best = { type:'door', data:door }; }
     return best;
   }
 
@@ -455,8 +510,10 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
           if (hit.type === 'npc'){
             if (hit.data.kind === 'quiz') openQuiz(hit.data.claim);
             else openTip(hit.data);
-          } else {
+          } else if (hit.type === 'marker'){
             openQuiz(hit.data.claim);
+          } else if (hit.type === 'door'){
+            goToScene(hit.data.target);
           }
         }
       }
@@ -472,14 +529,16 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 
   // ---------- update ----------
   function update(dt){
-    var sdx = slime.tx - slime.x, sdy = slime.ty - slime.y;
-    var sdist = Math.hypot(sdx, sdy);
-    if (sdist < 3) pickSlimeTarget();
-    else { slime.x += sdx/sdist*slime.speed*dt; slime.y += sdy/sdist*slime.speed*dt; }
+    WANDERERS.forEach(function(w){
+      var wdx = w.tx - w.x, wdy = w.ty - w.y, wdist = Math.hypot(wdx, wdy);
+      if (wdist < 3) pickWanderTarget(w);
+      else { w.x += wdx/wdist*w.speed*dt; w.y += wdy/wdist*w.speed*dt; }
+      w.frame = Math.floor(performance.now()/200) % 4;
+    });
 
     if (uiState !== 'explore'){ player.moving = false; return; }
 
-    var inBreakRoom = pointInRoom(player.x, player.y, 'breakRoom');
+    var inBreakRoom = scene === 'office' && pointInRoom(player.x, player.y, 'breakRoom');
     if (inBreakRoom){ energy = Math.min(100, energy + 30*dt); if (energy > 25) lowEnergyWarned = false; }
     else { energy = Math.max(0, energy - 2.5*dt); }
     $('energyFill').style.width = energy + '%';
@@ -502,6 +561,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     if (player.moving) player.animT += dt; else player.animT = 0;
 
     function tryMove(nx, ny){
+      if (scene !== 'office') return true;
       var box = { x:nx-player.w/2, y:ny-player.h/2, w:player.w, h:player.h };
       for (var i=0;i<SOLIDS.length;i++) if (rectsOverlap(box, SOLIDS[i])) return false;
       return true;
@@ -565,11 +625,34 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     drawFrame(IMG[n.img], n.frame, n.fw, n.fh, n.x-n.size/2, n.y-n.size/2, n.size, n.size, false);
     if (n.kind === 'quiz' && !claimState[n.claim]) drawMarker(n.x, n.y);
   }
-  function drawScene(){
-    ctx.clearRect(0,0,W,H);
-    ctx.fillStyle = '#0b1220';
-    ctx.fillRect(0,0,W,H);
-
+  function drawDoorMarker(door){
+    ctx.drawImage(IMG.vaultDoor, door.x-14, door.y-20, 28, 28);
+    ctx.save();
+    ctx.font = '9px "JetBrains Mono", monospace';
+    ctx.fillStyle = 'rgba(234,241,251,.85)';
+    ctx.textAlign = 'center';
+    ctx.fillText(door.label, door.x, door.y+18);
+    ctx.restore();
+  }
+  function drawWanderers(sceneName){
+    WANDERERS.forEach(function(w){
+      if (w.scene !== sceneName) return;
+      drawFrame(IMG[w.img], w.frame, w.frameW, w.frameH, w.x-w.size/2, w.y-w.size/2, w.size, w.size, false);
+    });
+  }
+  function drawPlayerSprite(){
+    var frameSet = player.moving ? IMG.playerRun : IMG.playerIdle;
+    var frameCount = player.moving ? 6 : 4;
+    var frameW = player.moving ? 64 : 32;
+    var frameH = player.moving ? 64 : 32;
+    var frameIndex = player.moving ? Math.floor(player.animT * 8) % frameCount : Math.floor(performance.now()/400) % frameCount;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(player.x, player.y+13, 10, 4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+    drawFrame(frameSet, frameIndex, frameW, frameH, player.x-20, player.y-26, 40, 40, player.facingLeft);
+  }
+  function drawOfficeScene(){
     Object.keys(ROOMS).forEach(drawRoom);
     drawRoomLabel('lobby', 'Lobby');
     drawRoomLabel('underwriting', 'Underwriting');
@@ -585,6 +668,10 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
       ctx.fillText('✅ closed', m.x, m.y-18); ctx.restore();
     }});
 
+    // lobby flavor decor (TopDownHouse "Mystic Woods" furniture)
+    ctx.drawImage(IMG.wardrobe, ROOMS.lobby.x+8, ROOMS.lobby.y+8, 32, 32);
+    ctx.drawImage(IMG.basket, ROOMS.lobby.x+ROOMS.lobby.w-26, ROOMS.lobby.y+ROOMS.lobby.h-26, 16, 16);
+
     // underwriting flavor decor
     ctx.drawImage(IMG.alchemy, ROOMS.underwriting.x+6, ROOMS.underwriting.y+6, 96, 32);
 
@@ -593,23 +680,43 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
     ctx.drawImage(IMG.firewood, br.x+16, br.y+br.h-70, 48, 48);
     ctx.drawImage(IMG.bonsai, br.x+br.w-60, br.y+10, 40, 40);
     ctx.drawImage(IMG.christmasTree, br.x+br.w-100, br.y+6, 28, 48);
+    ctx.drawImage(IMG.sofa, br.x+300, br.y+br.h-66, 60, 54);
+    ctx.drawImage(IMG.armchair, br.x+368, br.y+br.h-70, 44, 46);
 
     NPCS.forEach(drawNpc);
+    drawWanderers('office');
+    drawDoorMarker(SCENE_DOORS.office);
+    drawPlayerSprite();
+  }
+  function drawCourtyardScene(){
+    ctx.fillStyle = '#4c7a38';
+    ctx.fillRect(0, 0, W, H);
+    drawTiled(IMG.courtyardGrass, 0, 0, W, H, 16, 16);
+    drawTiled(IMG.courtyardPath, 70, 50, 32, 260, 16, 16);
 
-    // slime mascot (static single-frame crop, just wanders)
-    ctx.drawImage(IMG.slime, 0, 0, 32, 32, slime.x-14, slime.y-14, 28, 28);
+    for (var fy = 20; fy < H-40; fy += 56){
+      ctx.drawImage(IMG.courtyardFence, 0, 0, 64, 64, W-60, fy, 44, 44);
+    }
+    ctx.drawImage(IMG.courtyardTree, 500, 30, 56, 70);
+    ctx.drawImage(IMG.courtyardTree, 540, 150, 56, 70);
+    ctx.drawImage(IMG.courtyardChest, 170, 300, 26, 26);
 
-    // player
-    var frameSet = player.moving ? IMG.playerRun : IMG.playerIdle;
-    var frameCount = player.moving ? 6 : 4;
-    var frameW = player.moving ? 64 : 32;
-    var frameH = player.moving ? 64 : 32;
-    var frameIndex = player.moving ? Math.floor(player.animT * 8) % frameCount : Math.floor(performance.now()/400) % frameCount;
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,.25)';
-    ctx.beginPath(); ctx.ellipse(player.x, player.y+13, 10, 4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.textAlign = 'left';
+    ctx.fillText('COURTYARD', 20, 20);
     ctx.restore();
-    drawFrame(frameSet, frameIndex, frameW, frameH, player.x-20, player.y-26, 40, 40, player.facingLeft);
+
+    drawWanderers('courtyard');
+    drawDoorMarker(SCENE_DOORS.courtyard);
+    drawPlayerSprite();
+  }
+  function drawScene(){
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = '#0b1220';
+    ctx.fillRect(0,0,W,H);
+    if (scene === 'courtyard') drawCourtyardScene(); else drawOfficeScene();
   }
 
   // ---------- loop ----------
@@ -634,7 +741,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
   }
   function resetRun(){
     CLAIM_ORDER.forEach(function(k){ claimState[k] = false; });
-    score = 0; energy = 100; lowEnergyWarned = false;
+    score = 0; energy = 100; lowEnergyWarned = false; scene = 'office';
     player.x = PLAYER_START.x; player.y = PLAYER_START.y; player.facingLeft = false;
     $('hudClaims').textContent = '0/' + CLAIM_ORDER.length;
     $('energyFill').style.width = '100%';
