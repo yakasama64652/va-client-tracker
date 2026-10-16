@@ -2851,7 +2851,7 @@
       </div>
       <div class="field" id="imBranchesAllNote" style="display:none">
         <label>Allowed branch(es)</label>
-        <div class="im-branch-all-note">Grants access to all branches: Account Director/Managers, Training Department, and Team Lead.</div>
+        <div class="im-branch-all-note">Grants access to all branches.</div>
       </div>
       <div class="field">
         <label>VA Dashboard</label>
@@ -4377,21 +4377,26 @@ let myEmail = ''; // the verified Google email of whoever is currently logged in
 /* dbId maps a legacy passcode portal to its app_access row. account-
    directors, training-manager, training-team, AND team-leaders all
    sign in with Google now (see initGoogleLogin/onGoogleCredential
-   below); every other portal in #loginRole is a PLACEHOLDER_BRANCHES
-   redirect with no auth at all. There is no passcode-only role left in
-   this dropdown — unlock() below no longer has a passcode input to
-   read — so dbId is currently unused, kept only in case a legacy
-   passcode role gets reintroduced later. */
+   below); every other portal in #loginRole also signs in with Google
+   and is gated the same way (see PLACEHOLDER_BRANCHES below) — there is
+   no passcode-only role left in this dropdown, so dbId is currently
+   unused, kept only in case a legacy passcode role gets reintroduced
+   later. */
 const ROLE_CONFIG = {
   'training-manager': { dbId: 'training-manager', redirect: 'TrainingDept.html?role=manager' },
   'training-team': { dbId: 'training-team', redirect: 'TrainingDept.html?role=team' },
   'team-leaders': { dbId: 'team-leaders', redirect: 'TeamLead.html' }
 };
-// Department branches added to the login screen as placeholders only —
-// no Google Sign-In, no passcode, no Security Level gating yet, since
-// there's nothing real behind them to protect. Picking one on the login
-// screen and continuing just opens that department's (currently dummy)
-// page directly. Wire each one up for real once that department's
+// Department branches with no real portal built yet — picking one still
+// requires Google sign-in, checked against Internal Data's Security
+// Level (api/google-login.js's emailAllowedForBranch(email, role)) just
+// like account-directors/training/team-leaders, so access is gated
+// consistently across every branch. Only the destination differs: each
+// one lands on its own static "coming soon" page (e.g. it.html) instead
+// of a real portal. No session token is minted for these — there's
+// nothing further to protect once that one page has loaded, so the
+// check happens once at sign-in and that's it. Wire each one up for
+// real (and start minting/verifying a token) once that department's
 // portal actually exists.
 const PLACEHOLDER_BRANCHES = {
   fst: 'fst.html',
@@ -4465,8 +4470,7 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
 function unlock(){
   const role = document.getElementById('loginRole').value;
   if(!role){ showLoginError('Please select your portal first.'); return; }
-  if(PLACEHOLDER_BRANCHES[role]){ window.location.href = PLACEHOLDER_BRANCHES[role]; return; }
-  if(role==='account-directors' || role==='team-leaders'){ showLoginError('Please sign in with Google above instead.'); return; }
+  if(role==='account-directors' || role==='team-leaders' || PLACEHOLDER_BRANCHES[role]){ showLoginError('Please sign in with Google above instead.'); return; }
   let effectiveRole = role;
   if(role === 'training'){
     const sub = document.getElementById('loginTrainingRole').value;
@@ -4474,11 +4478,11 @@ function unlock(){
     effectiveRole = sub;
   }
   if(effectiveRole==='training-manager' || effectiveRole==='training-team'){ showLoginError('Please sign in with Google above instead.'); return; }
-  // Every reachable role above either redirects (placeholder branches)
-  // or requires Google sign-in — there's no passcode-only role left, so
-  // reaching here means a role exists in #loginRole without a matching
-  // entry in PLACEHOLDER_BRANCHES/ROLE_CONFIG. That's a config gap, not
-  // something the person can fix, so say so plainly instead of guessing.
+  // Every reachable role above requires Google sign-in — there's no
+  // passcode-only role left, so reaching here means a role exists in
+  // #loginRole without a matching entry in PLACEHOLDER_BRANCHES/
+  // ROLE_CONFIG. That's a config gap, not something the person can fix,
+  // so say so plainly instead of guessing.
   showLoginError("This portal doesn't have a sign-in method configured yet. Contact IT.");
 }
 /* ---- account-directors: Google sign-in instead of a passcode ---- */
@@ -4530,6 +4534,16 @@ async function onGoogleCredential(response){
         try{ localStorage.setItem('lava_auth_team-leaders', data.token); }catch(e){}
         window.location.href = ROLE_CONFIG['team-leaders'].redirect;
       } else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
+      return;
+    }
+    if(PLACEHOLDER_BRANCHES[role]){
+      // One-shot allow check against Internal Data's Security Level —
+      // no token minted/stored, since the destination is just a static
+      // "coming soon" page with nothing further to protect.
+      const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential, branch: role }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok) window.location.href = PLACEHOLDER_BRANCHES[role];
+      else showLoginError((data && data.error) || 'This Google account isn’t authorized for this portal.');
       return;
     }
     const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential }) });
@@ -10349,14 +10363,12 @@ function applyLoginModeUI(){
   const role=document.getElementById('loginRole').value;
   const eff=currentEffectiveRole();
   const isPlaceholder = !!PLACEHOLDER_BRANCHES[role];
-  const isGoogle = role==='account-directors' || role==='team-leaders' || eff==='training-manager' || eff==='training-team';
+  const isGoogle = role==='account-directors' || role==='team-leaders' || eff==='training-manager' || eff==='training-team' || isPlaceholder;
   const pendingSubRole = role==='training' && !eff;
   document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
   document.getElementById('unlockBtn').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
-  const unlockLbl = document.querySelector('#unlockBtn .lg-lbl');
-  if(unlockLbl) unlockLbl.textContent = isPlaceholder ? 'Continue' : 'Login';
   document.getElementById('loginFootTxt').textContent = isPlaceholder
-    ? 'This portal is coming soon — no sign-in required yet.'
+    ? 'Access is limited to approved LAVA Automation team Google accounts — this portal itself is still coming soon.'
     : isGoogle
       ? 'Access is limited to approved LAVA Automation team Google accounts.'
       : 'Access is limited to approved LAVA Automation team members.';

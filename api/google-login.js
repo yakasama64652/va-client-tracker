@@ -6,17 +6,29 @@
    pushed it to 13. Rather than add yet another function, this merges
    in what used to be the separate verify-session.js.
 
-   POST body `{ credential }` (no `action` key — the original shape,
-   unchanged so nothing else calling this needs to change): verifies a
-   fresh Google ID token straight from Google — checks it's genuine and
-   actually issued for THIS app (not some token from a different site
-   the same person happens to be signed into), then checks the verified
-   email against Internal Data's Security Level before minting a
-   session token.
+   Also doubles as the one-shot gate for index.html's PLACEHOLDER_BRANCHES
+   (department branches with no real portal built yet, e.g. 'it', 'hr') —
+   same reasoning, not a new function: every branch's login should check
+   Internal Data's Security Level consistently, not just the three that
+   happen to have a real destination.
+
+   POST body `{ credential }` (no `action`/`branch` key — the original
+   shape, unchanged so nothing else calling this needs to change):
+   verifies a fresh Google ID token straight from Google — checks it's
+   genuine and actually issued for THIS app (not some token from a
+   different site the same person happens to be signed into), then
+   checks the verified email against Internal Data's Security Level for
+   the 'account-directors' branch before minting a session token.
+   POST body `{ credential, branch }` where branch is one of
+   PLACEHOLDER_BRANCHES's keys: same Google token verification, checked
+   against that branch instead — but no token is minted, since there's
+   nothing further to protect beyond that branch's single static
+   "coming soon" page.
    POST body `{ action: 'verify', token }`: re-checks a previously
-   minted token (signature + still currently granted) — this is what
-   index.html calls on every reload, so revoking access in Internal
-   Data takes effect immediately rather than only at next sign-in. */
+   minted account-directors token (signature + still currently granted)
+   — this is what index.html calls on every reload, so revoking access
+   in Internal Data takes effect immediately rather than only at next
+   sign-in. */
 const { mintToken, verifyToken, emailAllowedForBranch } = require('./_session');
 
 // Same OAuth client already used for Gmail compose in index.html — a
@@ -43,6 +55,9 @@ module.exports = async function handler(req, res) {
   }
   const credential = body.credential;
   if (!credential) { res.status(400).json({ ok: false, error: 'Missing Google credential.' }); return; }
+  // Defaults to account-directors so the original `{ credential }` shape
+  // (no branch key) keeps behaving exactly as before.
+  const branch = typeof body.branch === 'string' && body.branch ? body.branch : 'account-directors';
 
   try {
     const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
@@ -53,11 +68,16 @@ module.exports = async function handler(req, res) {
     if (info.email_verified !== 'true' && info.email_verified !== true) { res.status(200).json({ ok: false, error: 'That Google account’s email isn’t verified.' }); return; }
 
     const email = String(info.email || '').trim().toLowerCase();
-    const allowed = await emailAllowedForBranch(email, 'account-directors');
+    const allowed = await emailAllowedForBranch(email, branch);
     if (!allowed) {
       res.status(200).json({ ok: false, error: 'This Google account isn’t authorized for this portal.' });
       return;
     }
+    // Placeholder branches (anything but account-directors) land on a
+    // static "coming soon" page with nothing further to protect, so no
+    // session token is minted for them — mintToken/verifyToken are only
+    // ever paired against the account-directors branch (see _session.js).
+    if (branch !== 'account-directors') { res.status(200).json({ ok: true, email }); return; }
     res.status(200).json({ ok: true, email, token: mintToken(email) });
   } catch (e) {
     console.error('google login verification failed', e);
