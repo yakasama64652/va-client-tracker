@@ -168,6 +168,10 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
 .ol-readpane{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--ol-surface)}
 .ol-read-toolbar{flex:none;display:flex;align-items:center;gap:4px;padding:8px 16px;border-bottom:1px solid var(--ol-border)}
 .ol-read-toolbar .material-symbols-outlined{font-size:19px}
+.ol-labeled-btn{display:flex;align-items:center;gap:5px;border:0;background:none;border-radius:4px;padding:7px 10px;cursor:pointer;color:var(--text-soft);font-size:12.5px;font-weight:600;font-family:inherit;position:relative}
+.ol-labeled-btn:hover{background:var(--ol-hover)}
+.ol-labeled-btn .material-symbols-outlined{font-size:17px}
+.ol-labeled-btn.flagged{color:var(--ol-flag)}
 .ol-pill-btn{display:flex;align-items:center;gap:6px;border:1px solid var(--ol-border);border-radius:4px;background:#fff;padding:7px 14px;font-size:12.5px;color:var(--text);cursor:pointer;font-weight:600}
 .ol-pill-btn:hover{background:var(--ol-hover)}
 .ol-read-body{flex:1;overflow-y:auto;padding:20px 28px;max-width:720px}
@@ -341,7 +345,13 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
   function $(id){ return document.getElementById(id); }
   function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function isValidEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s).trim()); }
-  function parseRecipients(str){ return String(str||'').split(',').map(function(s){ return s.trim(); }).filter(Boolean); }
+  // Strips copy/paste artifacts a VA realistically introduces (a trailing
+  // "." or ")" picked up from "...(name@co.com)." in an objective's own
+  // text, a stray ";" from Outlook's other valid separator, mismatched
+  // case) so an address that's clearly correct still matches downstream
+  // exact-string objective checks.
+  function cleanRecipient(s){ return s.trim().replace(/^[<(\[]+/, '').replace(/[>)\].,;:]+$/, '').toLowerCase(); }
+  function parseRecipients(str){ return String(str||'').split(/[,;]/).map(cleanRecipient).filter(Boolean); }
 
   var TAG_COLORS = { Urgent:'var(--tag-urgent)', Compliance:'var(--tag-compliance)', Client:'var(--tag-client)' };
 
@@ -405,7 +415,7 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
           return newText.trim().length>10;
         });
       } },
-    { id:'o3', points:10, text:"Flag Monica's “need your input before 3pm” email for follow-up.",
+    { id:'o3', points:10, text:"Flag Monica's “need your input before 3pm” email for follow-up (click the flag icon on its row, or open it and click Flag).",
       check: function(){ var e = emailById('e2'); return !!e && e.flagged; } },
     { id:'o4', points:10, text:"Forward the printer toner invoice to accounting@lavaautomation.com.",
       check: function(){ return SENT_ITEMS.some(function(s){ return s.forwardOf==='e4' && s.to.indexOf('accounting@lavaautomation.com')!==-1; }); } },
@@ -415,7 +425,7 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
       check: function(){ return EMAILS.filter(function(e){ return e.senderEmail==='bianca.cruz@northfieldinsurance.com'; }).every(function(e){ return e.read; }); } },
     { id:'o7', points:10, text:"Move the misfiled Nextdoor notification from Focused into Other.",
       check: function(){ var e = emailById('e9'); return !!e && e.inboxTab==='other'; } },
-    { id:'o8', points:10, text:"Apply the “Compliance” category to the Legal Department's email.",
+    { id:'o8', points:10, text:"Apply the “Compliance” category to the Legal Department's email (open it, then click Categorize in the toolbar).",
       check: function(){ var e = emailById('e12'); return !!e && e.tag==='Compliance'; } },
     { id:'o9', points:10, text:"Compose a new email introducing yourself to Priya Shah (priya.shah@newventure.io).",
       check: function(){ return SENT_ITEMS.some(function(s){ return !s.inReplyTo && !s.forwardOf && s.to.indexOf('priya.shah@newventure.io')!==-1 && s.subject.trim().length>0 && s.body.trim().length>15; }); } },
@@ -609,10 +619,9 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
         '<button type="button" class="ol-pill-btn" id="replyAllBtn"><span class="material-symbols-outlined" style="font-size:16px">reply_all</span>Reply all</button>'+
         '<button type="button" class="ol-pill-btn" id="forwardBtn"><span class="material-symbols-outlined" style="font-size:16px">forward</span>Forward</button>'+
         '<span class="spacer" style="flex:1"></span>'+
-        '<span class="ol-icon-btn" style="color:var(--text-soft)" id="readArchive" title="Archive"><span class="material-symbols-outlined">archive</span></span>'+
-        '<span class="ol-icon-btn" style="color:var(--text-soft)" id="readDelete" title="Delete"><span class="material-symbols-outlined">delete</span></span>'+
-        '<span class="ol-icon-btn" style="color:var(--text-soft);position:relative" id="readTagBtn" title="Categorize">'+
-          '<span class="material-symbols-outlined">label</span>'+
+        '<button type="button" class="ol-labeled-btn'+(e.flagged?' flagged':'')+'" id="readFlagBtn"><span class="material-symbols-outlined'+(e.flagged?' filled':'')+'">flag</span>'+(e.flagged?'Unflag':'Flag')+'</button>'+
+        '<span class="ol-labeled-btn" id="readTagBtn">'+
+          '<span class="material-symbols-outlined">label</span>Categorize'+
           '<div class="ol-tagmenu" id="tagMenu">'+
             '<div data-tag="Urgent"><span class="tagdot" style="background:'+TAG_COLORS.Urgent+'"></span>Urgent</div>'+
             '<div data-tag="Compliance"><span class="tagdot" style="background:'+TAG_COLORS.Compliance+'"></span>Compliance</div>'+
@@ -620,10 +629,12 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
             '<div data-tag=""><span class="material-symbols-outlined" style="font-size:15px">close</span>Clear category</div>'+
           '</div>'+
         '</span>'+
-        '<span class="ol-icon-btn" style="color:var(--text-soft);position:relative" id="readMoveBtn" title="Move">'+
-          '<span class="material-symbols-outlined">drive_file_move</span>'+
+        '<span class="ol-labeled-btn" id="readMoveBtn">'+
+          '<span class="material-symbols-outlined">drive_file_move</span>Move'+
           '<div class="ol-movemenu" id="moveMenu"><div data-tab="focused">Move to Focused</div><div data-tab="other">Move to Other</div></div>'+
         '</span>'+
+        '<span class="ol-icon-btn" style="color:var(--text-soft)" id="readArchive" title="Archive"><span class="material-symbols-outlined">archive</span></span>'+
+        '<span class="ol-icon-btn" style="color:var(--text-soft)" id="readDelete" title="Delete"><span class="material-symbols-outlined">delete</span></span>'+
       '</div>'+
       '<div class="ol-read-body">'+
         '<h2>'+escHtml(e.subject)+'</h2>'+
@@ -638,6 +649,7 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
     $('forwardBtn').onclick = function(){ openForward(e); };
     $('readArchive').onclick = function(){ e.inInbox = false; openEmailId = null; render(); };
     $('readDelete').onclick = function(){ e.inTrash = true; e.inInbox = false; openEmailId = null; render(); };
+    $('readFlagBtn').onclick = function(){ e.flagged = !e.flagged; showToast(e.flagged ? 'Flagged for follow-up' : 'Flag removed'); render(); };
     $('readTagBtn').onclick = function(ev){ ev.stopPropagation(); $('tagMenu').classList.toggle('open'); };
     Array.prototype.forEach.call(document.querySelectorAll('#tagMenu div'), function(el){
       el.onclick = function(ev){ ev.stopPropagation(); var tag = el.getAttribute('data-tag'); e.tag = tag || null; $('tagMenu').classList.remove('open'); showToast(tag ? 'Tagged “'+tag+'”' : 'Category cleared'); render(); };
