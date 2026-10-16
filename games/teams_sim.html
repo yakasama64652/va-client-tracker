@@ -101,7 +101,7 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
 /* ---------- the Teams-like app itself ---------- */
 #teamsApp{display:none;height:100vh;width:100%;flex-direction:column;background:var(--tm-bg);font-family:'Segoe UI','Roboto',Arial,sans-serif;color:var(--tm-text);font-size:14px;overflow:hidden}
 #teamsApp.show{display:flex}
-.tm-topbar{flex:none;height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--tm-purple);color:#fff}
+.tm-topbar{flex:none;height:48px;display:flex;align-items:center;gap:14px;padding:0 48px 0 14px;background:var(--tm-purple);color:#fff}
 .tm-wordmark{flex:none;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
 .tm-search{flex:1;max-width:420px;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.18);border-radius:3px;padding:0 10px;height:28px}
 .tm-search input{flex:1;border:0;background:none;outline:0;font-size:13px;color:#fff;font-family:inherit}
@@ -167,8 +167,8 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
 .tm-post-text{font-size:13.5px;line-height:1.5;margin:3px 0 6px;white-space:pre-wrap}
 .tm-post-text .mention{color:var(--accent);font-weight:600}
 .tm-post-actions{display:flex;align-items:center;gap:4px}
-.tm-react-btn{display:flex;align-items:center;gap:5px;border:0;background:none;border-radius:4px;padding:4px 8px;font-size:12px;color:var(--text-soft);cursor:pointer}
-.tm-react-btn:hover{background:var(--tm-hover)}
+.tm-react-btn, .tm-post-pin{display:flex;align-items:center;gap:5px;border:0;background:none;border-radius:4px;padding:4px 8px;font-size:12px;color:var(--text-soft);cursor:pointer}
+.tm-react-btn:hover, .tm-post-pin:hover{background:var(--tm-hover)}
 .tm-react-btn.liked{color:var(--accent);font-weight:600}
 .tm-reply-count{font-size:11.5px;color:var(--text-soft);margin-left:4px}
 .tm-replies{margin-top:8px;padding-left:14px;border-left:2px solid var(--tm-border);display:flex;flex-direction:column;gap:8px}
@@ -194,7 +194,7 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
 .tm-msg .time{font-size:10px;color:var(--text-soft);margin-top:3px}
 .tm-newchat-to{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--tm-border)}
 .tm-newchat-to label{font-size:12.5px;color:var(--text-soft)}
-.tm-newchat-to input{flex:1;border:0;outline:0;font-size:13.5px;font-family:inherit}
+.tm-newchat-to input, .tm-newchat-to select{flex:1;border:1px solid var(--border);border-radius:4px;outline:0;font-size:13.5px;font-family:inherit;padding:6px 8px;background:#fff;color:var(--text)}
 .tm-empty{margin:auto;color:var(--text-soft);font-size:13px;text-align:center;padding:40px}
 
 @media (max-width:860px){
@@ -299,6 +299,7 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
     { id:'away', label:'Be right back', color:'var(--status-away)' },
     { id:'offline', label:'Appear offline', color:'var(--status-offline)' }
   ];
+  var CONTACTS = ['Owen Faulkner', 'Diego Ramirez', 'Ellen Wu', 'Bianca Cruz', 'Harriet Oduya'];
   var CHANNELS_SEED = [
     { id:'general', name:'General', muted:false },
     { id:'escalations', name:'Client Escalations', muted:false },
@@ -346,19 +347,19 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
     { id:'o1', points:10, text:"Open the Client Escalations channel and read Monica's urgent post.",
       check: function(){ return !!window.__teams_opened_escalations; } },
     { id:'o2', points:10, text:"Reply in that thread confirming you're on it.",
-      check: function(){ var p = postById('p1'); return !!p && p.replies.some(function(r){ return r.from==='me' && r.text.trim().length>10; }); } },
+      check: function(){ var p = postById('p1'); return !!p && p.replies.some(function(r){ return r.from==='me'; }); } },
     { id:'o3', points:10, text:"React to Diego's “thanks for a great quarter” post in General.",
       check: function(){ var p = postById('p4'); return !!p && p.liked; } },
     { id:'o4', points:10, text:"Reply to Monica's direct message about the Hale account numbers.",
-      check: function(){ var c = chatById('c1'); return !!c && c.messages.some(function(m){ return m.from==='me' && m.text.trim().length>5; }); } },
+      check: function(){ var c = chatById('c1'); return !!c && c.messages.some(function(m){ return m.from==='me'; }); } },
     { id:'o5', points:10, text:"Start a new chat with Owen Faulkner and introduce yourself.",
-      check: function(){ return chats.some(function(c){ return /owen/i.test(c.name) && c.messages.some(function(m){ return m.from==='me' && m.text.trim().length>15; }); }); } },
+      check: function(){ return chats.some(function(c){ return /owen/i.test(c.name) && c.messages.some(function(m){ return m.from==='me'; }); }); } },
     { id:'o6', points:10, text:"Respond to Ellen's message where she @mentioned you.",
-      check: function(){ var p = postById('p2'); return !!p && p.replies.some(function(r){ return r.from==='me' && r.text.trim().length>5; }); } },
+      check: function(){ var p = postById('p2'); return !!p && p.replies.some(function(r){ return r.from==='me'; }); } },
     { id:'o7', points:10, text:"Set your status to Do not disturb before starting focused work.",
       check: function(){ return myStatus==='dnd'; } },
     { id:'o8', points:10, text:"Post a new announcement in General reminding the team about the weekly report deadline.",
-      check: function(){ return posts.some(function(p){ return p.id.indexOf('np')===0 && p.channelId==='general' && p.text.trim().length>10; }); } },
+      check: function(){ return posts.some(function(p){ return p.id.indexOf('np')===0 && p.channelId==='general'; }); } },
     { id:'o9', points:10, text:"Mute the Random channel to cut down on noise.",
       check: function(){ var c = channelById('random'); return !!c && c.muted; } },
     { id:'o10', points:10, text:"Pin IT's password policy announcement in General.",
@@ -378,11 +379,11 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
 
   // ---------- render dispatch ----------
   function render(){
-    renderObjectives();
     renderStatusUI();
     renderAppRail();
     renderSideList();
     renderMain();
+    renderObjectives(); // last: reflects any state this render's other steps just set (e.g. "channel opened" flags)
   }
   function renderAppRail(){
     Array.prototype.forEach.call(document.querySelectorAll('.ar-btn'), function(el){
@@ -518,7 +519,7 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
         '<div class="tm-post-text">'+fmtText(p.text)+'</div>'+
         '<div class="tm-post-actions">'+
           '<button type="button" class="tm-react-btn'+(p.liked?' liked':'')+'" data-id="'+p.id+'"><span class="material-symbols-outlined'+(p.liked?' filled':'')+'" style="font-size:15px">thumb_up</span>'+p.likeCount+'</button>'+
-          '<span class="tm-react-btn tm-post-pin" data-id="'+p.id+'" style="cursor:pointer"><span class="material-symbols-outlined'+(p.pinned?' filled':'')+'" style="font-size:15px">push_pin</span>'+(p.pinned?'Unpin':'Pin')+'</span>'+
+          '<span class="tm-post-pin" data-id="'+p.id+'"><span class="material-symbols-outlined'+(p.pinned?' filled':'')+'" style="font-size:15px">push_pin</span>'+(p.pinned?'Unpin':'Pin')+'</span>'+
           (p.replies.length?'<span class="tm-reply-count">'+p.replies.length+' repl'+(p.replies.length===1?'y':'ies')+'</span>':'')+
         '</div>'+
         (p.replies.length?'<div class="tm-replies">'+p.replies.map(function(r){
@@ -547,7 +548,9 @@ body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;c
   function renderNewChatMain(pane){
     pane.innerHTML =
       '<div class="tm-main-head">New chat</div>'+
-      '<div class="tm-newchat-to"><label>To:</label><input type="text" id="newChatTo" placeholder="Type a name"></div>'+
+      '<div class="tm-newchat-to"><label>To:</label><select id="newChatTo"><option value="">Select a person…</option>'+
+        CONTACTS.map(function(n){ return '<option value="'+escHtml(n)+'">'+escHtml(n)+'</option>'; }).join('')+
+      '</select></div>'+
       '<div class="tm-chat-msgs" id="newChatMsgs"><div class="tm-empty">Say hello to start the conversation.</div></div>'+
       '<div class="tm-compose-row"><textarea id="newChatInput" placeholder="Type a message"></textarea><button type="button" id="newChatSend"><span class="material-symbols-outlined">send</span></button></div>';
     $('newChatSend').onclick = function(){
