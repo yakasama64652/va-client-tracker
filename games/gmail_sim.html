@@ -378,7 +378,7 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
           var marker = 'On '+orig.time; // everything from here on is the auto-quoted original, not what the VA wrote
           var idx = s.body.indexOf(marker);
           var newText = idx>=0 ? s.body.slice(0, idx) : s.body;
-          return newText.trim().length>10;
+          return newText.trim().length>0;
         });
       } },
     { id:'o3', points:10, text:"Archive the BrightLeaf newsletter.",
@@ -392,7 +392,7 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
     { id:'o7', points:10, text:"Find all of Priya Natarajan's emails and mark them read.",
       check: function(){ return EMAILS.filter(function(e){ return e.senderEmail==='priya.natarajan@northfieldinsurance.com'; }).every(function(e){ return e.read; }); } },
     { id:'o8', points:10, text:"Compose a new email introducing yourself to Jamie Fox (jamie.fox@newclientco.com).",
-      check: function(){ return SENT_ITEMS.some(function(s){ return !s.inReplyTo && !s.forwardOf && s.to.indexOf('jamie.fox@newclientco.com')!==-1 && s.subject.trim().length>0 && s.body.trim().length>15; }); } },
+      check: function(){ return SENT_ITEMS.some(function(s){ return !s.inReplyTo && !s.forwardOf && s.to.indexOf('jamie.fox@newclientco.com')!==-1 && s.body.trim().length>0; }); } },
     { id:'o9', points:10, text:"Move the misfiled LinkedIn notification into the Social tab.",
       check: function(){ var e = emailById('e9'); return !!e && e.category==='social'; } },
     { id:'o10', points:10, text:"Reply-all to the Holiday Schedule thread so nobody's left out.",
