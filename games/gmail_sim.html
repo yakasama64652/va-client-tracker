@@ -87,7 +87,7 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-account-pop b{color:var(--gm-text);display:block;margin-bottom:4px}
 
 .gm-body{flex:1;display:flex;min-height:0}
-.gm-rail{flex:none;width:232px;padding:12px 8px;overflow-y:auto}
+.gm-rail{flex:none;width:232px;padding:12px 8px;overflow-y:auto;display:flex;flex-direction:column}
 .gm-compose-btn{display:flex;align-items:center;gap:12px;background:#fff;border:0;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.2);padding:14px 18px;margin:4px 8px 18px;font-size:14px;font-weight:500;color:var(--gm-text);cursor:pointer}
 .gm-compose-btn:hover{box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .gm-folder{display:flex;align-items:center;gap:16px;padding:8px 20px;border-radius:0 16px 16px 0;cursor:pointer;color:var(--gm-text-2);font-size:13.5px}
@@ -156,8 +156,12 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-send-btn:hover{background:var(--gm-blue-dark)}
 .gm-compose-foot .material-symbols-outlined{color:var(--gm-text-2);cursor:pointer}
 
-/* ---------- objectives panel (acts as this app's HUD) ---------- */
-.obj-panel{display:none;position:fixed;left:16px;bottom:16px;width:300px;max-height:min(70vh,460px);background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 2px 6px rgba(60,64,67,.15),0 8px 24px rgba(60,64,67,.15);z-index:45;flex-direction:column;overflow:hidden;font-family:'Roboto',sans-serif}
+/* ---------- objectives panel (acts as this app's HUD) ----------
+   Docked inside .gm-rail (pushed to the bottom via margin-top:auto),
+   the same way real Gmail docks its storage-meter widget at the foot
+   of the left sidebar — not a floating overlay, so it can never cover
+   part of the email list the way a fixed-position panel would. */
+.obj-panel{display:none;margin-top:auto;width:100%;flex-shrink:0;max-height:60%;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 3px rgba(60,64,67,.15);z-index:5;flex-direction:column;overflow:hidden;font-family:'Roboto',sans-serif}
 .obj-panel.show{display:flex}
 .obj-head{flex:none;display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;background:var(--surface-2);border-bottom:1px solid var(--border);color:var(--text-soft)}
 .obj-head b{font-size:12.5px;flex:1;color:var(--text);font-weight:500}
@@ -174,15 +178,16 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .obj-finish:hover{background:var(--accent-dark)}
 .obj-menu{background:none;border:1px solid var(--border);color:var(--text-soft)}
 .obj-menu:hover{background:var(--surface-2)}
-.toast{position:fixed;left:316px;bottom:24px;background:#323232;color:#fff;font-size:13px;padding:12px 18px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:60}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#323232;color:#fff;font-size:13px;padding:12px 18px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:60}
 .toast.show{opacity:1}
 
 .overlay{position:fixed;inset:0;background:rgba(20,20,16,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:70}
 .overlay.open{display:flex}
 .overlay .panel{max-width:560px}
 @media (max-width:760px){
-  .obj-panel{width:calc(100vw - 32px)}
-  .toast{left:50%;transform:translateX(-50%)}
+  /* The rail collapses to icon-only here, too narrow to dock the
+     objectives panel in-flow — float it instead, same as before. */
+  .obj-panel{position:fixed;left:8px;right:8px;bottom:8px;width:auto;max-height:50vh;margin-top:0;z-index:45;box-shadow:0 2px 6px rgba(60,64,67,.15),0 8px 24px rgba(60,64,67,.15)}
   .gm-rail{width:64px}
   .gm-rail .label-text{display:none}
   .gm-compose-btn span{display:none}
@@ -253,6 +258,14 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
     <div class="gm-rail">
       <button type="button" class="gm-compose-btn" id="composeBtn"><span class="material-symbols-outlined" style="color:#ea4335">edit</span><span>Compose</span></button>
       <div id="folderList"></div>
+      <div class="obj-panel" id="objPanel">
+        <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/10)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
+        <div class="obj-list" id="objList"></div>
+        <div class="obj-foot">
+          <button type="button" class="obj-menu" id="objMenuBtn">Main Menu</button>
+          <button type="button" class="obj-finish" id="objFinishBtn">Finish &amp; Submit</button>
+        </div>
+      </div>
     </div>
     <div class="gm-main" id="gmMain"></div>
   </div>
@@ -288,15 +301,6 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
   <div class="gm-compose-foot">
     <button type="button" class="gm-send-btn" id="composeSendBtn">Send</button>
     <span class="material-symbols-outlined" id="composeDiscardBtn" title="Discard draft">delete</span>
-  </div>
-</div>
-
-<div class="obj-panel" id="objPanel">
-  <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/10)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
-  <div class="obj-list" id="objList"></div>
-  <div class="obj-foot">
-    <button type="button" class="obj-menu" id="objMenuBtn">Main Menu</button>
-    <button type="button" class="obj-finish" id="objFinishBtn">Finish &amp; Submit</button>
   </div>
 </div>
 
