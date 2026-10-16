@@ -1,5 +1,5 @@
 /* Shared embeddability check for every external app this project embeds
-   in an iframe (the SOP portal, and the Insurance Simulators' Progressive/
+   in an iframe (the SOP portal, and the LAVA Simulators' Progressive/
    EZLynx panels) — a browser silently refuses to render an iframe when the
    target sends X-Frame-Options or a CSP frame-ancestors directive that
    blocks this origin, with no error event to react to, so this asks the
