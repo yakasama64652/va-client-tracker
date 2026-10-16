@@ -16,10 +16,12 @@
    uses), loaded the same way every game already loads its display
    fonts — no image asset pack, no games/gmail_sim_assets/ folder.
    Layout, color tokens and interaction patterns are modeled closely
-   on Gmail's real signed-in interface (left rail, top bar, list/
-   thread/compose) per Andy's request to copy functions and design —
-   the one thing deliberately NOT copied is Google's actual wordmark/
-   logo; the app is labeled plain "Mail" inside its own chrome. ===== */
+   on Gmail's real signed-in interface (left rail, top bar, hover-
+   reveal row actions, storage meter, list/thread/compose with its
+   own formatting toolbar) per Andy's request to copy functions and
+   design as closely as possible — the one thing deliberately NOT
+   copied is Google's actual wordmark/logo, replaced with a LAVA
+   Automation brand mark in the same top-left position. ===== */
 .material-symbols-outlined{ font-family:'Material Symbols Outlined'; font-weight:normal; font-style:normal; font-size:20px; line-height:1; letter-spacing:normal; text-transform:none; display:inline-block; white-space:nowrap; word-wrap:normal; direction:ltr; -webkit-font-smoothing:antialiased; font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; vertical-align:middle; }
 .material-symbols-outlined.filled{ font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
 :root{
@@ -76,7 +78,10 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-topbar{flex:none;height:64px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--gm-surface);border-bottom:1px solid var(--gm-border)}
 .gm-icon-btn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gm-text-2)}
 .gm-icon-btn:hover{background:var(--gm-hover)}
-.gm-wordmark{flex:none;font-size:20px;color:var(--gm-text-2);font-weight:500;letter-spacing:.2px;user-select:none}
+.gm-brand{display:flex;align-items:center;gap:9px;flex:none;user-select:none}
+.gm-brand-icon{width:30px;height:30px;border-radius:8px;background:#dc2626;color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none}
+.gm-brand-text{font-size:17px;font-weight:700;color:var(--gm-text);letter-spacing:-.2px;line-height:1.1}
+.gm-brand-text small{display:block;font-size:10px;font-weight:600;color:var(--gm-text-2);letter-spacing:.4px;text-transform:uppercase}
 .gm-search{flex:1;max-width:720px;display:flex;align-items:center;gap:10px;background:#eaf1fb;border-radius:24px;padding:0 16px;height:44px}
 .gm-search input{flex:1;border:0;background:none;outline:0;font-size:15px;color:var(--gm-text);font-family:inherit}
 .gm-search .material-symbols-outlined{color:var(--gm-text-2)}
@@ -95,6 +100,10 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-folder.active{background:var(--gm-blue-tint);color:var(--gm-blue-dark);font-weight:700}
 .gm-folder .count{margin-left:auto;font-size:11.5px}
 .gm-folder .count.bold{font-weight:700;color:var(--gm-text)}
+.gm-storage{padding:14px 20px 4px;margin-top:6px}
+.gm-storage-bar{height:4px;background:var(--gm-border);border-radius:2px;overflow:hidden;margin-bottom:7px}
+.gm-storage-fill{height:100%;width:38%;background:var(--gm-blue);border-radius:2px}
+.gm-storage-text{font-size:11px;color:var(--gm-text-2)}
 
 .gm-main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--gm-surface);margin:8px 8px 8px 0;border-radius:16px 16px 0 0;overflow:hidden;position:relative}
 .gm-tabs{flex:none;display:flex;border-bottom:1px solid var(--gm-border)}
@@ -104,8 +113,8 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-toolbar .spacer{flex:1}
 .gm-toolbar .pager{font-size:12px;color:var(--gm-text-2)}
 .gm-list{flex:1;overflow-y:auto}
-.gm-row{display:flex;align-items:center;gap:10px;padding:0 10px;height:42px;border-bottom:1px solid #f1f3f4;cursor:pointer;font-size:13px}
-.gm-row:hover{box-shadow:inset 1px 0 0 #dadce0,inset -1px 0 0 #dadce0,0 1px 2px 0 rgba(60,64,67,.3);z-index:1;position:relative}
+.gm-row{display:flex;align-items:center;gap:10px;padding:0 10px;height:42px;border-bottom:1px solid #f1f3f4;cursor:pointer;font-size:13px;position:relative}
+.gm-row:hover{box-shadow:inset 1px 0 0 #dadce0,inset -1px 0 0 #dadce0,0 1px 2px 0 rgba(60,64,67,.3);z-index:1}
 .gm-row.unread{background:#fff;font-weight:700}
 .gm-row.unread .gm-snippet{font-weight:400}
 .gm-row.read{background:#f2f6fc}
@@ -115,6 +124,11 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-row .subj{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gm-text)}
 .gm-row .subj .gm-snippet{color:var(--gm-text-2);font-weight:400}
 .gm-row .time{flex:none;font-size:12px;color:var(--gm-text-2);width:70px;text-align:right}
+.gm-row .row-actions{display:none;position:absolute;right:10px;top:0;bottom:0;align-items:center;gap:2px;background:inherit;padding-left:30px}
+.gm-row:hover .time{display:none}
+.gm-row:hover .row-actions{display:flex}
+.gm-row .row-actions .material-symbols-outlined{font-size:18px;color:var(--gm-text-2);padding:6px;border-radius:50%}
+.gm-row .row-actions .material-symbols-outlined:hover{background:rgba(60,64,67,.1);color:var(--gm-text)}
 .gm-empty{padding:40px;text-align:center;color:var(--gm-text-2)}
 
 .gm-thread{flex:1;display:flex;flex-direction:column;overflow-y:auto}
@@ -151,6 +165,10 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .gm-compose-field .cc-bcc-links span:hover{text-decoration:underline}
 .gm-compose-error{color:var(--gm-red);font-size:11.5px;padding:4px 0}
 .gm-compose-body textarea{flex:1;min-height:140px;border:0;outline:0;resize:none;font-family:inherit;font-size:13.5px;padding:12px 0;line-height:1.5}
+.gm-compose-formatbar{flex:none;display:flex;align-items:center;gap:1px;padding:4px 10px;border-top:1px solid #f1f1f1;overflow-x:auto}
+.gm-compose-formatbar .material-symbols-outlined{font-size:18px;color:var(--gm-text-2);padding:6px;border-radius:4px;flex:none}
+.gm-compose-formatbar .material-symbols-outlined:hover{background:var(--gm-hover)}
+.gm-format-sep{width:1px;height:18px;background:#e0e0e0;margin:0 5px;flex:none}
 .gm-compose-foot{flex:none;display:flex;align-items:center;gap:14px;padding:10px 14px}
 .gm-send-btn{background:var(--gm-blue);color:#fff;border:0;border-radius:20px;padding:10px 22px;font-size:13.5px;font-weight:500;cursor:pointer}
 .gm-send-btn:hover{background:var(--gm-blue-dark)}
@@ -236,7 +254,7 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 <div id="gmailApp">
   <div class="gm-topbar">
     <button type="button" class="gm-icon-btn"><span class="material-symbols-outlined">menu</span></button>
-    <span class="gm-wordmark">Mail</span>
+    <div class="gm-brand"><span class="gm-brand-icon material-symbols-outlined filled">smart_toy</span><span class="gm-brand-text">LAVA Automation<small>Mail</small></span></div>
     <div class="gm-search">
       <span class="material-symbols-outlined">search</span>
       <input type="text" id="searchInput" placeholder="Search mail">
@@ -258,6 +276,10 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
     <div class="gm-rail">
       <button type="button" class="gm-compose-btn" id="composeBtn"><span class="material-symbols-outlined" style="color:#ea4335">edit</span><span>Compose</span></button>
       <div id="folderList"></div>
+      <div class="gm-storage">
+        <div class="gm-storage-bar"><div class="gm-storage-fill"></div></div>
+        <div class="gm-storage-text">5.7 GB of 15 GB used</div>
+      </div>
       <div class="obj-panel" id="objPanel">
         <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/10)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
         <div class="obj-list" id="objList"></div>
@@ -297,6 +319,21 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
     </div>
     <div class="gm-compose-error" id="composeError" style="display:none"></div>
     <textarea id="composeBody" placeholder="Compose email"></textarea>
+  </div>
+  <div class="gm-compose-formatbar">
+    <span class="material-symbols-outlined">format_bold</span>
+    <span class="material-symbols-outlined">format_italic</span>
+    <span class="material-symbols-outlined">format_underlined</span>
+    <span class="material-symbols-outlined">format_color_text</span>
+    <span class="gm-format-sep"></span>
+    <span class="material-symbols-outlined">format_align_left</span>
+    <span class="material-symbols-outlined">format_list_bulleted</span>
+    <span class="gm-format-sep"></span>
+    <span class="material-symbols-outlined">attach_file</span>
+    <span class="material-symbols-outlined">insert_link</span>
+    <span class="material-symbols-outlined">insert_emoticon</span>
+    <span class="material-symbols-outlined">image</span>
+    <span class="material-symbols-outlined">more_vert</span>
   </div>
   <div class="gm-compose-foot">
     <button type="button" class="gm-send-btn" id="composeSendBtn">Send</button>
@@ -489,7 +526,12 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
           '<span class="star material-symbols-outlined'+(e.starred?' on filled':'')+'" data-action="star" data-id="'+e.id+'">star</span>'+
           '<span class="sender">'+escHtml(e.sender)+'</span>'+
           '<span class="subj">'+escHtml(e.subject)+' <span class="gm-snippet">- '+escHtml(e.snippet)+'</span></span>'+
-          '<span class="time">'+escHtml(e.time)+'</span></div>';
+          '<span class="time">'+escHtml(e.time)+'</span>'+
+          '<span class="row-actions">'+
+            '<span class="material-symbols-outlined" data-action="rowArchive" data-id="'+e.id+'" title="Archive">archive</span>'+
+            '<span class="material-symbols-outlined" data-action="rowDelete" data-id="'+e.id+'" title="Delete">delete</span>'+
+            '<span class="material-symbols-outlined" data-action="rowRead" data-id="'+e.id+'" title="Mark as read">mark_email_read</span>'+
+          '</span></div>';
       }).join('');
     }
     if (!rows) rows = '<div class="gm-empty">No mail here' + (searchTerm?' matching "'+escHtml(searchTerm)+'"':'') + '.</div>';
@@ -525,6 +567,15 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-action="star"]'), function(el){
       el.onclick = function(ev){ ev.stopPropagation(); var e = emailById(el.getAttribute('data-id')); e.starred = !e.starred; render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-action="rowArchive"]'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); var e = emailById(el.getAttribute('data-id')); if (e) e.inInbox = false; render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-action="rowDelete"]'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); var e = emailById(el.getAttribute('data-id')); if (e){ e.inTrash = true; e.inInbox = false; } render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-action="rowRead"]'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); var e = emailById(el.getAttribute('data-id')); if (e) e.read = true; render(); };
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-action="check"]'), function(el){
       el.onclick = function(ev){
