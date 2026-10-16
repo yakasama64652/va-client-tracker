@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendar Training</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet">
+<style>
+/* ===================== Provenance ===================== 2026-10-16
+   Third Productivity Tool Simulator (see CLAUDE.md), after Gmail
+   Training and Outlook Training — a realistic DOM/CSS clone of a
+   signed-in Google Calendar week view, not a Canvas pixel-art scene.
+   Icons are Material Symbols (Google Fonts), same as Gmail Training —
+   the actual icon set Google Calendar itself uses. Event colors use
+   Google Calendar's real named palette (Tomato/Basil/Grape/Banana/
+   Peacock), not generic color names, for the same reason. The
+   training week is a fixed fictional week (Mon Oct 19 - Sun Oct 25,
+   2026) rather than tied to the real current date, so the scenario
+   never goes stale and every objective's target event is always in
+   the same place — the Today/Back/Next controls are still real
+   (changing which week is displayed), they just only have seeded
+   events on this one week, same spirit as a demo dataset. No real
+   Google Calendar logo/branding is used anywhere in the UI chrome.
+   ===== */
+.material-symbols-outlined{ font-family:'Material Symbols Outlined'; font-weight:normal; font-style:normal; font-size:20px; line-height:1; letter-spacing:normal; text-transform:none; display:inline-block; white-space:nowrap; word-wrap:normal; direction:ltr; -webkit-font-smoothing:antialiased; font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; vertical-align:middle; }
+.material-symbols-outlined.filled{ font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
+:root{
+  --gc-blue:#1a73e8; --gc-blue-dark:#1765cc; --gc-blue-tint:#d3e3fd;
+  --gc-bg:#fff; --gc-surface:#fff; --gc-border:#e0e0e0; --gc-hover:#f1f3f4;
+  --gc-text:#3c4043; --gc-text-2:#70757a; --gc-today:#1a73e8;
+  --tomato:#d50000; --flamingo:#e67c73; --tangerine:#f4511e; --banana:#f6bf26;
+  --sage:#33b679; --basil:#0b8043; --peacock:#039be5; --blueberry:#3f51b5;
+  --lavender:#7986cb; --grape:#8e24aa; --graphite:#616161; --birthdays:#8e24aa; --holidays:#0b8043;
+  --surface:#fff; --surface-2:#f8f9fa; --text:#202124; --text-soft:#5f6368;
+  --border:#dadce0; --accent:#1a73e8; --accent-dark:#1765cc; --amber:#f9ab00; --warn:#d93025; --good:#188038;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--text);background:var(--surface-2)}
+
+/* ---------- start / results overlay shell ---------- */
+#shell{width:100%;max-width:640px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;align-items:center;min-height:100%;justify-content:center}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:36px 36px 28px;text-align:center;box-shadow:0 1px 2px rgba(60,64,67,.08),0 4px 20px rgba(60,64,67,.08);width:100%}
+.panel .kicker{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:500;letter-spacing:.6px;text-transform:uppercase;color:var(--text-soft);margin:0 0 14px}
+.panel-badge{width:48px;height:48px;border-radius:50%;background:var(--gc-blue-tint);color:var(--accent-dark);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.panel-badge .material-symbols-outlined{font-size:26px}
+.panel h2{font-size:23px;margin:0 0 10px;font-weight:700;color:var(--text);letter-spacing:-.2px}
+.panel .sub{font-size:14px;color:var(--text-soft);line-height:1.6;margin:0 auto 22px;max-width:480px}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;text-align:left;margin:0 auto 24px;max-width:700px}
+.lesson-grid .li{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 13px;font-size:13px;color:var(--text);display:flex;gap:10px;align-items:center}
+.lesson-grid .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--surface);border:1px solid var(--border);color:var(--accent);display:flex;align-items:center;justify-content:center}
+.lesson-grid .n .material-symbols-outlined{font-size:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:'Roboto',sans-serif;font-weight:500;font-size:14px;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:11px 24px;cursor:pointer;box-shadow:0 1px 2px rgba(60,64,67,.3);margin-bottom:20px}
+.btn:hover{background:var(--accent-dark)}
+.btn.ghost{background:none;color:var(--accent);border:1px solid var(--border);box-shadow:none}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn .material-symbols-outlined{font-size:18px}
+.leaderboard{width:100%;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.lb-title{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;letter-spacing:.4px;text-transform:uppercase;color:var(--text-soft);margin-bottom:10px}
+.lb-title .material-symbols-outlined{font-size:15px;color:var(--amber)}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:130px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 2px;border-bottom:1px solid var(--border)}
+.lb-list li:last-child{border-bottom:0}
+.lb-list li .lb-rank{color:var(--text-soft);width:1.4em;flex:none;font-weight:500}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.lb-list li .lb-score{font-weight:700;color:var(--accent-dark)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--text-soft);font-size:12px}
+.results-list{text-align:left;max-width:520px;margin:0 auto 20px;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+.results-list .ri{display:flex;gap:9px;align-items:flex-start;font-size:13px;padding:9px 11px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border)}
+.results-list .ri.pass{border-color:var(--good);background:#e6f4ea}
+.results-list .ri.fail{background:#fce8e6;border-color:var(--warn)}
+.results-list .ri .ic{flex:none;display:flex}
+.results-list .ri.pass .ic{color:var(--good)}
+.results-list .ri.fail .ic{color:var(--warn)}
+.win-score{font-size:38px;font-weight:700;color:var(--text);margin:4px 0 4px;letter-spacing:-.5px}
+.win-score-label{font-size:12px;color:var(--text-soft);text-transform:uppercase;letter-spacing:.5px;margin-bottom:18px}
+
+/* ---------- objectives panel ----------
+   Docked inside .gc-sidebar (pushed to the bottom via margin-top:auto)
+   rather than floating over the week grid — see CLAUDE.md / the
+   Gmail Training fix this mirrors. */
+.obj-panel{display:none;margin-top:auto;width:100%;flex-shrink:0;max-height:55%;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 3px rgba(60,64,67,.15);z-index:5;flex-direction:column;overflow:hidden;font-family:'Roboto',sans-serif}
+.obj-panel.show{display:flex}
+.obj-head{flex:none;display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;background:var(--surface-2);border-bottom:1px solid var(--border);color:var(--text-soft)}
+.obj-head b{font-size:12.5px;flex:1;color:var(--text);font-weight:500}
+.obj-list{flex:1;overflow-y:auto;padding:8px 14px;display:flex;flex-direction:column;gap:7px}
+.obj-panel.collapsed .obj-list,.obj-panel.collapsed .obj-foot{display:none}
+.obj-item{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.4;color:var(--text-soft)}
+.obj-item .mk{flex:none;display:flex;margin-top:1px}
+.obj-item .mk .material-symbols-outlined{font-size:16px}
+.obj-item.done{color:var(--text)}
+.obj-item.done .mk{color:var(--good)}
+.obj-foot{flex:none;display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
+.obj-foot button{flex:1;font-family:'Roboto',sans-serif;font-size:12px;font-weight:500;padding:9px 6px;border-radius:8px;cursor:pointer}
+.obj-finish{background:var(--accent);color:#fff;border:0}
+.obj-finish:hover{background:var(--accent-dark)}
+.obj-menu{background:none;border:1px solid var(--border);color:var(--text-soft)}
+.obj-menu:hover{background:var(--surface-2)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#323232;color:#fff;font-size:13px;padding:12px 18px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:60;max-width:80%;text-align:center}
+.toast.show{opacity:1}
+
+.overlay{position:fixed;inset:0;background:rgba(32,33,36,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:70}
+.overlay.open{display:flex}
+.overlay .panel{max-width:560px}
+
+/* ---------- the Calendar-like app itself ---------- */
+#calApp{display:none;height:100vh;width:100%;flex-direction:column;background:var(--gc-bg);font-family:'Roboto',Arial,sans-serif;color:var(--gc-text);font-size:13px;overflow:hidden}
+#calApp.show{display:flex}
+.gc-topbar{flex:none;height:56px;display:flex;align-items:center;gap:14px;padding:0 14px;background:#fff;border-bottom:1px solid var(--gc-border)}
+.gc-wordmark{flex:none;font-size:18px;color:var(--gc-text-2);font-weight:500;display:flex;align-items:center;gap:8px}
+.gc-today-btn{flex:none;border:1px solid var(--gc-border);background:#fff;border-radius:6px;padding:7px 14px;font-size:13px;font-weight:500;color:var(--gc-text);cursor:pointer}
+.gc-today-btn:hover{background:var(--gc-hover)}
+.gc-nav-btn{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gc-text-2)}
+.gc-nav-btn:hover{background:var(--gc-hover)}
+.gc-range-label{flex:none;font-size:18px;color:var(--gc-text);font-weight:400}
+.gc-topbar-spacer{flex:1}
+.gc-icon-btn{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gc-text-2)}
+.gc-icon-btn:hover{background:var(--gc-hover)}
+.gc-account{flex:none;width:30px;height:30px;border-radius:50%;background:var(--gc-blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;position:relative}
+.gc-account-pop{position:absolute;top:38px;right:0;background:#fff;border:1px solid var(--gc-border);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:14px;width:230px;font-size:12.5px;color:var(--gc-text-2);display:none;z-index:40;text-align:left}
+.gc-account-pop.open{display:block}
+.gc-account-pop b{color:var(--gc-text);display:block;margin-bottom:4px}
+
+.gc-body{flex:1;display:flex;min-height:0}
+.gc-sidebar{flex:none;width:224px;padding:14px 12px;overflow-y:auto;display:flex;flex-direction:column;border-right:1px solid var(--gc-border)}
+.gc-create-btn{display:flex;align-items:center;gap:10px;background:#fff;border:0;border-radius:20px;box-shadow:0 1px 3px rgba(0,0,0,.25);padding:12px 18px;margin:2px 2px 18px;font-size:14px;font-weight:500;color:var(--gc-text);cursor:pointer}
+.gc-create-btn:hover{box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.gc-sidebar h4{font-size:12px;font-weight:500;color:var(--gc-text);margin:6px 2px}
+.gc-cal-row{display:flex;align-items:center;gap:10px;padding:5px 2px;font-size:12.5px;color:var(--gc-text);cursor:pointer}
+.gc-cal-row .sw{flex:none;width:16px;height:16px;border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff}
+.gc-cal-row .sw .material-symbols-outlined{font-size:13px}
+.gc-cal-row .lbl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.gc-main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.gc-daylabels{flex:none;display:flex;border-bottom:1px solid var(--gc-border)}
+.gc-gutter-spacer{flex:none;width:52px}
+.gc-daylabel{flex:1;text-align:center;padding:8px 2px;font-size:11px;color:var(--gc-text-2);font-weight:500;letter-spacing:.3px}
+.gc-daylabel .num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;font-size:15px;color:var(--gc-text);margin-top:2px}
+.gc-daylabel.today .num{background:var(--gc-today);color:#fff}
+.gc-allday-row{flex:none;display:flex;border-bottom:1px solid var(--gc-border);min-height:30px}
+.gc-allday-row .gc-col{flex:1;border-left:1px solid var(--gc-border);padding:2px 3px;display:flex;flex-direction:column;gap:2px}
+.gc-allday-chip{font-size:10.5px;color:#fff;border-radius:3px;padding:2px 6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-scrollarea{flex:1;overflow-y:auto;position:relative}
+.gc-gridwrap{display:flex;position:relative}
+.gc-gutter{flex:none;width:52px}
+.gc-gutter .hr{position:relative;font-size:10.5px;color:var(--gc-text-2);text-align:right;padding-right:6px;transform:translateY(-6px)}
+.gc-daycols{flex:1;display:flex;position:relative}
+.gc-daycol{flex:1;border-left:1px solid var(--gc-border);position:relative}
+.gc-hourline{position:absolute;left:0;right:0;border-top:1px solid var(--gc-border)}
+.gc-event{position:absolute;border-radius:4px;color:#fff;font-size:11px;padding:3px 6px;overflow:hidden;cursor:pointer;line-height:1.3;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.gc-event .et{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-event .es{opacity:.9;font-size:10px}
+.gc-event.declined{opacity:.5;text-decoration:line-through}
+.gc-slot{position:absolute;left:0;right:0}
+.gc-slot:hover{background:rgba(26,115,232,.06)}
+
+/* ---------- event editor modal ---------- */
+.ev-modal .panel{max-width:420px;text-align:left}
+.ev-modal h2{font-size:17px;margin:0 0 14px}
+.ev-rsvp{display:flex;gap:8px;margin-bottom:14px;background:var(--surface-2);border-radius:8px;padding:10px}
+.ev-rsvp button{flex:1;font-size:12.5px;font-weight:600;padding:8px 4px;border-radius:6px;border:1px solid var(--border);background:#fff;cursor:pointer}
+.ev-rsvp button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ev-field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.ev-field label{font-size:11px;font-weight:500;color:var(--text-soft);text-transform:uppercase;letter-spacing:.3px}
+.ev-field input[type=text], .ev-field select{font-family:inherit;font-size:13.5px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text)}
+.ev-row2{display:flex;gap:10px}
+.ev-row2 > div{flex:1}
+.ev-colors{display:flex;gap:8px}
+.ev-colors span{width:26px;height:26px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;border:2px solid transparent}
+.ev-colors span.active{border-color:var(--text)}
+.ev-check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:16px}
+.ev-foot{display:flex;gap:8px;margin-top:4px}
+.ev-foot .btn{margin-bottom:0;flex:1}
+.ev-foot .icon-only{flex:none;width:40px;background:none;color:var(--warn);border:1px solid var(--border);box-shadow:none}
+.ev-foot .icon-only:hover{background:var(--surface-2)}
+
+@media (max-width:860px){
+  .obj-panel{position:fixed;left:8px;right:8px;bottom:8px;width:auto;max-height:50vh;margin-top:0;z-index:45;box-shadow:0 2px 6px rgba(60,64,67,.15),0 8px 24px rgba(60,64,67,.15)}
+  .gc-sidebar{width:60px}
+  .gc-sidebar h4, .gc-cal-row .lbl{display:none}
+  .gc-create-btn span:not(.material-symbols-outlined){display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="shell">
+  <div class="panel" id="startOverlay">
+    <div class="panel-badge"><span class="material-symbols-outlined">calendar_month</span></div>
+    <p class="kicker">Productivity Tool Simulator</p>
+    <h2>Calendar Training</h2>
+    <p class="sub">A realistic, fully-interactive replica of a signed-in Google Calendar week view. Work through ten real VA scheduling tasks — spotting a double-booking, responding to invites, rescheduling, and keeping the calendar organized.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n material-symbols-outlined">event_busy</span>Spotting &amp; resolving double-bookings</div>
+      <div class="li"><span class="n material-symbols-outlined">how_to_reg</span>Responding to meeting invites</div>
+      <div class="li"><span class="n material-symbols-outlined">edit_calendar</span>Creating &amp; rescheduling events</div>
+      <div class="li"><span class="n material-symbols-outlined">notifications</span>Reminders &amp; event color-coding</div>
+      <div class="li"><span class="n material-symbols-outlined">visibility_off</span>Managing multiple calendars</div>
+    </div>
+    <button type="button" class="btn" id="startBtn"><span class="material-symbols-outlined">play_arrow</span>Start Training</button>
+    <div class="leaderboard">
+      <div class="lb-title"><span class="material-symbols-outlined filled">emoji_events</span>Leaderboard — Best Training Score</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div class="overlay" id="resultsOverlay">
+    <div class="panel">
+      <div class="panel-badge"><span class="material-symbols-outlined">fact_check</span></div>
+      <p class="kicker">Session Results</p>
+      <h2>Training Summary</h2>
+      <div class="win-score" id="resultsScore">0</div>
+      <div class="win-score-label">Points Earned</div>
+      <div class="results-list" id="resultsList"></div>
+      <button type="button" class="btn" id="trainAgainBtn"><span class="material-symbols-outlined">replay</span>Train Again</button>
+      <div class="leaderboard">
+        <div class="lb-title"><span class="material-symbols-outlined filled">emoji_events</span>Leaderboard — Best Training Score</div>
+        <ol class="lb-list" id="lbListResults"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="calApp">
+  <div class="gc-topbar">
+    <span class="gc-wordmark"><span class="material-symbols-outlined">calendar_month</span>Calendar</span>
+    <button type="button" class="gc-today-btn" id="todayBtn">Today</button>
+    <button type="button" class="gc-nav-btn" id="prevBtn"><span class="material-symbols-outlined">chevron_left</span></button>
+    <button type="button" class="gc-nav-btn" id="nextBtn"><span class="material-symbols-outlined">chevron_right</span></button>
+    <span class="gc-range-label" id="rangeLabel"></span>
+    <div class="gc-topbar-spacer"></div>
+    <button type="button" class="gc-icon-btn"><span class="material-symbols-outlined">search</span></button>
+    <button type="button" class="gc-icon-btn"><span class="material-symbols-outlined">help</span></button>
+    <button type="button" class="gc-icon-btn"><span class="material-symbols-outlined">settings</span></button>
+    <button type="button" class="gc-icon-btn"><span class="material-symbols-outlined">apps</span></button>
+    <div class="gc-account" id="accountBtn">VA
+      <div class="gc-account-pop" id="accountPop">
+        <b>VA Trainee</b>
+        va.trainee@lavaautomation.com<br><br>
+        This is a training simulator — no real account or calendar is affected.
+      </div>
+    </div>
+  </div>
+  <div class="gc-body">
+    <div class="gc-sidebar">
+      <button type="button" class="gc-create-btn" id="createBtn"><span class="material-symbols-outlined" style="color:var(--accent)">add</span><span>Create</span></button>
+      <h4>My calendars</h4>
+      <div id="calendarList"></div>
+      <div class="obj-panel" id="objPanel">
+        <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/10)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
+        <div class="obj-list" id="objList"></div>
+        <div class="obj-foot">
+          <button type="button" class="obj-menu" id="objMenuBtn">Main Menu</button>
+          <button type="button" class="obj-finish" id="objFinishBtn">Finish &amp; Submit</button>
+        </div>
+      </div>
+    </div>
+    <div class="gc-main">
+      <div class="gc-daylabels" id="dayLabels"></div>
+      <div class="gc-allday-row" id="allDayRow"></div>
+      <div class="gc-scrollarea" id="scrollArea">
+        <div class="gc-gridwrap" id="gridWrap"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay ev-modal" id="eventModal">
+  <div class="panel">
+    <h2 id="evModalTitle">New event</h2>
+    <div class="ev-rsvp" id="evRsvpRow" style="display:none">
+      <button type="button" data-rsvp="accepted" id="rsvpYes">Yes</button>
+      <button type="button" data-rsvp="maybe" id="rsvpMaybe">Maybe</button>
+      <button type="button" data-rsvp="declined" id="rsvpNo">No</button>
+    </div>
+    <div class="ev-field">
+      <label>Title</label>
+      <input type="text" id="evTitle" placeholder="Add title">
+    </div>
+    <div class="ev-row2">
+      <div class="ev-field">
+        <label>Day</label>
+        <select id="evDay"></select>
+      </div>
+      <div class="ev-field">
+        <label>Start time</label>
+        <select id="evStart"></select>
+      </div>
+      <div class="ev-field">
+        <label>Duration</label>
+        <select id="evDuration">
+          <option value="0.25">15 min</option>
+          <option value="0.5">30 min</option>
+          <option value="0.75">45 min</option>
+          <option value="1">1 hour</option>
+          <option value="1.5">1.5 hours</option>
+          <option value="2">2 hours</option>
+        </select>
+      </div>
+    </div>
+    <div class="ev-field">
+      <label>Calendar</label>
+      <select id="evCalendar"></select>
+    </div>
+    <div class="ev-field">
+      <label>Color</label>
+      <div class="ev-colors" id="evColors"></div>
+    </div>
+    <label class="ev-check"><input type="checkbox" id="evReminder"> Notify 30 minutes before</label>
+    <div class="ev-foot">
+      <button type="button" class="btn ghost icon-only" id="evDeleteBtn" title="Delete"><span class="material-symbols-outlined">delete</span></button>
+      <button type="button" class="btn ghost" id="evCancelBtn" style="flex:1">Cancel</button>
+      <button type="button" class="btn" id="evSaveBtn" style="flex:1">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  var START_HOUR = 7, END_HOUR = 19, HOUR_PX = 44;
+  var DAY_NAMES = ['MON','TUE','WED','THU','FRI','SAT','SUN'];
+  var DAY_NUMS = [19,20,21,22,23,24,25];
+  var COLORS = { peacock:'#039be5', tomato:'#d50000', basil:'#0b8043', grape:'#8e24aa', banana:'#f6bf26', graphite:'#616161' };
+  var CALENDARS = [
+    { id:'primary', label:'My Calendar', color:'#1a73e8', visible:true },
+    { id:'birthdays', label:'Birthdays', color:'#8e24aa', visible:true },
+    { id:'holidays', label:'Holidays in United States', color:'#0b8043', visible:true }
+  ];
+
+  function fmtHour(h){
+    var hr = Math.floor(h), min = Math.round((h-hr)*60);
+    var ampm = hr>=12 ? 'PM' : 'AM';
+    var h12 = hr%12; if (h12===0) h12=12;
+    return h12 + (min ? ':'+(min<10?'0':'')+min : '') + ' ' + ampm;
+  }
+
+  // ---------- seeded events ----------
+  function seedEvents(){
+    return [
+      { id:'ev1', title:'Client Renewal Call — Marcus Webb', day:0, start:10, end:10.5, calendar:'primary', color:null, reminder:false, isInvite:false, rsvp:null, allDay:false },
+      { id:'ev2', title:'Team Sync', day:0, start:10, end:10.5, calendar:'primary', color:null, reminder:false, isInvite:false, rsvp:null, allDay:false },
+      { id:'ev3', title:'1:1 with Manager', day:1, start:9, end:9.5, calendar:'primary', color:null, reminder:false, isInvite:false, rsvp:null, allDay:false },
+      { id:'ev4', title:'Vendor Check-in', day:1, start:15, end:15.5, calendar:'primary', color:null, reminder:false, isInvite:false, rsvp:null, allDay:false },
+      { id:'ev5', title:'Quarterly Planning Meeting', day:2, start:13, end:14, calendar:'primary', color:null, reminder:false, isInvite:true, rsvp:'pending', allDay:false },
+      { id:'ev6', title:"Jamie's Birthday", day:2, start:0, end:0, calendar:'birthdays', color:null, reminder:false, isInvite:false, rsvp:null, allDay:true },
+      { id:'ev7', title:'Optional: Lunch & Learn — Excel Tips', day:3, start:12, end:13, calendar:'primary', color:null, reminder:false, isInvite:true, rsvp:'pending', allDay:false },
+      { id:'ev8', title:'Cancelled: Budget Review', day:3, start:16, end:16.5, calendar:'primary', color:null, reminder:false, isInvite:false, rsvp:null, allDay:false },
+      { id:'ev9', title:'Harriet Oduya — Check-in Call', day:4, start:14, end:14.5, calendar:'primary', color:null, reminder:false, isInvite:false, rsvp:null, allDay:false },
+      { id:'ev10', title:'Local Holiday', day:4, start:0, end:0, calendar:'holidays', color:null, reminder:false, isInvite:false, rsvp:null, allDay:true },
+      { id:'ev11', title:'Weekly Report Due', day:4, start:17, end:17.25, calendar:'primary', color:null, reminder:false, isInvite:false, rsvp:null, allDay:false }
+    ];
+  }
+
+  var EVENTS, calendars, weekOffset, nextEventSeq;
+  function resetState(){
+    EVENTS = seedEvents();
+    calendars = CALENDARS.map(function(c){ return Object.assign({}, c); });
+    weekOffset = 0;
+    nextEventSeq = 100;
+  }
+
+  function eventById(id){ for (var i=0;i<EVENTS.length;i++) if (EVENTS[i].id===id) return EVENTS[i]; return null; }
+  function calById(id){ return calendars.filter(function(c){ return c.id===id; })[0]; }
+
+  // ---------- objectives ----------
+  var OBJECTIVES = [
+    { id:'o1', points:10, text:"Open and review the “Client Renewal Call” event on Monday.",
+      check: function(){ return !!window.__gc_opened_ev1; } },
+    { id:'o2', points:10, text:"Notice the double-booking on Monday at 10:00 and move “Team Sync” to a free slot.",
+      check: function(){ var e = eventById('ev2'); if (!e) return false; return !(e.day===0 && e.start===10); } },
+    { id:'o3', points:10, text:"Accept the “Quarterly Planning Meeting” invite.",
+      check: function(){ var e = eventById('ev5'); return !!e && e.rsvp==='accepted'; } },
+    { id:'o4', points:10, text:"Decline the optional “Lunch & Learn” invite.",
+      check: function(){ var e = eventById('ev7'); return !!e && e.rsvp==='declined'; } },
+    { id:'o5', points:10, text:"Create “Policy Review Call with Dana Reyes” on Friday at 11:00 AM for 30 minutes.",
+      check: function(){ return EVENTS.some(function(e){ return /policy review/i.test(e.title) && e.day===4 && e.start===11 && (e.end-e.start)===0.5; }); } },
+    { id:'o6', points:10, text:"Add a reminder to the “Client Renewal Call”.",
+      check: function(){ var e = eventById('ev1'); return !!e && e.reminder; } },
+    { id:'o7', points:10, text:"Reschedule “Vendor Check-in” to a different day or time.",
+      check: function(){ var e = eventById('ev4'); return !!e && !(e.day===1 && e.start===15); } },
+    { id:'o8', points:10, text:"Hide the “Holidays in United States” calendar.",
+      check: function(){ var c = calById('holidays'); return !!c && !c.visible; } },
+    { id:'o9', points:10, text:"Color-code “Harriet Oduya — Check-in Call” as Peacock to mark it a client meeting.",
+      check: function(){ var e = eventById('ev9'); return !!e && e.color==='peacock'; } },
+    { id:'o10', points:10, text:"Delete the cancelled “Budget Review” meeting.",
+      check: function(){ return !eventById('ev8'); } }
+  ];
+  function objectiveStatus(){ return OBJECTIVES.map(function(o){ return { o:o, pass: !!o.check() }; }); }
+
+  // ---------- toast ----------
+  var toastTimer = null;
+  function showToast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+  }
+
+  // ---------- calendar list (sidebar) ----------
+  function renderCalendarList(){
+    $('calendarList').innerHTML = calendars.map(function(c){
+      return '<div class="gc-cal-row" data-cal="'+c.id+'">'+
+        '<span class="sw" style="background:'+(c.visible?c.color:'#fff')+';border:2px solid '+c.color+'">'+(c.visible?'<span class="material-symbols-outlined">check</span>':'')+'</span>'+
+        '<span class="lbl">'+escHtml(c.label)+'</span></div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('.gc-cal-row'), function(el){
+      el.onclick = function(){
+        var c = calById(el.getAttribute('data-cal'));
+        c.visible = !c.visible;
+        showToast((c.visible?'Showing ':'Hiding ')+c.label);
+        render();
+      };
+    });
+  }
+
+  // ---------- week grid ----------
+  function rangeLabelText(){
+    if (weekOffset === 0) return 'October 19–25, 2026';
+    var sign = weekOffset > 0 ? '+' : '';
+    return 'October 19–25, 2026 (' + sign + weekOffset + ' wk)';
+  }
+  function layoutOverlaps(events){
+    var sorted = events.slice().sort(function(a,b){ return a.start-b.start; });
+    var clusters = [];
+    sorted.forEach(function(ev){
+      var cluster = clusters.filter(function(c){ return c.some(function(e2){ return ev.start < e2.end && e2.start < ev.end; }); })[0];
+      if (cluster) cluster.push(ev); else clusters.push([ev]);
+    });
+    clusters.forEach(function(cluster){
+      cluster.forEach(function(ev, i){ ev._col = i; ev._cols = cluster.length; });
+    });
+    return sorted;
+  }
+  function visibleEvents(){
+    return EVENTS.filter(function(e){ var c = calById(e.calendar); return !c || c.visible; });
+  }
+  function render(){
+    renderCalendarList();
+    renderObjectives();
+    renderHeader();
+    renderAllDay();
+    renderGrid();
+  }
+  function renderHeader(){
+    $('rangeLabel').textContent = rangeLabelText();
+    var html = '<div class="gc-gutter-spacer"></div>';
+    for (var d=0; d<7; d++){
+      html += '<div class="gc-daylabel'+(weekOffset===0 && d===0 ? ' today':'')+'">'+DAY_NAMES[d]+'<br><span class="num">'+DAY_NUMS[d]+'</span></div>';
+    }
+    $('dayLabels').innerHTML = html;
+  }
+  function renderAllDay(){
+    var ve = weekOffset===0 ? visibleEvents().filter(function(e){ return e.allDay; }) : [];
+    var html = '<div class="gc-gutter-spacer"></div>';
+    for (var d=0; d<7; d++){
+      var dayEvents = ve.filter(function(e){ return e.day===d; });
+      html += '<div class="gc-col">'+dayEvents.map(function(e){
+        var color = e.color ? COLORS[e.color] : (calById(e.calendar)?calById(e.calendar).color:'#1a73e8');
+        return '<div class="gc-allday-chip" style="background:'+color+'" data-id="'+e.id+'">'+escHtml(e.title)+'</div>';
+      }).join('')+'</div>';
+    }
+    $('allDayRow').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.gc-allday-chip'), function(el){
+      el.onclick = function(){ openEditEvent(eventById(el.getAttribute('data-id'))); };
+    });
+  }
+  function renderGrid(){
+    var hours = END_HOUR - START_HOUR;
+    var gridHeight = hours * HOUR_PX;
+    var gutterHtml = '';
+    for (var h=START_HOUR; h<END_HOUR; h++){
+      gutterHtml += '<div class="hr" style="top:'+((h-START_HOUR)*HOUR_PX)+'px;position:absolute;width:100%">'+fmtHour(h)+'</div>';
+    }
+    var colsHtml = '';
+    var ve = weekOffset===0 ? visibleEvents().filter(function(e){ return !e.allDay; }) : [];
+    for (var d=0; d<7; d++){
+      var dayEvents = layoutOverlaps(ve.filter(function(e){ return e.day===d; }));
+      var inner = '';
+      for (var hh=START_HOUR; hh<=END_HOUR; hh++){
+        inner += '<div class="gc-hourline" style="top:'+((hh-START_HOUR)*HOUR_PX)+'px"></div>';
+      }
+      for (var sh=START_HOUR; sh<END_HOUR; sh++){
+        inner += '<div class="gc-slot" data-day="'+d+'" data-hour="'+sh+'" style="top:'+((sh-START_HOUR)*HOUR_PX)+'px;height:'+HOUR_PX+'px"></div>';
+      }
+      inner += dayEvents.map(function(e){
+        var top = (e.start-START_HOUR)*HOUR_PX;
+        var height = Math.max(20,(e.end-e.start)*HOUR_PX - 2);
+        var widthPct = 100/e._cols, leftPct = e._col*widthPct;
+        var color = e.color ? COLORS[e.color] : (calById(e.calendar)?calById(e.calendar).color:'#1a73e8');
+        var declinedCls = e.rsvp==='declined' ? ' declined' : '';
+        return '<div class="gc-event'+declinedCls+'" data-id="'+e.id+'" style="top:'+top+'px;height:'+height+'px;left:calc('+leftPct+'% + 2px);width:calc('+widthPct+'% - 4px);background:'+color+'">'+
+          '<div class="et">'+escHtml(e.title)+'</div><div class="es">'+fmtHour(e.start)+' – '+fmtHour(e.end)+'</div></div>';
+      }).join('');
+      colsHtml += '<div class="gc-daycol" data-day="'+d+'" style="height:'+gridHeight+'px">'+inner+'</div>';
+    }
+    $('gridWrap').innerHTML =
+      '<div class="gc-gutter" style="height:'+gridHeight+'px;position:relative">'+gutterHtml+'</div>'+
+      '<div class="gc-daycols">'+colsHtml+'</div>';
+
+    Array.prototype.forEach.call(document.querySelectorAll('.gc-event'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); openEditEvent(eventById(el.getAttribute('data-id'))); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.gc-slot'), function(el){
+      el.onclick = function(){
+        openCreateEvent(parseInt(el.getAttribute('data-day'),10), parseInt(el.getAttribute('data-hour'),10));
+      };
+    });
+  }
+
+  // ---------- event modal ----------
+  var editingId = null;
+  function populateSelects(){
+    var dayHtml = DAY_NAMES.map(function(n,i){ return '<option value="'+i+'">'+n+' '+DAY_NUMS[i]+'</option>'; }).join('');
+    $('evDay').innerHTML = dayHtml;
+    var startHtml = '';
+    for (var h=START_HOUR; h<END_HOUR; h+=0.5){ startHtml += '<option value="'+h+'">'+fmtHour(h)+'</option>'; }
+    $('evStart').innerHTML = startHtml;
+    $('evCalendar').innerHTML = calendars.map(function(c){ return '<option value="'+c.id+'">'+escHtml(c.label)+'</option>'; }).join('');
+    $('evColors').innerHTML = Object.keys(COLORS).map(function(k){
+      return '<span data-color="'+k+'" style="background:'+COLORS[k]+'"><span class="material-symbols-outlined" style="font-size:14px;display:none">check</span></span>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('#evColors span'), function(el){
+      el.onclick = function(){ setActiveColor(el.getAttribute('data-color')); };
+    });
+  }
+  var activeColor = null;
+  function setActiveColor(c){
+    activeColor = c;
+    Array.prototype.forEach.call(document.querySelectorAll('#evColors span'), function(el){
+      var on = el.getAttribute('data-color')===c;
+      el.classList.toggle('active', on);
+      el.querySelector('.material-symbols-outlined').style.display = on ? 'block' : 'none';
+    });
+  }
+  function openCreateEvent(day, hour){
+    editingId = null;
+    $('evModalTitle').textContent = 'New event';
+    $('evRsvpRow').style.display = 'none';
+    $('evTitle').value = '';
+    $('evDay').value = day;
+    $('evStart').value = hour;
+    $('evDuration').value = '0.5';
+    $('evCalendar').value = 'primary';
+    $('evReminder').checked = false;
+    setActiveColor(null);
+    $('evDeleteBtn').style.display = 'none';
+    $('eventModal').classList.add('open');
+  }
+  function openEditEvent(e){
+    if (!e) return;
+    if (e.id === 'ev1') window.__gc_opened_ev1 = true;
+    editingId = e.id;
+    $('evModalTitle').textContent = e.allDay ? 'Event' : 'Edit event';
+    $('evRsvpRow').style.display = e.isInvite ? 'flex' : 'none';
+    if (e.isInvite){
+      ['accepted','maybe','declined'].forEach(function(k){
+        var btn = $('rsvp' + (k==='accepted'?'Yes':k==='maybe'?'Maybe':'No'));
+        btn.classList.toggle('active', e.rsvp===k);
+      });
+    }
+    $('evTitle').value = e.title;
+    $('evDay').value = e.day;
+    $('evStart').value = e.allDay ? START_HOUR : e.start;
+    $('evDuration').value = e.allDay ? '0.5' : String(Math.max(0.25, e.end-e.start));
+    $('evCalendar').value = e.calendar;
+    $('evReminder').checked = !!e.reminder;
+    setActiveColor(e.color);
+    $('evDeleteBtn').style.display = '';
+    renderObjectives();
+    $('eventModal').classList.add('open');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#evRsvpRow button'), function(btn){
+    btn.onclick = function(){
+      if (!editingId) return;
+      var e = eventById(editingId);
+      e.rsvp = btn.getAttribute('data-rsvp');
+      showToast('Responded: ' + (e.rsvp==='accepted'?'Yes':e.rsvp==='declined'?'No':'Maybe'));
+      $('eventModal').classList.remove('open');
+      render();
+    };
+  });
+  $('evCancelBtn').onclick = function(){ $('eventModal').classList.remove('open'); };
+  $('evDeleteBtn').onclick = function(){
+    if (!editingId) return;
+    EVENTS = EVENTS.filter(function(e){ return e.id!==editingId; });
+    showToast('Event deleted');
+    $('eventModal').classList.remove('open');
+    render();
+  };
+  $('evSaveBtn').onclick = function(){
+    var title = $('evTitle').value.trim();
+    if (!title){ showToast('Please add a title before saving.'); return; }
+    var day = parseInt($('evDay').value,10);
+    var start = parseFloat($('evStart').value);
+    var dur = parseFloat($('evDuration').value);
+    var calVal = $('evCalendar').value;
+    var reminder = $('evReminder').checked;
+    if (editingId){
+      var e = eventById(editingId);
+      e.title = title; e.day = day; e.calendar = calVal; e.reminder = reminder; e.color = activeColor;
+      if (!e.allDay){ e.start = start; e.end = start + dur; }
+    } else {
+      EVENTS.push({ id:'ce'+(nextEventSeq++), title:title, day:day, start:start, end:start+dur, calendar:calVal, color:activeColor, reminder:reminder, isInvite:false, rsvp:null, allDay:false });
+    }
+    showToast('Event saved');
+    $('eventModal').classList.remove('open');
+    render();
+  };
+
+  // ---------- nav ----------
+  $('todayBtn').onclick = function(){ weekOffset = 0; render(); };
+  $('prevBtn').onclick = function(){ weekOffset -= 1; if (weekOffset!==0) showToast('No events seeded outside this training week.'); render(); };
+  $('nextBtn').onclick = function(){ weekOffset += 1; if (weekOffset!==0) showToast('No events seeded outside this training week.'); render(); };
+  $('accountBtn').onclick = function(ev){ ev.stopPropagation(); $('accountPop').classList.toggle('open'); };
+  document.addEventListener('click', function(){ $('accountPop').classList.remove('open'); });
+
+  // ---------- objectives panel ----------
+  var objCollapsed = false;
+  function renderObjectives(){
+    var statuses = objectiveStatus();
+    var done = statuses.filter(function(s){ return s.pass; }).length;
+    $('objHeadText').textContent = 'Training Objectives ('+done+'/'+OBJECTIVES.length+')';
+    $('objList').innerHTML = statuses.map(function(s){
+      return '<div class="obj-item'+(s.pass?' done':'')+'"><span class="mk material-symbols-outlined'+(s.pass?' filled':'')+'">'+(s.pass?'check_circle':'radio_button_unchecked')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+  }
+  $('objHead').onclick = function(){
+    objCollapsed = !objCollapsed;
+    $('objPanel').classList.toggle('collapsed', objCollapsed);
+    $('objChevron').textContent = objCollapsed ? 'expand_less' : 'expand_more';
+  };
+  $('objMenuBtn').onclick = function(){ returnToMenu(); };
+  $('objFinishBtn').onclick = function(){ finishSession(); };
+  $('createBtn').onclick = function(){ openCreateEvent(0, 9); };
+
+  // ---------- session lifecycle ----------
+  function startGame(){
+    resetState();
+    window.__gc_opened_ev1 = false;
+    populateSelects();
+    $('shell').style.display = 'none';
+    $('startOverlay').style.display = 'none';
+    $('calApp').classList.add('show');
+    $('objPanel').classList.add('show');
+    render();
+  }
+  function returnToMenu(){
+    $('calApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('eventModal').classList.remove('open');
+    $('resultsOverlay').classList.remove('open');
+    $('shell').style.display = '';
+    $('startOverlay').style.display = '';
+  }
+  var lastScore = 0;
+  function finishSession(){
+    var statuses = objectiveStatus();
+    var score = statuses.reduce(function(sum,s){ return sum + (s.pass ? s.o.points : 0); }, 0);
+    lastScore = score;
+    saveHighScore(score);
+    $('resultsScore').textContent = score;
+    $('resultsList').innerHTML = statuses.map(function(s){
+      return '<div class="ri '+(s.pass?'pass':'fail')+'"><span class="ic material-symbols-outlined filled">'+(s.pass?'check_circle':'cancel')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+    $('calApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('eventModal').classList.remove('open');
+    $('shell').style.display = '';
+    $('resultsOverlay').classList.add('open');
+    requestLeaderboard();
+  }
+  $('startBtn').onclick = startGame;
+  $('trainAgainBtn').onclick = function(){ $('resultsOverlay').classList.remove('open'); startGame(); };
+
+  /* ===================== Leaderboard bridge (copied verbatim per
+     CLAUDE.md) ===================== */
+  var GAME_SLUG = 'gcal-sim';
+  function saveHighScore(s){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(s)) }, window.location.origin); }catch(e){}
+  }
+  function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+  }
+  function renderLeaderboard(entries){
+    var lists = [$('lbListStart'), $('lbListResults')];
+    var html;
+    if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+    else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+    else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+    else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'</span></li>'; }).join(''); }
+    lists.forEach(function(el){ if (el) el.innerHTML = html; });
+  }
+  window.addEventListener('message', function(e){
+    if (e.origin !== window.location.origin) return;
+    var data = e.data;
+    if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+  });
+
+  resetState();
+  requestLeaderboard();
+})();
+</script>
+</body>
+</html>
