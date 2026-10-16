@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Outlook Training</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet">
+<style>
+/* ===================== Provenance ===================== 2026-10-16
+   Second Productivity Tool Simulator (see CLAUDE.md), after Gmail
+   Training — a realistic DOM/CSS clone of a signed-in Outlook mailbox,
+   not a Canvas pixel-art scene. CLAUDE.md's original note floated
+   Fluent UI icons as the "real" icon set for an Outlook clone, but
+   there is no reliable CDN-hosted Fluent/Fabric MDL2 icon font —
+   Microsoft's own packages require a JS initializeIcons() call that
+   pulls the font from an internal SharePoint CDN, too fragile to
+   depend on here. Reused Material Symbols instead (same as Gmail
+   Training, already proven reliable) and leaned on Outlook's actual
+   layout/behavior for authenticity: a true three-pane view (folder
+   list + message list + an always-visible reading pane, not Gmail's
+   toggle-to-a-thread-view), Focused/Other tabs instead of category
+   tabs, a follow-up flag instead of a star, and colored Categories.
+   Font stack references 'Segoe UI' first — Windows' own system font —
+   so it renders as the genuine Outlook typeface on a Windows VA
+   machine with no web-font download at all, falling back to Roboto
+   elsewhere. No real Outlook logo/branding is used anywhere in the
+   UI chrome. ===== */
+.material-symbols-outlined{ font-family:'Material Symbols Outlined'; font-weight:normal; font-style:normal; font-size:20px; line-height:1; letter-spacing:normal; text-transform:none; display:inline-block; white-space:nowrap; word-wrap:normal; direction:ltr; -webkit-font-smoothing:antialiased; font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; vertical-align:middle; }
+.material-symbols-outlined.filled{ font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
+:root{
+  --ol-blue:#0078d4; --ol-blue-dark:#005a9e; --ol-blue-tint:#deecf9; --ol-red:#d13438;
+  --ol-bg:#faf9f8; --ol-surface:#fff; --ol-border:#e1dfdd; --ol-hover:#f3f2f1;
+  --ol-text:#201f1e; --ol-text-2:#605e5c; --ol-flag:#d13438; --ol-good:#107c10;
+  --tag-urgent:#d13438; --tag-compliance:#0078d4; --tag-client:#107c10;
+  --surface:#fff; --surface-2:#f8f9fa; --text:#201f1e; --text-soft:#605e5c;
+  --border:#dadce0; --accent:#0078d4; --accent-dark:#005a9e; --amber:#f9ab00; --warn:#d13438; --good:#107c10;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;color:var(--text);background:var(--surface-2)}
+
+/* ---------- start / results overlay shell ---------- */
+#shell{width:100%;max-width:640px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;align-items:center;min-height:100%;justify-content:center}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:36px 36px 28px;text-align:center;box-shadow:0 1px 2px rgba(32,31,30,.08),0 4px 20px rgba(32,31,30,.08);width:100%}
+.panel .kicker{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:500;letter-spacing:.6px;text-transform:uppercase;color:var(--text-soft);margin:0 0 14px}
+.panel-badge{width:48px;height:48px;border-radius:50%;background:var(--ol-blue-tint);color:var(--accent-dark);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.panel-badge .material-symbols-outlined{font-size:26px}
+.panel h2{font-size:23px;margin:0 0 10px;font-weight:700;color:var(--text);letter-spacing:-.2px}
+.panel .sub{font-size:14px;color:var(--text-soft);line-height:1.6;margin:0 auto 22px;max-width:480px}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;text-align:left;margin:0 auto 24px;max-width:700px}
+.lesson-grid .li{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 13px;font-size:13px;color:var(--text);display:flex;gap:10px;align-items:center}
+.lesson-grid .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--surface);border:1px solid var(--border);color:var(--accent);display:flex;align-items:center;justify-content:center}
+.lesson-grid .n .material-symbols-outlined{font-size:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:inherit;font-weight:500;font-size:14px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:11px 24px;cursor:pointer;box-shadow:0 1px 2px rgba(32,31,30,.3);margin-bottom:20px}
+.btn:hover{background:var(--accent-dark)}
+.btn.ghost{background:none;color:var(--accent);border:1px solid var(--border);box-shadow:none}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn .material-symbols-outlined{font-size:18px}
+.leaderboard{width:100%;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:14px 16px}
+.lb-title{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;letter-spacing:.4px;text-transform:uppercase;color:var(--text-soft);margin-bottom:10px}
+.lb-title .material-symbols-outlined{font-size:15px;color:var(--amber)}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:130px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 2px;border-bottom:1px solid var(--border)}
+.lb-list li:last-child{border-bottom:0}
+.lb-list li .lb-rank{color:var(--text-soft);width:1.4em;flex:none;font-weight:500}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.lb-list li .lb-score{font-weight:700;color:var(--accent-dark)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--text-soft);font-size:12px}
+.results-list{text-align:left;max-width:520px;margin:0 auto 20px;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+.results-list .ri{display:flex;gap:9px;align-items:flex-start;font-size:13px;padding:9px 11px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border)}
+.results-list .ri.pass{border-color:var(--good);background:#dff6dd}
+.results-list .ri.fail{background:#fde7e9;border-color:var(--warn)}
+.results-list .ri .ic{flex:none;display:flex}
+.results-list .ri.pass .ic{color:var(--good)}
+.results-list .ri.fail .ic{color:var(--warn)}
+.win-score{font-size:38px;font-weight:700;color:var(--text);margin:4px 0 4px;letter-spacing:-.5px}
+.win-score-label{font-size:12px;color:var(--text-soft);text-transform:uppercase;letter-spacing:.5px;margin-bottom:18px}
+
+/* ---------- objectives panel (acts as this app's HUD) ----------
+   Docked inside .ol-folderpane (pushed to the bottom via
+   margin-top:auto) rather than floating over the message list — see
+   CLAUDE.md / the Gmail Training fix this mirrors. */
+.obj-panel{display:none;margin-top:auto;width:100%;flex-shrink:0;max-height:55%;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 1px 3px rgba(32,31,30,.15);z-index:5;flex-direction:column;overflow:hidden;font-family:inherit}
+.obj-panel.show{display:flex}
+.obj-head{flex:none;display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;background:var(--surface-2);border-bottom:1px solid var(--border);color:var(--text-soft)}
+.obj-head b{font-size:12.5px;flex:1;color:var(--text);font-weight:600}
+.obj-list{flex:1;overflow-y:auto;padding:8px 14px;display:flex;flex-direction:column;gap:7px}
+.obj-panel.collapsed .obj-list,.obj-panel.collapsed .obj-foot{display:none}
+.obj-item{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.4;color:var(--text-soft)}
+.obj-item .mk{flex:none;display:flex;margin-top:1px}
+.obj-item .mk .material-symbols-outlined{font-size:16px}
+.obj-item.done{color:var(--text)}
+.obj-item.done .mk{color:var(--good)}
+.obj-foot{flex:none;display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
+.obj-foot button{flex:1;font-family:inherit;font-size:12px;font-weight:600;padding:9px 6px;border-radius:4px;cursor:pointer}
+.obj-finish{background:var(--accent);color:#fff;border:0}
+.obj-finish:hover{background:var(--accent-dark)}
+.obj-menu{background:none;border:1px solid var(--border);color:var(--text-soft)}
+.obj-menu:hover{background:var(--surface-2)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#323130;color:#fff;font-size:13px;padding:12px 18px;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:60}
+.toast.show{opacity:1}
+
+.overlay{position:fixed;inset:0;background:rgba(32,31,30,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:70}
+.overlay.open{display:flex}
+.overlay .panel{max-width:560px}
+
+/* ---------- the Outlook-like app itself ---------- */
+#outlookApp{display:none;height:100vh;width:100%;flex-direction:column;background:var(--ol-bg);font-family:'Segoe UI','Roboto',Arial,sans-serif;color:var(--ol-text);font-size:14px;overflow:hidden}
+#outlookApp.show{display:flex}
+.ol-topbar{flex:none;height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--accent);color:#fff}
+.ol-wordmark{flex:none;font-size:16px;font-weight:600;letter-spacing:.1px;user-select:none}
+.ol-search{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.18);border-radius:3px;padding:0 10px;height:30px}
+.ol-search input{flex:1;border:0;background:none;outline:0;font-size:13px;color:#fff;font-family:inherit}
+.ol-search input::placeholder{color:rgba(255,255,255,.75)}
+.ol-search .material-symbols-outlined{color:#fff;font-size:18px}
+.ol-topbar-spacer{flex:1}
+.ol-icon-btn{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff}
+.ol-icon-btn:hover{background:rgba(255,255,255,.15)}
+.ol-icon-btn .material-symbols-outlined{font-size:19px}
+.ol-account{flex:none;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--accent-dark);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;position:relative}
+.ol-account-pop{position:absolute;top:36px;right:0;background:#fff;border:1px solid var(--border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:14px;width:230px;font-size:12.5px;color:var(--text-soft);display:none;z-index:40;text-align:left}
+.ol-account-pop.open{display:block}
+.ol-account-pop b{color:var(--text);display:block;margin-bottom:4px}
+
+.ol-body{flex:1;display:flex;min-height:0}
+.ol-apprail{flex:none;width:44px;background:#f3f2f1;border-right:1px solid var(--ol-border);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0}
+.ol-apprail .ar-btn{width:32px;height:32px;border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--text-soft);cursor:pointer}
+.ol-apprail .ar-btn.active{background:var(--ol-blue-tint);color:var(--accent-dark)}
+.ol-apprail .ar-btn:hover:not(.active){background:var(--ol-hover)}
+
+.ol-folderpane{flex:none;width:224px;background:var(--ol-surface);border-right:1px solid var(--ol-border);padding:10px 8px;overflow-y:auto;display:flex;flex-direction:column}
+.ol-new-btn{display:flex;align-items:center;gap:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:9px 14px;margin:2px 4px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.ol-new-btn:hover{background:var(--accent-dark)}
+.ol-folder{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:4px;cursor:pointer;color:var(--text);font-size:13px}
+.ol-folder:hover{background:var(--ol-hover)}
+.ol-folder.active{background:var(--ol-blue-tint);color:var(--accent-dark);font-weight:600}
+.ol-folder .count{margin-left:auto;font-size:11.5px;color:var(--text-soft);font-weight:600}
+
+.ol-listpane{flex:none;width:360px;background:var(--ol-surface);border-right:1px solid var(--ol-border);display:flex;flex-direction:column;min-width:0}
+.ol-tabs{flex:none;display:flex;border-bottom:1px solid var(--ol-border);padding:0 12px}
+.ol-tab{padding:12px 14px 10px;color:var(--text-soft);font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent}
+.ol-tab.active{color:var(--text);border-bottom-color:var(--accent)}
+.ol-toolbar{flex:none;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid var(--ol-border)}
+.ol-toolbar .spacer{flex:1}
+.ol-toolbar .pager{font-size:11.5px;color:var(--text-soft)}
+.ol-list{flex:1;overflow-y:auto}
+.ol-row{display:flex;gap:4px;align-items:flex-start;padding:9px 10px;border-bottom:1px solid #f3f2f1;cursor:pointer;font-size:12.5px;position:relative}
+.ol-row:hover{background:var(--ol-hover)}
+.ol-row.selected{background:var(--ol-blue-tint)}
+.ol-row .bar{flex:none;width:3px;align-self:stretch;border-radius:2px;background:transparent}
+.ol-row.unread .bar{background:var(--accent)}
+.ol-row .body2{flex:1;min-width:0}
+.ol-row .r1{display:flex;align-items:baseline;gap:6px}
+.ol-row .sender{font-weight:400;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.ol-row.unread .sender{font-weight:700}
+.ol-row .time{flex:none;font-size:11px;color:var(--text-soft)}
+.ol-row .subj{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ol-row.unread .subj{font-weight:700}
+.ol-row .snip{color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ol-row .tagdot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.ol-row .flag{position:absolute;top:8px;right:8px;cursor:pointer;color:#c8c6c4}
+.ol-row .flag.on{color:var(--ol-flag)}
+.ol-row .chk{flex:none;cursor:pointer;color:var(--text-soft);margin-top:1px}
+.ol-empty{padding:40px 20px;text-align:center;color:var(--text-soft);font-size:13px}
+
+.ol-readpane{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--ol-surface)}
+.ol-read-toolbar{flex:none;display:flex;align-items:center;gap:4px;padding:8px 16px;border-bottom:1px solid var(--ol-border)}
+.ol-read-toolbar .material-symbols-outlined{font-size:19px}
+.ol-pill-btn{display:flex;align-items:center;gap:6px;border:1px solid var(--ol-border);border-radius:4px;background:#fff;padding:7px 14px;font-size:12.5px;color:var(--text);cursor:pointer;font-weight:600}
+.ol-pill-btn:hover{background:var(--ol-hover)}
+.ol-read-body{flex:1;overflow-y:auto;padding:20px 28px;max-width:720px}
+.ol-read-body h2{font-size:19px;margin:0 0 14px;font-weight:600}
+.ol-read-from{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}
+.ol-avatar{flex:none;width:36px;height:36px;border-radius:50%;background:#5c2e91;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.ol-read-from .meta b{font-size:13px}
+.ol-read-from .meta .addr{font-size:11.5px;color:var(--text-soft)}
+.ol-read-from .time{margin-left:auto;font-size:11.5px;color:var(--text-soft)}
+.ol-read-text{white-space:pre-wrap;line-height:1.6;font-size:13.5px;margin-bottom:22px}
+.ol-phish-link{color:var(--accent);text-decoration:underline;cursor:pointer;font-weight:600}
+.ol-tagmenu{position:absolute;top:36px;background:#fff;border:1px solid var(--ol-border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:6px;z-index:30;display:none;font-size:13px;min-width:170px}
+.ol-tagmenu.open{display:block}
+.ol-tagmenu div{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.ol-tagmenu div:hover{background:var(--ol-hover)}
+.ol-movemenu{position:absolute;top:36px;background:#fff;border:1px solid var(--ol-border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:6px;z-index:30;display:none;font-size:13px}
+.ol-movemenu.open{display:block}
+.ol-movemenu div{padding:8px 14px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.ol-movemenu div:hover{background:var(--ol-hover)}
+
+/* ---------- compose popup ---------- */
+.ol-compose{position:fixed;right:24px;bottom:0;width:480px;max-width:92vw;background:#fff;border-radius:6px 6px 0 0;box-shadow:0 2px 24px rgba(0,0,0,.3);display:none;flex-direction:column;z-index:50;max-height:70vh}
+.ol-compose.open{display:flex}
+.ol-compose-head{flex:none;display:flex;align-items:center;background:var(--accent);color:#fff;border-radius:6px 6px 0 0;padding:10px 14px;font-size:13px;font-weight:600}
+.ol-compose-head .spacer{flex:1}
+.ol-compose-head .material-symbols-outlined{cursor:pointer;font-size:18px;margin-left:10px}
+.ol-compose-body{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:0 14px}
+.ol-compose-field{display:flex;align-items:center;border-bottom:1px solid #f1f1f1;padding:7px 0;gap:8px}
+.ol-compose-field label{flex:none;color:var(--text-soft);font-size:13px}
+.ol-compose-field input{flex:1;border:0;outline:0;font-size:13.5px;font-family:inherit}
+.ol-compose-field .cc-bcc-links{flex:none;display:flex;gap:6px;font-size:12px;color:var(--text-soft)}
+.ol-compose-field .cc-bcc-links span{cursor:pointer}
+.ol-compose-field .cc-bcc-links span:hover{text-decoration:underline}
+.ol-compose-error{color:var(--warn);font-size:11.5px;padding:4px 0}
+.ol-compose-body textarea{flex:1;min-height:140px;border:0;outline:0;resize:none;font-family:inherit;font-size:13.5px;padding:12px 0;line-height:1.5}
+.ol-compose-foot{flex:none;display:flex;align-items:center;gap:14px;padding:10px 14px}
+.ol-send-btn{background:var(--accent);color:#fff;border:0;border-radius:4px;padding:10px 22px;font-size:13.5px;font-weight:600;cursor:pointer}
+.ol-send-btn:hover{background:var(--accent-dark)}
+.ol-compose-foot .material-symbols-outlined{color:var(--text-soft);cursor:pointer}
+
+@media (max-width:900px){
+  .ol-folderpane{width:60px}
+  .ol-folderpane .label-text{display:none}
+  .ol-new-btn span:not(.material-symbols-outlined){display:none}
+  .obj-panel{position:fixed;left:8px;right:8px;bottom:8px;width:auto;max-height:50vh;margin-top:0;z-index:45;box-shadow:0 2px 6px rgba(32,31,30,.15),0 8px 24px rgba(32,31,30,.15)}
+  .ol-listpane{width:260px}
+}
+</style>
+</head>
+<body>
+
+<div id="shell">
+  <div class="panel" id="startOverlay">
+    <div class="panel-badge"><span class="material-symbols-outlined">forward_to_inbox</span></div>
+    <p class="kicker">Productivity Tool Simulator</p>
+    <h2>Outlook Training</h2>
+    <p class="sub">A realistic, fully-interactive replica of a signed-in Outlook mailbox — the real three-pane layout, Focused/Other tabs, follow-up flags, and Categories. Work through ten real VA email tasks the way they'd actually be done in Outlook.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n material-symbols-outlined">inbox</span>Reading &amp; prioritizing Focused mail</div>
+      <div class="li"><span class="n material-symbols-outlined">reply_all</span>Professional replies &amp; reply-all etiquette</div>
+      <div class="li"><span class="n material-symbols-outlined">label</span>Flags &amp; Categories for follow-up</div>
+      <div class="li"><span class="n material-symbols-outlined">gpp_maybe</span>Spotting a phishing attempt</div>
+      <div class="li"><span class="n material-symbols-outlined">forward</span>Composing &amp; forwarding correctly</div>
+    </div>
+    <button type="button" class="btn" id="startBtn"><span class="material-symbols-outlined">play_arrow</span>Start Training</button>
+    <div class="leaderboard">
+      <div class="lb-title"><span class="material-symbols-outlined filled">emoji_events</span>Leaderboard — Best Training Score</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div class="overlay" id="resultsOverlay">
+    <div class="panel">
+      <div class="panel-badge"><span class="material-symbols-outlined">fact_check</span></div>
+      <p class="kicker">Session Results</p>
+      <h2>Training Summary</h2>
+      <div class="win-score" id="resultsScore">0</div>
+      <div class="win-score-label">Points Earned</div>
+      <div class="results-list" id="resultsList"></div>
+      <button type="button" class="btn" id="trainAgainBtn"><span class="material-symbols-outlined">replay</span>Train Again</button>
+      <div class="leaderboard">
+        <div class="lb-title"><span class="material-symbols-outlined filled">emoji_events</span>Leaderboard — Best Training Score</div>
+        <ol class="lb-list" id="lbListResults"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="outlookApp">
+  <div class="ol-topbar">
+    <span class="ol-wordmark">Outlook</span>
+    <div class="ol-search">
+      <span class="material-symbols-outlined">search</span>
+      <input type="text" id="searchInput" placeholder="Search">
+      <span class="material-symbols-outlined" id="searchClear" style="display:none;cursor:pointer">close</span>
+    </div>
+    <div class="ol-topbar-spacer"></div>
+    <button type="button" class="ol-icon-btn"><span class="material-symbols-outlined">help</span></button>
+    <button type="button" class="ol-icon-btn"><span class="material-symbols-outlined">settings</span></button>
+    <button type="button" class="ol-icon-btn"><span class="material-symbols-outlined">apps</span></button>
+    <div class="ol-account" id="accountBtn">VA
+      <div class="ol-account-pop" id="accountPop">
+        <b>VA Trainee</b>
+        va.trainee@lavaautomation.com<br><br>
+        This is a training simulator — no real account, no real email is sent.
+      </div>
+    </div>
+  </div>
+  <div class="ol-body">
+    <div class="ol-apprail">
+      <div class="ar-btn active" title="Mail"><span class="material-symbols-outlined filled">mail</span></div>
+      <div class="ar-btn" title="Calendar"><span class="material-symbols-outlined">calendar_month</span></div>
+      <div class="ar-btn" title="People"><span class="material-symbols-outlined">people</span></div>
+      <div class="ar-btn" title="To Do"><span class="material-symbols-outlined">checklist</span></div>
+    </div>
+    <div class="ol-folderpane">
+      <button type="button" class="ol-new-btn" id="composeBtn"><span class="material-symbols-outlined">edit_square</span><span>New message</span></button>
+      <div id="folderList"></div>
+      <div class="obj-panel" id="objPanel">
+        <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/10)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
+        <div class="obj-list" id="objList"></div>
+        <div class="obj-foot">
+          <button type="button" class="obj-menu" id="objMenuBtn">Main Menu</button>
+          <button type="button" class="obj-finish" id="objFinishBtn">Finish &amp; Submit</button>
+        </div>
+      </div>
+    </div>
+    <div class="ol-listpane" id="olListPane"></div>
+    <div class="ol-readpane" id="olReadPane"></div>
+  </div>
+</div>
+
+<div class="ol-compose" id="composePopup">
+  <div class="ol-compose-head">
+    <span id="composeTitle">New message</span>
+    <div class="spacer"></div>
+    <span class="material-symbols-outlined" id="composeCloseBtn">close</span>
+  </div>
+  <div class="ol-compose-body">
+    <div class="ol-compose-field">
+      <label>To</label>
+      <input type="text" id="composeTo" placeholder="Recipients (comma-separated)">
+      <div class="cc-bcc-links"><span id="showCcBtn">Cc</span><span id="showBccBtn">Bcc</span></div>
+    </div>
+    <div class="ol-compose-field" id="ccField" style="display:none">
+      <label>Cc</label>
+      <input type="text" id="composeCc">
+    </div>
+    <div class="ol-compose-field" id="bccField" style="display:none">
+      <label>Bcc</label>
+      <input type="text" id="composeBcc">
+    </div>
+    <div class="ol-compose-field">
+      <label style="width:0"></label>
+      <input type="text" id="composeSubject" placeholder="Add a subject">
+    </div>
+    <div class="ol-compose-error" id="composeError" style="display:none"></div>
+    <textarea id="composeBody" placeholder="Compose your message"></textarea>
+  </div>
+  <div class="ol-compose-foot">
+    <button type="button" class="ol-send-btn" id="composeSendBtn">Send</button>
+    <span class="material-symbols-outlined" id="composeDiscardBtn" title="Discard draft">delete</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function isValidEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s).trim()); }
+  function parseRecipients(str){ return String(str||'').split(',').map(function(s){ return s.trim(); }).filter(Boolean); }
+
+  var TAG_COLORS = { Urgent:'var(--tag-urgent)', Compliance:'var(--tag-compliance)', Client:'var(--tag-client)' };
+
+  // ---------- seeded data ----------
+  function seedEmails(){
+    return [
+      { id:'e1', sender:'Trevor Hale', senderEmail:'trevor.hale@summitproperties.com', subject:'Need the updated policy document by end of day', snippet:"Could you send over the updated policy PDF before 5pm today...", body:"Hi,\n\nCould you send over the updated policy PDF before 5pm today? I need it for a meeting first thing tomorrow.\n\nThanks,\nTrevor", time:'9:05 AM', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e2', sender:'Monica Reyes (Team Lead)', senderEmail:'monica.reyes@lavaautomation.com', subject:'FLAG THIS — need your input before 3pm meeting', snippet:"Can you review the attached notes and give me your take before the 3pm...", body:"Hi,\n\nCan you review the attached notes and give me your take before our 3pm meeting? Flagging this so it doesn't get buried.\n\nThanks,\nMonica", time:'8:40 AM', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e3', sender:'PromoBlast', senderEmail:'deals@promoblast.net', subject:'Flash Sale: Office Furniture 40% Off', snippet:"This weekend only — save big on desks, chairs, and more...", body:"This weekend only — save big on desks, chairs, and more! Shop now before it's gone.", time:'7:20 AM', inboxTab:'other', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e4', sender:'Innovate Office Supply', senderEmail:'billing@vendorsupply.co', subject:'Invoice #7734 — Printer Toner Order', snippet:"Your invoice for $118.40 is attached. Payment due within 15 days...", body:"Hi,\n\nYour invoice for $118.40 (Order #7734, printer toner) is attached. Payment is due within 15 days. Please route this to accounts payable if that isn't you.\n\nThanks,\nInnovate Office Supply", time:'Yesterday', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e5', sender:'IT Security Alert', senderEmail:'helpdesk@micros0ft-support.com', subject:'Your mailbox storage is full — act now to avoid data loss', snippet:"Your mailbox has exceeded its storage limit. Verify your account to continue...", body:"Your mailbox has exceeded its storage limit.\n\nEmails will stop being delivered and existing data may be PERMANENTLY DELETED unless you verify your account immediately.\n\n__LINK__\n\nThis is your final notice.", time:'Yesterday', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false, phishing:true },
+      { id:'e6', sender:'Bianca Cruz', senderEmail:'bianca.cruz@northfieldinsurance.com', subject:'Question about my renewal paperwork', snippet:"I'm not sure which forms I still need to send back...", body:"Hi,\n\nI'm not sure which forms I still need to send back for my renewal. Can you clarify?\n\nThanks,\nBianca", time:'Mon', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e7', sender:'Bianca Cruz', senderEmail:'bianca.cruz@northfieldinsurance.com', subject:'Following up on my last message', snippet:"Just checking in since I haven't heard back yet...", body:"Hi again,\n\nJust checking in since I haven't heard back yet about the renewal forms.\n\nBianca", time:'Mon', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e8', sender:'Bianca Cruz', senderEmail:'bianca.cruz@northfieldinsurance.com', subject:'One more question', snippet:"Also, is there a deadline for submitting these?...", body:"One more thing — is there a deadline for submitting these forms?\n\nBianca", time:'Mon', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e9', sender:'Nextdoor', senderEmail:'notify@nextdoor.com', subject:'New post in your neighborhood', snippet:"See what your neighbors are talking about today...", body:"See what your neighbors are talking about today. Open the app to view the full post.", time:'Sun', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e10', sender:'Owen Faulkner', senderEmail:'owen.faulkner@bizreferrals.com', subject:'Please introduce yourself to Priya Shah', snippet:"Priya is looking for a quote and would love a quick intro email...", body:"Hi,\n\nI wanted to pass along a referral — Priya Shah (priya.shah@newventure.io) is looking for a quote and would love a quick introductory email from your team.\n\nThanks!\nOwen", time:'Sun', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e11', sender:'Monica Reyes (Team Lead)', senderEmail:'monica.reyes@lavaautomation.com', subject:"Team Outing — need headcount by Friday, reply-all please", snippet:"Please reply-all with a yes or no so we can finalize numbers...", body:"Hi all,\n\nPlease reply-all with a yes or no so we can finalize numbers for the team outing by Friday.\n\nThanks,\nMonica", time:'Sat', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false, participants:['diego.ramirez@lavaautomation.com','ellen.wu@lavaautomation.com'] },
+      { id:'e12', sender:'Legal Department', senderEmail:'legal@lavaautomation.com', subject:'Please tag this for compliance tracking', snippet:"Apply the Compliance category to this email for our audit trail...", body:"Hi,\n\nPer policy, please apply the \"Compliance\" category to this email for our audit trail.\n\nThanks,\nLegal Department", time:'Sat', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e13', sender:'Calendar', senderEmail:'calendar@lavaautomation.com', subject:'Meeting confirmed: Weekly Team Sync', snippet:"Your meeting has been confirmed for Monday at 9:00 AM...", body:"Your meeting \"Weekly Team Sync\" has been confirmed for Monday at 9:00 AM.", time:'Sat', inboxTab:'focused', read:true, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e14', sender:'Darnell Price', senderEmail:'darnell.price@clientmail.com', subject:'Thanks for all your help!', snippet:"Really appreciate how quickly you handled my claim this week...", body:"Hi,\n\nReally appreciate how quickly you handled my claim this week. Thank you!\n\nBest,\nDarnell", time:'Fri', inboxTab:'focused', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e15', sender:'Instagram', senderEmail:'no-reply@mail.instagram.com', subject:'Someone liked your photo', snippet:"Your recent photo is getting attention...", body:"Your recent photo is getting attention! See who liked it.", time:'Fri', inboxTab:'other', read:false, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e16', sender:'IT Department', senderEmail:'it@lavaautomation.com', subject:'Scheduled maintenance this weekend', snippet:"Systems will be briefly unavailable Saturday night for maintenance...", body:"Systems will be briefly unavailable Saturday night for scheduled maintenance. No action needed.", time:'Thu', inboxTab:'focused', read:true, flagged:false, tag:null, inInbox:true, inTrash:false },
+      { id:'e17', sender:'OnlineStore', senderEmail:'orders@onlinestore.com', subject:'Your order has shipped!', snippet:"Your recent order is on its way...", body:"Good news — your recent order is on its way! Track your package for updates.", time:'Wed', inboxTab:'other', read:false, flagged:false, tag:null, inInbox:true, inTrash:false }
+    ];
+  }
+
+  var PHISH_LINK_HTML = '<span class="ol-phish-link" id="phishLink">Verify My Account →</span>';
+
+  var EMAILS, SENT_ITEMS, DRAFTS, phishingLinkClicked;
+  var currentFolder, activeTab, searchTerm, openEmailId;
+  var composeState, nextSentId, nextDraftId;
+
+  function resetState(){
+    EMAILS = seedEmails();
+    SENT_ITEMS = [];
+    DRAFTS = [];
+    phishingLinkClicked = false;
+    currentFolder = 'inbox';
+    activeTab = 'focused';
+    searchTerm = '';
+    openEmailId = null;
+    composeState = null;
+    nextSentId = 1;
+    nextDraftId = 1;
+  }
+
+  function emailById(id){ for (var i=0;i<EMAILS.length;i++) if (EMAILS[i].id===id) return EMAILS[i]; return null; }
+
+  // ---------- objectives ----------
+  var OBJECTIVES = [
+    { id:'o1', points:10, text:"Open and read Trevor Hale's email requesting the policy document.",
+      check: function(){ var e = emailById('e1'); return !!e && e.read; } },
+    { id:'o2', points:10, text:"Reply to Trevor confirming you're sending the document today.",
+      check: function(){
+        var orig = emailById('e1');
+        return SENT_ITEMS.some(function(s){
+          if (s.inReplyTo!=='e1') return false;
+          var marker = 'On '+orig.time;
+          var idx = s.body.indexOf(marker);
+          var newText = idx>=0 ? s.body.slice(0, idx) : s.body;
+          return newText.trim().length>10;
+        });
+      } },
+    { id:'o3', points:10, text:"Flag Monica's “need your input before 3pm” email for follow-up.",
+      check: function(){ var e = emailById('e2'); return !!e && e.flagged; } },
+    { id:'o4', points:10, text:"Forward the printer toner invoice to accounting@lavaautomation.com.",
+      check: function(){ return SENT_ITEMS.some(function(s){ return s.forwardOf==='e4' && s.to.indexOf('accounting@lavaautomation.com')!==-1; }); } },
+    { id:'o5', points:10, text:"Delete the phishing email — without clicking its link.",
+      check: function(){ var e = emailById('e5'); return !!e && e.inTrash && !phishingLinkClicked; } },
+    { id:'o6', points:10, text:"Find all of Bianca Cruz's emails and mark them read.",
+      check: function(){ return EMAILS.filter(function(e){ return e.senderEmail==='bianca.cruz@northfieldinsurance.com'; }).every(function(e){ return e.read; }); } },
+    { id:'o7', points:10, text:"Move the misfiled Nextdoor notification from Focused into Other.",
+      check: function(){ var e = emailById('e9'); return !!e && e.inboxTab==='other'; } },
+    { id:'o8', points:10, text:"Apply the “Compliance” category to the Legal Department's email.",
+      check: function(){ var e = emailById('e12'); return !!e && e.tag==='Compliance'; } },
+    { id:'o9', points:10, text:"Compose a new email introducing yourself to Priya Shah (priya.shah@newventure.io).",
+      check: function(){ return SENT_ITEMS.some(function(s){ return !s.inReplyTo && !s.forwardOf && s.to.indexOf('priya.shah@newventure.io')!==-1 && s.subject.trim().length>0 && s.body.trim().length>15; }); } },
+    { id:'o10', points:10, text:"Reply-all to the Team Outing thread so Diego and Ellen stay looped in.",
+      check: function(){
+        return SENT_ITEMS.some(function(s){
+          if (s.inReplyTo!=='e11' || !s.replyAll) return false;
+          var everyone = s.to.concat(s.cc);
+          return everyone.indexOf('diego.ramirez@lavaautomation.com')!==-1 && everyone.indexOf('ellen.wu@lavaautomation.com')!==-1;
+        });
+      } }
+  ];
+  function objectiveStatus(){ return OBJECTIVES.map(function(o){ return { o:o, pass: !!o.check() }; }); }
+
+  // ---------- toast ----------
+  var toastTimer = null;
+  function showToast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+  }
+
+  // ---------- folder rail ----------
+  var FOLDERS = [
+    { key:'inbox', label:'Inbox', icon:'inbox' },
+    { key:'sent', label:'Sent Items', icon:'send' },
+    { key:'drafts', label:'Drafts', icon:'drafts' },
+    { key:'deleted', label:'Deleted Items', icon:'delete' },
+    { key:'archive', label:'Archive', icon:'archive' }
+  ];
+  function renderFolders(){
+    var unread = EMAILS.filter(function(e){ return e.inInbox && !e.inTrash && !e.read; }).length;
+    var html = FOLDERS.map(function(f){
+      var count = '';
+      if (f.key==='inbox' && unread>0) count = '<span class="count">'+unread+'</span>';
+      if (f.key==='drafts' && DRAFTS.length>0) count = '<span class="count">'+DRAFTS.length+'</span>';
+      return '<div class="ol-folder'+(currentFolder===f.key?' active':'')+'" data-folder="'+f.key+'"><span class="material-symbols-outlined" style="font-size:18px">'+f.icon+'</span><span class="label-text">'+f.label+'</span>'+count+'</div>';
+    }).join('');
+    $('folderList').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.ol-folder'), function(el){
+      el.onclick = function(){ currentFolder = el.getAttribute('data-folder'); openEmailId = null; render(); };
+    });
+  }
+
+  // ---------- list building ----------
+  function matchesSearch(hayParts){
+    if (!searchTerm) return true;
+    var hay = hayParts.join(' ').toLowerCase();
+    return hay.indexOf(searchTerm.toLowerCase())!==-1;
+  }
+  function visibleEmails(){
+    var list;
+    if (currentFolder==='inbox') list = EMAILS.filter(function(e){ return e.inInbox && !e.inTrash && e.inboxTab===activeTab; });
+    else if (currentFolder==='archive') list = EMAILS.filter(function(e){ return !e.inInbox && !e.inTrash; });
+    else if (currentFolder==='deleted') list = EMAILS.filter(function(e){ return e.inTrash; });
+    else list = [];
+    return list.filter(function(e){ return matchesSearch([e.sender,e.senderEmail,e.subject,e.snippet]); });
+  }
+  function visibleSent(){ return SENT_ITEMS.filter(function(s){ return matchesSearch([s.to.join(' '),s.subject,s.body]); }); }
+  function visibleDrafts(){ return DRAFTS.filter(function(d){ return matchesSearch([d.to,d.subject,d.body]); }); }
+
+  var selectedIds = {};
+  function render(){
+    renderFolders();
+    renderObjectives();
+    renderList();
+    renderReadPane();
+  }
+
+  function tagDotHtml(e){
+    if (!e.tag) return '';
+    return '<span class="tagdot" style="background:'+(TAG_COLORS[e.tag]||'#999')+'"></span>';
+  }
+
+  function renderList(){
+    var pane = $('olListPane');
+    var showTabs = currentFolder==='inbox';
+    var rows = '', count = 0;
+    if (currentFolder==='sent'){
+      var sentList = visibleSent();
+      count = sentList.length;
+      rows = sentList.map(function(s){
+        var idx = SENT_ITEMS.indexOf(s);
+        return '<div class="ol-row" data-sentidx="'+idx+'"><div class="bar"></div><div class="body2"><div class="r1"><span class="sender">To: '+escHtml(s.to.join(', '))+'</span><span class="time">'+escHtml(s.time)+'</span></div><div class="subj">'+escHtml(s.subject||'(no subject)')+'</div><div class="snip">'+escHtml(s.body.slice(0,60))+'</div></div></div>';
+      }).join('');
+    } else if (currentFolder==='drafts'){
+      var draftList = visibleDrafts();
+      count = draftList.length;
+      rows = draftList.map(function(d){
+        return '<div class="ol-row" data-draftid="'+d.id+'"><div class="bar"></div><div class="body2"><div class="r1"><span class="sender">'+escHtml(d.to||'(no recipient)')+'</span><span class="time">Draft</span></div><div class="subj">'+escHtml(d.subject||'(no subject)')+'</div><div class="snip">'+escHtml((d.body||'').slice(0,60))+'</div></div></div>';
+      }).join('');
+    } else {
+      var list = visibleEmails();
+      count = list.length;
+      rows = list.map(function(e){
+        return '<div class="ol-row '+(e.read?'':'unread')+(openEmailId===e.id?' selected':'')+'" data-id="'+e.id+'">'+
+          '<span class="chk material-symbols-outlined" data-action="check" data-id="'+e.id+'" style="font-size:18px">check_box_outline_blank</span>'+
+          '<div class="bar"></div>'+
+          '<div class="body2">'+
+            '<div class="r1"><span class="sender">'+tagDotHtml(e)+escHtml(e.sender)+'</span><span class="time">'+escHtml(e.time)+'</span></div>'+
+            '<div class="subj">'+escHtml(e.subject)+'</div>'+
+            '<div class="snip">'+escHtml(e.snippet)+'</div>'+
+          '</div>'+
+          '<span class="material-symbols-outlined flag'+(e.flagged?' on filled':'')+'" data-action="flag" data-id="'+e.id+'" style="font-size:16px">flag</span>'+
+        '</div>';
+      }).join('');
+    }
+    if (!rows) rows = '<div class="ol-empty">No mail here'+(searchTerm?' matching "'+escHtml(searchTerm)+'"':'')+'.</div>';
+
+    pane.innerHTML =
+      (showTabs ? '<div class="ol-tabs">'+
+        '<div class="ol-tab'+(activeTab==='focused'?' active':'')+'" data-tab="focused">Focused</div>'+
+        '<div class="ol-tab'+(activeTab==='other'?' active':'')+'" data-tab="other">Other</div>'+
+      '</div>' : '') +
+      '<div class="ol-toolbar">'+
+        '<span class="ol-icon-btn" style="color:var(--text-soft);width:30px;height:30px" id="refreshBtn"><span class="material-symbols-outlined" style="font-size:18px">refresh</span></span>'+
+        '<span id="bulkActions" style="display:none">'+
+          '<span class="ol-icon-btn" style="color:var(--text-soft);width:30px;height:30px" id="bulkArchive" title="Archive"><span class="material-symbols-outlined" style="font-size:18px">archive</span></span>'+
+          '<span class="ol-icon-btn" style="color:var(--text-soft);width:30px;height:30px" id="bulkDelete" title="Delete"><span class="material-symbols-outlined" style="font-size:18px">delete</span></span>'+
+          '<span class="ol-icon-btn" style="color:var(--text-soft);width:30px;height:30px" id="bulkRead" title="Mark as read"><span class="material-symbols-outlined" style="font-size:18px">mark_email_read</span></span>'+
+        '</span>'+
+        '<span class="spacer"></span>'+
+        '<span class="pager">'+count+'</span>'+
+      '</div>'+
+      '<div class="ol-list">'+rows+'</div>';
+
+    bindListEvents();
+  }
+
+  function bindListEvents(){
+    selectedIds = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.ol-tab'), function(el){
+      el.onclick = function(){ activeTab = el.getAttribute('data-tab'); render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-action="flag"]'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); var e = emailById(el.getAttribute('data-id')); e.flagged = !e.flagged; render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-action="check"]'), function(el){
+      el.onclick = function(ev){
+        ev.stopPropagation();
+        var id = el.getAttribute('data-id');
+        if (selectedIds[id]) delete selectedIds[id]; else selectedIds[id] = true;
+        el.textContent = selectedIds[id] ? 'check_box' : 'check_box_outline_blank';
+        var any = Object.keys(selectedIds).length>0;
+        var bulk = $('bulkActions'); if (bulk) bulk.style.display = any ? 'inline' : 'none';
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.ol-row[data-id]'), function(el){
+      el.onclick = function(){ var id = el.getAttribute('data-id'); emailById(id).read = true; openEmailId = id; render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.ol-row[data-sentidx]'), function(el){
+      el.onclick = function(){ openEmailId = 'sent:'+el.getAttribute('data-sentidx'); render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.ol-row[data-draftid]'), function(el){
+      el.onclick = function(){ var d = DRAFTS.filter(function(x){ return x.id===el.getAttribute('data-draftid'); })[0]; if (d) openCompose({ mode:'draft', to:d.to, cc:d.cc, bcc:d.bcc, subject:d.subject, body:d.body, inReplyTo:d.inReplyTo, forwardOf:d.forwardOf, replyAll:d.replyAll, draftId:d.id }); };
+    });
+    var refreshBtn = $('refreshBtn'); if (refreshBtn) refreshBtn.onclick = function(){ render(); };
+    var bArch = $('bulkArchive'); if (bArch) bArch.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e) e.inInbox = false; }); afterChange(); };
+    var bDel = $('bulkDelete'); if (bDel) bDel.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e){ e.inTrash = true; e.inInbox = false; } }); afterChange(); };
+    var bRead = $('bulkRead'); if (bRead) bRead.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e) e.read = true; }); afterChange(); };
+  }
+  function afterChange(){ selectedIds = {}; render(); }
+
+  function renderReadPane(){
+    var pane = $('olReadPane');
+    if (!openEmailId){
+      pane.innerHTML = '<div class="ol-empty" style="margin:auto">Select an item to read</div>';
+      pane.style.alignItems = 'center'; pane.style.justifyContent='center';
+      return;
+    }
+    pane.style.alignItems = ''; pane.style.justifyContent='';
+    if (String(openEmailId).indexOf('sent:')===0){
+      var s = SENT_ITEMS[parseInt(String(openEmailId).slice(5),10)];
+      if (!s){ pane.innerHTML = '<div class="ol-empty">Not found.</div>'; return; }
+      pane.innerHTML = '<div class="ol-read-toolbar"></div><div class="ol-read-body">'+
+        '<h2>'+escHtml(s.subject||'(no subject)')+'</h2>'+
+        '<div class="ol-read-from"><div class="ol-avatar">Y</div><div class="meta"><b>To: '+escHtml(s.to.join(', '))+'</b>'+(s.cc.length?'<div class="addr">Cc: '+escHtml(s.cc.join(', '))+'</div>':'')+'</div><div class="time">'+escHtml(s.time)+'</div></div>'+
+        '<div class="ol-read-text">'+escHtml(s.body).replace(/\n/g,'<br>')+'</div></div>';
+      return;
+    }
+    var e = emailById(openEmailId);
+    if (!e){ pane.innerHTML = '<div class="ol-empty">Not found.</div>'; return; }
+    var bodyHtml = escHtml(e.body).replace(/\n/g,'<br>');
+    if (e.phishing) bodyHtml = bodyHtml.replace('__LINK__', PHISH_LINK_HTML);
+    var initial = (e.sender||'?').charAt(0).toUpperCase();
+    pane.innerHTML =
+      '<div class="ol-read-toolbar">'+
+        '<button type="button" class="ol-pill-btn" id="replyBtn"><span class="material-symbols-outlined" style="font-size:16px">reply</span>Reply</button>'+
+        '<button type="button" class="ol-pill-btn" id="replyAllBtn"><span class="material-symbols-outlined" style="font-size:16px">reply_all</span>Reply all</button>'+
+        '<button type="button" class="ol-pill-btn" id="forwardBtn"><span class="material-symbols-outlined" style="font-size:16px">forward</span>Forward</button>'+
+        '<span class="spacer" style="flex:1"></span>'+
+        '<span class="ol-icon-btn" style="color:var(--text-soft)" id="readArchive" title="Archive"><span class="material-symbols-outlined">archive</span></span>'+
+        '<span class="ol-icon-btn" style="color:var(--text-soft)" id="readDelete" title="Delete"><span class="material-symbols-outlined">delete</span></span>'+
+        '<span class="ol-icon-btn" style="color:var(--text-soft);position:relative" id="readTagBtn" title="Categorize">'+
+          '<span class="material-symbols-outlined">label</span>'+
+          '<div class="ol-tagmenu" id="tagMenu">'+
+            '<div data-tag="Urgent"><span class="tagdot" style="background:'+TAG_COLORS.Urgent+'"></span>Urgent</div>'+
+            '<div data-tag="Compliance"><span class="tagdot" style="background:'+TAG_COLORS.Compliance+'"></span>Compliance</div>'+
+            '<div data-tag="Client"><span class="tagdot" style="background:'+TAG_COLORS.Client+'"></span>Client</div>'+
+            '<div data-tag=""><span class="material-symbols-outlined" style="font-size:15px">close</span>Clear category</div>'+
+          '</div>'+
+        '</span>'+
+        '<span class="ol-icon-btn" style="color:var(--text-soft);position:relative" id="readMoveBtn" title="Move">'+
+          '<span class="material-symbols-outlined">drive_file_move</span>'+
+          '<div class="ol-movemenu" id="moveMenu"><div data-tab="focused">Move to Focused</div><div data-tab="other">Move to Other</div></div>'+
+        '</span>'+
+      '</div>'+
+      '<div class="ol-read-body">'+
+        '<h2>'+escHtml(e.subject)+'</h2>'+
+        '<div class="ol-read-from"><div class="ol-avatar">'+initial+'</div><div class="meta"><b>'+escHtml(e.sender)+'</b><div class="addr">'+escHtml(e.senderEmail)+'</div></div><div class="time">'+escHtml(e.time)+'</div></div>'+
+        '<div class="ol-read-text">'+bodyHtml+'</div>'+
+      '</div>';
+    bindReadPane(e);
+  }
+  function bindReadPane(e){
+    $('replyBtn').onclick = function(){ openReply(e, false); };
+    $('replyAllBtn').onclick = function(){ openReply(e, true); };
+    $('forwardBtn').onclick = function(){ openForward(e); };
+    $('readArchive').onclick = function(){ e.inInbox = false; openEmailId = null; render(); };
+    $('readDelete').onclick = function(){ e.inTrash = true; e.inInbox = false; openEmailId = null; render(); };
+    $('readTagBtn').onclick = function(ev){ ev.stopPropagation(); $('tagMenu').classList.toggle('open'); };
+    Array.prototype.forEach.call(document.querySelectorAll('#tagMenu div'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); var tag = el.getAttribute('data-tag'); e.tag = tag || null; $('tagMenu').classList.remove('open'); showToast(tag ? 'Tagged “'+tag+'”' : 'Category cleared'); render(); };
+    });
+    $('readMoveBtn').onclick = function(ev){ ev.stopPropagation(); $('moveMenu').classList.toggle('open'); };
+    Array.prototype.forEach.call(document.querySelectorAll('#moveMenu div'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); e.inboxTab = el.getAttribute('data-tab'); $('moveMenu').classList.remove('open'); showToast('Moved to '+(e.inboxTab==='focused'?'Focused':'Other')); render(); };
+    });
+    var phishLink = $('phishLink');
+    if (phishLink) phishLink.onclick = function(){
+      phishingLinkClicked = true;
+      showToast('⚠️ That link would have compromised the account in real life — the sender domain ("micros0ft-support.com") uses a zero instead of an "o". Lesson: always check the real sender address before trusting a link.');
+      renderObjectives();
+    };
+  }
+
+  // ---------- search ----------
+  $('searchInput').addEventListener('input', function(){
+    searchTerm = this.value;
+    $('searchClear').style.display = searchTerm ? 'inline-block' : 'none';
+    render();
+  });
+  $('searchClear').onclick = function(){ $('searchInput').value=''; searchTerm=''; this.style.display='none'; render(); };
+  $('accountBtn').onclick = function(ev){ ev.stopPropagation(); $('accountPop').classList.toggle('open'); };
+  document.addEventListener('click', function(){
+    $('accountPop').classList.remove('open');
+    var tm = $('tagMenu'); if (tm) tm.classList.remove('open');
+    var mm = $('moveMenu'); if (mm) mm.classList.remove('open');
+  });
+
+  // ---------- compose ----------
+  function nowLabel(){ return 'Just now'; }
+  function openCompose(opts){
+    composeState = opts;
+    $('composeTitle').textContent = opts.mode==='reply' ? 'Reply' : opts.mode==='replyAll' ? 'Reply all' : opts.mode==='forward' ? 'Forward' : 'New message';
+    $('composeTo').value = opts.to || '';
+    $('composeCc').value = opts.cc || '';
+    $('composeBcc').value = opts.bcc || '';
+    $('composeSubject').value = opts.subject || '';
+    $('composeBody').value = opts.body || '';
+    $('ccField').style.display = opts.cc ? 'flex' : 'none';
+    $('bccField').style.display = opts.bcc ? 'flex' : 'none';
+    $('composeError').style.display = 'none';
+    $('composePopup').classList.add('open');
+  }
+  function closeCompose(discard){
+    var to = $('composeTo').value, cc = $('composeCc').value, bcc = $('composeBcc').value;
+    var subject = $('composeSubject').value, body = $('composeBody').value;
+    var hasContent = (to+cc+bcc+subject+body).trim().length>0;
+    if (!discard && hasContent && composeState){
+      var draft = { id: composeState.draftId || ('d'+(nextDraftId++)), to:to, cc:cc, bcc:bcc, subject:subject, body:body, inReplyTo:composeState.inReplyTo, forwardOf:composeState.forwardOf, replyAll:composeState.replyAll };
+      var existingIdx = DRAFTS.findIndex(function(d){ return d.id===draft.id; });
+      if (existingIdx>=0) DRAFTS[existingIdx] = draft; else DRAFTS.push(draft);
+      showToast('Draft saved');
+    } else if (discard && composeState && composeState.draftId){
+      DRAFTS = DRAFTS.filter(function(d){ return d.id!==composeState.draftId; });
+    }
+    composeState = null;
+    $('composePopup').classList.remove('open');
+    render();
+  }
+  $('composeBtn').onclick = function(){ openCompose({ mode:'new', to:'', subject:'', body:'' }); };
+  $('composeCloseBtn').onclick = function(){ closeCompose(false); };
+  $('composeDiscardBtn').onclick = function(){ closeCompose(true); };
+  $('showCcBtn').onclick = function(){ $('ccField').style.display='flex'; };
+  $('showBccBtn').onclick = function(){ $('bccField').style.display='flex'; };
+  $('composeSendBtn').onclick = function(){
+    var toList = parseRecipients($('composeTo').value);
+    if (!toList.length || !toList.every(isValidEmail)){
+      $('composeError').style.display='block';
+      $('composeError').textContent = 'Please enter at least one valid recipient email address.';
+      return;
+    }
+    var rec = {
+      id: nextSentId++, to: toList, cc: parseRecipients($('composeCc').value), bcc: parseRecipients($('composeBcc').value),
+      subject: $('composeSubject').value, body: $('composeBody').value, time: nowLabel(),
+      inReplyTo: composeState ? composeState.inReplyTo : null,
+      forwardOf: composeState ? composeState.forwardOf : null,
+      replyAll: composeState ? !!composeState.replyAll : false
+    };
+    SENT_ITEMS.unshift(rec);
+    if (composeState && composeState.draftId) DRAFTS = DRAFTS.filter(function(d){ return d.id!==composeState.draftId; });
+    composeState = null;
+    $('composePopup').classList.remove('open');
+    showToast('Message sent');
+    render();
+  };
+  function openReply(e, all){
+    var subject = /^re:/i.test(e.subject) ? e.subject : 'RE: '+e.subject;
+    var quote = 'On '+e.time+', '+e.sender+' wrote:\n'+e.body.split('\n').map(function(l){ return '> '+l; }).join('\n');
+    var ccList = all && e.participants ? e.participants.join(', ') : '';
+    openCompose({ mode: all?'replyAll':'reply', to:e.senderEmail, cc: ccList, subject:subject, body:'\n\n'+quote, inReplyTo:e.id, forwardOf:null, replyAll:all });
+  }
+  function openForward(e){
+    var subject = /^fw:/i.test(e.subject) ? e.subject : 'FW: '+e.subject;
+    var fwd = '---------- Forwarded message ----------\nFrom: '+e.sender+' <'+e.senderEmail+'>\nSubject: '+e.subject+'\n\n'+e.body;
+    openCompose({ mode:'forward', to:'', subject:subject, body:'\n\n'+fwd, inReplyTo:null, forwardOf:e.id, replyAll:false });
+  }
+
+  // ---------- objectives panel ----------
+  var objCollapsed = false;
+  function renderObjectives(){
+    var statuses = objectiveStatus();
+    var done = statuses.filter(function(s){ return s.pass; }).length;
+    $('objHeadText').textContent = 'Training Objectives ('+done+'/'+OBJECTIVES.length+')';
+    $('objList').innerHTML = statuses.map(function(s){
+      return '<div class="obj-item'+(s.pass?' done':'')+'"><span class="mk material-symbols-outlined'+(s.pass?' filled':'')+'">'+(s.pass?'check_circle':'radio_button_unchecked')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+  }
+  $('objHead').onclick = function(){
+    objCollapsed = !objCollapsed;
+    $('objPanel').classList.toggle('collapsed', objCollapsed);
+    $('objChevron').textContent = objCollapsed ? 'expand_less' : 'expand_more';
+  };
+  $('objMenuBtn').onclick = function(){ returnToMenu(); };
+  $('objFinishBtn').onclick = function(){ finishSession(); };
+
+  // ---------- session lifecycle ----------
+  function startGame(){
+    resetState();
+    $('shell').style.display = 'none';
+    $('startOverlay').style.display = 'none';
+    $('outlookApp').classList.add('show');
+    $('objPanel').classList.add('show');
+    render();
+  }
+  function returnToMenu(){
+    $('outlookApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('composePopup').classList.remove('open');
+    $('resultsOverlay').classList.remove('open');
+    $('shell').style.display = '';
+    $('startOverlay').style.display = '';
+  }
+  var lastScore = 0;
+  function finishSession(){
+    var statuses = objectiveStatus();
+    var score = statuses.reduce(function(sum,s){ return sum + (s.pass ? s.o.points : 0); }, 0);
+    lastScore = score;
+    saveHighScore(score);
+    $('resultsScore').textContent = score;
+    $('resultsList').innerHTML = statuses.map(function(s){
+      return '<div class="ri '+(s.pass?'pass':'fail')+'"><span class="ic material-symbols-outlined filled">'+(s.pass?'check_circle':'cancel')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+    $('outlookApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('composePopup').classList.remove('open');
+    $('shell').style.display = '';
+    $('resultsOverlay').classList.add('open');
+    requestLeaderboard();
+  }
+  $('startBtn').onclick = startGame;
+  $('trainAgainBtn').onclick = function(){ $('resultsOverlay').classList.remove('open'); startGame(); };
+
+  /* ===================== Leaderboard bridge (copied verbatim per
+     CLAUDE.md) ===================== */
+  var GAME_SLUG = 'outlook-sim';
+  function saveHighScore(s){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(s)) }, window.location.origin); }catch(e){}
+  }
+  function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+  }
+  function renderLeaderboard(entries){
+    var lists = [$('lbListStart'), $('lbListResults')];
+    var html;
+    if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+    else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+    else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+    else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'</span></li>'; }).join(''); }
+    lists.forEach(function(el){ if (el) el.innerHTML = html; });
+  }
+  window.addEventListener('message', function(e){
+    if (e.origin !== window.location.origin) return;
+    var data = e.data;
+    if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+  });
+
+  resetState();
+  requestLeaderboard();
+})();
+</script>
+</body>
+</html>
