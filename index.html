@@ -1357,6 +1357,8 @@
   .im-branch-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
   .im-branch-opts label.im-branch-opt{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:400;text-transform:none;letter-spacing:normal;color:var(--snow);cursor:pointer;margin-bottom:0}
   .im-branch-opts .im-branch-opt input{width:16px;height:16px;accent-color:var(--magma);cursor:pointer;flex:none;padding:0}
+  .im-branch-opts label.im-branch-opt:has(input:disabled){opacity:.45;cursor:not-allowed}
+  .im-branch-opts .im-branch-opt input:disabled{cursor:not-allowed}
   .im-branch-hint{font-size:11px;color:var(--ash-dim);margin-top:6px}
   .im-branch-all-note{font-size:12.5px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:9px 11px;line-height:1.5}
   .field input,.field select,.field textarea{width:100%;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13.5px;padding:9px 11px;resize:vertical;}
@@ -11283,16 +11285,27 @@ function refreshSecurityLevelFields(){
   const branchesField=document.getElementById('imBranchesField');
   const allNote=document.getElementById('imBranchesAllNote');
   const hint=document.getElementById('imBranchHint');
+  const checkboxes=document.querySelectorAll('#imBranchOpts input[data-branch]');
   if(level==='3'){
     branchesField.style.display='none';
     allNote.style.display='';
   } else if(level==='1' || level==='2'){
     branchesField.style.display='';
     allNote.style.display='none';
+    checkboxes.forEach(cb=>{ cb.disabled=false; });
     hint.textContent = level==='1' ? 'Choose exactly one branch.' : 'Choose two or more branches.';
   } else {
-    branchesField.style.display='none';
+    // Keep "Allowed branch(es)" visible even at "No portal access" instead
+    // of hiding the whole field — with it hidden, a not-yet-configured
+    // member's profile looked like it was simply missing the Security
+    // Level feature entirely, rather than just having it unset. Disabled
+    // (not just unchecked) because saveInternalMemberDrawer() ignores
+    // these checkboxes at this level anyway — this is display-only, no
+    // access is granted until a level is actually picked and saved.
+    branchesField.style.display='';
     allNote.style.display='none';
+    checkboxes.forEach(cb=>{ cb.checked=false; cb.disabled=true; });
+    hint.textContent = 'Select a Security Level above to choose which branch(es) this grants access to.';
   }
 }
 // Level 1 behaves like a radio group — checking one unchecks the others —
