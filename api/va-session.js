@@ -1015,7 +1015,7 @@ async function markNotificationsRead(serviceKey, email) {
 // object keys exactly, since that's the slug each game reports itself
 // as over postMessage.
 const GAME_SLUGS = new Set([
-  'compliant-communicator', 'fraud-buster', 'insurance-crossword',
+  'claims-hq', 'fraud-buster', 'insurance-crossword',
   'insurance-hangman', 'peril-defender', 'risk-quest',
   'agency-sim', 'sunnyside-farm', 'claim-town-patrol'
 ]);
