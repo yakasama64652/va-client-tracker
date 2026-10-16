@@ -1017,7 +1017,7 @@ async function markNotificationsRead(serviceKey, email) {
 const GAME_SLUGS = new Set([
   'claims-hq', 'fraud-buster', 'insurance-crossword',
   'insurance-hangman', 'peril-defender', 'risk-quest',
-  'agency-sim', 'sunnyside-farm', 'claim-town-patrol', 'gmail-sim', 'outlook-sim', 'gcal-sim'
+  'agency-sim', 'sunnyside-farm', 'claim-town-patrol', 'gmail-sim', 'outlook-sim', 'gcal-sim', 'teams-sim'
 ]);
 async function fetchGameLeaderboard(serviceKey, game) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_game_scores?game=eq.${encodeURIComponent(game)}&select=player_name,score&order=score.desc&limit=10`, {

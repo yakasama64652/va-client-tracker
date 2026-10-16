@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teams Training</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet">
+<style>
+/* ===================== Provenance ===================== 2026-10-16
+   Fourth and final Productivity Tool Simulator (see CLAUDE.md), after
+   Gmail Training, Outlook Training, and Calendar Training — a
+   realistic DOM/CSS clone of signed-in MS Teams, not a Canvas
+   pixel-art scene. Icons are Material Symbols (same reasoning as
+   Outlook Training: no reliable CDN-hosted Fluent icon font exists).
+   Font stack references 'Segoe UI' first so it renders in the real
+   Microsoft typeface on a Windows VA machine. Structurally distinct
+   from every other simulator here — channels with threaded replies
+   and reactions, 1:1 chats, @mentions, a presence/status picker,
+   per-channel mute, and message pinning are all real Teams features
+   with no equivalent in Gmail/Outlook/Calendar Training, so none of
+   this reuses those files' interaction patterns beyond the shared
+   shell (start overlay, objectives panel, leaderboard bridge). No
+   real Teams logo/branding is used anywhere in the UI chrome. ===== */
+.material-symbols-outlined{ font-family:'Material Symbols Outlined'; font-weight:normal; font-style:normal; font-size:20px; line-height:1; letter-spacing:normal; text-transform:none; display:inline-block; white-space:nowrap; word-wrap:normal; direction:ltr; -webkit-font-smoothing:antialiased; font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; vertical-align:middle; }
+.material-symbols-outlined.filled{ font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
+:root{
+  --tm-purple:#464775; --tm-purple-dark:#33344a; --tm-purple-tint:#e8e8f5; --tm-accent:#6264a7;
+  --tm-bg:#f5f5f5; --tm-surface:#fff; --tm-border:#e1e1e1; --tm-hover:#f0f0f2;
+  --tm-text:#242424; --tm-text-2:#616161;
+  --status-available:#6bb700; --status-busy:#c4314b; --status-dnd:#a4262c; --status-away:#f4b400; --status-offline:#8a8886;
+  --surface:#fff; --surface-2:#f8f9fa; --text:#242424; --text-soft:#616161;
+  --border:#dadce0; --accent:#6264a7; --accent-dark:#464775; --amber:#f9ab00; --warn:#c4314b; --good:#13a10e;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;min-height:100%;font-family:'Segoe UI','Roboto',Arial,sans-serif;color:var(--text);background:var(--surface-2)}
+
+/* ---------- start / results overlay shell ---------- */
+#shell{width:100%;max-width:640px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;align-items:center;min-height:100%;justify-content:center}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:36px 36px 28px;text-align:center;box-shadow:0 1px 2px rgba(36,36,36,.08),0 4px 20px rgba(36,36,36,.08);width:100%}
+.panel .kicker{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:500;letter-spacing:.6px;text-transform:uppercase;color:var(--text-soft);margin:0 0 14px}
+.panel-badge{width:48px;height:48px;border-radius:50%;background:var(--tm-purple-tint);color:var(--accent-dark);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.panel-badge .material-symbols-outlined{font-size:26px}
+.panel h2{font-size:23px;margin:0 0 10px;font-weight:700;color:var(--text);letter-spacing:-.2px}
+.panel .sub{font-size:14px;color:var(--text-soft);line-height:1.6;margin:0 auto 22px;max-width:480px}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;text-align:left;margin:0 auto 24px;max-width:700px}
+.lesson-grid .li{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 13px;font-size:13px;color:var(--text);display:flex;gap:10px;align-items:center}
+.lesson-grid .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--surface);border:1px solid var(--border);color:var(--accent);display:flex;align-items:center;justify-content:center}
+.lesson-grid .n .material-symbols-outlined{font-size:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:inherit;font-weight:600;font-size:14px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:11px 24px;cursor:pointer;box-shadow:0 1px 2px rgba(36,36,36,.3);margin-bottom:20px}
+.btn:hover{background:var(--accent-dark)}
+.btn.ghost{background:none;color:var(--accent);border:1px solid var(--border);box-shadow:none}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn .material-symbols-outlined{font-size:18px}
+.leaderboard{width:100%;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:14px 16px}
+.lb-title{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;letter-spacing:.4px;text-transform:uppercase;color:var(--text-soft);margin-bottom:10px}
+.lb-title .material-symbols-outlined{font-size:15px;color:var(--amber)}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:130px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 2px;border-bottom:1px solid var(--border)}
+.lb-list li:last-child{border-bottom:0}
+.lb-list li .lb-rank{color:var(--text-soft);width:1.4em;flex:none;font-weight:500}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.lb-list li .lb-score{font-weight:700;color:var(--accent-dark)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--text-soft);font-size:12px}
+.results-list{text-align:left;max-width:520px;margin:0 auto 20px;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+.results-list .ri{display:flex;gap:9px;align-items:flex-start;font-size:13px;padding:9px 11px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border)}
+.results-list .ri.pass{border-color:var(--good);background:#dff6dd}
+.results-list .ri.fail{background:#fdf0f1;border-color:var(--warn)}
+.results-list .ri .ic{flex:none;display:flex}
+.results-list .ri.pass .ic{color:var(--good)}
+.results-list .ri.fail .ic{color:var(--warn)}
+.win-score{font-size:38px;font-weight:700;color:var(--text);margin:4px 0 4px;letter-spacing:-.5px}
+.win-score-label{font-size:12px;color:var(--text-soft);text-transform:uppercase;letter-spacing:.5px;margin-bottom:18px}
+
+/* ---------- objectives panel ----------
+   Docked inside .tm-channelpane (pushed to the bottom via
+   margin-top:auto) rather than floating over the feed — see
+   CLAUDE.md / the Gmail Training fix this mirrors. */
+.obj-panel{display:none;margin-top:auto;width:100%;flex-shrink:0;max-height:55%;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 1px 3px rgba(36,36,36,.15);z-index:5;flex-direction:column;overflow:hidden;font-family:inherit}
+.obj-panel.show{display:flex}
+.obj-head{flex:none;display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;background:var(--surface-2);border-bottom:1px solid var(--border);color:var(--text-soft)}
+.obj-head b{font-size:12.5px;flex:1;color:var(--text);font-weight:600}
+.obj-list{flex:1;overflow-y:auto;padding:8px 14px;display:flex;flex-direction:column;gap:7px}
+.obj-panel.collapsed .obj-list,.obj-panel.collapsed .obj-foot{display:none}
+.obj-item{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.4;color:var(--text-soft)}
+.obj-item .mk{flex:none;display:flex;margin-top:1px}
+.obj-item .mk .material-symbols-outlined{font-size:16px}
+.obj-item.done{color:var(--text)}
+.obj-item.done .mk{color:var(--good)}
+.obj-foot{flex:none;display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
+.obj-foot button{flex:1;font-family:inherit;font-size:12px;font-weight:600;padding:9px 6px;border-radius:4px;cursor:pointer}
+.obj-finish{background:var(--accent);color:#fff;border:0}
+.obj-finish:hover{background:var(--accent-dark)}
+.obj-menu{background:none;border:1px solid var(--border);color:var(--text-soft)}
+.obj-menu:hover{background:var(--surface-2)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#252423;color:#fff;font-size:13px;padding:12px 18px;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:60;max-width:80%;text-align:center}
+.toast.show{opacity:1}
+
+/* ---------- the Teams-like app itself ---------- */
+#teamsApp{display:none;height:100vh;width:100%;flex-direction:column;background:var(--tm-bg);font-family:'Segoe UI','Roboto',Arial,sans-serif;color:var(--tm-text);font-size:14px;overflow:hidden}
+#teamsApp.show{display:flex}
+.tm-topbar{flex:none;height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--tm-purple);color:#fff}
+.tm-wordmark{flex:none;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.tm-search{flex:1;max-width:420px;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.18);border-radius:3px;padding:0 10px;height:28px}
+.tm-search input{flex:1;border:0;background:none;outline:0;font-size:13px;color:#fff;font-family:inherit}
+.tm-search input::placeholder{color:rgba(255,255,255,.75)}
+.tm-search .material-symbols-outlined{color:#fff;font-size:17px}
+.tm-topbar-spacer{flex:1}
+.tm-icon-btn{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff}
+.tm-icon-btn:hover{background:rgba(255,255,255,.15)}
+.tm-icon-btn .material-symbols-outlined{font-size:18px}
+.tm-account{flex:none;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--accent-dark);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;position:relative}
+.tm-status-dot{position:absolute;bottom:-2px;right:-2px;width:11px;height:11px;border-radius:50%;border:2px solid var(--tm-purple)}
+.tm-account-pop{position:absolute;top:36px;right:0;background:#fff;border:1px solid var(--tm-border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:10px;width:220px;font-size:12.5px;color:var(--tm-text);display:none;z-index:40;text-align:left}
+.tm-account-pop.open{display:block}
+.tm-account-pop .who{padding:4px 8px 10px;border-bottom:1px solid var(--tm-border);margin-bottom:6px;color:var(--text-soft);font-size:11.5px}
+.tm-status-opt{display:flex;align-items:center;gap:10px;padding:8px;border-radius:4px;cursor:pointer}
+.tm-status-opt:hover{background:var(--tm-hover)}
+.tm-status-opt.active{background:var(--tm-purple-tint);font-weight:600}
+.tm-status-opt .dot{width:10px;height:10px;border-radius:50%;flex:none}
+
+.tm-body{flex:1;display:flex;min-height:0}
+.tm-apprail{flex:none;width:68px;background:#f0efef;border-right:1px solid var(--tm-border);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0}
+.tm-apprail .ar-btn{width:52px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:6px;color:var(--text-soft);cursor:pointer;font-size:10px}
+.tm-apprail .ar-btn.active{background:#e1e1f0;color:var(--accent-dark);font-weight:600}
+.tm-apprail .ar-btn:hover:not(.active){background:var(--tm-hover)}
+.tm-apprail .ar-btn .material-symbols-outlined{font-size:21px}
+
+.tm-sidelist{flex:none;width:230px;background:var(--tm-surface);border-right:1px solid var(--tm-border);display:flex;flex-direction:column;min-height:0}
+#sideListContent{flex:1;overflow-y:auto;display:flex;flex-direction:column;min-height:0}
+.tm-sidelist-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px}
+.tm-sidelist-head h3{font-size:15px;margin:0;font-weight:600}
+.tm-team-name{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;font-weight:600;color:var(--text)}
+.tm-channel{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 30px;font-size:13px;color:var(--text);cursor:pointer;position:relative}
+.tm-channel:hover{background:var(--tm-hover)}
+.tm-channel.active{background:var(--tm-purple-tint);color:var(--accent-dark);font-weight:600}
+.tm-channel .muted-ic{margin-left:auto;font-size:14px;color:var(--text-soft)}
+.tm-chat-row{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;font-size:12.5px}
+.tm-chat-row:hover{background:var(--tm-hover)}
+.tm-chat-row.active{background:var(--tm-purple-tint)}
+.tm-chat-row .nm{font-weight:600;color:var(--text)}
+.tm-chat-row .pv{color:var(--text-soft);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-new-chat-btn{display:flex;align-items:center;gap:8px;margin:4px 14px 10px;background:none;border:1px solid var(--border);border-radius:4px;padding:8px 10px;font-size:12.5px;font-weight:600;color:var(--accent);cursor:pointer}
+.tm-new-chat-btn:hover{background:var(--tm-hover)}
+
+.tm-avatar{flex:none;width:32px;height:32px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+
+.tm-main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--tm-surface)}
+.tm-main-head{flex:none;display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--tm-border);font-size:15px;font-weight:600}
+.tm-main-head .spacer{flex:1}
+.tm-main-head .tm-icon-btn{color:var(--text-soft);position:relative}
+.tm-channel-menu{position:absolute;top:34px;right:0;background:#fff;border:1px solid var(--tm-border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:6px;z-index:30;display:none;font-size:13px;min-width:160px}
+.tm-channel-menu.open{display:block}
+.tm-channel-menu div{padding:8px 10px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.tm-channel-menu div:hover{background:var(--tm-hover)}
+
+.tm-feed{flex:1;overflow-y:auto;padding:14px 18px;display:flex;flex-direction:column;gap:16px}
+.tm-post{display:flex;gap:10px}
+.tm-post.pinned{background:#fff8e1;border-radius:8px;padding:8px}
+.tm-post-body{flex:1;min-width:0}
+.tm-post-head{display:flex;align-items:baseline;gap:8px}
+.tm-post-head .nm{font-weight:600;font-size:13.5px}
+.tm-post-head .tm{font-size:11px;color:var(--text-soft)}
+.tm-post-head .pin-badge{margin-left:auto;font-size:10.5px;color:var(--amber);display:flex;align-items:center;gap:3px}
+.tm-post-text{font-size:13.5px;line-height:1.5;margin:3px 0 6px;white-space:pre-wrap}
+.tm-post-text .mention{color:var(--accent);font-weight:600}
+.tm-post-actions{display:flex;align-items:center;gap:4px}
+.tm-react-btn{display:flex;align-items:center;gap:5px;border:0;background:none;border-radius:4px;padding:4px 8px;font-size:12px;color:var(--text-soft);cursor:pointer}
+.tm-react-btn:hover{background:var(--tm-hover)}
+.tm-react-btn.liked{color:var(--accent);font-weight:600}
+.tm-reply-count{font-size:11.5px;color:var(--text-soft);margin-left:4px}
+.tm-replies{margin-top:8px;padding-left:14px;border-left:2px solid var(--tm-border);display:flex;flex-direction:column;gap:8px}
+.tm-reply{display:flex;gap:8px}
+.tm-reply .tm-avatar{width:24px;height:24px;font-size:10.5px}
+.tm-reply-text{font-size:12.5px}
+.tm-reply-text .nm{font-weight:600;margin-right:5px}
+.tm-reply-input-row{display:flex;gap:8px;margin-top:8px}
+.tm-reply-input-row input{flex:1;border:1px solid var(--border);border-radius:14px;padding:6px 12px;font-size:12px;font-family:inherit;outline:0}
+.tm-reply-input-row button{flex:none;border:0;background:var(--accent);color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.tm-compose-row{flex:none;display:flex;gap:10px;align-items:flex-end;padding:12px 16px;border-top:1px solid var(--tm-border)}
+.tm-compose-row textarea{flex:1;border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-family:inherit;font-size:13px;resize:none;min-height:38px;max-height:90px;outline:0}
+.tm-compose-row textarea:focus{border-color:var(--accent)}
+.tm-compose-row button{flex:none;border:0;background:var(--accent);color:#fff;border-radius:4px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer}
+.tm-compose-row button:hover{background:var(--accent-dark)}
+.tm-compose-label{font-size:10.5px;color:var(--text-soft);padding:0 16px 8px}
+
+.tm-chat-msgs{flex:1;overflow-y:auto;padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.tm-msg{display:flex;gap:8px;max-width:72%}
+.tm-msg.me{align-self:flex-end;flex-direction:row-reverse}
+.tm-msg .bubble{background:var(--tm-hover);border-radius:10px;padding:8px 12px;font-size:13px}
+.tm-msg.me .bubble{background:var(--tm-purple-tint)}
+.tm-msg .time{font-size:10px;color:var(--text-soft);margin-top:3px}
+.tm-newchat-to{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--tm-border)}
+.tm-newchat-to label{font-size:12.5px;color:var(--text-soft)}
+.tm-newchat-to input{flex:1;border:0;outline:0;font-size:13.5px;font-family:inherit}
+.tm-empty{margin:auto;color:var(--text-soft);font-size:13px;text-align:center;padding:40px}
+
+@media (max-width:860px){
+  .obj-panel{position:fixed;left:8px;right:8px;bottom:8px;width:auto;max-height:50vh;margin-top:0;z-index:45;box-shadow:0 2px 6px rgba(36,36,36,.15),0 8px 24px rgba(36,36,36,.15)}
+  .tm-sidelist{width:170px}
+}
+</style>
+</head>
+<body>
+
+<div id="shell">
+  <div class="panel" id="startOverlay">
+    <div class="panel-badge"><span class="material-symbols-outlined">groups</span></div>
+    <p class="kicker">Productivity Tool Simulator</p>
+    <h2>Teams Training</h2>
+    <p class="sub">A realistic, fully-interactive replica of signed-in Microsoft Teams — channels, threaded replies, reactions, chats, and presence. Work through ten real VA collaboration tasks the way they'd actually be done in Teams.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n material-symbols-outlined">forum</span>Channel posts &amp; threaded replies</div>
+      <div class="li"><span class="n material-symbols-outlined">alternate_email</span>Responding to @mentions</div>
+      <div class="li"><span class="n material-symbols-outlined">chat</span>Direct messages &amp; starting new chats</div>
+      <div class="li"><span class="n material-symbols-outlined">circle</span>Managing your presence status</div>
+      <div class="li"><span class="n material-symbols-outlined">notifications_off</span>Muting noise &amp; pinning what matters</div>
+    </div>
+    <button type="button" class="btn" id="startBtn"><span class="material-symbols-outlined">play_arrow</span>Start Training</button>
+    <div class="leaderboard">
+      <div class="lb-title"><span class="material-symbols-outlined filled">emoji_events</span>Leaderboard — Best Training Score</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div class="overlay" id="resultsOverlay" style="position:fixed;inset:0;background:rgba(36,36,36,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:70">
+    <div class="panel" style="max-width:560px">
+      <div class="panel-badge"><span class="material-symbols-outlined">fact_check</span></div>
+      <p class="kicker">Session Results</p>
+      <h2>Training Summary</h2>
+      <div class="win-score" id="resultsScore">0</div>
+      <div class="win-score-label">Points Earned</div>
+      <div class="results-list" id="resultsList"></div>
+      <button type="button" class="btn" id="trainAgainBtn"><span class="material-symbols-outlined">replay</span>Train Again</button>
+      <div class="leaderboard">
+        <div class="lb-title"><span class="material-symbols-outlined filled">emoji_events</span>Leaderboard — Best Training Score</div>
+        <ol class="lb-list" id="lbListResults"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="teamsApp">
+  <div class="tm-topbar">
+    <span class="tm-wordmark"><span class="material-symbols-outlined">groups</span>Teams</span>
+    <div class="tm-search">
+      <span class="material-symbols-outlined">search</span>
+      <input type="text" placeholder="Search" disabled>
+    </div>
+    <div class="tm-topbar-spacer"></div>
+    <button type="button" class="tm-icon-btn"><span class="material-symbols-outlined">help</span></button>
+    <button type="button" class="tm-icon-btn"><span class="material-symbols-outlined">settings</span></button>
+    <div class="tm-account" id="accountBtn">VA
+      <span class="tm-status-dot" id="statusDot"></span>
+      <div class="tm-account-pop" id="accountPop">
+        <div class="who"><b style="color:var(--text)">VA Trainee</b><br>va.trainee@lavaautomation.com<br>Training simulator — no real Teams account is affected.</div>
+        <div id="statusOptions"></div>
+      </div>
+    </div>
+  </div>
+  <div class="tm-body">
+    <div class="tm-apprail">
+      <div class="ar-btn" data-view="activity"><span class="material-symbols-outlined">notifications</span>Activity</div>
+      <div class="ar-btn" data-view="chat"><span class="material-symbols-outlined">chat</span>Chat</div>
+      <div class="ar-btn active" data-view="teams"><span class="material-symbols-outlined filled">groups</span>Teams</div>
+      <div class="ar-btn" data-view="calendar"><span class="material-symbols-outlined">calendar_month</span>Calendar</div>
+      <div class="ar-btn" data-view="calls"><span class="material-symbols-outlined">call</span>Calls</div>
+    </div>
+    <div class="tm-sidelist" id="sideList">
+      <div id="sideListContent"></div>
+      <div class="obj-panel" id="objPanel">
+        <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/10)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
+        <div class="obj-list" id="objList"></div>
+        <div class="obj-foot">
+          <button type="button" class="obj-menu" id="objMenuBtn">Main Menu</button>
+          <button type="button" class="obj-finish" id="objFinishBtn">Finish &amp; Submit</button>
+        </div>
+      </div>
+    </div>
+    <div class="tm-main" id="mainPane"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function fmtText(t){ return escHtml(t).replace(/(@VA Trainee)/g, '<span class="mention">$1</span>'); }
+
+  var STATUSES = [
+    { id:'available', label:'Available', color:'var(--status-available)' },
+    { id:'busy', label:'Busy', color:'var(--status-busy)' },
+    { id:'dnd', label:'Do not disturb', color:'var(--status-dnd)' },
+    { id:'away', label:'Be right back', color:'var(--status-away)' },
+    { id:'offline', label:'Appear offline', color:'var(--status-offline)' }
+  ];
+  var CHANNELS_SEED = [
+    { id:'general', name:'General', muted:false },
+    { id:'escalations', name:'Client Escalations', muted:false },
+    { id:'random', name:'Random', muted:false }
+  ];
+  function seedPosts(){
+    return [
+      { id:'p1', channelId:'escalations', author:'Monica Reyes', avatar:'M', color:'#c0392b', time:'9:10 AM', text:'Urgent: Summit Properties client is threatening to cancel over a billing error — can someone jump on this today?', replies:[], liked:false, likeCount:2, pinned:false },
+      { id:'p2', channelId:'escalations', author:'Ellen Wu', avatar:'E', color:'#8e44ad', time:'9:45 AM', text:'@VA Trainee can you confirm the refund amount for the Hale account before end of day?', replies:[], liked:false, likeCount:0, pinned:false },
+      { id:'p3', channelId:'general', author:'Monica Reyes', avatar:'M', color:'#c0392b', time:'8:00 AM', text:'Reminder: timesheets are due by EOD Friday.', replies:[], liked:false, likeCount:1, pinned:false },
+      { id:'p4', channelId:'general', author:'Diego Ramirez', avatar:'D', color:'#16a085', time:'Yesterday', text:'Thanks everyone for a great quarter! Couldn’t have hit our numbers without this team. 🎉', replies:[], liked:false, likeCount:5, pinned:false },
+      { id:'p5', channelId:'general', author:'IT Department', avatar:'I', color:'#2980b9', time:'Mon', text:'New password policy goes into effect Monday — please update your password before then.', replies:[], liked:false, likeCount:0, pinned:false },
+      { id:'p6', channelId:'random', author:'Diego Ramirez', avatar:'D', color:'#16a085', time:'10:15 AM', text:'Anyone want to grab lunch at the new taco place? 🌮', replies:[], liked:false, likeCount:0, pinned:false },
+      { id:'p7', channelId:'random', author:'Ellen Wu', avatar:'E', color:'#8e44ad', time:'10:17 AM', text:'lol same', replies:[], liked:false, likeCount:0, pinned:false }
+    ];
+  }
+  function seedChats(){
+    return [
+      { id:'c1', name:'Monica Reyes', avatar:'M', color:'#c0392b', messages:[ { from:'them', text:'Hey, did you get a chance to look at the Hale account numbers?', time:'10:02 AM' } ] },
+      { id:'c2', name:'Vendor Support', avatar:'V', color:'#7f8c8d', messages:[ { from:'them', text:'Your support ticket #4521 has been resolved.', time:'Yesterday' } ] }
+    ];
+  }
+
+  var channels, posts, chats, myStatus, currentView, activeChannelId, activeChatId, composingNewChat, nextPostSeq, nextChatSeq;
+  function resetState(){
+    channels = CHANNELS_SEED.map(function(c){ return Object.assign({}, c); });
+    posts = seedPosts();
+    chats = seedChats();
+    myStatus = 'available';
+    currentView = 'teams';
+    activeChannelId = 'escalations';
+    activeChatId = null;
+    composingNewChat = false;
+    nextPostSeq = 1;
+    nextChatSeq = 1;
+  }
+
+  function postById(id){ for (var i=0;i<posts.length;i++) if (posts[i].id===id) return posts[i]; return null; }
+  function channelById(id){ return channels.filter(function(c){ return c.id===id; })[0]; }
+  function chatById(id){ return chats.filter(function(c){ return c.id===id; })[0]; }
+  function statusInfo(id){ return STATUSES.filter(function(s){ return s.id===id; })[0]; }
+
+  // ---------- objectives ----------
+  var OBJECTIVES = [
+    { id:'o1', points:10, text:"Open the Client Escalations channel and read Monica's urgent post.",
+      check: function(){ return !!window.__teams_opened_escalations; } },
+    { id:'o2', points:10, text:"Reply in that thread confirming you're on it.",
+      check: function(){ var p = postById('p1'); return !!p && p.replies.some(function(r){ return r.from==='me' && r.text.trim().length>10; }); } },
+    { id:'o3', points:10, text:"React to Diego's “thanks for a great quarter” post in General.",
+      check: function(){ var p = postById('p4'); return !!p && p.liked; } },
+    { id:'o4', points:10, text:"Reply to Monica's direct message about the Hale account numbers.",
+      check: function(){ var c = chatById('c1'); return !!c && c.messages.some(function(m){ return m.from==='me' && m.text.trim().length>5; }); } },
+    { id:'o5', points:10, text:"Start a new chat with Owen Faulkner and introduce yourself.",
+      check: function(){ return chats.some(function(c){ return /owen/i.test(c.name) && c.messages.some(function(m){ return m.from==='me' && m.text.trim().length>15; }); }); } },
+    { id:'o6', points:10, text:"Respond to Ellen's message where she @mentioned you.",
+      check: function(){ var p = postById('p2'); return !!p && p.replies.some(function(r){ return r.from==='me' && r.text.trim().length>5; }); } },
+    { id:'o7', points:10, text:"Set your status to Do not disturb before starting focused work.",
+      check: function(){ return myStatus==='dnd'; } },
+    { id:'o8', points:10, text:"Post a new announcement in General reminding the team about the weekly report deadline.",
+      check: function(){ return posts.some(function(p){ return p.id.indexOf('np')===0 && p.channelId==='general' && p.text.trim().length>10; }); } },
+    { id:'o9', points:10, text:"Mute the Random channel to cut down on noise.",
+      check: function(){ var c = channelById('random'); return !!c && c.muted; } },
+    { id:'o10', points:10, text:"Pin IT's password policy announcement in General.",
+      check: function(){ var p = postById('p5'); return !!p && p.pinned; } }
+  ];
+  function objectiveStatus(){ return OBJECTIVES.map(function(o){ return { o:o, pass: !!o.check() }; }); }
+
+  // ---------- toast ----------
+  var toastTimer = null;
+  function showToast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+  }
+
+  // ---------- render dispatch ----------
+  function render(){
+    renderObjectives();
+    renderStatusUI();
+    renderAppRail();
+    renderSideList();
+    renderMain();
+  }
+  function renderAppRail(){
+    Array.prototype.forEach.call(document.querySelectorAll('.ar-btn'), function(el){
+      el.classList.toggle('active', el.getAttribute('data-view')===currentView);
+    });
+  }
+  function renderStatusUI(){
+    var info = statusInfo(myStatus);
+    $('statusDot').style.background = info.color;
+    $('statusOptions').innerHTML = STATUSES.map(function(s){
+      return '<div class="tm-status-opt'+(s.id===myStatus?' active':'')+'" data-status="'+s.id+'"><span class="dot" style="background:'+s.color+'"></span>'+s.label+'</div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('.tm-status-opt'), function(el){
+      el.onclick = function(){
+        myStatus = el.getAttribute('data-status');
+        $('accountPop').classList.remove('open');
+        showToast('Status set to ' + statusInfo(myStatus).label);
+        render();
+      };
+    });
+  }
+
+  function renderSideList(){
+    var pane = $('sideListContent');
+    if (currentView==='chat'){
+      pane.innerHTML =
+        '<div class="tm-sidelist-head"><h3>Chat</h3></div>'+
+        '<button type="button" class="tm-new-chat-btn" id="newChatBtn"><span class="material-symbols-outlined" style="font-size:16px">edit_square</span>New chat</button>'+
+        chats.map(function(c){
+          var last = c.messages[c.messages.length-1];
+          return '<div class="tm-chat-row'+(activeChatId===c.id && !composingNewChat?' active':'')+'" data-chat="'+c.id+'">'+
+            '<div class="tm-avatar" style="background:'+c.color+'">'+c.avatar+'</div>'+
+            '<div style="min-width:0;flex:1"><div class="nm">'+escHtml(c.name)+'</div><div class="pv">'+escHtml(last?last.text:'')+'</div></div></div>';
+        }).join('');
+      Array.prototype.forEach.call(document.querySelectorAll('.tm-chat-row[data-chat]'), function(el){
+        el.onclick = function(){ activeChatId = el.getAttribute('data-chat'); composingNewChat=false; render(); };
+      });
+      var nb = $('newChatBtn'); if (nb) nb.onclick = function(){ composingNewChat = true; activeChatId=null; render(); };
+    } else if (currentView==='teams'){
+      pane.innerHTML =
+        '<div class="tm-team-name"><span class="material-symbols-outlined" style="font-size:18px">groups</span>Claims Department</div>'+
+        channels.map(function(c){
+          return '<div class="tm-channel'+(activeChannelId===c.id?' active':'')+'" data-channel="'+c.id+'">#&nbsp;'+escHtml(c.name)+
+            (c.muted?'<span class="material-symbols-outlined muted-ic" title="Muted">notifications_off</span>':'')+'</div>';
+        }).join('');
+      Array.prototype.forEach.call(document.querySelectorAll('.tm-channel'), function(el){
+        el.onclick = function(){
+          activeChannelId = el.getAttribute('data-channel');
+          if (activeChannelId==='escalations') window.__teams_opened_escalations = true;
+          render();
+        };
+      });
+    } else {
+      pane.innerHTML = '<div class="tm-empty" style="margin:16px">This area isn’t part of this training exercise.</div>';
+    }
+  }
+
+  function renderMain(){
+    var pane = $('mainPane');
+    if (currentView==='teams'){
+      renderChannelMain(pane);
+    } else if (currentView==='chat'){
+      if (composingNewChat) renderNewChatMain(pane);
+      else if (activeChatId) renderChatMain(pane, chatById(activeChatId));
+      else pane.innerHTML = '<div class="tm-empty">Select a chat, or start a new one.</div>';
+    } else {
+      pane.innerHTML = '<div class="tm-empty">Not part of this training exercise — use Teams or Chat in the left rail.</div>';
+    }
+  }
+
+  function renderChannelMain(pane){
+    var ch = channelById(activeChannelId);
+    if (activeChannelId==='escalations') window.__teams_opened_escalations = true;
+    var chPosts = posts.filter(function(p){ return p.channelId===activeChannelId; });
+    pane.innerHTML =
+      '<div class="tm-main-head"><span class="material-symbols-outlined" style="font-size:18px;color:var(--text-soft)">tag</span>'+escHtml(ch.name)+
+        '<span class="spacer"></span>'+
+        '<span class="tm-icon-btn" id="channelMenuBtn"><span class="material-symbols-outlined">more_horiz</span>'+
+          '<div class="tm-channel-menu" id="channelMenu"><div id="muteToggleItem">'+(ch.muted?'Unmute channel':'Mute channel')+'</div></div>'+
+        '</span>'+
+      '</div>'+
+      '<div class="tm-feed" id="feedArea">'+(chPosts.length?chPosts.map(postHtml).join(''):'<div class="tm-empty">No posts yet.</div>')+'</div>'+
+      '<div class="tm-compose-label">Posting to <b>#'+escHtml(ch.name)+'</b></div>'+
+      '<div class="tm-compose-row"><textarea id="newPostInput" placeholder="Start a new conversation"></textarea><button type="button" id="newPostSend"><span class="material-symbols-outlined">send</span></button></div>';
+
+    $('channelMenuBtn').onclick = function(ev){ ev.stopPropagation(); $('channelMenu').classList.toggle('open'); };
+    $('muteToggleItem').onclick = function(ev){
+      ev.stopPropagation();
+      ch.muted = !ch.muted;
+      showToast(ch.muted ? 'Muted #'+ch.name : 'Unmuted #'+ch.name);
+      $('channelMenu').classList.remove('open');
+      render();
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('.tm-post-pin'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); var p = postById(el.getAttribute('data-id')); p.pinned = !p.pinned; showToast(p.pinned?'Pinned to channel':'Unpinned'); render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tm-react-btn'), function(el){
+      el.onclick = function(){
+        var p = postById(el.getAttribute('data-id'));
+        p.liked = !p.liked;
+        p.likeCount += p.liked ? 1 : -1;
+        render();
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tm-reply-input-row'), function(row){
+      var pid = row.getAttribute('data-id');
+      var input = row.querySelector('input');
+      var btn = row.querySelector('button');
+      function send(){
+        var txt = input.value.trim();
+        if (!txt) return;
+        postById(pid).replies.push({ id:'r'+(nextPostSeq++), author:'You', from:'me', text:txt, time:'Just now' });
+        render();
+      }
+      btn.onclick = send;
+      input.addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); send(); } });
+    });
+    $('newPostSend').onclick = function(){
+      var txt = $('newPostInput').value.trim();
+      if (!txt) return;
+      posts.push({ id:'np'+(nextPostSeq++), channelId:activeChannelId, author:'You', avatar:'Y', color:'#6264a7', time:'Just now', text:txt, replies:[], liked:false, likeCount:0, pinned:false });
+      showToast('Posted to #'+ch.name);
+      render();
+    };
+  }
+  function postHtml(p){
+    return '<div class="tm-post'+(p.pinned?' pinned':'')+'">'+
+      '<div class="tm-avatar" style="background:'+p.color+'">'+p.avatar+'</div>'+
+      '<div class="tm-post-body">'+
+        '<div class="tm-post-head"><span class="nm">'+escHtml(p.author)+'</span><span class="tm">'+escHtml(p.time)+'</span>'+
+          (p.pinned?'<span class="pin-badge"><span class="material-symbols-outlined" style="font-size:13px">push_pin</span>Pinned</span>':'')+
+        '</div>'+
+        '<div class="tm-post-text">'+fmtText(p.text)+'</div>'+
+        '<div class="tm-post-actions">'+
+          '<button type="button" class="tm-react-btn'+(p.liked?' liked':'')+'" data-id="'+p.id+'"><span class="material-symbols-outlined'+(p.liked?' filled':'')+'" style="font-size:15px">thumb_up</span>'+p.likeCount+'</button>'+
+          '<span class="tm-react-btn tm-post-pin" data-id="'+p.id+'" style="cursor:pointer"><span class="material-symbols-outlined'+(p.pinned?' filled':'')+'" style="font-size:15px">push_pin</span>'+(p.pinned?'Unpin':'Pin')+'</span>'+
+          (p.replies.length?'<span class="tm-reply-count">'+p.replies.length+' repl'+(p.replies.length===1?'y':'ies')+'</span>':'')+
+        '</div>'+
+        (p.replies.length?'<div class="tm-replies">'+p.replies.map(function(r){
+          return '<div class="tm-reply"><div class="tm-avatar" style="background:'+(r.from==='me'?'#6264a7':'#999')+'">'+(r.author||'Y').charAt(0)+'</div><div class="tm-reply-text"><span class="nm">'+escHtml(r.author)+'</span>'+escHtml(r.text)+'</div></div>';
+        }).join('')+'</div>':'')+
+        '<div class="tm-reply-input-row" data-id="'+p.id+'"><input type="text" placeholder="Reply"><button type="button"><span class="material-symbols-outlined" style="font-size:16px">send</span></button></div>'+
+      '</div></div>';
+  }
+
+  function renderChatMain(pane, c){
+    pane.innerHTML =
+      '<div class="tm-main-head"><div class="tm-avatar" style="background:'+c.color+';margin-right:8px">'+c.avatar+'</div>'+escHtml(c.name)+'</div>'+
+      '<div class="tm-chat-msgs">'+c.messages.map(function(m){
+        return '<div class="tm-msg'+(m.from==='me'?' me':'')+'"><div class="bubble">'+escHtml(m.text)+'<div class="time">'+escHtml(m.time)+'</div></div></div>';
+      }).join('')+'</div>'+
+      '<div class="tm-compose-row"><textarea id="chatInput" placeholder="Type a message"></textarea><button type="button" id="chatSend"><span class="material-symbols-outlined">send</span></button></div>';
+    function send(){
+      var txt = $('chatInput').value.trim();
+      if (!txt) return;
+      c.messages.push({ from:'me', text:txt, time:'Just now' });
+      render();
+    }
+    $('chatSend').onclick = send;
+    $('chatInput').addEventListener('keydown', function(e){ if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } });
+  }
+  function renderNewChatMain(pane){
+    pane.innerHTML =
+      '<div class="tm-main-head">New chat</div>'+
+      '<div class="tm-newchat-to"><label>To:</label><input type="text" id="newChatTo" placeholder="Type a name"></div>'+
+      '<div class="tm-chat-msgs" id="newChatMsgs"><div class="tm-empty">Say hello to start the conversation.</div></div>'+
+      '<div class="tm-compose-row"><textarea id="newChatInput" placeholder="Type a message"></textarea><button type="button" id="newChatSend"><span class="material-symbols-outlined">send</span></button></div>';
+    $('newChatSend').onclick = function(){
+      var to = $('newChatTo').value.trim();
+      var txt = $('newChatInput').value.trim();
+      if (!to){ showToast('Add a recipient first.'); return; }
+      if (!txt){ showToast('Type a message first.'); return; }
+      var chat = { id:'nc'+(nextChatSeq++), name:to, avatar:to.charAt(0).toUpperCase(), color:'#5c6bc0', messages:[{ from:'me', text:txt, time:'Just now' }] };
+      chats.push(chat);
+      composingNewChat = false;
+      activeChatId = chat.id;
+      showToast('Chat started with ' + to);
+      render();
+    };
+  }
+
+  // ---------- app rail / topbar ----------
+  Array.prototype.forEach.call(document.querySelectorAll('.ar-btn'), function(el){
+    el.onclick = function(){
+      var v = el.getAttribute('data-view');
+      if (v!=='teams' && v!=='chat'){ showToast('Not part of this training exercise.'); return; }
+      currentView = v;
+      composingNewChat = false;
+      render();
+    };
+  });
+  $('accountBtn').onclick = function(ev){ ev.stopPropagation(); $('accountPop').classList.toggle('open'); };
+  document.addEventListener('click', function(){
+    $('accountPop').classList.remove('open');
+    var cm = $('channelMenu'); if (cm) cm.classList.remove('open');
+  });
+
+  // ---------- objectives panel ----------
+  var objCollapsed = false;
+  function renderObjectives(){
+    var statuses = objectiveStatus();
+    var done = statuses.filter(function(s){ return s.pass; }).length;
+    $('objHeadText').textContent = 'Training Objectives ('+done+'/'+OBJECTIVES.length+')';
+    $('objList').innerHTML = statuses.map(function(s){
+      return '<div class="obj-item'+(s.pass?' done':'')+'"><span class="mk material-symbols-outlined'+(s.pass?' filled':'')+'">'+(s.pass?'check_circle':'radio_button_unchecked')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+  }
+  $('objHead').onclick = function(){
+    objCollapsed = !objCollapsed;
+    $('objPanel').classList.toggle('collapsed', objCollapsed);
+    $('objChevron').textContent = objCollapsed ? 'expand_less' : 'expand_more';
+  };
+  $('objMenuBtn').onclick = function(){ returnToMenu(); };
+  $('objFinishBtn').onclick = function(){ finishSession(); };
+
+  // ---------- session lifecycle ----------
+  function startGame(){
+    resetState();
+    window.__teams_opened_escalations = false;
+    $('shell').style.display = 'none';
+    $('startOverlay').style.display = 'none';
+    $('teamsApp').classList.add('show');
+    $('objPanel').classList.add('show');
+    render();
+  }
+  function returnToMenu(){
+    $('teamsApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('resultsOverlay').classList.remove('open');
+    $('shell').style.display = '';
+    $('startOverlay').style.display = '';
+  }
+  var lastScore = 0;
+  function finishSession(){
+    var statuses = objectiveStatus();
+    var score = statuses.reduce(function(sum,s){ return sum + (s.pass ? s.o.points : 0); }, 0);
+    lastScore = score;
+    saveHighScore(score);
+    $('resultsScore').textContent = score;
+    $('resultsList').innerHTML = statuses.map(function(s){
+      return '<div class="ri '+(s.pass?'pass':'fail')+'"><span class="ic material-symbols-outlined filled">'+(s.pass?'check_circle':'cancel')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+    $('teamsApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('shell').style.display = '';
+    $('resultsOverlay').classList.add('open');
+    requestLeaderboard();
+  }
+  $('startBtn').onclick = startGame;
+  $('trainAgainBtn').onclick = function(){ $('resultsOverlay').classList.remove('open'); startGame(); };
+
+  /* ===================== Leaderboard bridge (copied verbatim per
+     CLAUDE.md) ===================== */
+  var GAME_SLUG = 'teams-sim';
+  function saveHighScore(s){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(s)) }, window.location.origin); }catch(e){}
+  }
+  function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+  }
+  function renderLeaderboard(entries){
+    var lists = [$('lbListStart'), $('lbListResults')];
+    var html;
+    if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+    else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+    else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+    else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'</span></li>'; }).join(''); }
+    lists.forEach(function(el){ if (el) el.innerHTML = html; });
+  }
+  window.addEventListener('message', function(e){
+    if (e.origin !== window.location.origin) return;
+    var data = e.data;
+    if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+  });
+
+  resetState();
+  requestLeaderboard();
+})();
+</script>
+</body>
+</html>
