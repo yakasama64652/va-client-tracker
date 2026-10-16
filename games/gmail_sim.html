@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gmail Training</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet">
+<style>
+/* ===================== Provenance ===================== 2026-10-16
+   This is a Productivity Tool Simulator (see CLAUDE.md), not an
+   Insurance Game — plain DOM/CSS standing in for a real app's
+   interface rather than a Canvas pixel-art scene. Icons are Google's
+   own Material Symbols icon font (the actual icon set Gmail itself
+   uses), loaded the same way every game already loads its display
+   fonts — no image asset pack, no games/gmail_sim_assets/ folder.
+   Layout, color tokens and interaction patterns are modeled closely
+   on Gmail's real signed-in interface (left rail, top bar, list/
+   thread/compose) per Andy's request to copy functions and design —
+   the one thing deliberately NOT copied is Google's actual wordmark/
+   logo; the app is labeled plain "Mail" inside its own chrome. ===== */
+.material-symbols-outlined{ font-family:'Material Symbols Outlined'; font-weight:normal; font-style:normal; font-size:20px; line-height:1; letter-spacing:normal; text-transform:none; display:inline-block; white-space:nowrap; word-wrap:normal; direction:ltr; -webkit-font-smoothing:antialiased; font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; vertical-align:middle; }
+.material-symbols-outlined.filled{ font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
+:root{
+  --gm-blue:#1a73e8; --gm-blue-dark:#1765cc; --gm-blue-tint:#d3e3fd; --gm-red:#d93025;
+  --gm-bg:#f6f8fc; --gm-surface:#fff; --gm-border:#e0e0e0; --gm-hover:#f1f3f4;
+  --gm-text:#202124; --gm-text-2:#5f6368; --gm-star:#f4b400; --gm-good:#188038;
+  --cream:#fff8ec; --cream-2:#fff1da; --ink:#2c2420; --ink-soft:#786b5e;
+  --line:#e8dcc4; --accent:#1a73e8; --accent-dark:#1765cc; --gold:#b8860b; --warn:#c0392b; --good:#188038;
+  --font-d:'Roboto',sans-serif; --font-b:'Roboto',sans-serif; --font-m:'Roboto Mono',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;min-height:100%;font-family:var(--font-b);color:var(--ink);background:linear-gradient(180deg,#cfe0ef,#eef4fa 60%,#f6f9fc)}
+
+/* ---------- start / results overlay shell (standard game shape) ---------- */
+#shell{width:100%;max-width:900px;margin:0 auto;padding:14px;display:flex;flex-direction:column;align-items:center;min-height:100%;justify-content:center}
+.panel{background:var(--cream);border:2px solid var(--line);border-radius:18px;padding:22px 22px 18px;text-align:center;box-shadow:0 10px 30px -16px rgba(44,36,32,.3);width:100%}
+.panel .kicker{font-family:var(--font-m);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--accent-dark);margin:0 0 8px}
+.panel h2{font-size:22px;margin:0 0 10px;font-family:'Roboto',sans-serif;font-weight:700}
+.panel .sub{font-size:14.5px;color:var(--ink-soft);line-height:1.6;margin:0 auto 16px;max-width:580px}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;text-align:left;margin:0 auto 18px;max-width:700px}
+.lesson-grid .li{background:var(--cream-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;display:flex;gap:8px;align-items:baseline}
+.lesson-grid .n{font-family:var(--font-m);font-size:9px;color:var(--gold);flex:none}
+.btn{font-family:'Roboto',sans-serif;font-weight:700;font-size:15px;background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#fff;border:0;border-radius:12px;padding:13px 28px;cursor:pointer;box-shadow:0 10px 20px -10px rgba(26,115,232,.5);margin-bottom:14px}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:none;color:var(--ink);border:2px solid var(--line);box-shadow:none}
+.leaderboard{width:100%;max-width:420px;margin:0 auto;text-align:left;background:var(--cream-2);border:1px solid var(--line);border-radius:13px;padding:12px 14px}
+.lb-title{font-family:var(--font-m);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto}
+.lb-list li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:2px}
+.lb-list li .lb-rank{font-family:var(--font-m);color:var(--ink-soft);width:1.4em;flex:none}
+.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list li .lb-score{font-family:var(--font-m);font-weight:700;color:var(--gold)}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--ink-soft);font-size:11px}
+.results-list{text-align:left;max-width:520px;margin:0 auto 16px;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+.results-list .ri{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;padding:7px 9px;border-radius:9px;background:var(--cream-2);border:1px solid var(--line)}
+.results-list .ri.pass{border-color:var(--good)}
+.results-list .ri .ic{flex:none;font-weight:700}
+.results-list .ri.pass .ic{color:var(--good)}
+.results-list .ri.fail .ic{color:var(--warn)}
+.win-score{font-family:var(--font-m);font-size:28px;color:var(--gold);margin:6px 0 14px}
+
+/* ---------- the Gmail-like app itself ---------- */
+#gmailApp{display:none;height:100vh;width:100%;flex-direction:column;background:var(--gm-bg);font-family:'Roboto',Arial,sans-serif;color:var(--gm-text);font-size:14px;overflow:hidden}
+#gmailApp.show{display:flex}
+.gm-topbar{flex:none;height:64px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--gm-surface);border-bottom:1px solid var(--gm-border)}
+.gm-icon-btn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gm-text-2)}
+.gm-icon-btn:hover{background:var(--gm-hover)}
+.gm-wordmark{flex:none;font-size:20px;color:var(--gm-text-2);font-weight:500;letter-spacing:.2px;user-select:none}
+.gm-search{flex:1;max-width:720px;display:flex;align-items:center;gap:10px;background:#eaf1fb;border-radius:24px;padding:0 16px;height:44px}
+.gm-search input{flex:1;border:0;background:none;outline:0;font-size:15px;color:var(--gm-text);font-family:inherit}
+.gm-search .material-symbols-outlined{color:var(--gm-text-2)}
+.gm-topbar-spacer{flex:1}
+.gm-account{flex:none;width:32px;height:32px;border-radius:50%;background:var(--gm-blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;cursor:pointer;position:relative}
+.gm-account-pop{position:absolute;top:44px;right:0;background:#fff;border:1px solid var(--gm-border);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:14px;width:230px;font-size:12.5px;color:var(--gm-text-2);display:none;z-index:40}
+.gm-account-pop.open{display:block}
+.gm-account-pop b{color:var(--gm-text);display:block;margin-bottom:4px}
+
+.gm-body{flex:1;display:flex;min-height:0}
+.gm-rail{flex:none;width:232px;padding:12px 8px;overflow-y:auto}
+.gm-compose-btn{display:flex;align-items:center;gap:12px;background:#fff;border:0;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.2);padding:14px 18px;margin:4px 8px 18px;font-size:14px;font-weight:500;color:var(--gm-text);cursor:pointer}
+.gm-compose-btn:hover{box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.gm-folder{display:flex;align-items:center;gap:16px;padding:8px 20px;border-radius:0 16px 16px 0;cursor:pointer;color:var(--gm-text-2);font-size:13.5px}
+.gm-folder:hover{background:var(--gm-hover)}
+.gm-folder.active{background:var(--gm-blue-tint);color:var(--gm-blue-dark);font-weight:700}
+.gm-folder .count{margin-left:auto;font-size:11.5px}
+.gm-folder .count.bold{font-weight:700;color:var(--gm-text)}
+
+.gm-main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--gm-surface);margin:8px 8px 8px 0;border-radius:16px 16px 0 0;overflow:hidden;position:relative}
+.gm-tabs{flex:none;display:flex;border-bottom:1px solid var(--gm-border)}
+.gm-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 0;color:var(--gm-text-2);font-size:12.5px;font-weight:700;cursor:pointer;border-bottom:3px solid transparent}
+.gm-tab.active{color:var(--gm-blue-dark);border-bottom-color:var(--gm-blue)}
+.gm-toolbar{flex:none;display:flex;align-items:center;gap:4px;padding:6px 10px;border-bottom:1px solid var(--gm-border)}
+.gm-toolbar .spacer{flex:1}
+.gm-toolbar .pager{font-size:12px;color:var(--gm-text-2)}
+.gm-list{flex:1;overflow-y:auto}
+.gm-row{display:flex;align-items:center;gap:10px;padding:0 10px;height:42px;border-bottom:1px solid #f1f3f4;cursor:pointer;font-size:13px}
+.gm-row:hover{box-shadow:inset 1px 0 0 #dadce0,inset -1px 0 0 #dadce0,0 1px 2px 0 rgba(60,64,67,.3);z-index:1;position:relative}
+.gm-row.unread{background:#fff;font-weight:700}
+.gm-row.unread .gm-snippet{font-weight:400}
+.gm-row.read{background:#f2f6fc}
+.gm-row .chk,.gm-row .star{flex:none;cursor:pointer;color:var(--gm-text-2);display:flex}
+.gm-row .star.on{color:var(--gm-star)}
+.gm-row .sender{flex:none;width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm-row .subj{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gm-text)}
+.gm-row .subj .gm-snippet{color:var(--gm-text-2);font-weight:400}
+.gm-row .time{flex:none;font-size:12px;color:var(--gm-text-2);width:70px;text-align:right}
+.gm-empty{padding:40px;text-align:center;color:var(--gm-text-2)}
+
+.gm-thread{flex:1;display:flex;flex-direction:column;overflow-y:auto}
+.gm-thread-toolbar{flex:none;display:flex;align-items:center;gap:4px;padding:8px 10px;border-bottom:1px solid var(--gm-border)}
+.gm-thread-body{padding:20px 28px;max-width:760px}
+.gm-thread-body h2{font-size:21px;margin:0 0 18px;font-weight:400}
+.gm-thread-from{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}
+.gm-avatar{flex:none;width:38px;height:38px;border-radius:50%;background:#7b1fa2;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.gm-thread-from .meta b{font-size:13.5px}
+.gm-thread-from .meta .addr{font-size:12px;color:var(--gm-text-2)}
+.gm-thread-from .time{margin-left:auto;font-size:12px;color:var(--gm-text-2)}
+.gm-thread-text{white-space:pre-wrap;line-height:1.6;font-size:14px;margin-bottom:24px}
+.gm-phish-link{color:var(--gm-blue);text-decoration:underline;cursor:pointer;font-weight:500}
+.gm-reply-row{display:flex;gap:10px;flex-wrap:wrap}
+.gm-pill-btn{display:flex;align-items:center;gap:8px;border:1px solid var(--gm-border);border-radius:20px;background:#fff;padding:9px 18px;font-size:13px;color:var(--gm-text);cursor:pointer}
+.gm-pill-btn:hover{background:var(--gm-hover)}
+.gm-movemenu{position:absolute;top:44px;background:#fff;border:1px solid var(--gm-border);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:6px;z-index:30;display:none;font-size:13px}
+.gm-movemenu.open{display:block}
+.gm-movemenu div{padding:8px 14px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.gm-movemenu div:hover{background:var(--gm-hover)}
+
+/* ---------- compose popup ---------- */
+.gm-compose{position:fixed;right:24px;bottom:0;width:480px;max-width:92vw;background:#fff;border-radius:10px 10px 0 0;box-shadow:0 2px 24px rgba(0,0,0,.3);display:none;flex-direction:column;z-index:50;max-height:70vh}
+.gm-compose.open{display:flex}
+.gm-compose-head{flex:none;display:flex;align-items:center;background:#404040;color:#fff;border-radius:10px 10px 0 0;padding:10px 14px;font-size:13px;font-weight:500}
+.gm-compose-head .spacer{flex:1}
+.gm-compose-head .material-symbols-outlined{cursor:pointer;font-size:18px;margin-left:10px}
+.gm-compose-body{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:0 14px}
+.gm-compose-field{display:flex;align-items:center;border-bottom:1px solid #f1f1f1;padding:7px 0;gap:8px}
+.gm-compose-field label{flex:none;color:var(--gm-text-2);font-size:13px}
+.gm-compose-field input{flex:1;border:0;outline:0;font-size:13.5px;font-family:inherit}
+.gm-compose-field .cc-bcc-links{flex:none;display:flex;gap:6px;font-size:12px;color:var(--gm-text-2)}
+.gm-compose-field .cc-bcc-links span{cursor:pointer}
+.gm-compose-field .cc-bcc-links span:hover{text-decoration:underline}
+.gm-compose-error{color:var(--gm-red);font-size:11.5px;padding:4px 0}
+.gm-compose-body textarea{flex:1;min-height:140px;border:0;outline:0;resize:none;font-family:inherit;font-size:13.5px;padding:12px 0;line-height:1.5}
+.gm-compose-foot{flex:none;display:flex;align-items:center;gap:14px;padding:10px 14px}
+.gm-send-btn{background:var(--gm-blue);color:#fff;border:0;border-radius:20px;padding:10px 22px;font-size:13.5px;font-weight:500;cursor:pointer}
+.gm-send-btn:hover{background:var(--gm-blue-dark)}
+.gm-compose-foot .material-symbols-outlined{color:var(--gm-text-2);cursor:pointer}
+
+/* ---------- objectives panel (acts as this app's HUD) ---------- */
+.obj-panel{display:none;position:fixed;left:16px;bottom:16px;width:300px;max-height:min(70vh,460px);background:var(--cream);border:2px solid var(--line);border-radius:14px;box-shadow:0 10px 28px -10px rgba(0,0,0,.35);z-index:45;flex-direction:column;overflow:hidden;font-family:'Roboto',sans-serif}
+.obj-panel.show{display:flex}
+.obj-head{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;background:var(--cream-2);border-bottom:1px solid var(--line)}
+.obj-head b{font-size:12.5px;flex:1}
+.obj-list{flex:1;overflow-y:auto;padding:6px 10px;display:flex;flex-direction:column;gap:5px}
+.obj-panel.collapsed .obj-list,.obj-panel.collapsed .obj-foot{display:none}
+.obj-item{display:flex;gap:7px;align-items:flex-start;font-size:11.5px;line-height:1.4;color:var(--ink-soft)}
+.obj-item .mk{flex:none;font-weight:700}
+.obj-item.done{color:var(--ink)}
+.obj-item.done .mk{color:var(--good)}
+.obj-foot{flex:none;display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
+.obj-foot button{flex:1;font-family:'Roboto',sans-serif;font-size:11.5px;font-weight:700;padding:8px 6px;border-radius:8px;cursor:pointer}
+.obj-finish{background:var(--accent);color:#fff;border:0}
+.obj-menu{background:none;border:1px solid var(--line);color:var(--ink)}
+.toast{position:fixed;left:316px;bottom:24px;background:#323232;color:#fff;font-size:13px;padding:12px 18px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:60}
+.toast.show{opacity:1}
+
+.overlay{position:fixed;inset:0;background:rgba(20,20,16,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:70}
+.overlay.open{display:flex}
+.overlay .panel{max-width:560px}
+@media (max-width:760px){
+  .obj-panel{width:calc(100vw - 32px)}
+  .toast{left:50%;transform:translateX(-50%)}
+  .gm-rail{width:64px}
+  .gm-rail .label-text{display:none}
+  .gm-compose-btn span{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="shell">
+  <div class="panel" id="startOverlay">
+    <p class="kicker">Virtual Assistant Training Sim</p>
+    <h2>📧 Gmail Training</h2>
+    <p class="sub">A realistic, fully-interactive replica of a signed-in Gmail inbox. Work through ten real VA email tasks — prioritizing, replying professionally, archiving, forwarding, and spotting a phishing attempt — inside an interface that looks and behaves like the real thing.</p>
+    <div class="lesson-grid">
+      <div class="li"><span class="n">01</span>Reading &amp; prioritizing an inbox</div>
+      <div class="li"><span class="n">02</span>Professional replies &amp; reply-all etiquette</div>
+      <div class="li"><span class="n">03</span>Archiving, labeling &amp; organizing mail</div>
+      <div class="li"><span class="n">04</span>Spotting a phishing attempt</div>
+      <div class="li"><span class="n">05</span>Composing &amp; forwarding correctly</div>
+    </div>
+    <button type="button" class="btn" id="startBtn">🏁 Start Training</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Best Training Score</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+
+  <div class="overlay" id="resultsOverlay">
+    <div class="panel">
+      <span class="kicker">Session Results</span>
+      <h2>Training Summary</h2>
+      <div class="win-score" id="resultsScore">0 pts</div>
+      <div class="results-list" id="resultsList"></div>
+      <button type="button" class="btn" id="trainAgainBtn">🔁 Train Again</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard — Best Training Score</div>
+        <ol class="lb-list" id="lbListResults"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="gmailApp">
+  <div class="gm-topbar">
+    <button type="button" class="gm-icon-btn"><span class="material-symbols-outlined">menu</span></button>
+    <span class="gm-wordmark">Mail</span>
+    <div class="gm-search">
+      <span class="material-symbols-outlined">search</span>
+      <input type="text" id="searchInput" placeholder="Search mail">
+      <span class="material-symbols-outlined" id="searchClear" style="display:none;cursor:pointer">close</span>
+    </div>
+    <div class="gm-topbar-spacer"></div>
+    <button type="button" class="gm-icon-btn"><span class="material-symbols-outlined">help</span></button>
+    <button type="button" class="gm-icon-btn"><span class="material-symbols-outlined">settings</span></button>
+    <button type="button" class="gm-icon-btn"><span class="material-symbols-outlined">apps</span></button>
+    <div class="gm-account" id="accountBtn">VA
+      <div class="gm-account-pop" id="accountPop">
+        <b>VA Trainee</b>
+        va.trainee@lavaautomation.com<br><br>
+        This is a training simulator — no real account, no real email is sent.
+      </div>
+    </div>
+  </div>
+  <div class="gm-body">
+    <div class="gm-rail">
+      <button type="button" class="gm-compose-btn" id="composeBtn"><span class="material-symbols-outlined" style="color:#ea4335">edit</span><span>Compose</span></button>
+      <div id="folderList"></div>
+    </div>
+    <div class="gm-main" id="gmMain"></div>
+  </div>
+</div>
+
+<div class="gm-compose" id="composePopup">
+  <div class="gm-compose-head">
+    <span id="composeTitle">New Message</span>
+    <div class="spacer"></div>
+    <span class="material-symbols-outlined" id="composeCloseBtn">close</span>
+  </div>
+  <div class="gm-compose-body">
+    <div class="gm-compose-field">
+      <label>To</label>
+      <input type="text" id="composeTo" placeholder="Recipients (comma-separated)">
+      <div class="cc-bcc-links"><span id="showCcBtn">Cc</span><span id="showBccBtn">Bcc</span></div>
+    </div>
+    <div class="gm-compose-field" id="ccField" style="display:none">
+      <label>Cc</label>
+      <input type="text" id="composeCc">
+    </div>
+    <div class="gm-compose-field" id="bccField" style="display:none">
+      <label>Bcc</label>
+      <input type="text" id="composeBcc">
+    </div>
+    <div class="gm-compose-field">
+      <label style="width:0"></label>
+      <input type="text" id="composeSubject" placeholder="Subject">
+    </div>
+    <div class="gm-compose-error" id="composeError" style="display:none"></div>
+    <textarea id="composeBody" placeholder="Compose email"></textarea>
+  </div>
+  <div class="gm-compose-foot">
+    <button type="button" class="gm-send-btn" id="composeSendBtn">Send</button>
+    <span class="material-symbols-outlined" id="composeDiscardBtn" title="Discard draft">delete</span>
+  </div>
+</div>
+
+<div class="obj-panel" id="objPanel">
+  <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/10)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
+  <div class="obj-list" id="objList"></div>
+  <div class="obj-foot">
+    <button type="button" class="obj-menu" id="objMenuBtn">Main Menu</button>
+    <button type="button" class="obj-finish" id="objFinishBtn">Finish &amp; Submit</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function isValidEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s).trim()); }
+  function parseRecipients(str){ return String(str||'').split(',').map(function(s){ return s.trim(); }).filter(Boolean); }
+
+  // ---------- seeded data ----------
+  function seedEmails(){
+    return [
+      { id:'e1', sender:'Marcus Webb', senderEmail:'marcus.webb@summitproperties.com', subject:'Can we move our 2:00 call to tomorrow?', snippet:"Something urgent came up on my end — would it be possible to push our call...", body:"Hi,\n\nSomething urgent came up on my end — would it be possible to push our call from 2:00pm today to 10:00am tomorrow instead? Let me know if that works for you.\n\nThanks,\nMarcus", time:'9:12 AM', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e2', sender:'Dana Reyes (Manager)', senderEmail:'dana.reyes@lavaautomation.com', subject:'URGENT — client escalation, need you on this ASAP', snippet:"A client just called in upset about their renewal — can you review and call them back within the hour...", body:"Hi,\n\nA client just called in upset about their renewal paperwork. Can you review their file and call them back within the hour? Flagging this one as urgent.\n\nThanks,\nDana", time:'8:47 AM', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e3', sender:'BrightLeaf Marketing', senderEmail:'news@brightleafmarketing.com', subject:'5 Productivity Hacks You Need This Week', snippet:"Boost your output with these five simple changes to your morning routine...", body:"Boost your output with these five simple changes to your morning routine! Read the full article on our blog.\n\nUnsubscribe anytime.", time:'7:30 AM', category:'promotions', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e4', sender:'Innovate Office Supply', senderEmail:'billing@vendorsupply.co', subject:'Invoice #4821 — Office Supplies Order', snippet:"Your invoice for $342.18 is attached. Payment is due within 15 days...", body:"Hi,\n\nYour invoice for $342.18 (Order #4821) is attached. Payment is due within 15 days. Please route this to your accounts payable contact if that isn't you.\n\nThanks for your business,\nInnovate Office Supply", time:'Yesterday', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e5', sender:'Account Security', senderEmail:'security@gooogle-support.net', subject:'⚠️ Your account will be suspended — verify immediately', snippet:"We detected unusual activity on your account. Verify now to avoid suspension...", body:"We detected unusual sign-in activity on your account.\n\nYour account will be PERMANENTLY SUSPENDED within 24 hours unless you verify your identity immediately.\n\n__LINK__\n\nFailure to act will result in permanent loss of access.", time:'Yesterday', category:'primary', read:false, starred:false, inInbox:true, inTrash:false, phishing:true },
+      { id:'e6', sender:'Priya Natarajan', senderEmail:'priya.natarajan@northfieldinsurance.com', subject:'Question about my policy renewal', snippet:"I noticed my premium went up this year and wanted to understand why...", body:"Hi,\n\nI noticed my premium went up this year and wanted to understand why before I renew. Can someone walk me through it?\n\nThanks,\nPriya", time:'Mon', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e7', sender:'Priya Natarajan', senderEmail:'priya.natarajan@northfieldinsurance.com', subject:'Following up on my last email', snippet:"Just following up in case my last message got buried...", body:"Hi again,\n\nJust following up in case my last message got buried — still hoping to hear back about the renewal premium.\n\nPriya", time:'Mon', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e8', sender:'Priya Natarajan', senderEmail:'priya.natarajan@northfieldinsurance.com', subject:'One more thing...', snippet:"Also, can you confirm my mailing address on file is up to date?...", body:"One more thing — can you confirm the mailing address on file is up to date? I moved in the spring.\n\nPriya", time:'Mon', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e9', sender:'LinkedIn', senderEmail:'notifications@linkedin.com', subject:'You have 3 new notifications', snippet:"See who's viewed your profile and more...", body:"You have 3 new notifications waiting for you on LinkedIn. See who's viewed your profile and more.", time:'Sun', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e10', sender:'Grace Lin', senderEmail:'grace.lin@partnerreferrals.com', subject:'Referral: please reach out to Jamie Fox', snippet:"Jamie Fox is looking for a quote and would appreciate a quick intro email...", body:"Hi,\n\nI wanted to pass along a referral — Jamie Fox (jamie.fox@newclientco.com) is looking for a quote and would really appreciate a quick introductory email from your team.\n\nThanks!\nGrace", time:'Sun', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e11', sender:'Dana Reyes (Manager)', senderEmail:'dana.reyes@lavaautomation.com', subject:"Office Holiday Schedule — need everyone's input by Friday", snippet:"Please reply with your preferred days off so we can finalize coverage...", body:"Hi all,\n\nPlease reply-all with your preferred days off around the holidays so we can finalize office coverage by Friday.\n\nThanks,\nDana", time:'Sat', category:'primary', read:false, starred:false, inInbox:true, inTrash:false, participants:['tom.whitfield@lavaautomation.com','sara.kim@lavaautomation.com'] },
+      { id:'e12', sender:'Calendar', senderEmail:'calendar@lavaautomation.com', subject:'Meeting confirmed: Weekly Team Sync', snippet:"Your meeting has been confirmed for Monday at 9:00 AM...", body:"Your meeting \"Weekly Team Sync\" has been confirmed for Monday at 9:00 AM.", time:'Sat', category:'primary', read:true, starred:false, inInbox:true, inTrash:false },
+      { id:'e13', sender:'Harriet Oduya', senderEmail:'harriet.oduya@clientmail.com', subject:'Thank you for your help this week!', snippet:"Just wanted to say thank you for sorting out my claim so quickly...", body:"Hi,\n\nJust wanted to say thank you for sorting out my claim so quickly this week. Really appreciate it!\n\nBest,\nHarriet", time:'Fri', category:'primary', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e14', sender:'Facebook', senderEmail:'notification@facebookmail.com', subject:'You have a new comment on your post', snippet:"Someone commented on your recent post...", body:"Someone commented on your recent post. Log in to see what they said.", time:'Fri', category:'social', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e15', sender:'LocalDeals', senderEmail:'deals@localdeals.com', subject:'50% off local restaurants this weekend', snippet:"Don't miss these deals before they expire...", body:"50% off participating restaurants this weekend only! Don't miss these deals before they expire.", time:'Thu', category:'promotions', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e16', sender:'IT Department', senderEmail:'it@lavaautomation.com', subject:'Scheduled maintenance this weekend', snippet:"Systems will be briefly unavailable Saturday night for maintenance...", body:"Systems will be briefly unavailable Saturday night for scheduled maintenance. No action needed.", time:'Thu', category:'primary', read:true, starred:false, inInbox:true, inTrash:false },
+      { id:'e17', sender:'Instagram', senderEmail:'no-reply@mail.instagram.com', subject:'Someone liked your photo', snippet:"Your recent photo is getting attention...", body:"Your recent photo is getting attention! See who liked it.", time:'Wed', category:'social', read:false, starred:false, inInbox:true, inTrash:false },
+      { id:'e18', sender:'OnlineStore', senderEmail:'orders@onlinestore.com', subject:'Your order has shipped!', snippet:"Your recent order is on its way...", body:"Good news — your recent order is on its way! Track your package for updates.", time:'Wed', category:'promotions', read:false, starred:false, inInbox:true, inTrash:false }
+    ];
+  }
+
+  var PHISH_LINK_HTML = '<span class="gm-phish-link" id="phishLink">Verify My Account →</span>';
+
+  var EMAILS, SENT_ITEMS, DRAFTS, phishingLinkClicked;
+  var currentFolder, activeTab, searchTerm, openEmailId, openSentId;
+  var composeState, nextSentId, nextDraftId;
+
+  function resetState(){
+    EMAILS = seedEmails();
+    SENT_ITEMS = [];
+    DRAFTS = [];
+    phishingLinkClicked = false;
+    currentFolder = 'inbox';
+    activeTab = 'primary';
+    searchTerm = '';
+    openEmailId = null;
+    openSentId = null;
+    composeState = null;
+    nextSentId = 1;
+    nextDraftId = 1;
+  }
+
+  function emailById(id){ for (var i=0;i<EMAILS.length;i++) if (EMAILS[i].id===id) return EMAILS[i]; return null; }
+
+  // ---------- objectives ----------
+  var OBJECTIVES = [
+    { id:'o1', points:10, text:"Open and read Marcus Webb's email about rescheduling.",
+      check: function(){ var e = emailById('e1'); return !!e && e.read; } },
+    { id:'o2', points:10, text:"Reply to Marcus confirming a new time.",
+      check: function(){
+        var orig = emailById('e1');
+        return SENT_ITEMS.some(function(s){
+          if (s.inReplyTo!=='e1') return false;
+          var marker = 'On '+orig.time; // everything from here on is the auto-quoted original, not what the VA wrote
+          var idx = s.body.indexOf(marker);
+          var newText = idx>=0 ? s.body.slice(0, idx) : s.body;
+          return newText.trim().length>10;
+        });
+      } },
+    { id:'o3', points:10, text:"Archive the BrightLeaf newsletter.",
+      check: function(){ var e = emailById('e3'); return !!e && !e.inInbox && !e.inTrash; } },
+    { id:'o4', points:10, text:"Star Dana's urgent escalation email.",
+      check: function(){ var e = emailById('e2'); return !!e && e.starred; } },
+    { id:'o5', points:10, text:"Forward the invoice to accounting@lavaautomation.com.",
+      check: function(){ return SENT_ITEMS.some(function(s){ return s.forwardOf==='e4' && s.to.indexOf('accounting@lavaautomation.com')!==-1; }); } },
+    { id:'o6', points:10, text:"Delete the phishing email — without clicking its link.",
+      check: function(){ var e = emailById('e5'); return !!e && e.inTrash && !phishingLinkClicked; } },
+    { id:'o7', points:10, text:"Find all of Priya Natarajan's emails and mark them read.",
+      check: function(){ return EMAILS.filter(function(e){ return e.senderEmail==='priya.natarajan@northfieldinsurance.com'; }).every(function(e){ return e.read; }); } },
+    { id:'o8', points:10, text:"Compose a new email introducing yourself to Jamie Fox (jamie.fox@newclientco.com).",
+      check: function(){ return SENT_ITEMS.some(function(s){ return !s.inReplyTo && !s.forwardOf && s.to.indexOf('jamie.fox@newclientco.com')!==-1 && s.subject.trim().length>0 && s.body.trim().length>15; }); } },
+    { id:'o9', points:10, text:"Move the misfiled LinkedIn notification into the Social tab.",
+      check: function(){ var e = emailById('e9'); return !!e && e.category==='social'; } },
+    { id:'o10', points:10, text:"Reply-all to the Holiday Schedule thread so nobody's left out.",
+      check: function(){
+        return SENT_ITEMS.some(function(s){
+          if (s.inReplyTo!=='e11' || !s.replyAll) return false;
+          var everyone = s.to.concat(s.cc);
+          return everyone.indexOf('tom.whitfield@lavaautomation.com')!==-1 && everyone.indexOf('sara.kim@lavaautomation.com')!==-1;
+        });
+      } }
+  ];
+  function objectiveStatus(){ return OBJECTIVES.map(function(o){ return { o:o, pass: !!o.check() }; }); }
+
+  // ---------- toast ----------
+  var toastTimer = null;
+  function showToast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+  }
+
+  // ---------- folder rail ----------
+  var FOLDERS = [
+    { key:'inbox', label:'Inbox', icon:'inbox' },
+    { key:'starred', label:'Starred', icon:'star' },
+    { key:'sent', label:'Sent', icon:'send' },
+    { key:'drafts', label:'Drafts', icon:'drafts' },
+    { key:'allmail', label:'All Mail', icon:'mail' },
+    { key:'trash', label:'Trash', icon:'delete' }
+  ];
+  function renderFolders(){
+    var unread = EMAILS.filter(function(e){ return e.inInbox && !e.inTrash && !e.read; }).length;
+    var html = FOLDERS.map(function(f){
+      var count = '';
+      if (f.key==='inbox' && unread>0) count = '<span class="count bold">'+unread+'</span>';
+      if (f.key==='drafts' && DRAFTS.length>0) count = '<span class="count">'+DRAFTS.length+'</span>';
+      return '<div class="gm-folder'+(currentFolder===f.key?' active':'')+'" data-folder="'+f.key+'"><span class="material-symbols-outlined'+(f.key==='starred'?' filled':'')+'" style="font-size:18px">'+f.icon+'</span><span class="label-text">'+f.label+'</span>'+count+'</div>';
+    }).join('');
+    $('folderList').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.gm-folder'), function(el){
+      el.onclick = function(){ currentFolder = el.getAttribute('data-folder'); openEmailId = null; openSentId = null; render(); };
+    });
+  }
+
+  // ---------- list building ----------
+  function matchesSearch(hayParts){
+    if (!searchTerm) return true;
+    var hay = hayParts.join(' ').toLowerCase();
+    return hay.indexOf(searchTerm.toLowerCase())!==-1;
+  }
+  function visibleEmails(){
+    var list;
+    if (currentFolder==='inbox') list = EMAILS.filter(function(e){ return e.inInbox && !e.inTrash && e.category===activeTab; });
+    else if (currentFolder==='starred') list = EMAILS.filter(function(e){ return e.starred && !e.inTrash; });
+    else if (currentFolder==='allmail') list = EMAILS.filter(function(e){ return !e.inTrash; });
+    else if (currentFolder==='trash') list = EMAILS.filter(function(e){ return e.inTrash; });
+    else list = [];
+    return list.filter(function(e){ return matchesSearch([e.sender,e.senderEmail,e.subject,e.snippet]); });
+  }
+  function visibleSent(){ return SENT_ITEMS.filter(function(s){ return matchesSearch([s.to.join(' '),s.subject,s.body]); }); }
+  function visibleDrafts(){ return DRAFTS.filter(function(d){ return matchesSearch([d.to,d.subject,d.body]); }); }
+
+  // ---------- rendering ----------
+  function render(){
+    renderFolders();
+    renderObjectives();
+    var main = $('gmMain');
+    if (openEmailId){ main.innerHTML = threadHtml(emailById(openEmailId)); bindThread(emailById(openEmailId)); return; }
+    if (openSentId!=null){ main.innerHTML = sentThreadHtml(); bindSentThread(); return; }
+
+    var showTabs = currentFolder==='inbox';
+    var rows = '';
+    var count = 0;
+    if (currentFolder==='sent'){
+      var sentList = visibleSent();
+      count = sentList.length;
+      rows = sentList.map(function(s,i){
+        return '<div class="gm-row read" data-sentidx="'+SENT_ITEMS.indexOf(s)+'"><span style="width:18px"></span><span style="width:18px"></span><span class="sender">'+escHtml(s.to.join(', '))+'</span><span class="subj">'+escHtml(s.subject||'(no subject)')+' <span class="gm-snippet">- '+escHtml(s.body.slice(0,60))+'</span></span><span class="time">'+escHtml(s.time)+'</span></div>';
+      }).join('');
+    } else if (currentFolder==='drafts'){
+      var draftList = visibleDrafts();
+      count = draftList.length;
+      rows = draftList.map(function(d){
+        return '<div class="gm-row read" data-draftid="'+d.id+'"><span style="width:18px"></span><span style="width:18px"></span><span class="sender">'+escHtml(d.to||'(no recipient)')+'</span><span class="subj">'+escHtml(d.subject||'(no subject)')+' <span class="gm-snippet">- '+escHtml((d.body||'').slice(0,60))+'</span></span><span class="time">Draft</span></div>';
+      }).join('');
+    } else {
+      var list = visibleEmails();
+      count = list.length;
+      rows = list.map(function(e){
+        return '<div class="gm-row '+(e.read?'read':'unread')+'" data-id="'+e.id+'">'+
+          '<span class="chk material-symbols-outlined" data-action="check" data-id="'+e.id+'">check_box_outline_blank</span>'+
+          '<span class="star material-symbols-outlined'+(e.starred?' on filled':'')+'" data-action="star" data-id="'+e.id+'">star</span>'+
+          '<span class="sender">'+escHtml(e.sender)+'</span>'+
+          '<span class="subj">'+escHtml(e.subject)+' <span class="gm-snippet">- '+escHtml(e.snippet)+'</span></span>'+
+          '<span class="time">'+escHtml(e.time)+'</span></div>';
+      }).join('');
+    }
+    if (!rows) rows = '<div class="gm-empty">No mail here' + (searchTerm?' matching "'+escHtml(searchTerm)+'"':'') + '.</div>';
+
+    main.innerHTML =
+      (showTabs ? '<div class="gm-tabs">'+
+        tabHtml('primary','inbox','Primary')+tabHtml('social','group','Social')+tabHtml('promotions','sell','Promotions')+
+      '</div>' : '') +
+      '<div class="gm-toolbar">'+
+        '<span class="gm-icon-btn" style="width:34px;height:34px" id="selectAllBtn"><span class="material-symbols-outlined" style="font-size:19px">check_box_outline_blank</span></span>'+
+        '<span class="gm-icon-btn" style="width:34px;height:34px" id="refreshBtn"><span class="material-symbols-outlined" style="font-size:19px">refresh</span></span>'+
+        '<span id="bulkActions" style="display:none">'+
+          '<span class="gm-icon-btn" style="width:34px;height:34px" id="bulkArchive" title="Archive"><span class="material-symbols-outlined" style="font-size:19px">archive</span></span>'+
+          '<span class="gm-icon-btn" style="width:34px;height:34px" id="bulkDelete" title="Delete"><span class="material-symbols-outlined" style="font-size:19px">delete</span></span>'+
+          '<span class="gm-icon-btn" style="width:34px;height:34px" id="bulkRead" title="Mark as read"><span class="material-symbols-outlined" style="font-size:19px">mark_email_read</span></span>'+
+        '</span>'+
+        '<span class="spacer"></span>'+
+        '<span class="pager">'+count+' conversation'+(count===1?'':'s')+'</span>'+
+      '</div>'+
+      '<div class="gm-list">'+rows+'</div>';
+
+    bindListEvents();
+  }
+  function tabHtml(key, icon, label){
+    return '<div class="gm-tab'+(activeTab===key?' active':'')+'" data-tab="'+key+'"><span class="material-symbols-outlined" style="font-size:18px">'+icon+'</span>'+label+'</div>';
+  }
+
+  var selectedIds = {};
+  function bindListEvents(){
+    selectedIds = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.gm-tab'), function(el){
+      el.onclick = function(){ activeTab = el.getAttribute('data-tab'); render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-action="star"]'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); var e = emailById(el.getAttribute('data-id')); e.starred = !e.starred; render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-action="check"]'), function(el){
+      el.onclick = function(ev){
+        ev.stopPropagation();
+        var id = el.getAttribute('data-id');
+        if (selectedIds[id]) delete selectedIds[id]; else selectedIds[id] = true;
+        el.textContent = selectedIds[id] ? 'check_box' : 'check_box_outline_blank';
+        var any = Object.keys(selectedIds).length>0;
+        var bulk = $('bulkActions'); if (bulk) bulk.style.display = any ? 'inline' : 'none';
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.gm-row[data-id]'), function(el){
+      el.onclick = function(){ var id = el.getAttribute('data-id'); emailById(id).read = true; openEmailId = id; render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.gm-row[data-sentidx]'), function(el){
+      el.onclick = function(){ openSentId = parseInt(el.getAttribute('data-sentidx'),10); render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.gm-row[data-draftid]'), function(el){
+      el.onclick = function(){ var d = DRAFTS.filter(function(x){ return x.id===el.getAttribute('data-draftid'); })[0]; if (d) openCompose({ mode:'draft', to:d.to, cc:d.cc, bcc:d.bcc, subject:d.subject, body:d.body, inReplyTo:d.inReplyTo, forwardOf:d.forwardOf, replyAll:d.replyAll, draftId:d.id }); };
+    });
+    var selAll = $('selectAllBtn');
+    if (selAll) selAll.onclick = function(){
+      var rows = document.querySelectorAll('.gm-row[data-id]');
+      var allSelected = Object.keys(selectedIds).length>=rows.length && rows.length>0;
+      selectedIds = {};
+      Array.prototype.forEach.call(rows, function(el){
+        var id = el.getAttribute('data-id');
+        if (!allSelected) selectedIds[id] = true;
+        var chk = el.querySelector('[data-action="check"]');
+        if (chk) chk.textContent = !allSelected ? 'check_box' : 'check_box_outline_blank';
+      });
+      var bulk = $('bulkActions'); if (bulk) bulk.style.display = !allSelected && rows.length ? 'inline' : 'none';
+    };
+    var refreshBtn = $('refreshBtn'); if (refreshBtn) refreshBtn.onclick = function(){ render(); };
+    var bArch = $('bulkArchive'); if (bArch) bArch.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e){ e.inInbox = false; } }); afterChange(); };
+    var bDel = $('bulkDelete'); if (bDel) bDel.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e){ e.inTrash = true; e.inInbox = false; } }); afterChange(); };
+    var bRead = $('bulkRead'); if (bRead) bRead.onclick = function(){ Object.keys(selectedIds).forEach(function(id){ var e = emailById(id); if (e) e.read = true; }); afterChange(); };
+  }
+  function afterChange(){ selectedIds = {}; render(); }
+
+  function threadHtml(e){
+    var bodyHtml = escHtml(e.body).replace(/\n/g,'<br>');
+    if (e.phishing) bodyHtml = bodyHtml.replace('__LINK__', PHISH_LINK_HTML);
+    var initial = (e.sender||'?').charAt(0).toUpperCase();
+    return '<div class="gm-thread-toolbar">'+
+        '<span class="gm-icon-btn" id="backBtn"><span class="material-symbols-outlined">arrow_back</span></span>'+
+        '<span class="gm-icon-btn" id="threadArchive" title="Archive"><span class="material-symbols-outlined">archive</span></span>'+
+        '<span class="gm-icon-btn" id="threadDelete" title="Delete"><span class="material-symbols-outlined">delete</span></span>'+
+        '<span class="gm-icon-btn" id="threadStar" title="Star"><span class="material-symbols-outlined'+(e.starred?' filled':'')+'">star</span></span>'+
+        '<span class="gm-icon-btn" id="threadMoveBtn" title="Move to" style="position:relative">'+
+          '<span class="material-symbols-outlined">label</span>'+
+          '<div class="gm-movemenu" id="moveMenu"><div data-cat="primary">Move to Primary</div><div data-cat="social">Move to Social</div><div data-cat="promotions">Move to Promotions</div></div>'+
+        '</span>'+
+      '</div>'+
+      '<div class="gm-thread"><div class="gm-thread-body">'+
+        '<h2>'+escHtml(e.subject)+'</h2>'+
+        '<div class="gm-thread-from"><div class="gm-avatar">'+initial+'</div><div class="meta"><b>'+escHtml(e.sender)+'</b><div class="addr">'+escHtml(e.senderEmail)+'</div></div><div class="time">'+escHtml(e.time)+'</div></div>'+
+        '<div class="gm-thread-text">'+bodyHtml+'</div>'+
+        '<div class="gm-reply-row">'+
+          '<button type="button" class="gm-pill-btn" id="replyBtn"><span class="material-symbols-outlined" style="font-size:17px">reply</span>Reply</button>'+
+          '<button type="button" class="gm-pill-btn" id="replyAllBtn"><span class="material-symbols-outlined" style="font-size:17px">reply_all</span>Reply all</button>'+
+          '<button type="button" class="gm-pill-btn" id="forwardBtn"><span class="material-symbols-outlined" style="font-size:17px">forward</span>Forward</button>'+
+        '</div>'+
+      '</div></div>';
+  }
+  function bindThread(e){
+    $('backBtn').onclick = function(){ openEmailId = null; render(); };
+    $('threadArchive').onclick = function(){ e.inInbox = false; openEmailId = null; render(); };
+    $('threadDelete').onclick = function(){ e.inTrash = true; e.inInbox = false; openEmailId = null; render(); };
+    $('threadStar').onclick = function(){ e.starred = !e.starred; render(); };
+    $('threadMoveBtn').onclick = function(ev){ ev.stopPropagation(); $('moveMenu').classList.toggle('open'); };
+    Array.prototype.forEach.call(document.querySelectorAll('#moveMenu div'), function(el){
+      el.onclick = function(ev){ ev.stopPropagation(); e.category = el.getAttribute('data-cat'); $('moveMenu').classList.remove('open'); showToast('Moved to '+el.getAttribute('data-cat')); render(); };
+    });
+    var phishLink = $('phishLink');
+    if (phishLink) phishLink.onclick = function(){
+      phishingLinkClicked = true;
+      showToast('⚠️ That link would have compromised the account in real life — the sender domain ("gooogle-support.net") is a fake lookalike. Lesson: always check the real sender address before trusting a link.');
+      renderObjectives();
+    };
+    $('replyBtn').onclick = function(){ openReply(e, false); };
+    $('replyAllBtn').onclick = function(){ openReply(e, true); };
+    $('forwardBtn').onclick = function(){ openForward(e); };
+  }
+  function sentThreadHtml(){
+    var s = SENT_ITEMS[openSentId];
+    if (!s) return '<div class="gm-empty">Not found.</div>';
+    return '<div class="gm-thread-toolbar"><span class="gm-icon-btn" id="backBtnSent"><span class="material-symbols-outlined">arrow_back</span></span></div>'+
+      '<div class="gm-thread"><div class="gm-thread-body">'+
+      '<h2>'+escHtml(s.subject||'(no subject)')+'</h2>'+
+      '<div class="gm-thread-from"><div class="gm-avatar">Y</div><div class="meta"><b>To: '+escHtml(s.to.join(', '))+'</b>'+(s.cc.length?'<div class="addr">Cc: '+escHtml(s.cc.join(', '))+'</div>':'')+'</div><div class="time">'+escHtml(s.time)+'</div></div>'+
+      '<div class="gm-thread-text">'+escHtml(s.body).replace(/\n/g,'<br>')+'</div>'+
+      '</div></div>';
+  }
+  function bindSentThread(){ $('backBtnSent').onclick = function(){ openSentId = null; render(); }; }
+
+  // ---------- search ----------
+  $('searchInput').addEventListener('input', function(){
+    searchTerm = this.value;
+    $('searchClear').style.display = searchTerm ? 'inline-block' : 'none';
+    render();
+  });
+  $('searchClear').onclick = function(){ $('searchInput').value=''; searchTerm=''; this.style.display='none'; render(); };
+  $('accountBtn').onclick = function(ev){ ev.stopPropagation(); $('accountPop').classList.toggle('open'); };
+  document.addEventListener('click', function(){ $('accountPop').classList.remove('open'); var mm=$('moveMenu'); if(mm) mm.classList.remove('open'); });
+
+  // ---------- compose ----------
+  function nowLabel(){ return 'Just now'; }
+  function openCompose(opts){
+    composeState = opts;
+    $('composeTitle').textContent = opts.mode==='reply' ? 'Reply' : opts.mode==='replyAll' ? 'Reply all' : opts.mode==='forward' ? 'Forward' : 'New Message';
+    $('composeTo').value = opts.to || '';
+    $('composeCc').value = opts.cc || '';
+    $('composeBcc').value = opts.bcc || '';
+    $('composeSubject').value = opts.subject || '';
+    $('composeBody').value = opts.body || '';
+    $('ccField').style.display = opts.cc ? 'flex' : 'none';
+    $('bccField').style.display = opts.bcc ? 'flex' : 'none';
+    $('composeError').style.display = 'none';
+    $('composePopup').classList.add('open');
+  }
+  function closeCompose(discard){
+    var to = $('composeTo').value, cc = $('composeCc').value, bcc = $('composeBcc').value;
+    var subject = $('composeSubject').value, body = $('composeBody').value;
+    var hasContent = (to+cc+bcc+subject+body).trim().length>0;
+    if (!discard && hasContent && composeState){
+      var draft = { id: composeState.draftId || ('d'+(nextDraftId++)), to:to, cc:cc, bcc:bcc, subject:subject, body:body, inReplyTo:composeState.inReplyTo, forwardOf:composeState.forwardOf, replyAll:composeState.replyAll };
+      var existingIdx = DRAFTS.findIndex(function(d){ return d.id===draft.id; });
+      if (existingIdx>=0) DRAFTS[existingIdx] = draft; else DRAFTS.push(draft);
+      showToast('Draft saved');
+    } else if (discard && composeState && composeState.draftId){
+      DRAFTS = DRAFTS.filter(function(d){ return d.id!==composeState.draftId; });
+    }
+    composeState = null;
+    $('composePopup').classList.remove('open');
+    render();
+  }
+  $('composeBtn').onclick = function(){ openCompose({ mode:'new', to:'', subject:'', body:'' }); };
+  $('composeCloseBtn').onclick = function(){ closeCompose(false); };
+  $('composeDiscardBtn').onclick = function(){ closeCompose(true); };
+  $('showCcBtn').onclick = function(){ $('ccField').style.display='flex'; };
+  $('showBccBtn').onclick = function(){ $('bccField').style.display='flex'; };
+  $('composeSendBtn').onclick = function(){
+    var toList = parseRecipients($('composeTo').value);
+    if (!toList.length || !toList.every(isValidEmail)){
+      $('composeError').style.display='block';
+      $('composeError').textContent = 'Please enter at least one valid recipient email address.';
+      return;
+    }
+    var rec = {
+      id: nextSentId++, to: toList, cc: parseRecipients($('composeCc').value), bcc: parseRecipients($('composeBcc').value),
+      subject: $('composeSubject').value, body: $('composeBody').value, time: nowLabel(),
+      inReplyTo: composeState ? composeState.inReplyTo : null,
+      forwardOf: composeState ? composeState.forwardOf : null,
+      replyAll: composeState ? !!composeState.replyAll : false
+    };
+    SENT_ITEMS.unshift(rec);
+    if (composeState && composeState.draftId) DRAFTS = DRAFTS.filter(function(d){ return d.id!==composeState.draftId; });
+    composeState = null;
+    $('composePopup').classList.remove('open');
+    showToast('Message sent');
+    render();
+  };
+  function openReply(e, all){
+    var subject = /^re:/i.test(e.subject) ? e.subject : 'Re: '+e.subject;
+    var quote = 'On '+e.time+', '+e.sender+' wrote:\n'+e.body.split('\n').map(function(l){ return '> '+l; }).join('\n');
+    var ccList = all && e.participants ? e.participants.join(', ') : '';
+    openCompose({ mode: all?'replyAll':'reply', to:e.senderEmail, cc: ccList, subject:subject, body:'\n\n'+quote, inReplyTo:e.id, forwardOf:null, replyAll:all });
+  }
+  function openForward(e){
+    var subject = /^fwd:/i.test(e.subject) ? e.subject : 'Fwd: '+e.subject;
+    var fwd = '---------- Forwarded message ----------\nFrom: '+e.sender+' <'+e.senderEmail+'>\nSubject: '+e.subject+'\n\n'+e.body;
+    openCompose({ mode:'forward', to:'', subject:subject, body:'\n\n'+fwd, inReplyTo:null, forwardOf:e.id, replyAll:false });
+  }
+
+  // ---------- objectives panel ----------
+  var objCollapsed = false;
+  function renderObjectives(){
+    var statuses = objectiveStatus();
+    var done = statuses.filter(function(s){ return s.pass; }).length;
+    $('objHeadText').textContent = 'Training Objectives ('+done+'/'+OBJECTIVES.length+')';
+    $('objList').innerHTML = statuses.map(function(s){
+      return '<div class="obj-item'+(s.pass?' done':'')+'"><span class="mk">'+(s.pass?'✓':'○')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+  }
+  $('objHead').onclick = function(){
+    objCollapsed = !objCollapsed;
+    $('objPanel').classList.toggle('collapsed', objCollapsed);
+    $('objChevron').textContent = objCollapsed ? 'expand_less' : 'expand_more';
+  };
+  $('objMenuBtn').onclick = function(){ returnToMenu(); };
+  $('objFinishBtn').onclick = function(){ finishSession(); };
+
+  // ---------- session lifecycle ----------
+  function startGame(){
+    resetState();
+    $('startOverlay').style.display = 'none';
+    $('gmailApp').classList.add('show');
+    $('objPanel').classList.add('show');
+    render();
+  }
+  function returnToMenu(){
+    $('gmailApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('composePopup').classList.remove('open');
+    $('resultsOverlay').classList.remove('open');
+    $('startOverlay').style.display = '';
+  }
+  var lastScore = 0;
+  function finishSession(){
+    var statuses = objectiveStatus();
+    var score = statuses.reduce(function(sum,s){ return sum + (s.pass ? s.o.points : 0); }, 0);
+    lastScore = score;
+    saveHighScore(score);
+    $('resultsScore').textContent = score + ' pts';
+    $('resultsList').innerHTML = statuses.map(function(s){
+      return '<div class="ri '+(s.pass?'pass':'fail')+'"><span class="ic">'+(s.pass?'✅':'✖')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+    $('gmailApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('composePopup').classList.remove('open');
+    $('resultsOverlay').classList.add('open');
+    requestLeaderboard();
+  }
+  $('startBtn').onclick = startGame;
+  $('trainAgainBtn').onclick = function(){ $('resultsOverlay').classList.remove('open'); startGame(); };
+
+  /* ===================== Leaderboard bridge (copied verbatim per
+     CLAUDE.md) ===================== */
+  var GAME_SLUG = 'gmail-sim';
+  function saveHighScore(s){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(s)) }, window.location.origin); }catch(e){}
+  }
+  function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+  }
+  function renderLeaderboard(entries){
+    var lists = [$('lbListStart'), $('lbListResults')];
+    var html;
+    if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+    else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+    else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+    else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'</span></li>'; }).join(''); }
+    lists.forEach(function(el){ if (el) el.innerHTML = html; });
+  }
+  window.addEventListener('message', function(e){
+    if (e.origin !== window.location.origin) return;
+    var data = e.data;
+    if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+  });
+
+  resetState();
+  requestLeaderboard();
+})();
+</script>
+</body>
+</html>
