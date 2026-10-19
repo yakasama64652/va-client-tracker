@@ -234,6 +234,19 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
   </div>
 </div>
 
+<!-- Chest overlay (sell-only; Shop handles both buy and sell) -->
+<div class="overlay-backdrop" id="chestOverlay">
+  <div class="overlay-card">
+    <h3>📦 Sell Chest</h3>
+    <p class="sub" style="margin-bottom:8px">Gold on hand: <b id="chestGold" style="color:var(--money)">$0</b></p>
+    <div id="chestSellList"></div>
+    <p class="key-hint">W/S: choose &nbsp; A/D: quantity &nbsp; Space: sell &nbsp; Esc: close</p>
+    <div style="display:flex;justify-content:flex-end;margin-top:6px">
+      <button class="btn small ghost" id="chestCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- Seed picker overlay -->
 <div class="overlay-backdrop" id="seedOverlay">
   <div class="overlay-card">
@@ -315,7 +328,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','fence_post','pond_water','pond_boat'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','fence_post','pond_water','pond_boat','chest'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -412,6 +425,16 @@ function barnSlotPos(i){
 }
 const ANIMAL_TRADER = { x: BARN_YARD.x+BARN_YARD.w/2, y: BARN_YARD.y+BARN_YARD.h+28 };
 
+// Sell chest — a Harvest Moon-style shipping bin, placed just west of the
+// crop field's own west-side fence gap (CROP_FENCE_REMOVE drops the two
+// posts at x:406, y:322.36/347.64, opening a walk-through there centered
+// around y:335) so it's reachable right as you step out of the field with
+// a harvest, without sitting inside the fence line itself (x:406).
+const CHEST = { x:352, y:318, w:36, h:30 };
+const CHEST_FRAME = { w:32, h:16 }; // chest.png is a 32x32 sheet: top half (y:0) closed, bottom half (y:16) open
+const CHEST_SCALE = 1.9;
+let chestLidOpen = false;
+
 // Fences around the crop field and the Animal Barn yard — a ring of posts
 // around each rectangle with one gap left open as the walk-in entrance.
 // Geometry (rect sizes, gap position/width, post spacing, and the 10px
@@ -501,7 +524,7 @@ function mulberry32(seed){
 // so none land somewhere they'd just sit hidden under opaque art or get
 // plowed under by the tilled field.
 const GRASS_TUFT_AVOID = [
-  FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN, FIELD,
+  FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN, FIELD, CHEST,
   { x: POND_X-10, y: POND_Y-10, w: POND_COLS*POND_CELL+20, h: POND_ROWS*POND_CELL+20 },
 ];
 function pointInAnyRect(x, y, rects, margin){
@@ -609,6 +632,18 @@ function drawFencePost(x,y){
   const s = FENCE_POST_SPRITE, SIZE = 24;
   if(!SPRITES.fence_post.complete || !SPRITES.fence_post.naturalWidth) return;
   ctx.drawImage(SPRITES.fence_post, s.x,s.y,s.w,s.h, x-SIZE/2, y-SIZE/2, SIZE, SIZE);
+}
+
+// Lid swaps to the sheet's "open" frame (chestLidOpen, set by openChest()/
+// closeActiveOverlay()) purely as visual feedback — the sell logic itself
+// doesn't read this flag at all.
+function drawChest(){
+  if(!(SPRITES.chest.complete && SPRITES.chest.naturalWidth)) return;
+  const dw = CHEST_FRAME.w*CHEST_SCALE, dh = CHEST_FRAME.h*CHEST_SCALE;
+  const cx = CHEST.x+CHEST.w/2, cy = CHEST.y+CHEST.h/2;
+  drawGroundShadow(cx-dw/2, cy+dh/2-6, dw, 8, dw*0.42, 5);
+  const frameY = chestLidOpen ? CHEST_FRAME.h : 0;
+  ctx.drawImage(SPRITES.chest, 0, frameY, CHEST_FRAME.w, CHEST_FRAME.h, cx-dw/2, cy-dh/2, dw, dh);
 }
 
 function drawTree(x,y){
@@ -723,6 +758,7 @@ function render(){
   drawBuilding(SHOP, '#c75fd0', 'SHOP', 1);
   drawBuilding(INS_OFFICE, '#4f5f8a', 'INSURANCE OFFICE', 1);
   drawBuilding(ANIMAL_BARN, '#b5383b', 'BARN', 1);
+  drawChest();
 
   // bought animals (the only pen in the game now) + both fences, drawn
   // after the buildings so posts aren't hidden behind them
@@ -773,7 +809,7 @@ function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b
 function solids(){
   const INSET = 10;
   const buildings = [FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}));
-  return buildings.concat(FENCE_SOLID_RECTS, POND_SOLID_RECTS);
+  return buildings.concat(FENCE_SOLID_RECTS, POND_SOLID_RECTS, [CHEST]);
 }
 function update(dt){
   const speed = 150*dt;
@@ -846,6 +882,7 @@ function nearAnimal(){
   return -1;
 }
 function nearAnimalTrader(){ return Math.hypot((player.x+player.w/2)-ANIMAL_TRADER.x, (player.y+player.h/2)-ANIMAL_TRADER.y) < 44; }
+function nearChest(){ return Math.hypot((player.x+player.w/2)-(CHEST.x+CHEST.w/2), (player.y+player.h/2)-(CHEST.y+CHEST.h/2)) < 40; }
 
 function updateHint(){
   let text = '';
@@ -867,12 +904,13 @@ function updateHint(){
   else if(nearBuilding(SHOP)) text = 'SPACE: Open Shop';
   else if(nearBuilding(INS_OFFICE)) text = 'SPACE: Insurance Office';
   else if(nearAnimalTrader()) text = 'SPACE: Talk to the Animal Trader';
+  else if(nearChest()) text = 'SPACE: Open Chest';
   $('hint').textContent = text;
 }
 
 /* ===================== ACTIONS ===================== */
 let uiState = 'loading'; // loading | explore | overlay
-let activeOverlay = null; // null | 'seed' | 'shop' | 'quiz' | 'sleep' | 'confirm' | 'animalQuiz' | 'animalPick'
+let activeOverlay = null; // null | 'seed' | 'shop' | 'quiz' | 'sleep' | 'confirm' | 'animalQuiz' | 'animalPick' | 'chest'
 function closeActiveOverlay(){
   if(activeOverlay==='seed') setOverlay('seedOverlay', false);
   else if(activeOverlay==='shop') setOverlay('shopOverlay', false);
@@ -881,6 +919,7 @@ function closeActiveOverlay(){
   else if(activeOverlay==='confirm') setOverlay('confirmOverlay', false);
   else if(activeOverlay==='animalQuiz') setOverlay('animalQuizOverlay', false);
   else if(activeOverlay==='animalPick') setOverlay('animalPickOverlay', false);
+  else if(activeOverlay==='chest'){ setOverlay('chestOverlay', false); chestLidOpen = false; }
   activeOverlay = null;
   uiState = 'explore';
 }
@@ -918,6 +957,7 @@ function handleAction(){
   if(nearBuilding(SHOP)){ openShop(); return; }
   if(nearBuilding(INS_OFFICE)){ openQuiz(); return; }
   if(nearAnimalTrader()){ openAnimalTrader(); return; }
+  if(nearChest()){ openChest(); return; }
 }
 
 function actOnPlot(i){
@@ -1125,6 +1165,61 @@ function confirmShopAction(){
 }
 $('shopCloseBtn').onclick = () => closeActiveOverlay();
 
+/* ===================== CHEST (sell-only shipping bin) ===================== */
+// Reuses buildShopItems()'s own 'sell' half (same crops/animal products,
+// same prices) rather than duplicating that list — the chest is just a
+// second place to do the exact same sale the Shop already supports, not a
+// different economy.
+let chestItems = [], chestSelIdx = 0, chestQty = 1;
+function buildChestItems(){ return buildShopItems().filter(item=>item.kind==='sell'); }
+function openChest(){
+  uiState = 'overlay'; activeOverlay = 'chest'; chestLidOpen = true;
+  chestItems = buildChestItems(); chestSelIdx = 0; chestQty = 1;
+  renderChest();
+  setOverlay('chestOverlay', true);
+}
+function renderChest(){
+  $('chestGold').textContent = money(G.gold);
+  let html = '';
+  chestItems.forEach((item,i)=>{
+    const selected = i===chestSelIdx;
+    const qty = selected ? chestQty : 1;
+    html += `<div class="shop-row${selected?' selected':''}" data-i="${i}">
+      <span class="name">${escHtml(item.label)} (x${item.maxQty} owned)</span>
+      ${selected?`<span class="qty-stepper">◀ ${qty} ▶</span>`:''}
+      <span class="price">${money(item.unitPrice*qty)}</span>
+    </div>`;
+  });
+  $('chestSellList').innerHTML = html || '<p class="sub">Nothing to sell yet — harvest some crops first.</p>';
+  document.querySelectorAll('#chestSellList .shop-row').forEach(el=>{
+    el.onclick = () => { chestSelIdx = Number(el.dataset.i); chestQty = 1; renderChest(); };
+  });
+}
+function handleChestKey(code){
+  if(!chestItems.length) return;
+  const item = chestItems[chestSelIdx];
+  if(['ArrowUp','KeyW'].includes(code)){ chestSelIdx = (chestSelIdx-1+chestItems.length)%chestItems.length; chestQty=1; renderChest(); }
+  else if(['ArrowDown','KeyS'].includes(code)){ chestSelIdx = (chestSelIdx+1)%chestItems.length; chestQty=1; renderChest(); }
+  else if(['ArrowLeft','KeyA'].includes(code)){ chestQty = Math.max(1, chestQty-1); renderChest(); }
+  else if(['ArrowRight','KeyD'].includes(code)){ chestQty = Math.min(item.maxQty, chestQty+1); renderChest(); }
+  else if(code==='Space'||code==='Enter'){ confirmChestAction(); }
+}
+function confirmChestAction(){
+  const item = chestItems[chestSelIdx];
+  if(!item) return;
+  const qty = Math.min(chestQty, G.inventory[item.id]||0);
+  if(qty<=0) return;
+  G.inventory[item.id] -= qty;
+  G.gold += qty*item.unitPrice;
+  scheduleSave();
+  updateHudQuick();
+  chestItems = buildChestItems();
+  chestSelIdx = Math.min(chestSelIdx, Math.max(0, chestItems.length-1));
+  chestQty = 1;
+  renderChest();
+}
+$('chestCloseBtn').onclick = () => closeActiveOverlay();
+
 /* ---- Insurance Office: optional bite-sized bonus questions ---- */
 const INSURANCE_QUESTIONS = [
   { id:'equipment', q:"Your tractor breaks down and repairs cost thousands. What's the smart move?",
@@ -1329,6 +1424,7 @@ window.addEventListener('keydown', (e)=>{
       else if(activeOverlay==='quiz') handleQuizKey(e.code);
       else if(activeOverlay==='animalQuiz') handleAnimalQuizKey(e.code);
       else if(activeOverlay==='animalPick') handleAnimalPickKey(e.code);
+      else if(activeOverlay==='chest') handleChestKey(e.code);
       else if(activeOverlay==='confirm' && (e.code==='Space'||e.code==='Enter')) dismissConfirmPopup();
       else if(activeOverlay==='sleep' && (e.code==='Space'||e.code==='Enter')) closeActiveOverlay();
     }
