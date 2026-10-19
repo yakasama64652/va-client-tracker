@@ -1542,7 +1542,6 @@ function NominateModal({ onClose, onSubmit, loggedInUser, eruptions, employees =
   const [nominator, setNominator] = useState(loggedInUser?.name || "");
   const [value, setValue] = useState(prefill?.value || "");
   const [story, setStory] = useState("");
-  const [empSearch, setEmpSearch] = useState(prefill?.honoree || "");
   const [nomSearch, setNomSearch] = useState("");
   const [step, setStep] = useState(prefill ? 3 : 1); // Jump to story step when editing a revision
   const [generating, setGenerating] = useState(false);
@@ -1550,16 +1549,46 @@ function NominateModal({ onClose, onSubmit, loggedInUser, eruptions, employees =
   const [storyInput, setStoryInput] = useState(prefill?.story || "");
   const [attachments, setAttachments] = useState([]);
 
-  const filteredEmps = employees.filter(e =>
-    e.name.toLowerCase().includes(empSearch.toLowerCase()) ||
-    e.department?.toLowerCase().includes(empSearch.toLowerCase())
-  ).slice(0, 8);
+  // Who can be CELEBRATED is a different, broader roster than who can use
+  // Victory Volcano (`employees`, still used for the nominator field below)
+  // — every active internal staffer plus every active VA, from Internal
+  // Data / Main Dashboard's own rosters, not just phd-eligible people.
+  // honoreeType: "" | "internal" | "va" — picking one picks which list the
+  // second dropdown shows; switching types clears the picked name so a
+  // stale selection from the other list can never linger.
+  const [honoreeType, setHonoreeType] = useState("");
+  const [internalRoster, setInternalRoster] = useState([]);
+  const [vaRoster, setVaRoster] = useState([]);
+  const [rosterLoading, setRosterLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    let token = null;
+    try { token = JSON.parse(localStorage.getItem("lava_vv_identity") || "null")?.token || null; } catch {}
+    if (!token) { setRosterLoading(false); return; }
+    fetch("/api/va-session", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "vvNominationRoster", token }),
+    }).then(r => r.json()).then(data => {
+      if (cancelled) return;
+      if (data && data.ok) { setInternalRoster(data.internal || []); setVaRoster(data.vas || []); }
+    }).catch(() => {}).finally(() => { if (!cancelled) setRosterLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+  // Editing a revision (prefill) already has an honoree name but not which
+  // list it came from — once both rosters are in, figure that out so the
+  // dropdowns open pre-selected instead of blank.
+  useEffect(() => {
+    if (!prefill?.honoree || honoreeType) return;
+    if (internalRoster.some(p => p.name === prefill.honoree)) setHonoreeType("internal");
+    else if (vaRoster.some(p => p.name === prefill.honoree)) setHonoreeType("va");
+  }, [prefill, internalRoster, vaRoster, honoreeType]);
+  const honoreeOptions = honoreeType === "internal" ? internalRoster : honoreeType === "va" ? vaRoster : [];
+  const selectedEmp = honoreeOptions.find(p => p.name === honoree);
 
   const filteredNom = employees.filter(e =>
     e.name.toLowerCase().includes(nomSearch.toLowerCase())
   ).slice(0, 5);
 
-  const selectedEmp = employees.find(e => e.name === honoree);
   const selectedNom = employees.find(e => e.name === nominator);
 
   // Check if honoree already has a pending/approved nomination this week
@@ -1618,7 +1647,8 @@ function NominateModal({ onClose, onSubmit, loggedInUser, eruptions, employees =
         const d = await window.storage.get("nominationDraft");
         if (d?.value) {
           const draft = JSON.parse(d.value);
-          if (draft.honoree) { setHonoree(draft.honoree); setEmpSearch(draft.honoree); }
+          if (draft.honoree) setHonoree(draft.honoree);
+          if (draft.honoreeType) setHonoreeType(draft.honoreeType);
           if (draft.value) setValue(draft.value);
           if (draft.storyInput) setStoryInput(draft.storyInput);
           if (draft.step) setStep(draft.step);
@@ -1632,12 +1662,12 @@ function NominateModal({ onClose, onSubmit, loggedInUser, eruptions, employees =
     const t = setTimeout(() => {
       try {
         if (honoree || value || storyInput) {
-          window.storage.set("nominationDraft", JSON.stringify({ honoree, value, storyInput, step }));
+          window.storage.set("nominationDraft", JSON.stringify({ honoree, honoreeType, value, storyInput, step }));
         }
       } catch {}
     }, 600);
     return () => clearTimeout(t);
-  }, [honoree, value, storyInput, step, prefill]);
+  }, [honoree, honoreeType, value, storyInput, step, prefill]);
 
   const handleSubmit = () => {
     if (!honoree || !nominator || !value || !finalStory) return;
@@ -1702,38 +1732,40 @@ function NominateModal({ onClose, onSubmit, loggedInUser, eruptions, employees =
 
               <div style={{ marginBottom: 16, position: "relative" }}>
                 <label style={{ fontFamily: "Poppins, sans-serif", fontSize: 12, fontWeight: 600, color: "#777", display: "block", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  Team member
+                  Celebrating
                 </label>
-                <input
-                  style={inputStyle} placeholder="Search by name or department..."
-                  value={honoree || empSearch}
-                  onChange={e => { setEmpSearch(e.target.value); if (honoree) setHonoree(""); }}
-                />
-                {empSearch && !honoree && (
-                  <div style={dropdownStyle}>
-                    {filteredEmps.map(emp => (
-                      <div key={emp.name} onClick={() => { setHonoree(emp.name); setEmpSearch(""); }}
-                        style={{ padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, borderBottom: "1px solid #f5f0ea" }}
-                        onMouseEnter={e => e.currentTarget.style.background = T.bgCardHover}
-                        onMouseLeave={e => e.currentTarget.style.background = ""}
-                      >
-                        <Avatar name={emp.name} size={32} />
-                        <div>
-                          <div style={{ fontFamily: "Poppins, sans-serif", fontSize: 14, fontWeight: 600, color: T.text }}>{emp.name}</div>
-                          <div style={{ fontFamily: "Poppins, sans-serif", fontSize: 11, color: T.textMuted }}>{emp.position} · {emp.country}</div>
-                        </div>
-                      </div>
+                <select
+                  style={{ ...inputStyle, marginBottom: 10, cursor: "pointer" }}
+                  value={honoreeType}
+                  onChange={e => { setHonoreeType(e.target.value); setHonoree(""); }}
+                >
+                  <option value="" disabled>Select a type...</option>
+                  <option value="internal">Internal Team</option>
+                  <option value="va">VA</option>
+                </select>
+                {honoreeType && (
+                  <select
+                    style={{ ...inputStyle, cursor: "pointer" }}
+                    value={honoree}
+                    disabled={rosterLoading}
+                    onChange={e => setHonoree(e.target.value)}
+                  >
+                    <option value="" disabled>
+                      {rosterLoading ? "Loading…" : honoreeOptions.length ? `Select ${honoreeType === "internal" ? "an internal team member" : "a VA"}...` : "No one active found"}
+                    </option>
+                    {honoreeOptions.map(p => (
+                      <option key={p.name} value={p.name}>{p.name}{p.department ? ` — ${p.department}` : ""}</option>
                     ))}
-                  </div>
+                  </select>
                 )}
                 {honoree && selectedEmp && (
                   <div style={{ marginTop: 8, padding: "10px 14px", background: T.accentBg, borderRadius: 10, border: `1px solid ${T.accentBorder}`, display: "flex", alignItems: "center", gap: 10 }}>
                     <Avatar name={honoree} size={36} />
                     <div>
                       <div style={{ fontFamily: "Poppins, sans-serif", fontWeight: 700, fontSize: 14, color: T.text }}>{honoree}</div>
-                      <div style={{ fontFamily: "Poppins, sans-serif", fontSize: 12, color: "#999" }}>{selectedEmp.position} · {selectedEmp.department} · {selectedEmp.country}</div>
+                      <div style={{ fontFamily: "Poppins, sans-serif", fontSize: 12, color: "#999" }}>{[selectedEmp.position, selectedEmp.department].filter(Boolean).join(" · ")}</div>
                     </div>
-                    <button onClick={() => { setHonoree(""); setEmpSearch(""); }} style={{ marginLeft: "auto", background: "none", border: "none", color: "#ccc", fontSize: 18, cursor: "pointer" }}>×</button>
+                    <button onClick={() => setHonoree("")} style={{ marginLeft: "auto", background: "none", border: "none", color: "#ccc", fontSize: 18, cursor: "pointer" }}>×</button>
                   </div>
                 )}
                 {honoree && recentNoms.length > 0 && (
@@ -6529,26 +6561,24 @@ export default function VictoryVolcano() {
             <TodayInLava eruptions={eruptions} winPosts={winPosts} birthdaysList={birthdays} onViewProfile={(name) => setViewingProfile(name)} />
             <WeeklyLeaderboard eruptions={eruptions} onViewProfile={(name) => setViewingProfile(name)} />
 
-            {/* Nomination nudge */}
-            {!nudgeDismissed && (() => {
-              const myNominations = eruptions.filter(e => e.nominator === user.name);
-              const lastNom = myNominations.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
-              const daysSinceLast = lastNom ? Math.floor((Date.now() - new Date(lastNom.timestamp)) / 86400000) : 999;
-              if (daysSinceLast < 7) return null;
-              return (
-                <div style={{ background: T.bgCard, borderRadius: 16, border: `1px solid ${T.accentBorder}`, padding: "14px 16px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                    <div style={{ width: 36, height: 36, borderRadius: 10, background: T.accentBg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👋</div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontFamily: "Poppins, sans-serif", fontWeight: 700, fontSize: 13, color: T.text }}>Nominate someone?</div>
-                      <div style={{ fontFamily: "Poppins, sans-serif", fontSize: 11, color: T.textMuted }}>It only takes 2 minutes.</div>
-                    </div>
-                    <button onClick={() => setNudgeDismissed(true)} style={{ background: "none", border: "none", color: T.textMuted, fontSize: 14, cursor: "pointer" }}>✕</button>
+            {/* Nominate card — always shown here (used to hide itself for 7
+                days after the signed-in user's last nomination, which read
+                as "the button is missing" rather than an intentional nudge
+                cooldown; dropped that gate so it's a reliable, permanent
+                CTA). Still dismissible for the current session via ✕. */}
+            {!nudgeDismissed && (
+              <div style={{ background: T.bgCard, borderRadius: 16, border: `1px solid ${T.accentBorder}`, padding: "14px 16px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: T.accentBg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👋</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontFamily: "Poppins, sans-serif", fontWeight: 700, fontSize: 13, color: T.text }}>Nominate someone?</div>
+                    <div style={{ fontFamily: "Poppins, sans-serif", fontSize: 11, color: T.textMuted }}>It only takes 2 minutes.</div>
                   </div>
-                  <button onClick={() => setShowModal(true)} style={{ width: "100%", padding: "9px", borderRadius: 10, background: T.accent, color: "#fff", border: "none", fontFamily: "Poppins, sans-serif", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>🔥 Nominate</button>
+                  <button onClick={() => setNudgeDismissed(true)} style={{ background: "none", border: "none", color: T.textMuted, fontSize: 14, cursor: "pointer" }}>✕</button>
                 </div>
-              );
-            })()}
+                <button onClick={() => setShowModal(true)} style={{ width: "100%", padding: "9px", borderRadius: 10, background: T.accent, color: "#fff", border: "none", fontFamily: "Poppins, sans-serif", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>🔥 Nominate</button>
+              </div>
+            )}
           </div>
 
           {/* ════ MAIN FEED ════ */}

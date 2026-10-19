@@ -207,7 +207,7 @@
    access; every other action still independently re-checks via
    verifyVaToken(). */
 const crypto = require('crypto');
-const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, internalStillActive, accountStillActive, emailAllowedForBranch, verifyPhdToken } = require('./_session');
+const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, internalStillActive, accountStillActive, emailAllowedForBranch, verifyPhdToken, INACTIVE_RETENTION } = require('./_session');
 const { sendMail } = require('./_mail');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
@@ -1133,6 +1133,34 @@ async function saveFarmSimState(serviceKey, email, state) {
 // (same posture as internal_team_members) — only this server, using the
 // service-role key, can ever touch them. Every vv* action below verifies a
 // phd token first (see verifyPhdToken in _session.js) before calling these.
+// Nomination honoree rosters — distinct from vv_employees (that's who's
+// *eligible to use Victory Volcano itself*; these are who can be
+// *nominated*: every active internal staffer, and every active VA, so a
+// PH Director admin can recognize anyone at the agency, not just other
+// phd-eligible people). Reads the same tables Internal Data and Main
+// Dashboard already manage (internal_team_members, agency_vas) — nothing
+// new to maintain.
+async function vvActiveInternalRoster(serviceKey) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?select=name,team,designation,status&order=name`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) throw new Error('Could not load the internal team roster.');
+  const rows = await r.json();
+  // Matches internalStillActive()'s own logic (_session.js) — anything but
+  // the literal string 'inactive' counts as active, including a missing
+  // status, so this never silently excludes an unset row.
+  return rows.filter(row => row.status !== 'inactive')
+    .map(row => ({ name: row.name, department: row.team || null, position: row.designation || null }));
+}
+async function vvActiveVaRoster(serviceKey) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?select=name,typeOfVa,retention&order=name`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) throw new Error('Could not load the VA roster.');
+  const rows = await r.json();
+  return rows.filter(row => !INACTIVE_RETENTION.has(row.retention))
+    .map(row => ({ name: row.name, department: 'Virtual Assistant', position: row.typeOfVa || null }));
+}
 async function vvListEmployeesDb(serviceKey) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/vv_employees?select=*&order=name`, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
@@ -1718,6 +1746,22 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('vvListEmployees failed', e);
       res.status(500).json({ ok: false, error: 'Could not load the employee roster.' });
+    }
+    return;
+  }
+
+  // Powers the Nominate flow's "Internal Team" / "VA" honoree picker.
+  if (body.action === 'vvNominationRoster') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyPhdToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const [internal, vas] = await Promise.all([vvActiveInternalRoster(serviceKey), vvActiveVaRoster(serviceKey)]);
+      res.status(200).json({ ok: true, internal, vas });
+    } catch (e) {
+      console.error('vvNominationRoster failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load the nomination roster.' });
     }
     return;
   }

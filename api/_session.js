@@ -316,5 +316,5 @@ module.exports = {
   mintPhdToken, verifyPhdToken,
   mintVaToken, verifyVaToken, verifyVaTokenSignature, vaAccountApproved,
   vaStillActive, internalStillActive, accountStillActive,
-  emailAllowedForBranch
+  emailAllowedForBranch, INACTIVE_RETENTION
 };
