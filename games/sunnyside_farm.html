@@ -809,7 +809,11 @@ function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b
 function solids(){
   const INSET = 10;
   const buildings = [FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}));
-  return buildings.concat(FENCE_SOLID_RECTS, POND_SOLID_RECTS, [CHEST]);
+  // CHEST is deliberately NOT included here — Andy flagged that it blocked
+  // the field's west fence gap, which is a real walking path, not just
+  // open ground; nearChest()/openChest() work purely off distance, so
+  // selling still works walking straight through/over it.
+  return buildings.concat(FENCE_SOLID_RECTS, POND_SOLID_RECTS);
 }
 function update(dt){
   const speed = 150*dt;
