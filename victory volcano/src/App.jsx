@@ -5861,18 +5861,39 @@ export default function VictoryVolcano() {
   // (api/va-session.js's vvCrossPost action) so every VA sees the shoutout
   // too, not just people who can open Victory Volcano. Best-effort — a
   // failure here should never block or roll back the approval itself.
+  // Returns the new VA Dashboard post's id (or null on failure) so the
+  // caller can remember it on the eruption/win post for deleteFromVaDashboard().
   const postToVaDashboard = async (text, photoDataUrl = null) => {
     let token = null;
     try { token = JSON.parse(localStorage.getItem("lava_vv_identity") || "null")?.token || null; } catch {}
-    if (!token) return;
+    if (!token) return null;
     const photo = photoDataUrl ? await compressImageForCrossPost(photoDataUrl) : null;
     try {
-      await fetch("/api/va-session", {
+      const r = await fetch("/api/va-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "vvCrossPost", token, text, photo }),
       });
-    } catch (err) { console.warn("VA Dashboard cross-post failed:", err); }
+      const data = await r.json().catch(() => ({}));
+      return (data && data.ok && data.id) ? data.id : null;
+    } catch (err) { console.warn("VA Dashboard cross-post failed:", err); return null; }
+  };
+
+  // Removes a previously cross-posted copy — called whenever the source
+  // nomination/win post is deleted in Victory Volcano. Best-effort, same
+  // posture as postToVaDashboard above.
+  const deleteFromVaDashboard = async (postId) => {
+    if (!postId) return;
+    let token = null;
+    try { token = JSON.parse(localStorage.getItem("lava_vv_identity") || "null")?.token || null; } catch {}
+    if (!token) return;
+    try {
+      await fetch("/api/va-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "vvDeleteCrossPost", token, postId }),
+      });
+    } catch (err) { console.warn("VA Dashboard cross-post delete failed:", err); }
   };
 
   const handleApprove = async (id, pubmatStyle = {}) => {
@@ -5890,8 +5911,12 @@ export default function VictoryVolcano() {
     await postToHubSpot(eruption, user?.name, pubmatStyle);
     // Post to Slack directly (until HubSpot workflow takes over)
     await postToSlack(eruption, user?.name, pubmatStyle);
-    // Surface it on VA Dashboard's Home feed too.
-    await postToVaDashboard(`🔥 ${eruption?.nominator} nominated ${eruption?.honoree} for "${eruption?.value}"`, eruption?.attachments?.find(a => a.isImage)?.dataUrl || null);
+    // Surface it on VA Dashboard's Home feed too, and remember which post
+    // that created so handleDelete() can remove it there too.
+    const vaDashboardPostId = await postToVaDashboard(`🔥 ${eruption?.nominator} nominated ${eruption?.honoree} for "${eruption?.value}"`, eruption?.attachments?.find(a => a.isImage)?.dataUrl || null);
+    if (vaDashboardPostId) {
+      setEruptions(prev => { const next = prev.map(e => e.id === id ? { ...e, vaDashboardPostId } : e); save(next); return next; });
+    }
   };
 
   const handleReject = async (id, note = "", returnForRevision = false) => {
@@ -5923,6 +5948,9 @@ export default function VictoryVolcano() {
     setEruptions(updated);
     await save(updated);
     addLog({ type: "victory.delete", actor: user?.name, icon: "🗑️", label: `${user?.name} deleted ${eruption?.honoree}'s nomination`, detail: "" });
+    // Remove the cross-posted copy from VA Dashboard too, if approving this
+    // one ever created one.
+    if (eruption?.vaDashboardPostId) await deleteFromVaDashboard(eruption.vaDashboardPostId);
   };
 
   // ── Win / Milestone post moderation (mirror of nomination approve/reject) ──────────
@@ -5937,8 +5965,12 @@ export default function VictoryVolcano() {
     const winText = post.subject ? `${post.author} is celebrating ${post.subject}'s ${post.type === "milestone" ? post.milestoneCategory : "win"}` : `${post.author} ${post.type === "milestone" ? `shared a milestone: ${post.milestoneCategory}` : "shared a win"}`;
     addNotification({ type: post.type === "milestone" ? "milestone" : "win_post", actor: post.author, subject: post.subject || null, title: (post.type !== "milestone" && post.title) ? post.title : null, milestoneCategory: post.type === "milestone" ? post.milestoneCategory : null, mood: post.mood, winPostId: post.id, eruptionId: null, text: winText, icon: post.mood });
     // Slack notify not wired up in this integration — see postToSlack() above.
-    // Surface it on VA Dashboard's Home feed too.
-    await postToVaDashboard(`${post.mood || "🎉"} ${winText}`, post.attachments?.find(a => a.isImage)?.dataUrl || null);
+    // Surface it on VA Dashboard's Home feed too, and remember which post
+    // that created so handleDeleteWin() can remove it there too.
+    const vaDashboardPostId = await postToVaDashboard(`${post.mood || "🎉"} ${winText}`, post.attachments?.find(a => a.isImage)?.dataUrl || null);
+    if (vaDashboardPostId) {
+      setWinPosts(prev => { const next = prev.map(w => w.id === id ? { ...w, vaDashboardPostId } : w); persist("winPosts", next); return next; });
+    }
   };
 
   const handleRejectWin = async (id, note = "", returnForRevision = false) => {
@@ -5954,6 +5986,7 @@ export default function VictoryVolcano() {
     const post = winPosts.find(w => w.id === id);
     setWinPosts(prev => { const next = prev.filter(w => w.id !== id); persist("winPosts", next); return next; });
     addLog({ type: "win.delete", actor: user?.name, icon: "🗑️", label: `${user?.name} deleted ${post?.author}'s ${post?.type === "milestone" ? "milestone" : "win"} post`, detail: "" });
+    if (post?.vaDashboardPostId) await deleteFromVaDashboard(post.vaDashboardPostId);
   };
 
   const addLog = (entry) => {
@@ -6711,7 +6744,7 @@ export default function VictoryVolcano() {
                           getProfilePhoto={(name) => profiles[name]?.photo || null}
                           onViewProfile={(name) => setViewingProfile(name)}
                           onEdit={(updated) => setWinPosts(prev => { const next = prev.map(w => w.id === updated.id ? updated : w); persist("winPosts", next); return next; })}
-                          onDelete={(id) => setWinPosts(prev => { const next = prev.filter(w => w.id !== id); persist("winPosts", next); return next; })}
+                          onDelete={handleDeleteWin}
                           onAddComment={(id, comment) => {
                             setWinPosts(prev => { const next = prev.map(w => w.id === id ? { ...w, comments: [...(w.comments || []), comment] } : w); persist("winPosts", next); return next; });
                             const post = winPosts.find(w => w.id === id);

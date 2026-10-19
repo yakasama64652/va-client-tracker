@@ -599,7 +599,11 @@ async function createHomePost(serviceKey, email, text, pollOptions, feeling, pho
 // whichever PH Director admin happened to click Approve. author_email is
 // a synthetic address (never a real account) purely so the post has
 // *some* value in that column — it's never looked up against any table.
+// Returns the new row's id so the caller (Victory Volcano) can remember it
+// against the eruption/win-post it came from — that's what lets a later
+// delete there also remove this copy (see deleteVvCrossPost below).
 async function createVvCrossPost(serviceKey, text, photo) {
+  const id = crypto.randomUUID();
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts`, {
     method: 'POST',
     headers: {
@@ -609,7 +613,7 @@ async function createVvCrossPost(serviceKey, text, photo) {
       Prefer: 'return=minimal'
     },
     body: JSON.stringify([{
-      id: crypto.randomUUID(), author_email: 'victory-volcano@lavaautomation.com',
+      id, author_email: 'victory-volcano@lavaautomation.com',
       author_name: 'Victory Volcano', author_photo: null, author_is_admin: true,
       body: text, poll_options: null, feeling: null, photo: photo || null
     }])
@@ -617,6 +621,24 @@ async function createVvCrossPost(serviceKey, text, photo) {
   if (!r.ok) {
     const txt = await r.text().catch(() => '');
     throw new Error(txt || 'Could not cross-post to VA Dashboard.');
+  }
+  return id;
+}
+// Deletes a cross-posted copy when its source nomination/win post is
+// deleted in Victory Volcano. Scoped to author_email=eq.'victory-
+// volcano@lavaautomation.com' in the query itself (not just checked
+// beforehand) — same "the filter IS the enforcement" pattern used
+// elsewhere in this file — so this can only ever delete a row this
+// mechanism created, never an arbitrary VA's own post, even though it's
+// authenticated by a phd token rather than ownership of the row.
+async function deleteVvCrossPost(serviceKey, postId) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&author_email=eq.victory-volcano@lavaautomation.com`, {
+    method: 'DELETE',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=minimal' }
+  });
+  if (!r.ok) {
+    const txt = await r.text().catch(() => '');
+    throw new Error(txt || 'Could not delete that VA Dashboard post.');
   }
 }
 // Both scoped with `&author_email=eq.` in the query itself, not just
@@ -1829,11 +1851,31 @@ module.exports = async function handler(req, res) {
     if (!text) { res.status(400).json({ ok: false, error: 'Missing text.' }); return; }
     const photo = typeof body.photo === 'string' && body.photo ? body.photo : null;
     try {
-      await createVvCrossPost(serviceKey, text, photo);
-      res.status(200).json({ ok: true });
+      const id = await createVvCrossPost(serviceKey, text, photo);
+      res.status(200).json({ ok: true, id });
     } catch (e) {
       console.error('vvCrossPost failed', e);
       res.status(500).json({ ok: false, error: 'Could not post to VA Dashboard.' });
+    }
+    return;
+  }
+
+  // Fired when a PH Director admin deletes a nomination/win post whose
+  // approval previously cross-posted it (see vvCrossPost above) — removes
+  // that copy from VA Dashboard too.
+  if (body.action === 'vvDeleteCrossPost') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyPhdToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const postId = String(body.postId || '');
+    if (!postId) { res.status(400).json({ ok: false, error: 'Missing postId.' }); return; }
+    try {
+      await deleteVvCrossPost(serviceKey, postId);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('vvDeleteCrossPost failed', e);
+      res.status(500).json({ ok: false, error: 'Could not delete that VA Dashboard post.' });
     }
     return;
   }
