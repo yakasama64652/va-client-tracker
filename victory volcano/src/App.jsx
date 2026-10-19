@@ -5801,6 +5801,23 @@ export default function VictoryVolcano() {
     } catch (err) { console.warn("Slack notification failed:", err); }
   };
 
+  // Cross-posts an approved nomination/win post to VA Dashboard's Home feed
+  // (api/va-session.js's vvCrossPost action) so every VA sees the shoutout
+  // too, not just people who can open Victory Volcano. Best-effort — a
+  // failure here should never block or roll back the approval itself.
+  const postToVaDashboard = async (text) => {
+    let token = null;
+    try { token = JSON.parse(localStorage.getItem("lava_vv_identity") || "null")?.token || null; } catch {}
+    if (!token) return;
+    try {
+      await fetch("/api/va-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "vvCrossPost", token, text }),
+      });
+    } catch (err) { console.warn("VA Dashboard cross-post failed:", err); }
+  };
+
   const handleApprove = async (id, pubmatStyle = {}) => {
     const eruption = eruptions.find(e => e.id === id);
     const updated = eruptions.map(e => e.id === id
@@ -5816,6 +5833,8 @@ export default function VictoryVolcano() {
     await postToHubSpot(eruption, user?.name, pubmatStyle);
     // Post to Slack directly (until HubSpot workflow takes over)
     await postToSlack(eruption, user?.name, pubmatStyle);
+    // Surface it on VA Dashboard's Home feed too.
+    await postToVaDashboard(`🔥 ${eruption?.nominator} nominated ${eruption?.honoree} for "${eruption?.value}"`);
   };
 
   const handleReject = async (id, note = "", returnForRevision = false) => {
@@ -5858,8 +5877,11 @@ export default function VictoryVolcano() {
     setWinPosts(prev => { const next = prev.map(w => w.id === id ? { ...w, status: "approved", approvedBy: user?.name } : w); persist("winPosts", next); return next; });
     addLog({ type: "win.approve", actor: user?.name, icon: "✅", label: `${user?.name} approved ${post.author}'s ${post.type === "milestone" ? "milestone" : "win"} post`, detail: post.subject || post.title || "" });
     // Announce now that it's live on the wall.
-    addNotification({ type: post.type === "milestone" ? "milestone" : "win_post", actor: post.author, subject: post.subject || null, title: (post.type !== "milestone" && post.title) ? post.title : null, milestoneCategory: post.type === "milestone" ? post.milestoneCategory : null, mood: post.mood, winPostId: post.id, eruptionId: null, text: post.subject ? `${post.author} is celebrating ${post.subject}'s ${post.type === "milestone" ? post.milestoneCategory : "win"}` : `${post.author} ${post.type === "milestone" ? `shared a milestone: ${post.milestoneCategory}` : "shared a win"}`, icon: post.mood });
+    const winText = post.subject ? `${post.author} is celebrating ${post.subject}'s ${post.type === "milestone" ? post.milestoneCategory : "win"}` : `${post.author} ${post.type === "milestone" ? `shared a milestone: ${post.milestoneCategory}` : "shared a win"}`;
+    addNotification({ type: post.type === "milestone" ? "milestone" : "win_post", actor: post.author, subject: post.subject || null, title: (post.type !== "milestone" && post.title) ? post.title : null, milestoneCategory: post.type === "milestone" ? post.milestoneCategory : null, mood: post.mood, winPostId: post.id, eruptionId: null, text: winText, icon: post.mood });
     // Slack notify not wired up in this integration — see postToSlack() above.
+    // Surface it on VA Dashboard's Home feed too.
+    await postToVaDashboard(`${post.mood || "🎉"} ${winText}`);
   };
 
   const handleRejectWin = async (id, note = "", returnForRevision = false) => {

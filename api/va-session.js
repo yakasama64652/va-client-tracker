@@ -589,6 +589,36 @@ async function createHomePost(serviceKey, email, text, pollOptions, feeling, pho
     createdAt: row.created_at, updatedAt: row.updated_at
   };
 }
+
+// Victory Volcano (phd.html) cross-posts an approved nomination/win post
+// here so it shows up on every VA's Home feed too, not just inside
+// Victory Volcano itself. Always author_is_admin: true (see
+// filterHomePosts() above — that's what makes a post visible to every
+// viewer regardless of follows/internal-team membership), since a
+// company recognition shoutout is inherently company-wide, not scoped to
+// whichever PH Director admin happened to click Approve. author_email is
+// a synthetic address (never a real account) purely so the post has
+// *some* value in that column — it's never looked up against any table.
+async function createVvCrossPost(serviceKey, text) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal'
+    },
+    body: JSON.stringify([{
+      id: crypto.randomUUID(), author_email: 'victory-volcano@lavaautomation.com',
+      author_name: 'Victory Volcano', author_photo: null, author_is_admin: true,
+      body: text, poll_options: null, feeling: null, photo: null
+    }])
+  });
+  if (!r.ok) {
+    const txt = await r.text().catch(() => '');
+    throw new Error(txt || 'Could not cross-post to VA Dashboard.');
+  }
+}
 // Both scoped with `&author_email=eq.` in the query itself, not just
 // checked beforehand — that filter is the actual enforcement (the
 // service-role key would otherwise happily update/delete anyone's post),
@@ -1739,6 +1769,26 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('vvKvDelete failed', e);
       res.status(500).json({ ok: false, error: 'Could not delete that key.' });
+    }
+    return;
+  }
+
+  // Fired when a PH Director admin approves a Victory Volcano nomination or
+  // win/milestone post — see createVvCrossPost() above for why
+  // author_is_admin is always true here.
+  if (body.action === 'vvCrossPost') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyPhdToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const text = String(body.text || '').trim();
+    if (!text) { res.status(400).json({ ok: false, error: 'Missing text.' }); return; }
+    try {
+      await createVvCrossPost(serviceKey, text);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('vvCrossPost failed', e);
+      res.status(500).json({ ok: false, error: 'Could not post to VA Dashboard.' });
     }
     return;
   }
