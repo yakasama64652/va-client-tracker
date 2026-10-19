@@ -728,7 +728,17 @@ function render(){
   // after the buildings so posts aren't hidden behind them
   G.boughtAnimals.forEach((a,idx)=>{ const spot = barnSlotPos(idx); drawAnimal(a, spot.x, spot.y, animT); });
   CROP_FENCE_POSTS.forEach(p=>drawFencePost(p.x,p.y));
-  BARN_FENCE_POSTS.forEach(p=>drawFencePost(p.x,p.y));
+  // Posts along the barn yard fence's top edge land right on top of the
+  // "BARN" label drawn by drawBuilding() just above — skipped here (drawn
+  // only, not removed from BARN_FENCE_POSTS/FENCE_SOLID_RECTS, so the
+  // fence's collision is unchanged) wherever a post's 24px sprite box
+  // would cover that label, so the text stays readable.
+  const BARN_LABEL_BOX = { x: ANIMAL_BARN.x+ANIMAL_BARN.w/2-44, y: ANIMAL_BARN.y+ANIMAL_BARN.h+6, w:88, h:16 };
+  BARN_FENCE_POSTS.forEach(p=>{
+    const box = { x:p.x-12, y:p.y-12, w:24, h:24 };
+    const overlapsLabel = box.x < BARN_LABEL_BOX.x+BARN_LABEL_BOX.w && box.x+box.w > BARN_LABEL_BOX.x && box.y < BARN_LABEL_BOX.y+BARN_LABEL_BOX.h && box.y+box.h > BARN_LABEL_BOX.y;
+    if(!overlapsLabel) drawFencePost(p.x,p.y);
+  });
 
   // Animal Trader — a static NPC (idle frame, slow sway), tinted apart
   // from the player's own natural sprite colors, same reuse-the-sheet
