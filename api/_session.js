@@ -147,6 +147,37 @@ async function verifyTeamLeadToken(token) {
   return email;
 }
 
+// PH Director — same shape as team-leaders above, minted for the 'phd'
+// branch. Protects Victory Volcano (the recognition-feed app embedded at
+// phd.html): every vv*-prefixed action in va-session.js checks this before
+// touching vv_employees/vv_kv, same fail-closed posture as every other
+// verify function here.
+function mintPhdToken(email) {
+  const e = String(email).trim().toLowerCase();
+  const payload = `phd|${e}`;
+  const encoded = Buffer.from(payload, 'utf8').toString('base64url');
+  return `${encoded}.${sign(payload)}`;
+}
+
+// Returns the email if the token is genuine, unaltered, and still
+// currently granted the 'phd' branch; null otherwise.
+async function verifyPhdToken(token) {
+  if (!process.env.SESSION_SECRET || !token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  let payload;
+  try { payload = Buffer.from(encoded, 'base64url').toString('utf8'); } catch (e) { return null; }
+  if (!payload.startsWith('phd|')) return null;
+  const email = payload.slice('phd|'.length);
+  const expected = sign(payload);
+  const a = Buffer.from(sig, 'utf8'), b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return null;
+  if (!crypto.timingSafeEqual(a, b)) return null;
+  if (!(await emailAllowedForBranch(email, 'phd'))) return null;
+  return email;
+}
+
 // VA Dashboard accounts are their own separate system — not Internal Data's
 // Security Level at all, since a VA isn't LAVA Automation staff. Signing up
 // (see va-session.js) writes a 'pending' row to va_accounts; this only lets
@@ -282,6 +313,7 @@ module.exports = {
   mintToken, verifyToken,
   TRAINING_ROLES, mintTrainingToken, verifyTrainingToken,
   mintTeamLeadToken, verifyTeamLeadToken,
+  mintPhdToken, verifyPhdToken,
   mintVaToken, verifyVaToken, verifyVaTokenSignature, vaAccountApproved,
   vaStillActive, internalStillActive, accountStillActive,
   emailAllowedForBranch

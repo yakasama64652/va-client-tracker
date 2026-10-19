@@ -207,7 +207,7 @@
    access; every other action still independently re-checks via
    verifyVaToken(). */
 const crypto = require('crypto');
-const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, internalStillActive, accountStillActive, emailAllowedForBranch } = require('./_session');
+const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, internalStillActive, accountStillActive, emailAllowedForBranch, verifyPhdToken } = require('./_session');
 const { sendMail } = require('./_mail');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
@@ -1098,6 +1098,50 @@ async function saveFarmSimState(serviceKey, email, state) {
   }
 }
 
+// ===== Victory Volcano (phd.html) — vv_employees / vv_kv =====
+// Both tables have RLS enabled with no anon/authenticated policies at all
+// (same posture as internal_team_members) — only this server, using the
+// service-role key, can ever touch them. Every vv* action below verifies a
+// phd token first (see verifyPhdToken in _session.js) before calling these.
+async function vvListEmployeesDb(serviceKey) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/vv_employees?select=*&order=name`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) throw new Error('Could not load the employee roster.');
+  return r.json();
+}
+async function vvKvGetDb(serviceKey, key) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/vv_kv?key=eq.${encodeURIComponent(key)}&select=value`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) throw new Error('Could not read that key.');
+  const rows = await r.json();
+  return rows.length ? rows[0].value : null;
+}
+async function vvKvSetDb(serviceKey, key, value) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/vv_kv?on_conflict=key`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    },
+    body: JSON.stringify([{ key, value, updated_at: new Date().toISOString() }])
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    throw new Error(text || 'Could not save that key.');
+  }
+}
+async function vvKvDeleteDb(serviceKey, key) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/vv_kv?key=eq.${encodeURIComponent(key)}`, {
+    method: 'DELETE',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=minimal' }
+  });
+  if (!r.ok) throw new Error('Could not delete that key.');
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -1626,6 +1670,75 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA viewProfile failed', e);
       res.status(500).json({ ok: false, error: 'Could not load that profile right now.' });
+    }
+    return;
+  }
+
+  // ===== Victory Volcano (phd.html) ===== — gated on a phd token (Internal
+  // Data's Security Level for the 'phd' branch), not a VA token like
+  // everything above this point.
+  if (body.action === 'vvListEmployees') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyPhdToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const employees = await vvListEmployeesDb(serviceKey);
+      res.status(200).json({ ok: true, employees });
+    } catch (e) {
+      console.error('vvListEmployees failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load the employee roster.' });
+    }
+    return;
+  }
+
+  if (body.action === 'vvKvGet') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyPhdToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const key = String(body.key || '');
+    if (!key) { res.status(400).json({ ok: false, error: 'Missing key.' }); return; }
+    try {
+      const value = await vvKvGetDb(serviceKey, key);
+      res.status(200).json({ ok: true, value });
+    } catch (e) {
+      console.error('vvKvGet failed', e);
+      res.status(500).json({ ok: false, error: 'Could not read that key.' });
+    }
+    return;
+  }
+
+  if (body.action === 'vvKvSet') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyPhdToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const key = String(body.key || '');
+    if (!key) { res.status(400).json({ ok: false, error: 'Missing key.' }); return; }
+    try {
+      await vvKvSetDb(serviceKey, key, body.value ?? null);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('vvKvSet failed', e);
+      res.status(500).json({ ok: false, error: 'Could not save that key.' });
+    }
+    return;
+  }
+
+  if (body.action === 'vvKvDelete') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyPhdToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const key = String(body.key || '');
+    if (!key) { res.status(400).json({ ok: false, error: 'Missing key.' }); return; }
+    try {
+      await vvKvDeleteDb(serviceKey, key);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('vvKvDelete failed', e);
+      res.status(500).json({ ok: false, error: 'Could not delete that key.' });
     }
     return;
   }

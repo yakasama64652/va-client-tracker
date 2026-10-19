@@ -19,17 +19,22 @@
    different site the same person happens to be signed into), then
    checks the verified email against Internal Data's Security Level for
    the 'account-directors' branch before minting a session token.
+   POST body `{ credential, branch }` where branch is 'phd': same Google
+   token verification, checked against the 'phd' branch, and mints a
+   dedicated phd token (see _session.js's mintPhdToken) — phd.html runs a
+   real app (Victory Volcano) with its own data worth protecting, unlike
+   the still-placeholder branches below.
    POST body `{ credential, branch }` where branch is one of
-   PLACEHOLDER_BRANCHES's keys: same Google token verification, checked
-   against that branch instead — but no token is minted, since there's
-   nothing further to protect beyond that branch's single static
-   "coming soon" page.
+   PLACEHOLDER_BRANCHES's remaining keys (e.g. 'it', 'hr'): same Google
+   token verification, checked against that branch instead — but no token
+   is minted, since there's nothing further to protect beyond that
+   branch's single static "coming soon" page.
    POST body `{ action: 'verify', token }`: re-checks a previously
    minted account-directors token (signature + still currently granted)
    — this is what index.html calls on every reload, so revoking access
    in Internal Data takes effect immediately rather than only at next
    sign-in. */
-const { mintToken, verifyToken, emailAllowedForBranch } = require('./_session');
+const { mintToken, verifyToken, mintPhdToken, emailAllowedForBranch } = require('./_session');
 
 // Same OAuth client already used for Gmail compose in index.html — a
 // Google client ID can back both an access-token flow (send email) and an
@@ -73,12 +78,12 @@ module.exports = async function handler(req, res) {
       res.status(200).json({ ok: false, error: 'This Google account isn’t authorized for this portal.' });
       return;
     }
-    // Placeholder branches (anything but account-directors) land on a
-    // static "coming soon" page with nothing further to protect, so no
-    // session token is minted for them — mintToken/verifyToken are only
-    // ever paired against the account-directors branch (see _session.js).
-    if (branch !== 'account-directors') { res.status(200).json({ ok: true, email }); return; }
-    res.status(200).json({ ok: true, email, token: mintToken(email) });
+    if (branch === 'account-directors') { res.status(200).json({ ok: true, email, token: mintToken(email) }); return; }
+    if (branch === 'phd') { res.status(200).json({ ok: true, email, token: mintPhdToken(email) }); return; }
+    // Remaining placeholder branches land on a static "coming soon" page
+    // with nothing further to protect, so no session token is minted for
+    // them.
+    res.status(200).json({ ok: true, email });
   } catch (e) {
     console.error('google login verification failed', e);
     res.status(500).json({ ok: false, error: 'Could not verify sign-in right now.' });

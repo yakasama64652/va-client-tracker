@@ -84,6 +84,53 @@ What still matters for quality, independent of licensing:
 - **Tone**: "mischief over tragedy" (borrowed from in-repo design docs, but true of every game here) — hazards, enemies, and wrong answers are low-stakes and forgiving. A wrong quiz answer just says "try again," not a penalty; a roaming hazard/enemy (e.g. a lawnmower) bumps the player back rather than causing real harm.
 - **Quiz/scenario format**: a short, concrete scenario description, 3 multiple-choice answers, immediate feedback with a one-line explanation of *why* the correct answer is correct (not just "✅ Correct!"). This is what makes the game teach something rather than just gate progress.
 
+## phd.html — the one page that isn't a flat static file
+
+`phd.html` (PH Director's portal) is a deliberate, one-off exception to every
+rule above about no-build-step static HTML: it's the built static output of
+`victory volcano/` — a React + Vite + TypeScript SPA ("Victory Volcano", a
+cross-department recognition feed) dropped in whole and integrated, with its
+own Supabase Auth/login screen stripped out and replaced with the identity
+this app's own login already resolves. Don't treat it as license to bring
+React/a build step into the rest of the app — it's scoped to this one page
+because the alternative (hand-porting a 7,600-line component to vanilla JS)
+carried far more risk of introducing bugs than keeping it as-is.
+
+- **Source of truth**: `victory volcano/` (its own `package.json`/
+  `vite.config.ts`, `base: '/phd_assets/'`). `phd.html` and `phd_assets/` at
+  the repo root are its *build output*, committed as plain static files —
+  Vercel never runs `npm run build` for it; this project's own build step
+  (`scripts/minify-build.js`) only minifies top-level `.html` files in
+  place, which `phd.html` just rides along with harmlessly.
+- **To make a change**: edit `victory volcano/src/*`, then
+  `cd "victory volcano" && npm install && npm run build`, then copy
+  `dist/index.html` → `phd.html` and `dist/assets/*` + `dist/volcano.svg` →
+  `phd_assets/`. There is no watch/dev-server step in the deployed app —
+  only the rebuild-and-copy above ships a change.
+- **Identity, not Supabase Auth**: index.html mints a dedicated `phd` session
+  token the same way team-leaders/training already do (`mintPhdToken`/
+  `verifyPhdToken` in `api/_session.js`, gated on Internal Data's Security
+  Level for the `'phd'` branch — see `api/google-login.js`), then stashes
+  `{ email, token }` as `localStorage['lava_vv_identity']` right before
+  redirecting. The React app reads that on boot instead of running its own
+  login screen; if it's missing or the email isn't in the roster, it shows a
+  plain message instead of the app.
+- **Data layer**: Victory Volcano's own Supabase project/tables were never
+  used — its actual persistence surface turned out to be one KV blob table
+  (not the 8 relational tables its `data/repositories.ts` defines on paper,
+  which the real app barely calls) plus an employee roster. Both now live in
+  *this* app's own Supabase project (`vv_kv`, `vv_employees`, RLS-locked to
+  the service role only, same posture as `internal_team_members`), accessed
+  through new `vvKvGet`/`vvKvSet`/`vvKvDelete`/`vvListEmployees` actions in
+  `api/va-session.js`, verified against the `phd` token — not client-side
+  RLS with the anon key the way the original app did it.
+- **Known gaps, not bugs**: AI-drafting (Anthropic) and Slack-notify both
+  degrade gracefully (buttons disable / messages say so) since there's no
+  Edge Function backend wired up for either — this was a deliberate scope
+  cut, not something broken. Self-service team-edit (`updateMyTeam`) and
+  first-run onboarding were dropped too; roster fields are edited directly
+  in Supabase for now.
+
 ## Verification workflow (every change, no exceptions)
 
 1. Syntax-check: extract `<script>` blocks from any modified `.html` file and run `new Function(src)` on each; `require()` any modified `.js` file under `api/`.

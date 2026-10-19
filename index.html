@@ -4387,26 +4387,26 @@ let myEmail = ''; // the verified Google email of whoever is currently logged in
 const ROLE_CONFIG = {
   'training-manager': { dbId: 'training-manager', redirect: 'TrainingDept.html?role=manager' },
   'training-team': { dbId: 'training-team', redirect: 'TrainingDept.html?role=team' },
-  'team-leaders': { dbId: 'team-leaders', redirect: 'TeamLead.html' }
+  'team-leaders': { dbId: 'team-leaders', redirect: 'TeamLead.html' },
+  'phd': { dbId: 'phd', redirect: 'phd.html' }
 };
 // Department branches with no real portal built yet — picking one still
 // requires Google sign-in, checked against Internal Data's Security
 // Level (api/google-login.js's emailAllowedForBranch(email, role)) just
-// like account-directors/training/team-leaders, so access is gated
+// like account-directors/training/team-leaders/phd, so access is gated
 // consistently across every branch. Only the destination differs: each
 // one lands on its own static "coming soon" page (e.g. it.html) instead
 // of a real portal. No session token is minted for these — there's
 // nothing further to protect once that one page has loaded, so the
 // check happens once at sign-in and that's it. Wire each one up for
-// real (and start minting/verifying a token) once that department's
-// portal actually exists.
+// real (and start minting/verifying a token, see 'phd' above) once that
+// department's portal actually exists.
 const PLACEHOLDER_BRANCHES = {
   fst: 'fst.html',
   accounting: 'accounting.html',
   rd: 'rd.html',
   sales: 'sales.html',
   it: 'it.html',
-  phd: 'phd.html',
   ft: 'ft.html',
   hr: 'hr.html',
   marketing: 'marketing.html',
@@ -4472,7 +4472,7 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
 function unlock(){
   const role = document.getElementById('loginRole').value;
   if(!role){ showLoginError('Please select your portal first.'); return; }
-  if(role==='account-directors' || role==='team-leaders' || PLACEHOLDER_BRANCHES[role]){ showLoginError('Please sign in with Google above instead.'); return; }
+  if(role==='account-directors' || role==='team-leaders' || role==='phd' || PLACEHOLDER_BRANCHES[role]){ showLoginError('Please sign in with Google above instead.'); return; }
   let effectiveRole = role;
   if(role === 'training'){
     const sub = document.getElementById('loginTrainingRole').value;
@@ -4536,6 +4536,23 @@ async function onGoogleCredential(response){
         try{ localStorage.setItem('lava_auth_team-leaders', data.token); }catch(e){}
         window.location.href = ROLE_CONFIG['team-leaders'].redirect;
       } else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
+      return;
+    }
+    if(role==='phd'){
+      // Real portal (Victory Volcano, the recognition-feed app) — mints a
+      // dedicated phd token, same shape as team-leaders above. The app
+      // itself reads its signed-in identity from localStorage rather than
+      // its own (removed) Supabase Auth, so both the token AND the email
+      // are stashed together under a key it looks for on boot.
+      const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential, branch: 'phd' }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        try{
+          localStorage.setItem('lava_auth_phd', data.token);
+          localStorage.setItem('lava_vv_identity', JSON.stringify({ email: data.email, token: data.token }));
+        }catch(e){}
+        window.location.href = ROLE_CONFIG['phd'].redirect;
+      } else showLoginError((data && data.error) || 'This Google account isn’t authorized for this portal.');
       return;
     }
     if(PLACEHOLDER_BRANCHES[role]){
@@ -10365,7 +10382,7 @@ function applyLoginModeUI(){
   const role=document.getElementById('loginRole').value;
   const eff=currentEffectiveRole();
   const isPlaceholder = !!PLACEHOLDER_BRANCHES[role];
-  const isGoogle = role==='account-directors' || role==='team-leaders' || eff==='training-manager' || eff==='training-team' || isPlaceholder;
+  const isGoogle = role==='account-directors' || role==='team-leaders' || role==='phd' || eff==='training-manager' || eff==='training-team' || isPlaceholder;
   const pendingSubRole = role==='training' && !eff;
   document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
   document.getElementById('unlockBtn').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
