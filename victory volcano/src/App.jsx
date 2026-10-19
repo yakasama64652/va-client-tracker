@@ -928,7 +928,7 @@ function LavaLogoSVG({ color = "#fff", size = 40 }) {
   );
 }
 
-function EruptionCard({ eruption, onBoost, alreadyBoosted, onAddComment, onDeleteComment, onEditComment, currentUserName, currentUserPhoto, getProfilePhoto, highlighted, autoOpenComments, onCommentOpened, onViewProfile, onCardAction, reactions = {}, onReact, currentUserName2, isHot, isSpotlight, isAdmin, onToggleSpotlight, nominator_streak }) {
+function EruptionCard({ eruption, onBoost, alreadyBoosted, onAddComment, onDeleteComment, onEditComment, currentUserName, currentUserPhoto, getProfilePhoto, highlighted, autoOpenComments, onCommentOpened, onViewProfile, onCardAction, reactions = {}, onReact, currentUserName2, isHot, isSpotlight, isAdmin, isSuperAdmin, onToggleSpotlight, onDelete, nominator_streak }) {
   const [erupting, setErupting] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(null);
@@ -1084,12 +1084,17 @@ function EruptionCard({ eruption, onBoost, alreadyBoosted, onAddComment, onDelet
                   { key: "message",   icon: "💬", label: "Send anonymous message",        desc: "Reach the PH Director privately",  color: B.teal },
                   { key: "suggest",   icon: "💡", label: "Submit a suggestion",           desc: "Share an idea with leadership",    color: "#7c3aed" },
                   ...(isAdmin ? [{ key: "spotlight", icon: isSpotlight ? "⭐" : "☆", label: isSpotlight ? "Remove from spotlight" : "Add to spotlight", desc: "Feature this at the top of the wall", color: "#f59e0b" }] : []),
+                  // Same super_admin-only restriction as the Approval Queue's
+                  // own delete button (not just isAdmin) — deliberately kept
+                  // tighter than "Add to spotlight" above.
+                  ...(isSuperAdmin ? [{ key: "delete", icon: "🗑️", label: "Delete this nomination", desc: "Removes it from the wall for good", color: B.red }] : []),
                 ].map((item, i, arr) => (
                   <button
                     key={item.key}
                     onClick={() => {
                       setMenuOpen(false);
                       if (item.key === "spotlight") { onToggleSpotlight && onToggleSpotlight(); }
+                      else if (item.key === "delete") { if (window.confirm(`Delete this nomination for ${eruption.honoree}? This cannot be undone.`)) onDelete && onDelete(eruption.id); }
                       else { onCardAction && onCardAction(item.key, eruption); }
                     }}
                     style={{
@@ -6790,7 +6795,9 @@ export default function VictoryVolcano() {
                         reactions={eReactions} onReact={(emoji) => handleReact(e.id, emoji)}
                         currentUserName2={user?.name} isHot={isHot}
                         isSpotlight={spotlightIds.includes(e.id)} isAdmin={canApproveUser(user?.name)}
+                        isSuperAdmin={getEffectiveRole(user?.name) === "super_admin"}
                         onToggleSpotlight={() => { setSpotlightIds(prev => { const next = prev.includes(e.id) ? prev.filter(id => id !== e.id) : [...prev, e.id]; persist("spotlightIds", next); return next; }); }}
+                        onDelete={handleDelete}
                         nominator_streak={getStreak(e.nominator)}
                       />
                     );
