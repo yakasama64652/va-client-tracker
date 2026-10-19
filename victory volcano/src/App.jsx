@@ -5833,19 +5833,44 @@ export default function VictoryVolcano() {
     } catch (err) { console.warn("Slack notification failed:", err); }
   };
 
+  // Downscales/recompresses an attachment before cross-posting — Victory
+  // Volcano's own upload (handleFileAdd) stores files as-is up to 10MB with
+  // no compression, which risks tripping Vercel's request-body size limit
+  // on the way to /api/va-session. VA Dashboard's own "what's on your
+  // mind" composer already compresses client-side before sending for the
+  // same reason, so this matches that rather than forwarding the raw file.
+  const compressImageForCrossPost = (dataUrl) => new Promise((resolve) => {
+    try {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxDim = 900;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.75));
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    } catch { resolve(null); }
+  });
+
   // Cross-posts an approved nomination/win post to VA Dashboard's Home feed
   // (api/va-session.js's vvCrossPost action) so every VA sees the shoutout
   // too, not just people who can open Victory Volcano. Best-effort — a
   // failure here should never block or roll back the approval itself.
-  const postToVaDashboard = async (text) => {
+  const postToVaDashboard = async (text, photoDataUrl = null) => {
     let token = null;
     try { token = JSON.parse(localStorage.getItem("lava_vv_identity") || "null")?.token || null; } catch {}
     if (!token) return;
+    const photo = photoDataUrl ? await compressImageForCrossPost(photoDataUrl) : null;
     try {
       await fetch("/api/va-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "vvCrossPost", token, text }),
+        body: JSON.stringify({ action: "vvCrossPost", token, text, photo }),
       });
     } catch (err) { console.warn("VA Dashboard cross-post failed:", err); }
   };
@@ -5866,7 +5891,7 @@ export default function VictoryVolcano() {
     // Post to Slack directly (until HubSpot workflow takes over)
     await postToSlack(eruption, user?.name, pubmatStyle);
     // Surface it on VA Dashboard's Home feed too.
-    await postToVaDashboard(`🔥 ${eruption?.nominator} nominated ${eruption?.honoree} for "${eruption?.value}"`);
+    await postToVaDashboard(`🔥 ${eruption?.nominator} nominated ${eruption?.honoree} for "${eruption?.value}"`, eruption?.attachments?.find(a => a.isImage)?.dataUrl || null);
   };
 
   const handleReject = async (id, note = "", returnForRevision = false) => {
@@ -5913,7 +5938,7 @@ export default function VictoryVolcano() {
     addNotification({ type: post.type === "milestone" ? "milestone" : "win_post", actor: post.author, subject: post.subject || null, title: (post.type !== "milestone" && post.title) ? post.title : null, milestoneCategory: post.type === "milestone" ? post.milestoneCategory : null, mood: post.mood, winPostId: post.id, eruptionId: null, text: winText, icon: post.mood });
     // Slack notify not wired up in this integration — see postToSlack() above.
     // Surface it on VA Dashboard's Home feed too.
-    await postToVaDashboard(`${post.mood || "🎉"} ${winText}`);
+    await postToVaDashboard(`${post.mood || "🎉"} ${winText}`, post.attachments?.find(a => a.isImage)?.dataUrl || null);
   };
 
   const handleRejectWin = async (id, note = "", returnForRevision = false) => {

@@ -599,7 +599,7 @@ async function createHomePost(serviceKey, email, text, pollOptions, feeling, pho
 // whichever PH Director admin happened to click Approve. author_email is
 // a synthetic address (never a real account) purely so the post has
 // *some* value in that column — it's never looked up against any table.
-async function createVvCrossPost(serviceKey, text) {
+async function createVvCrossPost(serviceKey, text, photo) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts`, {
     method: 'POST',
     headers: {
@@ -611,7 +611,7 @@ async function createVvCrossPost(serviceKey, text) {
     body: JSON.stringify([{
       id: crypto.randomUUID(), author_email: 'victory-volcano@lavaautomation.com',
       author_name: 'Victory Volcano', author_photo: null, author_is_admin: true,
-      body: text, poll_options: null, feeling: null, photo: null
+      body: text, poll_options: null, feeling: null, photo: photo || null
     }])
   });
   if (!r.ok) {
@@ -1827,8 +1827,9 @@ module.exports = async function handler(req, res) {
     if (!email) { res.status(200).json({ ok: false }); return; }
     const text = String(body.text || '').trim();
     if (!text) { res.status(400).json({ ok: false, error: 'Missing text.' }); return; }
+    const photo = typeof body.photo === 'string' && body.photo ? body.photo : null;
     try {
-      await createVvCrossPost(serviceKey, text);
+      await createVvCrossPost(serviceKey, text, photo);
       res.status(200).json({ ok: true });
     } catch (e) {
       console.error('vvCrossPost failed', e);
