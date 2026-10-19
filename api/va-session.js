@@ -631,8 +631,16 @@ async function createVvCrossPost(serviceKey, text, photo) {
 // elsewhere in this file — so this can only ever delete a row this
 // mechanism created, never an arbitrary VA's own post, even though it's
 // authenticated by a phd token rather than ownership of the row.
-async function deleteVvCrossPost(serviceKey, postId) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&author_email=eq.victory-volcano@lavaautomation.com`, {
+// `by` is { postId } for the normal case (Victory Volcano always knows the
+// id it got back from createVvCrossPost), or { bodyExact } as a one-off
+// fallback for cross-posts made before that id was tracked at all — still
+// scoped to author_email=eq.'victory-volcano@lavaautomation.com' either
+// way, so an exact-text match can never touch a real VA's own post.
+async function deleteVvCrossPost(serviceKey, by) {
+  const filters = by.postId
+    ? `id=eq.${encodeURIComponent(by.postId)}`
+    : `body=eq.${encodeURIComponent(by.bodyExact)}`;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?${filters}&author_email=eq.victory-volcano@lavaautomation.com`, {
     method: 'DELETE',
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=minimal' }
   });
@@ -1869,9 +1877,10 @@ module.exports = async function handler(req, res) {
     const email = await verifyPhdToken(body.token);
     if (!email) { res.status(200).json({ ok: false }); return; }
     const postId = String(body.postId || '');
-    if (!postId) { res.status(400).json({ ok: false, error: 'Missing postId.' }); return; }
+    const bodyExact = String(body.text || '');
+    if (!postId && !bodyExact) { res.status(400).json({ ok: false, error: 'Missing postId or text.' }); return; }
     try {
-      await deleteVvCrossPost(serviceKey, postId);
+      await deleteVvCrossPost(serviceKey, postId ? { postId } : { bodyExact });
       res.status(200).json({ ok: true });
     } catch (e) {
       console.error('vvDeleteCrossPost failed', e);
