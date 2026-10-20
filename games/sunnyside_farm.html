@@ -643,6 +643,13 @@ function drawBuilding(b, tint, label, variant){
 function drawFencePost(x,y){
   const s = FENCE_POST_SPRITE, SIZE = 24;
   if(!SPRITES.fences.complete || !SPRITES.fences.naturalWidth) return;
+  // A ground shadow (same helper buildings/the chest already use) — the
+  // fences.png art reads noticeably flatter against the grass than the old
+  // fence_post.png sprite did, reported as posts looking like "nothing's
+  // there" right after this sprite was swapped in, even though collision
+  // (FENCE_SOLID_RECTS) was never touched. Grounding each post like this
+  // makes it read clearly as a solid object instead of blending in.
+  drawGroundShadow(x-8, y+6, 16, 4, 8, 3);
   ctx.drawImage(SPRITES.fences, s.x,s.y,s.w,s.h, x-SIZE/2, y-SIZE/2, SIZE, SIZE);
 }
 
