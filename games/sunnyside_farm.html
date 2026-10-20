@@ -25,12 +25,10 @@
    - Sunnyside World Assets — 6 crop types x 6 growth stages each (wheat,
      potato, carrot, pumpkin, cabbage, sunflower), cow/chicken/pig animal
      sprites, a 16px grass tile (cropped from the same tileset coordinates
-     already verified seamless in risk_quest.html), a soil tile, egg/milk
-     resource icons, a seamless 64x64 water tile (cropped from the pack's
-     own master tileset, spr_tileset_sunnysideworld_16px.png — verified
-     pixel-for-pixel that its top/bottom and left/right edges match exactly
-     before using it tiled) and a small coracle boat sprite
-     (spr_deco_coracle_land.png) for the new pond.
+     already verified seamless in risk_quest.html), a soil tile, and egg/milk
+     resource icons. Its water tile and coracle boat sprite, originally used
+     for the pond, are gone now — see spring_farm_tilemap.png below for the
+     lake art that replaced them.
    - Neither fence sprite is used any more. A sprite-post fence (first
      spr_fencePost.png, later fences.png from "game assets/BUILDINGS AND
      STRUCTURES/fences.png") ringed the crop field and the Animal Barn yard
@@ -39,10 +37,20 @@
      with a non-solid staked rope line drawn procedurally (no image asset)
      by drawBoundary(); see CROP_FENCE_RECT's doc comment below.
    - spring_farm_tilemap.png — copied from "game assets/NATURES, ANIMAL,
-     LANDSCAPES/spring farm tilemap.png" (144x320, 16px grid). Only its
-     loose grass-blade-tuft cells are used (GRASS_TUFT_RECTS), scattered
-     over the ground as decoration (GRASS_TUFTS/drawGrassTufts()) — the
-     sheet's other cells are multi-cell bush/path/pond chunks, not used.
+     LANDSCAPES/spring farm tilemap.png" (144x320, 16px grid). Its loose
+     grass-blade-tuft cells are used (GRASS_TUFT_RECTS), scattered over the
+     ground as decoration (GRASS_TUFTS/drawGrassTufts()). lake.png (see
+     games/sunnyside_farm_assets/lake.png) is also cropped from this same
+     sheet — Andy asked for the pond to look like a specific lake tile here
+     (leafy border, broken orange-rock rim, teal water) instead of the
+     original procedurally-rasterized round pond. That tile sits on a
+     shared opaque ground strip with a neighboring, unrelated small pond
+     tile (no clean per-sprite transparency in the source), so it was
+     isolated with a neighbor-relative flood fill from the crop's border
+     (the technique this project's asset-sourcing convention calls for —
+     a fixed-color flood fill under-filled because the ground has a soft
+     gradient) before trimming to its tight 32x36 bounding box. The sheet's
+     remaining cells (multi-cell bush/path/other-pond chunks) are unused.
    No unverified asset (a loose "critters" pack, an "isometric tileset",
    an unlabeled "sprites" folder, loose TopDownHouse_*.png files) is used
    here, same exclusion as the rest of this session's work.
@@ -92,7 +100,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
    aspect ratio is cropped instead, not left as empty space. The internal
    960x560 resolution (and every collision/plot coordinate in this file)
    never changes, only the on-screen display size and crop do. */
-#scene{display:block;width:100%;height:100%;object-fit:cover;cursor:pointer}
+#scene{display:block;width:100%;height:100%;object-fit:cover;cursor:pointer;image-rendering:pixelated;image-rendering:crisp-edges}
 .hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-family:var(--font-m);font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
 
 /* ---------- D-pad (touch) ---------- */
@@ -330,7 +338,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','pond_water','pond_boat','chest'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','lake','chest'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -376,37 +384,23 @@ const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
 const TREES = [[35,50],[250,50],[600,50],[900,50],[35,320],[330,160],[900,420],[860,460],[300,480],[340,480],[700,500],[905,480]];
 const BED = { x: FARMHOUSE.x+FARMHOUSE.w/2, y: FARMHOUSE.y+FARMHOUSE.h+14 };
 
-// Pond — a 12x10 grid of 15px cells, each cell marked "water" only if its
-// center falls inside an inscribed ellipse (classic rasterized-ellipse
-// technique for a round pixel-art shape with clean stepped edges, rather
-// than a plain rectangle or a smooth/anti-aliased canvas ellipse, which
-// would read as a flat shape, not tile-based pixel art). Position checked
-// against every nearby tree's actual drawn canopy bounds (same margin
-// discipline as this file's existing TREES placement) and against the
-// canvas edge — not just eyeballed.
-const POND_CELL = 15, POND_COLS = 12, POND_ROWS = 10;
-const POND_X = 85, POND_Y = 375;
-const POND_GRID = [];
-for(let r=0;r<POND_ROWS;r++){
-  const row = [];
-  for(let c=0;c<POND_COLS;c++){
-    const nx = (c+0.5-POND_COLS/2)/(POND_COLS/2*0.96), ny = (r+0.5-POND_ROWS/2)/(POND_ROWS/2*0.96);
-    row.push(nx*nx+ny*ny <= 1 ? 1 : 0);
-  }
-  POND_GRID.push(row);
-}
-function pondIsWater(r,c){ return r>=0 && r<POND_ROWS && c>=0 && c<POND_COLS && POND_GRID[r][c]===1; }
-// One solid rect per row, spanning only that row's actual water columns —
-// blocks the water itself without also blocking the grass visible in the
-// shape's corner notches, same "don't over-claim collision" care as the
-// fence posts' own small per-post hitboxes elsewhere in this file.
-const POND_SOLID_RECTS = [];
-for(let r=0;r<POND_ROWS;r++){
-  let minC = -1, maxC = -1;
-  for(let c=0;c<POND_COLS;c++){ if(POND_GRID[r][c]===1){ if(minC<0) minC=c; maxC=c; } }
-  if(minC>=0) POND_SOLID_RECTS.push({ x: POND_X+minC*POND_CELL, y: POND_Y+r*POND_CELL, w:(maxC-minC+1)*POND_CELL, h: POND_CELL });
-}
-const POND_BOAT = { x: POND_X+4.5*POND_CELL, y: POND_Y+3.7*POND_CELL };
+// Pond — a single lake.png sprite (see its provenance note near SPRITES
+// below) drawn at 4x its native 32x36 size, replacing the earlier
+// procedurally-rasterized round pond per Andy's request for a lake that
+// looks like a specific reference screenshot instead. Position (85,375)
+// unchanged from the old pond, which was already checked against every
+// nearby tree's canopy and the canvas edge — this sprite's footprint
+// (128x144) is smaller in both dimensions than the old one (180x150), so
+// that clearance still holds.
+const POND = { x: 85, y: 375, w: 128, h: 144 };
+const POND_SCALE = POND.w / 32;
+// Collision is inset to just the water (source-sprite bbox x:4-27,y:11-33),
+// not the decorative leafy border/rim around it — same "don't over-claim
+// collision" care the fence posts' own small hitboxes used.
+const POND_SOLID_RECTS = [{
+  x: POND.x + 4*POND_SCALE, y: POND.y + 11*POND_SCALE,
+  w: (27-4+1)*POND_SCALE, h: (33-11+1)*POND_SCALE,
+}];
 
 // Animal Barn — the only pen in the game; animals come exclusively from
 // the Animal Trader NPC now (the original free starter pen was removed).
@@ -516,7 +510,7 @@ function mulberry32(seed){
 // plowed under by the tilled field.
 const GRASS_TUFT_AVOID = [
   FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN, FIELD, CHEST,
-  { x: POND_X-10, y: POND_Y-10, w: POND_COLS*POND_CELL+20, h: POND_ROWS*POND_CELL+20 },
+  { x: POND.x-10, y: POND.y-10, w: POND.w+20, h: POND.h+20 },
 ];
 function pointInAnyRect(x, y, rects, margin){
   return rects.some(r => x > r.x-margin && x < r.x+r.w+margin && y > r.y-margin && y < r.y+r.h+margin);
@@ -583,6 +577,7 @@ function netWorth(){
 /* ===================== CANVAS / RENDER ===================== */
 const canvas = $('scene');
 const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
 const tintBuf = document.createElement('canvas');
 tintBuf.width = 220; tintBuf.height = 220;
 const tintCtx = tintBuf.getContext('2d');
@@ -673,34 +668,9 @@ function drawTree(x,y){
   ctx.drawImage(SPRITES.tree, s.x,s.y,s.w,s.h, gx-w/2, gy-h+8, w, h);
 }
 
-// Fills every water cell with the seamless pond_water tile, then outlines
-// the shape's actual stepped perimeter (a border segment wherever a water
-// cell borders a non-water cell or the grid's own edge) — not a bounding
-// box, so the outline hugs the round shape instead of drawing a square
-// around it.
-const POND_BORDER = 2, POND_BORDER_COLOR = '#14466e';
 function drawPond(){
-  if(!(SPRITES.pond_water.complete && SPRITES.pond_water.naturalWidth)) return;
-  for(let r=0;r<POND_ROWS;r++){
-    for(let c=0;c<POND_COLS;c++){
-      if(!pondIsWater(r,c)) continue;
-      ctx.drawImage(SPRITES.pond_water, POND_X+c*POND_CELL, POND_Y+r*POND_CELL, POND_CELL, POND_CELL);
-    }
-  }
-  ctx.fillStyle = POND_BORDER_COLOR;
-  for(let r=0;r<POND_ROWS;r++){
-    for(let c=0;c<POND_COLS;c++){
-      if(!pondIsWater(r,c)) continue;
-      const x = POND_X+c*POND_CELL, y = POND_Y+r*POND_CELL;
-      if(!pondIsWater(r-1,c)) ctx.fillRect(x, y, POND_CELL, POND_BORDER);
-      if(!pondIsWater(r+1,c)) ctx.fillRect(x, y+POND_CELL-POND_BORDER, POND_CELL, POND_BORDER);
-      if(!pondIsWater(r,c-1)) ctx.fillRect(x, y, POND_BORDER, POND_CELL);
-      if(!pondIsWater(r,c+1)) ctx.fillRect(x+POND_CELL-POND_BORDER, y, POND_BORDER, POND_CELL);
-    }
-  }
-  if(SPRITES.pond_boat.complete && SPRITES.pond_boat.naturalWidth){
-    ctx.drawImage(SPRITES.pond_boat, POND_BOAT.x, POND_BOAT.y, 32, 30);
-  }
+  if(!(SPRITES.lake.complete && SPRITES.lake.naturalWidth)) return;
+  ctx.drawImage(SPRITES.lake, POND.x, POND.y, POND.w, POND.h);
 }
 
 function drawHuman(x,y,frame,dir,moving,tint){
