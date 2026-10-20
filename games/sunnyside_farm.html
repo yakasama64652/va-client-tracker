@@ -22,8 +22,7 @@
    - Farm RPG FREE 16x16 Tiny Asset Pack — farmer walk/idle sheets, the
      House.png sheet (two building silhouettes tinted per use, same trick
      already proven in risk_quest.html/harvest_hedge.html — now only the
-     Farmhouse and Barn use it; see below for Shop/Insurance Office),
-     Maple Tree.
+     Farmhouse uses it; see below for Shop/Insurance Office/Barn), Maple Tree.
    - Sunnyside World Assets — 6 crop types x 6 growth stages each (wheat,
      potato, carrot, pumpkin, cabbage, sunflower), cow/chicken/pig animal
      sprites, a 16px grass tile (cropped from the same tileset coordinates
@@ -53,15 +52,34 @@
      a fixed-color flood fill under-filled because the ground has a soft
      gradient) before trimming to its tight 32x36 bounding box. The sheet's
      remaining cells (multi-cell bush/path/other-pond chunks) are unused.
-   - sshop.png / housee2.png — copied from "game assets/BUILDINGS AND
-     STRUCTURES/sshop.png" and "housee2.png" (trimmed to their tight
-     content bbox: 668x677 and 622x685 respectively; both already had a
-     real alpha channel, confirmed before using). Per Andy's request,
-     these replace the Shop and Insurance Office's tinted house.png crop
-     with each building's own dedicated, already-colored image —
-     drawBuildingSprite() draws them straight, no drawTinted() tint pass.
-     SHOP/INS_OFFICE's w/h were resized to each sprite's own aspect ratio
-     rather than kept at the old shared 90x80 box, so neither is stretched.
+   - sshop.png / housee2.png / bbarn2.png — copied from "game assets/
+     BUILDINGS AND STRUCTURES/" (trimmed to each one's tight content bbox:
+     668x677, 622x685, 682x562; all three already had a real alpha channel,
+     confirmed before using). Per Andy's request, these replace the Shop,
+     Insurance Office, and Barn's tinted house.png crop with each
+     building's own dedicated, already-colored image — drawBuildingSprite()
+     draws them straight, no drawTinted() tint pass. Each building's w/h
+     was resized to its own sprite's aspect ratio rather than kept at the
+     old shared 90x80 box, so none of the three is stretched.
+   - stonepathh2.png — copied from "game assets/BUILDINGS AND STRUCTURES/
+     stonepathh2.png" (already had a real alpha channel). A stamped
+     flagstone chunk, not an edge-to-edge seamless tile (its corners are
+     transparent) — trimmed to its tight content bbox (688x689), test-tiled
+     2x4 at that size first and it repeated with no visible seams, but at
+     that resolution one "stone" in the chunk is far bigger than this
+     game's other pixel art (a PATH_WIDTH=24 path showed a single giant
+     slab, not a flagstone texture). Downsampled to 48x48 (smooth resize,
+     not nearest-neighbor — this source is painterly like sshop.png/
+     housee2.png/bbarn2.png, not native pixel art) before re-testing the
+     tile at that size, which reads as proper small cobblestone. Drawn via
+     stonePathPattern (ctx.createPattern, same technique as grassPattern)
+     by drawStonePaths(), filling a PATH_WIDTH-wide rect per PATH_SEGMENTS
+     entry — ground decoration only, no collision, exactly like the rope
+     boundaries.
+   - mailboxx.png — copied from "game assets/FURNITURES/mailboxx.png"
+     (trimmed to its tight content bbox, 370x686; already had a real alpha
+     channel). Placed beside the farmhouse per Andy's request
+     (drawMailbox()/MAILBOX) — purely decorative like TREES, no collision.
    No unverified asset (a loose "critters" pack, an "isometric tileset",
    an unlabeled "sprites" folder, loose TopDownHouse_*.png files) is used
    here, same exclusion as the rest of this session's work.
@@ -349,7 +367,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','lake','chest','sshop','housee2'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','lake','chest','sshop','housee2','bbarn2','stonepathh2','mailboxx'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -360,6 +378,8 @@ CROP_IDS.forEach(id=>{
 });
 let grassPattern = null;
 SPRITES.grass.onload = () => { grassPattern = ctx.createPattern(SPRITES.grass, 'repeat'); };
+let stonePathPattern = null;
+SPRITES.stonepathh2.onload = () => { stonePathPattern = ctx.createPattern(SPRITES.stonepathh2, 'repeat'); };
 // Decorative grass-blade tufts scattered over the ground, cropped from
 // "spring farm tilemap.png" — see GRASS_TUFT_RECTS/GRASS_TUFTS below (after
 // the farm layout constants, since picking tuft spots depends on them).
@@ -367,7 +387,10 @@ const TILEMAP = new Image(); TILEMAP.src = 'sunnyside_farm_assets/spring_farm_ti
 
 const CHAR_CELL = 32;
 function charRow(dir){ return dir==='up' ? 2 : (dir==='left'||dir==='right') ? 1 : 0; }
-const HOUSE_SPRITES = { 1:{x:4,y:3,w:72,h:86}, 2:{x:148,y:3,w:72,h:95} };
+// house.png's other silhouette (the one that was at HOUSE_SPRITES[1]) is no
+// longer used now that Shop/Insurance Office/Barn each have their own
+// dedicated sprite — only the Farmhouse still draws from this shared sheet.
+const FARMHOUSE_SPRITE = { x:148, y:3, w:72, h:95 };
 const TREE_SPRITE = { x:96,y:1,w:32,h:46 };
 
 const CROPS = {
@@ -398,6 +421,35 @@ const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
 const TREES = [[35,50],[250,50],[600,50],[900,50],[35,320],[330,160],[900,420],[860,460],[300,480],[340,480],[700,500],[905,480]];
 const BED = { x: FARMHOUSE.x+FARMHOUSE.w/2, y: FARMHOUSE.y+FARMHOUSE.h+14 };
 
+// Mailbox — a small decorative prop (mailboxx.png) placed beside the
+// farmhouse per Andy's request. Purely decorative, like TREES: no
+// collision and no interaction, so it can sit close to the walkway
+// without risking another "invisible obstacle" report.
+const MAILBOX = { x: FARMHOUSE.x-28, y: FARMHOUSE.y+FARMHOUSE.h-10, w:20, h:38 };
+
+// Stone path (stonepathh2.png, tiled via stonePathPattern) along the route
+// Andy marked with a red line in his screenshot: farmhouse -> a long
+// east-west road in front of the field -> south past the Insurance Office
+// -> east to the sell chest. Pixel-measured from that screenshot (red-line
+// detection + calibration against the lake/farmhouse landmarks already in
+// frame), not eyeballed. Each segment is drawn as a PATH_WIDTH-wide rect
+// filled with the tiled stone pattern; segments overlap by half PATH_WIDTH
+// at every junction/corner so they join without a gap or a visible seam.
+const PATH_WIDTH = 24;
+const PATH_SEGMENTS = [
+  { x1:468, y1:146, x2:468, y2:180 }, // farmhouse -> main road
+  { x1:146, y1:180, x2:835, y2:180 }, // main east-west road
+  { x1:146, y1:180, x2:146, y2:367 }, // south past the Insurance Office
+  { x1:146, y1:338, x2:331, y2:338 }, // east to the sell chest
+];
+function pathSegmentRect(seg){
+  const { x1,y1,x2,y2 } = seg;
+  if(y1===y2){ // horizontal
+    return { x: Math.min(x1,x2)-PATH_WIDTH/2, y: y1-PATH_WIDTH/2, w: Math.abs(x2-x1)+PATH_WIDTH, h: PATH_WIDTH };
+  }
+  return { x: x1-PATH_WIDTH/2, y: Math.min(y1,y2)-PATH_WIDTH/2, w: PATH_WIDTH, h: Math.abs(y2-y1)+PATH_WIDTH }; // vertical
+}
+
 // Pond — a single lake.png sprite (see its provenance note near SPRITES
 // below) drawn at 4x its native 32x36 size, replacing the earlier
 // procedurally-rasterized round pond per Andy's request for a lake that
@@ -419,8 +471,11 @@ const POND_SOLID_RECTS = [{
 // Animal Barn — the only pen in the game; animals come exclusively from
 // the Animal Trader NPC now (the original free starter pen was removed).
 // Placed in the only fully open area of the map (right of the field,
-// below the shop) so nothing else needed to move.
-const ANIMAL_BARN = { x:820, y:150, w:110, h:85 };
+// below the shop) so nothing else needed to move. w/h match bbarn2.png's
+// own aspect ratio (trimmed bbox 682x562) rather than the old shared
+// house.png box; x/y unchanged so the bottom edge still clears BARN_YARD
+// below it and the right edge still clears the canvas, same as before.
+const ANIMAL_BARN = { x:820, y:150, w:115, h:95 };
 const BARN_YARD = { x:790, y:250, w:160, h:110 };
 const BARN_CAPACITY = 6;
 function barnSlotPos(i){
@@ -523,7 +578,7 @@ function mulberry32(seed){
 // so none land somewhere they'd just sit hidden under opaque art or get
 // plowed under by the tilled field.
 const GRASS_TUFT_AVOID = [
-  FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN, FIELD, CHEST,
+  FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN, FIELD, CHEST, MAILBOX,
   { x: POND.x-10, y: POND.y-10, w: POND.w+20, h: POND.h+20 },
 ];
 function pointInAnyRect(x, y, rects, margin){
@@ -554,6 +609,15 @@ function drawGrassTufts(){
     if(t.flip) ctx.scale(-1,1);
     ctx.drawImage(TILEMAP, r.x, r.y, r.w, r.h, -dw/2, -dh/2, dw, dh);
     ctx.restore();
+  });
+}
+
+function drawStonePaths(){
+  if(!stonePathPattern) return;
+  ctx.fillStyle = stonePathPattern;
+  PATH_SEGMENTS.forEach(seg => {
+    const r = pathSegmentRect(seg);
+    ctx.fillRect(r.x, r.y, r.w, r.h);
   });
 }
 
@@ -623,8 +687,8 @@ function drawBuildingLabel(b, label){
   ctx.fillStyle = '#f3ead9'; ctx.font = '9px monospace'; ctx.textAlign='center';
   ctx.fillText(label, b.x+b.w/2, b.y+b.h+17);
 }
-function drawBuilding(b, tint, label, variant){
-  const s = HOUSE_SPRITES[variant||2];
+function drawBuilding(b, tint, label){
+  const s = FARMHOUSE_SPRITE;
   // No ground shadow here (unlike drawChest() below) — Andy flagged it as
   // making the houses look like they're floating rather than grounded,
   // since the ellipse sits right at the sprite's bottom edge rather than
@@ -686,6 +750,12 @@ function drawChest(){
   drawGroundShadow(cx-dw/2, cy+dh/2-6, dw, 8, dw*0.42, 5);
   const frameY = chestLidOpen ? CHEST_FRAME.h : 0;
   ctx.drawImage(SPRITES.chest, 0, frameY, CHEST_FRAME.w, CHEST_FRAME.h, cx-dw/2, cy-dh/2, dw, dh);
+}
+
+function drawMailbox(){
+  if(!(SPRITES.mailboxx.complete && SPRITES.mailboxx.naturalWidth)) return;
+  drawGroundShadow(MAILBOX.x, MAILBOX.y+MAILBOX.h-6, MAILBOX.w, 6, MAILBOX.w*0.45, 4);
+  ctx.drawImage(SPRITES.mailboxx, MAILBOX.x, MAILBOX.y, MAILBOX.w, MAILBOX.h);
 }
 
 function drawTree(x,y){
@@ -764,6 +834,7 @@ function render(){
   ctx.fillStyle = 'rgba(70,130,50,.12)'; ctx.fillRect(0,0,W,H);
 
   drawGrassTufts();
+  drawStonePaths();
 
   drawPond();
 
@@ -771,11 +842,12 @@ function render(){
 
   TREES.forEach(([x,y])=>drawTree(x,y));
 
-  drawBuilding(FARMHOUSE, '#d8a53f', null, 2);
+  drawBuilding(FARMHOUSE, '#d8a53f', null);
   drawBuildingSprite(SHOP, SPRITES.sshop, 'SHOP');
   drawBuildingSprite(INS_OFFICE, SPRITES.housee2, 'INSURANCE OFFICE');
-  drawBuilding(ANIMAL_BARN, '#b5383b', 'BARN', 1);
+  drawBuildingSprite(ANIMAL_BARN, SPRITES.bbarn2, 'BARN');
   drawChest();
+  drawMailbox();
 
   // bought animals (the only pen in the game now) + both boundaries, drawn
   // after the buildings so they aren't hidden behind them
