@@ -21,7 +21,9 @@
    commercial-use-safe before this file was written):
    - Farm RPG FREE 16x16 Tiny Asset Pack — farmer walk/idle sheets, the
      House.png sheet (two building silhouettes tinted per use, same trick
-     already proven in risk_quest.html/harvest_hedge.html), Maple Tree.
+     already proven in risk_quest.html/harvest_hedge.html — now only the
+     Farmhouse and Barn use it; see below for Shop/Insurance Office),
+     Maple Tree.
    - Sunnyside World Assets — 6 crop types x 6 growth stages each (wheat,
      potato, carrot, pumpkin, cabbage, sunflower), cow/chicken/pig animal
      sprites, a 16px grass tile (cropped from the same tileset coordinates
@@ -51,6 +53,15 @@
      a fixed-color flood fill under-filled because the ground has a soft
      gradient) before trimming to its tight 32x36 bounding box. The sheet's
      remaining cells (multi-cell bush/path/other-pond chunks) are unused.
+   - sshop.png / housee2.png — copied from "game assets/BUILDINGS AND
+     STRUCTURES/sshop.png" and "housee2.png" (trimmed to their tight
+     content bbox: 668x677 and 622x685 respectively; both already had a
+     real alpha channel, confirmed before using). Per Andy's request,
+     these replace the Shop and Insurance Office's tinted house.png crop
+     with each building's own dedicated, already-colored image —
+     drawBuildingSprite() draws them straight, no drawTinted() tint pass.
+     SHOP/INS_OFFICE's w/h were resized to each sprite's own aspect ratio
+     rather than kept at the old shared 90x80 box, so neither is stretched.
    No unverified asset (a loose "critters" pack, an "isometric tileset",
    an unlabeled "sprites" folder, loose TopDownHouse_*.png files) is used
    here, same exclusion as the rest of this session's work.
@@ -338,7 +349,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','lake','chest'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','lake','chest','sshop','housee2'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -372,8 +383,11 @@ const ANIMAL_PRODUCTS = { cow:{item:'milk', price:15}, chicken:{item:'egg', pric
 /* ===================== FARM LAYOUT ===================== */
 const W = 960, H = 560;
 const FARMHOUSE = { x:430, y:16, w:100, h:90 };
-const SHOP = { x:760, y:40, w:90, h:80 };
-const INS_OFFICE = { x:110, y:40, w:90, h:80 };
+// SHOP/INS_OFFICE sizes match each dedicated sprite's own aspect ratio
+// (sshop.png trimmed to 668x677, housee2.png to 622x685) rather than the
+// other buildings' shared 90x80 box, so neither image gets stretched.
+const SHOP = { x:760, y:40, w:92, h:93 };
+const INS_OFFICE = { x:110, y:40, w:86, h:95 };
 const FIELD = { x:420, y:210, w:360, h:260, cols:6, rows:4 };
 const TILE_W = FIELD.w/FIELD.cols, TILE_H = FIELD.h/FIELD.rows;
 // Every position here is checked (20px clear on all sides of the drawn
@@ -603,6 +617,12 @@ function drawGroundShadow(x,y,w,h,rx,ry){
   ctx.beginPath(); ctx.ellipse(x+w/2, y+h, rx, ry, 0,0,Math.PI*2); ctx.fill();
 }
 
+function drawBuildingLabel(b, label){
+  if(!label) return;
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(b.x+b.w/2-44, b.y+b.h+6, 88, 16);
+  ctx.fillStyle = '#f3ead9'; ctx.font = '9px monospace'; ctx.textAlign='center';
+  ctx.fillText(label, b.x+b.w/2, b.y+b.h+17);
+}
 function drawBuilding(b, tint, label, variant){
   const s = HOUSE_SPRITES[variant||2];
   // No ground shadow here (unlike drawChest() below) — Andy flagged it as
@@ -610,11 +630,15 @@ function drawBuilding(b, tint, label, variant){
   // since the ellipse sits right at the sprite's bottom edge rather than
   // lining up with the house's actual visual base.
   drawTinted(SPRITES.house, s.x,s.y,s.w,s.h, b.x,b.y,b.w,b.h, tint);
-  if(label){
-    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(b.x+b.w/2-44, b.y+b.h+6, 88, 16);
-    ctx.fillStyle = '#f3ead9'; ctx.font = '9px monospace'; ctx.textAlign='center';
-    ctx.fillText(label, b.x+b.w/2, b.y+b.h+17);
-  }
+  drawBuildingLabel(b, label);
+}
+// SHOP/INS_OFFICE are each a standalone, already-colored image (sshop.png/
+// housee2.png) rather than a tinted crop of the shared house.png sheet —
+// Andy asked for these two specifically replaced with those files, so they
+// skip drawTinted() entirely and just draw straight.
+function drawBuildingSprite(b, img, label){
+  if(img.complete && img.naturalWidth) ctx.drawImage(img, b.x, b.y, b.w, b.h);
+  drawBuildingLabel(b, label);
 }
 
 // Marks a field/yard boundary — a staked rope line, not a fence: flat on
@@ -748,8 +772,8 @@ function render(){
   TREES.forEach(([x,y])=>drawTree(x,y));
 
   drawBuilding(FARMHOUSE, '#d8a53f', null, 2);
-  drawBuilding(SHOP, '#c75fd0', 'SHOP', 1);
-  drawBuilding(INS_OFFICE, '#4f5f8a', 'INSURANCE OFFICE', 1);
+  drawBuildingSprite(SHOP, SPRITES.sshop, 'SHOP');
+  drawBuildingSprite(INS_OFFICE, SPRITES.housee2, 'INSURANCE OFFICE');
   drawBuilding(ANIMAL_BARN, '#b5383b', 'BARN', 1);
   drawChest();
 
