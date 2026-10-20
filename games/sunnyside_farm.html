@@ -888,22 +888,33 @@ function nearAnimal(){
 function nearAnimalTrader(){ return Math.hypot((player.x+player.w/2)-ANIMAL_TRADER.x, (player.y+player.h/2)-ANIMAL_TRADER.y) < 44; }
 function nearChest(){ return Math.hypot((player.x+player.w/2)-(CHEST.x+CHEST.w/2), (player.y+player.h/2)-(CHEST.y+CHEST.h/2)) < 40; }
 
+// Every plot/animal action below costs 1 energy (see actOnPlot/plantSeed/
+// actOnAnimal) and fails silently once energy hits 0 — spendEnergy()'s own
+// "Too tired" flashHint() got overwritten by this exact function on the
+// very next frame (updateHint() runs every tick regardless, with no idea
+// an action was just attempted), so in practice it was never visible long
+// enough to read. Checking G.energy here instead means the hint itself is
+// already correct *before* the player even presses Space, not just a
+// flash after a failed attempt — this is what was read as "I can't till
+// this specific spot" (CLAUDE.md verification workflow), when it was
+// really "no energy left for the day, go Sleep."
 function updateHint(){
   let text = '';
   const plotIdx = nearestPlot();
   const animalIdx = nearAnimal();
+  const tooTired = G.energy < 1;
   if(plotIdx >= 0){
     const p = G.plots[plotIdx];
-    if(!p.tilled) text = 'SPACE: Till soil';
-    else if(!p.cropId) text = 'SPACE: Plant a seed';
-    else if(p.growthStage >= 5) text = 'SPACE: Harvest';
-    else if(p.lastWateredDay !== G.currentDay) text = 'SPACE: Water';
+    if(!p.tilled) text = tooTired ? 'Too tired — go Sleep to restore energy' : 'SPACE: Till soil';
+    else if(!p.cropId) text = tooTired ? 'Too tired — go Sleep to restore energy' : 'SPACE: Plant a seed';
+    else if(p.growthStage >= 5) text = tooTired ? 'Too tired — go Sleep to restore energy' : 'SPACE: Harvest';
+    else if(p.lastWateredDay !== G.currentDay) text = tooTired ? 'Too tired — go Sleep to restore energy' : 'SPACE: Water';
     else text = 'Growing nicely — check back after you sleep';
   } else if(animalIdx >= 0){
     const a = allAnimalEntries()[animalIdx].a;
     const fed = a.lastFedDay === G.currentDay;
     const collected = a.lastCollectedDay === G.currentDay;
-    text = !fed ? 'SPACE: Feed' : !collected ? 'SPACE: Collect' : 'Already tended today';
+    text = !fed ? (tooTired ? 'Too tired — go Sleep to restore energy' : 'SPACE: Feed') : !collected ? 'SPACE: Collect' : 'Already tended today';
   } else if(nearBed()) text = 'SPACE: Sleep';
   else if(nearBuilding(SHOP)) text = 'SPACE: Open Shop';
   else if(nearBuilding(INS_OFFICE)) text = 'SPACE: Insurance Office';
@@ -970,7 +981,13 @@ function actOnPlot(i){
     if(!spendEnergy(1)) return;
     p.tilled = true; scheduleSave(); return;
   }
-  if(!p.cropId){ openSeedPicker(i); return; }
+  if(!p.cropId){
+    // Planting itself costs energy (see plantSeed()) — check before opening
+    // the picker rather than letting them choose a seed and have it fail
+    // silently once they confirm.
+    if(G.energy < 1){ flashHint('Too tired — go Sleep to restore energy'); return; }
+    openSeedPicker(i); return;
+  }
   if(p.growthStage >= 5){
     if(!spendEnergy(1)) return;
     G.inventory[p.cropId] = (G.inventory[p.cropId]||0) + 1;
