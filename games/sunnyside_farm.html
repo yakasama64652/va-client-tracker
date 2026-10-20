@@ -426,10 +426,10 @@ function barnSlotPos(i){
 const ANIMAL_TRADER = { x: BARN_YARD.x+BARN_YARD.w/2, y: BARN_YARD.y+BARN_YARD.h+28 };
 
 // Sell chest — a Harvest Moon-style shipping bin, placed just west of the
-// crop field's own west-side fence gap (CROP_FENCE_REMOVE drops the two
-// posts at x:406, y:322.36/347.64, opening a walk-through there centered
-// around y:335) so it's reachable right as you step out of the field with
-// a harvest, without sitting inside the fence line itself (x:406).
+// crop field's own west-side fence gap (CROP_FENCE_REMOVE drops the posts
+// at x:406, y:297.09/322.36/347.64/372.91, opening a walk-through there
+// centered around y:335) so it's reachable right as you step out of the
+// field with a harvest, without sitting inside the fence line itself (x:406).
 const CHEST = { x:352, y:318, w:36, h:30 };
 const CHEST_FRAME = { w:32, h:16 }; // chest.png is a 32x32 sheet: top half (y:0) closed, bottom half (y:16) open
 const CHEST_SCALE = 1.9;
@@ -490,7 +490,16 @@ function fencePosts(rect, gap){
 // yard's bottom gap — verified clear by simulation, including that the
 // barn yard's own left wall (which blocks that corridor at the barn
 // yard's own height) never factors in since this gap is below it.
-const CROP_FENCE_REMOVE = [[406,322.36],[406,347.64],[786,297.09],[786,322.36],[786,347.64],[558,474],[583.33,474],[608.67,474],[786,372.91],[786,398.18],[786,423.45]];
+// [406,297.09] and [406,372.91] widen the west/chest gap: dropping only
+// the two innermost posts (322.36/347.64) left a collision-clear window
+// (~34px) barely narrower than the visually-open gap between the next
+// posts out — most of the open-looking grass passed through fine, but a
+// player standing near either visually-clear edge (e.g. y:336, confirmed
+// via a simulated walk) still hit the next post's hitbox despite no post
+// being anywhere near them onscreen, reported as an "invisible obstacle."
+// Dropping these two posts too widens the collision-clear span (~116px)
+// past the visual gap, so anywhere that looks walkable now actually is.
+const CROP_FENCE_REMOVE = [[406,297.09],[406,322.36],[406,347.64],[406,372.91],[786,297.09],[786,322.36],[786,347.64],[558,474],[583.33,474],[608.67,474],[786,372.91],[786,398.18],[786,423.45]];
 function dropPosts(posts, remove){
   return posts.filter(p => !remove.some(([rx,ry]) => Math.abs(p.x-rx)<0.5 && Math.abs(p.y-ry)<0.5));
 }
