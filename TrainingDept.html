@@ -2215,6 +2215,7 @@
        longer see them. */
     let idxAgencies = [];
     let idxVAs = [];
+    let idxInternalTeamMembers = [];
     async function fetchTrainingRoster(tables){
       const r = await fetch('/api/training-roster', {
         method:'POST', headers:{'Content-Type':'application/json'},
@@ -2226,9 +2227,10 @@
     }
     async function loadIdxRoster(){
       try{
-        const data = await fetchTrainingRoster(['agency_accountability','agency_vas']);
+        const data = await fetchTrainingRoster(['agency_accountability','agency_vas','internal_team_members']);
         idxAgencies = data.agency_accountability || [];
         idxVAs = data.agency_vas || [];
+        idxInternalTeamMembers = data.internal_team_members || [];
       }catch(e){ console.warn('Could not load the agency/VA roster from index.html:', e); }
       // Team Leader filters are roster-derived (idxTeamLeaderNames()) — repaint
       // them as soon as the roster actually arrives, rather than waiting for
@@ -2288,13 +2290,30 @@
       const ag=idxAgencyByName(agencyName);
       return (ag && ag.teamLeader) ? String(ag.teamLeader).trim() : '';
     }
-    /* Every distinct Team Leader actually assigned to an agency in the real
-       roster (account-director side, via idxAgencies) — the single source
-       of truth for every Team Leader filter/select in this file, instead
-       of each one keeping its own separately-typed, easily-stale list. */
+    // Mirrors index.html's own TEAM_LEAD_SHORT_NAME (index.html:3449-3455) —
+    // kept in sync by hand since it's a tiny, rarely-changed map, so a
+    // Team Lead reads identically (short name, not full name) in both
+    // apps. Anyone designated Team Lead with no entry here just shows
+    // their full name, same fallback index.html uses.
+    const IDX_TEAM_LEAD_SHORT_NAME = {
+      'Edmar Quirante':'Ed', 'Ferdinand Jr. Alvarez':'RJ', 'Martin Dominic Salcedo':'Martin',
+      'Rezyl Jane Regondon':'Rez', 'Vincent Gasmin':'Vince',
+    };
+    /* Every Team Leader option for this file's selects/filters — the union
+       of (a) Internal Data's own Customer Success Team members designated
+       "Team Lead" (same live filter as index.html's picklists.teamLeader
+       getter, index.html:3457-3464 — a brand-new Team Lead shows up here
+       the moment loadIdxRoster() next runs, no need to assign them to an
+       agency first) and (b) every distinct Team Leader string already
+       assigned to an agency in the real roster (idxAgencies) — kept so a
+       Team Lead who's since left Internal Data, or an old free-typed
+       name, never disappears from an agency already using it. */
     function idxTeamLeaderNames(){
-      return [...new Set((idxAgencies||[]).map(a=>(a && a.teamLeader ? String(a.teamLeader).trim() : '')).filter(Boolean))]
-        .sort((a,b)=>a.localeCompare(b));
+      const derived = (idxInternalTeamMembers||[])
+        .filter(m => m && m.team==='customerSuccess' && m.designation==='Team Lead')
+        .map(m => IDX_TEAM_LEAD_SHORT_NAME[m.name] || m.name);
+      const legacy = (idxAgencies||[]).map(a=>(a && a.teamLeader ? String(a.teamLeader).trim() : '')).filter(Boolean);
+      return [...new Set([...derived, ...legacy])].sort((a,b)=>a.localeCompare(b));
     }
 
     /* ===================================================================

@@ -1,8 +1,11 @@
 /* Read-only proxy for the small set of index.html-owned tables
    TrainingDept.html cross-references: agency_accountability/agency_vas
    (the Agency/VA-on-record pickers, the "Terminated" badge, Team Leader
-   auto-fill) and sops (the shared SOP tracker, keyed by va_id). These
-   three all now require an RLS-authenticated read (see the
+   auto-fill), sops (the shared SOP tracker, keyed by va_id), and
+   internal_team_members (just enough columns to derive the Team Leader
+   filter options directly from Internal Data — see idxTeamLeaderNames()
+   in TrainingDept.html — instead of only from names already assigned to
+   an agency). These all now require an RLS-authenticated read (see the
    account-director portal's Supabase lockdown) — the plain anon key
    TrainingDept.html otherwise reads its OWN tables with can no longer see
    them, since it never establishes a real Supabase Auth session (its
@@ -20,11 +23,14 @@ const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 
 // Exactly the tables/columns this endpoint may read — a fixed allowlist,
 // not a passthrough, so a valid training session still can't be used to
-// pull some unrelated table.
+// pull some unrelated table. internal_team_members is deliberately
+// limited to name/team/designation — no email/security-level/etc. leaks
+// through this read-only roster proxy.
 const TABLE_SELECT = {
   agency_accountability: 'id,agency,teamLeader,poc',
   agency_vas: 'id,name,agency_id,email,startDate,checkinStatus,typeOfVa,retention,photoUrl',
-  sops: '*'
+  sops: '*',
+  internal_team_members: 'name,team,designation'
 };
 
 module.exports = async function handler(req, res) {
