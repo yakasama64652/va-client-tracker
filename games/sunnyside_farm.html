@@ -26,16 +26,18 @@
      potato, carrot, pumpkin, cabbage, sunflower), cow/chicken/pig animal
      sprites, a 16px grass tile (cropped from the same tileset coordinates
      already verified seamless in risk_quest.html), a soil tile, egg/milk
-     resource icons, a fence post sprite (spr_fencePost.png — identified as
-     this same pack by its "spr_" naming convention, matching e.g. the
-     Goblin character's spr_walking.gif elsewhere in the pack; it was loose
-     at the asset library's root rather than filed under the pack's own
-     folder, but the naming match confirms its provenance), a seamless
-     64x64 water tile (cropped from the pack's own master tileset,
-     spr_tileset_sunnysideworld_16px.png — verified pixel-for-pixel that
-     its top/bottom and left/right edges match exactly before using it
-     tiled) and a small coracle boat sprite (spr_deco_coracle_land.png)
-     for the new pond.
+     resource icons, a seamless 64x64 water tile (cropped from the pack's
+     own master tileset, spr_tileset_sunnysideworld_16px.png — verified
+     pixel-for-pixel that its top/bottom and left/right edges match exactly
+     before using it tiled) and a small coracle boat sprite
+     (spr_deco_coracle_land.png) for the new pond.
+   - fences.png — copied from "game assets/BUILDINGS AND STRUCTURES/
+     fences.png" (64x64, a 4x4 sheet of 16x16 post tiles). Replaces an
+     earlier fence_post.png sprite (also from BUILDINGS AND STRUCTURES,
+     spr_fencePost.png) per Andy's request to swap the fence art; only the
+     standalone post tile (column 0, no horizontal rail stub — see
+     FENCE_POST_SPRITE) is used, since every fence post here is placed and
+     collided with individually rather than auto-tiled into a connected rail.
    - spring_farm_tilemap.png — copied from "game assets/NATURES, ANIMAL,
      LANDSCAPES/spring farm tilemap.png" (144x320, 16px grid). Only its
      loose grass-blade-tuft cells are used (GRASS_TUFT_RECTS), scattered
@@ -328,7 +330,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','fence_post','pond_water','pond_boat','chest'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','fences','pond_water','pond_boat','chest'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -348,12 +350,13 @@ const CHAR_CELL = 32;
 function charRow(dir){ return dir==='up' ? 2 : (dir==='left'||dir==='right') ? 1 : 0; }
 const HOUSE_SPRITES = { 1:{x:4,y:3,w:72,h:86}, 2:{x:148,y:3,w:72,h:95} };
 const TREE_SPRITE = { x:96,y:1,w:32,h:46 };
-// fence_post.png is a 3x3 sheet of related-but-inconsistent post/rail
-// pieces (checked pixel-by-pixel offline before use) — only the center
-// tile, a standalone post with no directional rail stubs, tiles cleanly
-// when repeated, so that's the one piece used here rather than trying to
-// force the other 8 into a seamless rail.
-const FENCE_POST_SPRITE = { x:32, y:32, w:32, h:32 };
+// fences.png (game assets/BUILDINGS AND STRUCTURES/fences.png, copied in as
+// fences.png) is a 4x4 sheet of 16x16 post tiles: rows 0-1 are a capped post,
+// rows 2-3 a rooted/base post, and columns 1-3 add a horizontal rail stub
+// for continuous runs — column 0 is the standalone post with no stub, which
+// is the one used here since every post in this game is placed and collided
+// with individually rather than auto-tiled into a connected rail.
+const FENCE_POST_SPRITE = { x:0, y:0, w:16, h:16 };
 
 const CROPS = {
   wheat:    { label:'Wheat',     seedCost:10, sellPrice:25 },
@@ -639,8 +642,8 @@ function drawBuilding(b, tint, label, variant){
 
 function drawFencePost(x,y){
   const s = FENCE_POST_SPRITE, SIZE = 24;
-  if(!SPRITES.fence_post.complete || !SPRITES.fence_post.naturalWidth) return;
-  ctx.drawImage(SPRITES.fence_post, s.x,s.y,s.w,s.h, x-SIZE/2, y-SIZE/2, SIZE, SIZE);
+  if(!SPRITES.fences.complete || !SPRITES.fences.naturalWidth) return;
+  ctx.drawImage(SPRITES.fences, s.x,s.y,s.w,s.h, x-SIZE/2, y-SIZE/2, SIZE, SIZE);
 }
 
 // Lid swaps to the sheet's "open" frame (chestLidOpen, set by openChest()/
