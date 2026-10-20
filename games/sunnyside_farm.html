@@ -605,7 +605,10 @@ function drawGroundShadow(x,y,w,h,rx,ry){
 
 function drawBuilding(b, tint, label, variant){
   const s = HOUSE_SPRITES[variant||2];
-  drawGroundShadow(b.x,b.y,b.w,b.h, b.w*0.46, 10);
+  // No ground shadow here (unlike drawChest() below) — Andy flagged it as
+  // making the houses look like they're floating rather than grounded,
+  // since the ellipse sits right at the sprite's bottom edge rather than
+  // lining up with the house's actual visual base.
   drawTinted(SPRITES.house, s.x,s.y,s.w,s.h, b.x,b.y,b.w,b.h, tint);
   if(label){
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(b.x+b.w/2-44, b.y+b.h+6, 88, 16);
