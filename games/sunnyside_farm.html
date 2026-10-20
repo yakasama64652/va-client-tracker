@@ -31,17 +31,13 @@
      pixel-for-pixel that its top/bottom and left/right edges match exactly
      before using it tiled) and a small coracle boat sprite
      (spr_deco_coracle_land.png) for the new pond.
-   - fences.png — copied from "game assets/BUILDINGS AND STRUCTURES/
-     fences.png" (64x64, a 4x4 sheet of 16x16 post tiles). Replaces an
-     earlier fence_post.png sprite (also from BUILDINGS AND STRUCTURES,
-     spr_fencePost.png) per Andy's request to swap the fence art; only the
-     standalone post tile (column 0, no horizontal rail stub — see
-     FENCE_POST_SPRITE) is used, since every fence post here is placed and
-     collided with individually rather than auto-tiled into a connected
-     rail. Only draws for the Animal Barn's yard fence now — the crop
-     field's own boundary was a real fence too until repeated "invisible
-     obstacle" reports led to replacing it with a non-solid staked rope
-     line instead (see CROP_FENCE_RECT's doc comment and drawFieldBoundary).
+   - Neither fence sprite is used any more. A sprite-post fence (first
+     spr_fencePost.png, later fences.png from "game assets/BUILDINGS AND
+     STRUCTURES/fences.png") ringed the crop field and the Animal Barn yard
+     until repeated "invisible obstacle" reports — a fence post that's
+     correctly solid but easy to miss at a glance — led to replacing both
+     with a non-solid staked rope line drawn procedurally (no image asset)
+     by drawBoundary(); see CROP_FENCE_RECT's doc comment below.
    - spring_farm_tilemap.png — copied from "game assets/NATURES, ANIMAL,
      LANDSCAPES/spring farm tilemap.png" (144x320, 16px grid). Only its
      loose grass-blade-tuft cells are used (GRASS_TUFT_RECTS), scattered
@@ -334,7 +330,7 @@ function money(n){ const neg=n<0; return (neg?'-':'')+'$'+Math.abs(Math.round(n)
 
 /* ===================== SPRITES ===================== */
 const SPRITES = {};
-['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','fences','pond_water','pond_boat','chest'].forEach(name=>{
+['walk','idle','house','tree','grass','soil','cow','chicken','pig','egg','milk','pond_water','pond_boat','chest'].forEach(name=>{
   const img = new Image(); img.src = `sunnyside_farm_assets/${name}.png`; SPRITES[name] = img;
 });
 const CROP_IDS = ['wheat','potato','carrot','pumpkin','cabbage','sunflower'];
@@ -354,13 +350,6 @@ const CHAR_CELL = 32;
 function charRow(dir){ return dir==='up' ? 2 : (dir==='left'||dir==='right') ? 1 : 0; }
 const HOUSE_SPRITES = { 1:{x:4,y:3,w:72,h:86}, 2:{x:148,y:3,w:72,h:95} };
 const TREE_SPRITE = { x:96,y:1,w:32,h:46 };
-// fences.png (game assets/BUILDINGS AND STRUCTURES/fences.png, copied in as
-// fences.png) is a 4x4 sheet of 16x16 post tiles: rows 0-1 are a capped post,
-// rows 2-3 a rooted/base post, and columns 1-3 add a horizontal rail stub
-// for continuous runs — column 0 is the standalone post with no stub, which
-// is the one used here since every post in this game is placed and collided
-// with individually rather than auto-tiled into a connected rail.
-const FENCE_POST_SPRITE = { x:0, y:0, w:16, h:16 };
 
 const CROPS = {
   wheat:    { label:'Wheat',     seedCost:10, sellPrice:25 },
@@ -443,76 +432,45 @@ const CHEST_FRAME = { w:32, h:16 }; // chest.png is a 32x32 sheet: top half (y:0
 const CHEST_SCALE = 1.9;
 let chestLidOpen = false;
 
-// The crop field used to be ringed by a second real, solid fence just like
-// the Animal Barn yard below — removed per Andy's request after repeated
-// "invisible obstacle" reports: a fence post that's correctly solid but
-// easy to miss at a glance (especially once the fences.png art swap made
-// posts read flatter against the grass) isn't worth the confusion for a
-// boundary whose only job is showing "this is the tillable area," not
-// penning anything in. It's now a purely decorative staked rope line (see
-// CROP_BOUNDARY_EDGES/drawFieldBoundary below) with zero collision, reusing
-// this same rect/gap/removed-marker geometry so every existing opening
-// (the top gap by the farmhouse, the west gap by the chest, the long east
-// gap into the barn corridor, the two south gaps) still shows as a break
-// in the rope. The Animal Barn's own yard fence (BARN_FENCE_RECT) is
-// unchanged and stays a real, solid fence — it's penning animals in, not
-// marking a planting area, so the same "invisible obstacle" tradeoff
-// doesn't apply the same way.
+// Both the crop field and the Animal Barn yard used to be ringed by a real,
+// solid fence (discrete posts with their own collision box). Removed
+// entirely per Andy's request, after repeated "invisible obstacle" reports
+// kept tracing back to a fence post that was correctly solid but easy to
+// miss at a glance — especially once the fences.png art swap made posts
+// read flatter against the grass than the original sprite. Rather than
+// keep tuning fence art to be "visible enough," both boundaries are now
+// purely decorative staked rope lines (see boundaryEdges()/drawBoundary()
+// below) with zero collision — nothing in this file blocks movement with a
+// fence anymore. The rect/gap/removed-marker geometry is unchanged from
+// the old real fences, so every existing opening (the crop field's top gap
+// by the farmhouse, its west gap by the chest, the long east gap into the
+// barn corridor, its two south gaps, and the barn yard's own bottom gap by
+// the trader) still shows as a break in the rope.
 const CROP_FENCE_RECT = { x:406, y:196, w:380, h:278 };
 const CROP_FENCE_GAP = { side:'top', from:440, to:520 };
 const BARN_FENCE_RECT = { x:800, y:240, w:140, h:120 };
 const BARN_FENCE_GAP = { side:'bottom', from:835, to:905 };
-const FENCE_SPACING = 26, FENCE_SOLID = 10;
-function fencePosts(rect, gap){
-  const posts = [];
-  const { x, y, w, h } = rect;
-  const inGap = (side,px,py) => gap && gap.side===side &&
-    ((side==='top'||side==='bottom') ? (px>gap.from && px<gap.to) : (py>gap.from && py<gap.to));
-  const addEdge = (x1,y1,x2,y2,side) => {
-    const len = Math.hypot(x2-x1,y2-y1);
-    const steps = Math.max(1, Math.round(len/FENCE_SPACING));
-    for(let i=0;i<=steps;i++){
-      const t = i/steps;
-      const px = x1+(x2-x1)*t, py = y1+(y2-y1)*t;
-      if(inGap(side,px,py)) continue;
-      posts.push({x:px,y:py});
-    }
-  };
-  addEdge(x,y,x+w,y,'top'); addEdge(x,y+h,x+w,y+h,'bottom');
-  addEdge(x,y,x,y+h,'left'); addEdge(x+w,y,x+w,y+h,'right');
-  // Each corner is produced twice (once by each adjacent edge) — de-dupe.
-  const seen = new Set(), out = [];
-  posts.forEach(p=>{ const k = Math.round(p.x)+','+Math.round(p.y); if(!seen.has(k)){ seen.add(k); out.push(p); } });
-  return out;
-}
+const FENCE_SPACING = 26;
 // CROP_FENCE_REMOVE: extra markers dropped from the crop boundary besides
-// the top entrance gap, so the decorative rope opens up in the same places
-// a real fence here used to need extra clearance — [558,474]/[583.33,474]/
+// its top entrance gap, so the rope opens up in the same places the old
+// real fence there used to need extra clearance — [558,474]/[583.33,474]/
 // [608.67,474] (bottom edge, by the tilled plots), [786,398.18]/[786,423.45]
 // (east edge, a direct route out to the barn yard's own bottom gap instead
 // of the long way round through the top), and [406,297.09]/[406,322.36]/
 // [406,347.64]/[406,372.91] (west edge, by the chest — wide enough that the
-// opening reads as clearly open rather than a narrow sliver). None of this
-// gates movement anymore (see CROP_FENCE_RECT above) — it only decides
-// where drawFieldBoundary() draws a stake vs. leaves a gap in the rope.
+// opening reads as clearly open rather than a narrow sliver). The barn
+// yard has no equivalent list — its only opening is BARN_FENCE_GAP.
 const CROP_FENCE_REMOVE = [[406,297.09],[406,322.36],[406,347.64],[406,372.91],[786,297.09],[786,322.36],[786,347.64],[558,474],[583.33,474],[608.67,474],[786,372.91],[786,398.18],[786,423.45]];
-function dropPosts(posts, remove){
-  return posts.filter(p => !remove.some(([rx,ry]) => Math.abs(p.x-rx)<0.5 && Math.abs(p.y-ry)<0.5));
-}
-const BARN_FENCE_POSTS = fencePosts(BARN_FENCE_RECT, BARN_FENCE_GAP);
-const FENCE_SOLID_RECTS = BARN_FENCE_POSTS
-  .map(p=>({ x:p.x-FENCE_SOLID/2, y:p.y-FENCE_SOLID/2, w:FENCE_SOLID, h:FENCE_SOLID }));
-// Per-edge points (in walk order, each flagged present/absent) for the crop
-// boundary's rope — unlike BARN_FENCE_POSTS/fencePosts() above, this can't
-// dedupe corners into one flat list, since drawFieldBoundary() needs to
-// know which two *adjacent* points to connect with a rope segment (or skip,
-// for a gap).
-function cropBoundaryEdges(){
-  const { x, y, w, h } = CROP_FENCE_RECT;
-  const gap = CROP_FENCE_GAP;
+// Per-edge points (in walk order, each flagged present/absent) for a
+// boundary's rope. Unlike a flat deduped post list, this keeps corners
+// attached to both of their edges and preserves walk order, since
+// drawBoundary() needs to know which two *adjacent* points to connect with
+// a rope segment (or skip, for a gap).
+function boundaryEdges(rect, gap, remove){
+  const { x, y, w, h } = rect;
   const inGap = (side,px,py) => gap && gap.side===side &&
     ((side==='top'||side==='bottom') ? (px>gap.from && px<gap.to) : (py>gap.from && py<gap.to));
-  const isRemoved = (px,py) => CROP_FENCE_REMOVE.some(([rx,ry]) => Math.abs(px-rx)<0.5 && Math.abs(py-ry)<0.5);
+  const isRemoved = (px,py) => !!remove && remove.some(([rx,ry]) => Math.abs(px-rx)<0.5 && Math.abs(py-ry)<0.5);
   const addEdge = (x1,y1,x2,y2,side) => {
     const len = Math.hypot(x2-x1,y2-y1);
     const steps = Math.max(1, Math.round(len/FENCE_SPACING));
@@ -529,7 +487,8 @@ function cropBoundaryEdges(){
     addEdge(x,y,x,y+h,'left'), addEdge(x+w,y,x+w,y+h,'right'),
   ];
 }
-const CROP_BOUNDARY_EDGES = cropBoundaryEdges();
+const CROP_BOUNDARY_EDGES = boundaryEdges(CROP_FENCE_RECT, CROP_FENCE_GAP, CROP_FENCE_REMOVE);
+const BARN_BOUNDARY_EDGES = boundaryEdges(BARN_FENCE_RECT, BARN_FENCE_GAP, null);
 
 // Decorative grass-blade tufts scattered over the open ground, cropped
 // from TILEMAP ("spring farm tilemap.png", a 144x320, 16px-grid sheet).
@@ -660,25 +619,15 @@ function drawBuilding(b, tint, label, variant){
   }
 }
 
-function drawFencePost(x,y){
-  const s = FENCE_POST_SPRITE, SIZE = 24;
-  if(!SPRITES.fences.complete || !SPRITES.fences.naturalWidth) return;
-  // A ground shadow (same helper buildings/the chest already use) — the
-  // fences.png art reads noticeably flatter against the grass than the old
-  // fence_post.png sprite did, reported as posts looking like "nothing's
-  // there" right after this sprite was swapped in, even though collision
-  // (FENCE_SOLID_RECTS) was never touched. Grounding each post like this
-  // makes it read clearly as a solid object instead of blending in.
-  drawGroundShadow(x-8, y+6, 16, 4, 8, 3);
-  ctx.drawImage(SPRITES.fences, s.x,s.y,s.w,s.h, x-SIZE/2, y-SIZE/2, SIZE, SIZE);
-}
-
-// Marks the crop field's boundary — a staked rope line, not a fence: flat
-// on the ground, clearly not a solid object, with zero collision (see
-// CROP_FENCE_RECT's doc comment above for why this replaced a real fence).
-// Short stakes (not full posts) at every present boundary point, connected
-// by a dashed rope wherever two adjacent points are both present — a gap
-// (the entrances) just leaves that segment undrawn.
+// Marks a field/yard boundary — a staked rope line, not a fence: flat on
+// the ground, clearly not a solid object, with zero collision (see
+// CROP_FENCE_RECT's doc comment above for why this replaced real fences
+// for both the crop field and the Animal Barn yard). Short stakes
+// connected by a dashed rope wherever two adjacent points are both
+// present — a gap (an entrance) just leaves that segment undrawn.
+// `skipBox`, when given, hides any stake/segment endpoint that falls
+// inside it — used so the barn yard's boundary doesn't draw over the
+// "BARN" label.
 function drawBoundaryStake(x,y){
   ctx.fillStyle = '#7a5530';
   ctx.strokeStyle = '#3a2614';
@@ -687,20 +636,22 @@ function drawBoundaryStake(x,y){
   ctx.moveTo(x-2.5,y+5); ctx.lineTo(x-2.5,y-3); ctx.lineTo(x,y-7); ctx.lineTo(x+2.5,y-3); ctx.lineTo(x+2.5,y+5);
   ctx.closePath(); ctx.fill(); ctx.stroke();
 }
-function drawFieldBoundary(){
+function drawBoundary(edges, skipBox){
+  const hidden = (x,y) => !!skipBox && x > skipBox.x-6 && x < skipBox.x+skipBox.w+6 && y > skipBox.y-10 && y < skipBox.y+skipBox.h+10;
   ctx.save();
   ctx.strokeStyle = '#c9a86a';
   ctx.lineWidth = 2;
   ctx.setLineDash([6,5]);
-  CROP_BOUNDARY_EDGES.forEach(pts=>{
+  edges.forEach(pts=>{
     for(let i=0;i<pts.length-1;i++){
-      if(pts[i].present && pts[i+1].present){
-        ctx.beginPath(); ctx.moveTo(pts[i].x,pts[i].y); ctx.lineTo(pts[i+1].x,pts[i+1].y); ctx.stroke();
+      const a = pts[i], b = pts[i+1];
+      if(a.present && b.present && !hidden(a.x,a.y) && !hidden(b.x,b.y)){
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
       }
     }
   });
   ctx.restore();
-  CROP_BOUNDARY_EDGES.forEach(pts=>pts.forEach(p=>{ if(p.present) drawBoundaryStake(p.x,p.y); }));
+  edges.forEach(pts=>pts.forEach(p=>{ if(p.present && !hidden(p.x,p.y)) drawBoundaryStake(p.x,p.y); }));
 }
 
 // Lid swaps to the sheet's "open" frame (chestLidOpen, set by openChest()/
@@ -829,21 +780,15 @@ function render(){
   drawBuilding(ANIMAL_BARN, '#b5383b', 'BARN', 1);
   drawChest();
 
-  // bought animals (the only pen in the game now) + both fences, drawn
-  // after the buildings so posts aren't hidden behind them
+  // bought animals (the only pen in the game now) + both boundaries, drawn
+  // after the buildings so they aren't hidden behind them
   G.boughtAnimals.forEach((a,idx)=>{ const spot = barnSlotPos(idx); drawAnimal(a, spot.x, spot.y, animT); });
-  drawFieldBoundary();
-  // Posts along the barn yard fence's top edge land right on top of the
-  // "BARN" label drawn by drawBuilding() just above — skipped here (drawn
-  // only, not removed from BARN_FENCE_POSTS/FENCE_SOLID_RECTS, so the
-  // fence's collision is unchanged) wherever a post's 24px sprite box
+  drawBoundary(CROP_BOUNDARY_EDGES);
+  // The barn yard boundary's top edge runs right on top of the "BARN"
+  // label drawn by drawBuilding() just above — skipBox hides whatever
   // would cover that label, so the text stays readable.
   const BARN_LABEL_BOX = { x: ANIMAL_BARN.x+ANIMAL_BARN.w/2-44, y: ANIMAL_BARN.y+ANIMAL_BARN.h+6, w:88, h:16 };
-  BARN_FENCE_POSTS.forEach(p=>{
-    const box = { x:p.x-12, y:p.y-12, w:24, h:24 };
-    const overlapsLabel = box.x < BARN_LABEL_BOX.x+BARN_LABEL_BOX.w && box.x+box.w > BARN_LABEL_BOX.x && box.y < BARN_LABEL_BOX.y+BARN_LABEL_BOX.h && box.y+box.h > BARN_LABEL_BOX.y;
-    if(!overlapsLabel) drawFencePost(p.x,p.y);
-  });
+  drawBoundary(BARN_BOUNDARY_EDGES, BARN_LABEL_BOX);
 
   // Animal Trader — a static NPC (idle frame, slow sway), tinted apart
   // from the player's own natural sprite colors, same reuse-the-sheet
@@ -868,21 +813,16 @@ function loop(ts){
 
 /* ===================== MOVEMENT / COLLISION ===================== */
 function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
-// The crop field and the Animal Barn yard are now ringed by a real,
-// collidable sprite fence (FENCE_SOLID_RECTS) — unlike the earlier plain
-// pen, which was fully enclosed with no opening and made every animal
-// inside unreachable (verified by simulation; the pen was wider than the
-// 40px feed/collect interaction radius), each fence here has one gap wide
-// enough for the player to walk through, also verified by simulation, so
-// making the fence itself solid no longer traps anything.
+// Neither the crop field nor the Animal Barn yard has any fence collision
+// any more — both boundaries are purely decorative (see CROP_FENCE_RECT's
+// doc comment and drawBoundary()). Solids are just buildings and the pond.
 function solids(){
   const INSET = 10;
   const buildings = [FARMHOUSE, SHOP, INS_OFFICE, ANIMAL_BARN].map(b=>({x:b.x+INSET,y:b.y+INSET,w:b.w-INSET*2,h:b.h-INSET*2}));
   // CHEST is deliberately NOT included here — Andy flagged that it blocked
-  // the field's west fence gap, which is a real walking path, not just
-  // open ground; nearChest()/openChest() work purely off distance, so
-  // selling still works walking straight through/over it.
-  return buildings.concat(FENCE_SOLID_RECTS, POND_SOLID_RECTS);
+  // a real walking path, not just open ground; nearChest()/openChest() work
+  // purely off distance, so selling still works walking straight through it.
+  return buildings.concat(POND_SOLID_RECTS);
 }
 function update(dt){
   const speed = 150*dt;
