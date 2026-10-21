@@ -2306,6 +2306,25 @@
     else if(data.type === 'gameOver') result = await submitGameScoreData(data.game, data.score);
     if(result) frame.contentWindow.postMessage({ source:'lava-dashboard', type:'leaderboard', game:data.game, entries:result.entries, myScore:result.myScore }, window.location.origin);
   });
+  // Every embedded portal (games, SOP, Progressive, EZLynx) shared one
+  // fixed .mini-browser-body height (720px), which left a large dead gap
+  // below the iframe on any screen taller than that fixed guess — reported
+  // for Premium Empire's board, but the same fixed-height class affects
+  // every embedded portal here. Sized dynamically instead: fills whatever
+  // vertical space is actually left below the panel in the viewport.
+  function sizePortalBody(panelEl){
+    const body = panelEl && panelEl.querySelector('.mini-browser-body');
+    if(!body || panelEl.style.display === 'none') return;
+    const top = body.getBoundingClientRect().top;
+    const available = window.innerHeight - top - 24;
+    body.style.height = Math.max(420, Math.round(available)) + 'px';
+  }
+  function sizeVisiblePortalBodies(){
+    document.querySelectorAll('.mini-browser-clean').forEach(el => {
+      if(el.style.display !== 'none') sizePortalBody(el);
+    });
+  }
+  window.addEventListener('resize', sizeVisiblePortalBodies);
   // Shows/hides a mini-browser panel (SOP or a game), replaying its
   // panelReveal entrance animation every time it's shown — not just the
   // first time — by removing then re-adding the class around a reflow.
@@ -2315,6 +2334,8 @@
       el.classList.remove('panel-enter');
       void el.offsetWidth;
       el.classList.add('panel-enter');
+      sizePortalBody(el);
+      setTimeout(() => sizePortalBody(el), 80);
     } else {
       el.style.display = 'none';
       el.classList.remove('panel-enter');
