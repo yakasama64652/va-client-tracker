@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claim Shark · Typing Defense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#031423; --bg2:#04233a; --panel:rgba(255,255,255,.045); --panel-2:rgba(255,255,255,.07);
+  --ink:#eaf6ff; --muted:#86b0cf; --faint:#4d7793;
+  --cyan:#2ee6d6; --lime:#b6ff5a; --magenta:#ff4d9d; --amber:#ffc24d; --violet:#9b8cff;
+  --danger:#ff5a6e; --good:#36e07f; --line:rgba(255,255,255,.1);
+  --font-d:'Bricolage Grotesque',sans-serif; --font-b:'Outfit',sans-serif; --font-m:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:var(--font-b); color:var(--ink); overflow-x:hidden; overflow-y:auto;
+  background:
+    radial-gradient(60% 50% at 20% -5%, rgba(46,230,214,.14), transparent 60%),
+    radial-gradient(55% 50% at 100% 0%, rgba(46,140,230,.16), transparent 60%),
+    radial-gradient(70% 60% at 50% 120%, rgba(46,230,214,.12), transparent 60%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+}
+/* faint sonar-grid backdrop, same trick as Peril Defender's control-room grid */
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.4;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:46px 46px; mask-image:radial-gradient(circle at 50% 35%,#000,transparent 85%);
+}
+h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
+
+#app{position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; padding:14px; gap:12px; max-width:1280px; margin:0 auto;}
+
+/* ---------- HUD ---------- */
+.hud{display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+  background:linear-gradient(160deg,var(--panel-2),var(--panel)); border:1px solid var(--line);
+  border-radius:16px; padding:12px 18px; backdrop-filter:blur(10px);}
+.brand{display:flex; align-items:center; gap:12px; min-width:200px;}
+.brand .badge{width:42px; height:42px; border-radius:11px; display:grid; place-items:center; font-size:1.4rem;
+  background:conic-gradient(from 200deg,var(--cyan),var(--violet),var(--magenta),var(--cyan));
+  box-shadow:0 0 22px rgba(46,230,214,.4); }
+.brand h1{font-size:1.12rem; line-height:1; font-weight:800;}
+.brand small{color:var(--muted); font-family:var(--font-m); font-size:.62rem; letter-spacing:1.5px; text-transform:uppercase;}
+.stats{display:flex; gap:22px; margin-left:auto; flex-wrap:wrap;}
+.stat{text-align:center; min-width:64px;}
+.stat label{display:block; font-family:var(--font-m); font-size:.58rem; letter-spacing:1.5px; color:var(--faint); text-transform:uppercase;}
+.stat b{font-family:var(--font-m); font-size:1.35rem; font-weight:700;}
+#score b{color:var(--cyan);} #combo b{color:var(--lime);} #wave b{color:var(--amber);}
+.combo-x{color:var(--lime); font-size:.8rem;}
+.lives-wrap{min-width:110px;}
+.lives-wrap .hearts{font-size:1.25rem; letter-spacing:3px; margin-top:4px;}
+.icon-btn{font-family:var(--font-b); font-weight:600; cursor:pointer; color:var(--ink); font-size:.82rem;
+  background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:9px 13px; transition:.18s;}
+.icon-btn:hover{background:var(--panel-2); border-color:var(--cyan); color:var(--cyan);}
+
+/* ---------- STAGE ---------- */
+.stage{position:relative; flex:1; min-height:420px; border-radius:18px; overflow:hidden;
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(46,230,214,.1), transparent 60%),
+    linear-gradient(180deg,#07324f 0%,#052238 45%,#021220 100%);
+  border:1px solid var(--line); box-shadow:inset 0 0 70px rgba(0,0,0,.55);}
+.stage.flash-bad{animation:badflash .35s ease;}
+@keyframes badflash{0%,100%{box-shadow:inset 0 0 70px rgba(0,0,0,.55);}30%{box-shadow:inset 0 0 90px rgba(255,90,110,.5);}}
+
+/* drifting bubble decoration — purely cosmetic, no gameplay role */
+.bubble{position:absolute; bottom:-20px; border-radius:50%; background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.12); animation:rise linear infinite; pointer-events:none;}
+@keyframes rise{0%{transform:translateY(0);opacity:0;}10%{opacity:.8;}100%{transform:translateY(-560px);opacity:0;}}
+
+.typed-banner{position:absolute; top:12px; left:50%; transform:translateX(-50%);
+  font-family:var(--font-m); font-size:.85rem; letter-spacing:.5px; padding:7px 18px; border-radius:999px;
+  background:rgba(2,18,32,.75); border:1px solid var(--line); color:var(--muted); white-space:nowrap; max-width:92%;
+  overflow:hidden; text-overflow:ellipsis; z-index:6; backdrop-filter:blur(6px); min-width:120px; text-align:center;}
+.typed-banner b{color:var(--lime); font-weight:700;}
+
+/* shark token */
+.shark{position:absolute; left:0; top:0; padding:8px 14px; border-radius:14px; user-select:none; white-space:nowrap;
+  background:linear-gradient(160deg,rgba(46,230,214,.14),rgba(46,140,230,.1)); border:1.5px solid rgba(120,200,230,.45);
+  box-shadow:0 8px 26px -10px rgba(0,0,0,.6); display:flex; gap:9px; align-items:center;
+  will-change:transform; transform-origin:center center;}
+.shark .fin{font-size:1.4rem; filter:drop-shadow(0 0 6px rgba(120,220,230,.5));}
+.shark .wd{font-family:var(--font-m); font-size:.86rem; font-weight:600; letter-spacing:.2px;}
+.shark .wd .done{color:var(--lime);}
+.shark .wd .rest{color:var(--ink);}
+.shark.locked{border-color:var(--amber); box-shadow:0 0 0 2px var(--amber),0 10px 30px -8px rgba(255,194,77,.7);}
+.shark.pop{animation:pop .3s ease forwards; pointer-events:none;}
+@keyframes pop{0%{transform-origin:center;}100%{opacity:0;filter:brightness(2);}}
+
+/* dock / boat zone */
+.dock-zone{position:absolute; left:0; right:0; bottom:0; height:70px; z-index:5;
+  display:flex; align-items:center; justify-content:center; gap:14px; font-family:var(--font-m);
+  letter-spacing:2px; font-size:.72rem; color:var(--cyan); text-transform:uppercase;
+  background:linear-gradient(0deg,rgba(46,230,214,.14),transparent);
+  border-top:2px dashed rgba(46,230,214,.4);}
+.dock-zone .b{font-size:1.7rem; filter:drop-shadow(0 0 10px rgba(46,230,214,.5));}
+.dock-zone.hit{animation:dhit .4s ease;}
+@keyframes dhit{0%,100%{background:linear-gradient(0deg,rgba(46,230,214,.14),transparent);}40%{background:linear-gradient(0deg,rgba(255,90,110,.4),transparent);}}
+
+.float{position:absolute; font-family:var(--font-m); font-weight:700; font-size:1.1rem; pointer-events:none; z-index:8;
+  animation:floatup .8s ease forwards; text-shadow:0 2px 10px rgba(0,0,0,.6);}
+@keyframes floatup{0%{transform:translateY(0);opacity:1;}100%{transform:translateY(-46px);opacity:0;}}
+.spark{position:absolute; width:7px; height:7px; border-radius:50%; pointer-events:none; z-index:7;}
+
+/* ---------- OVERLAYS ---------- */
+.overlay{position:absolute; inset:0; z-index:30; display:grid; place-items:center; padding:24px;
+  background:rgba(2,10,18,.84); backdrop-filter:blur(8px);}
+.overlay[hidden]{display:none !important;}
+.card{width:min(640px,94%); border-radius:22px; padding:34px 34px 30px; text-align:center;
+  background:linear-gradient(160deg,rgba(8,40,62,.95),rgba(3,15,26,.97)); border:1px solid var(--line);
+  box-shadow:0 40px 90px -30px #000, inset 0 1px 0 rgba(255,255,255,.06); position:relative; overflow:hidden;
+  max-height:92vh; overflow-y:auto;}
+.card .kicker{font-family:var(--font-m); font-size:.66rem; letter-spacing:3px; text-transform:uppercase; color:var(--cyan);}
+.card h2{font-size:2.3rem; font-weight:800; margin:8px 0 4px; line-height:1;}
+.card h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+.card p{color:var(--muted); font-size:.95rem; line-height:1.5; margin:10px auto 0; max-width:480px;}
+.how{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:22px 0 6px; text-align:left;}
+.how .step{background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:13px; padding:13px;}
+.how .step .n{font-family:var(--font-m); color:var(--cyan); font-size:.72rem;}
+.how .step .t{font-weight:600; font-size:.84rem; margin-top:4px;}
+.how .step .d{font-size:.72rem; color:var(--muted); margin-top:3px; line-height:1.3;}
+.btn{font-family:var(--font-d); font-weight:700; font-size:1.05rem; cursor:pointer; color:#021019; border:none;
+  border-radius:13px; padding:14px 30px; margin-top:22px; transition:transform .12s, box-shadow .12s;
+  background:linear-gradient(100deg,var(--cyan),var(--lime)); box-shadow:0 12px 30px -8px rgba(46,230,214,.6);}
+.btn:hover{transform:translateY(-2px); box-shadow:0 16px 36px -8px rgba(46,230,214,.7);}
+.btn.ghost{background:transparent; color:var(--ink); border:1.5px solid var(--line); box-shadow:none; font-size:.92rem; padding:12px 22px; margin-left:10px;}
+.btn.ghost:hover{border-color:var(--cyan); color:var(--cyan);}
+.final-stats{display:flex; justify-content:center; gap:28px; margin:18px 0 6px; flex-wrap:wrap;}
+.final-stats .fs label{font-family:var(--font-m); font-size:.6rem; letter-spacing:1.5px; color:var(--faint); text-transform:uppercase; display:block;}
+.final-stats .fs b{font-family:var(--font-m); font-size:1.9rem;}
+.leaderboard{margin-top:22px; text-align:left; background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:13px; padding:14px 16px;}
+.leaderboard .lb-title{font-family:var(--font-m); font-size:.66rem; letter-spacing:2px; text-transform:uppercase; color:var(--amber); margin-bottom:8px;}
+.lb-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; max-height:180px; overflow-y:auto;}
+.lb-list li{display:flex; align-items:center; gap:10px; font-size:.82rem; padding:4px 2px;}
+.lb-list li .lb-rank{font-family:var(--font-m); color:var(--faint); width:1.4em; flex:none;}
+.lb-list li .lb-name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.lb-list li .lb-score{font-family:var(--font-m); font-weight:700; color:var(--cyan);}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--muted); font-size:.78rem;}
+
+@media(max-width:860px){
+  body{overflow:auto;}
+  #app{height:auto; min-height:100vh;}
+  .stage{min-height:46vh;}
+  .stats{gap:14px;}
+  .how{grid-template-columns:1fr;}
+  .brand h1{font-size:1rem;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="brand">
+      <div class="badge">🦈</div>
+      <div>
+        <h1>Claim Shark</h1>
+        <small>Typing Defense · LAVA Games</small>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat" id="score"><label>Score</label><b>0</b></div>
+      <div class="stat" id="combo"><label>Combo</label><b>0</b> <span class="combo-x" id="multi">×1</span></div>
+      <div class="stat" id="wave"><label>Wave</label><b>1</b></div>
+      <div class="stat lives-wrap">
+        <label>Lives</label>
+        <div class="hearts" id="hearts">❤❤❤</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="menuBtn">🏠 Main Menu</button>
+      <button class="icon-btn" id="pauseBtn">⏸ Pause</button>
+      <button class="icon-btn" id="muteBtn">🔊</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="typed-banner" id="banner">Start typing an insurance term…</div>
+    <div class="dock-zone" id="dockZone">
+      <span class="b">🛥️</span><span>Claims Dock</span><span class="b">📋</span>
+    </div>
+  </main>
+
+  <!-- START -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="kicker">Virtual Assistant Training Sim</div>
+      <h2>CLAIM <span class="g">SHARK</span></h2>
+      <p>Insurance terms are circling in from the deep, each one riding a shark headed for your dock. Type the full term — correctly and fast — to harpoon it before it arrives. Miss one and it reaches the dock.</p>
+      <div class="how">
+        <div class="step"><div class="n">01</div><div class="t">Read the term</div><div class="d">Every approaching shark carries one real insurance term — personal or commercial.</div></div>
+        <div class="step"><div class="n">02</div><div class="t">Type it out</div><div class="d">Just start typing — no clicking needed. Matching letters light up green as you go.</div></div>
+        <div class="step"><div class="n">03</div><div class="t">Clear the waves</div><div class="d">Sharks get faster and terms get longer as your score climbs. You've got 3 lives.</div></div>
+      </div>
+      <button class="btn" id="startBtn">Start Patrol ▸</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard</div>
+        <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="overlay" id="overOverlay" hidden>
+    <div class="card">
+      <div class="kicker" id="overKicker">Patrol Report</div>
+      <h2><span class="g">Claims</span> Processed</h2>
+      <div class="final-stats">
+        <div class="fs"><label>Final Score</label><b id="finalScore" style="color:var(--cyan)">0</b></div>
+        <div class="fs"><label>Best Combo</label><b id="finalCombo" style="color:var(--lime)">0</b></div>
+        <div class="fs"><label>Terms Typed</label><b id="finalTerms" style="color:var(--amber)">0</b></div>
+        <div class="fs"><label>High Score</label><b id="finalHigh" style="color:var(--violet)">0</b></div>
+      </div>
+      <p id="overMsg"></p>
+      <button class="btn" id="restartBtn">Run It Back ▸</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard</div>
+        <ol class="lb-list" id="lbListOver"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CLAIM SHARK — a Typer Shark–style typing defense game, reskinned
+   with real insurance terminology (Personal/Commercial Auto & Home).
+   Pure DOM/CSS/JS, same shell pattern as games/peril_defender.html —
+   no external assets, no canvas/WebGL/engine. The "3D" approach Andy
+   asked for is Typer Shark's own trick: sharks spawn small near the
+   top and scale up via CSS transform as they swim toward the dock, a
+   pseudo-3D depth illusion with plain 2D transforms — introducing an
+   actual 3D engine (Three.js/WebGL) would break this project's
+   established "every game is a flat, dependency-free HTML file" rule
+   (see CLAUDE.md) for a visual effect this already achieves.
+   ============================================================ */
+
+// ---- Term bank: 4 difficulty tiers, 300+ real Personal/Commercial
+// Auto & Home insurance terms (plus general P&C vocabulary). Tiers are
+// a rough difficulty curve (short/common -> long/technical/phrases),
+// not a strict length cutoff — pacing matters more than precision here.
+const TERMS_T1 = [
+  'policy','premium','claim','agent','broker','insurer','insured','coverage','auto','home',
+  'renter','condo','tenant','landlord','dwelling','peril','hazard','risk','binder','quote',
+  'rider','waiver','lapse','renewal','audit','fraud','salvage','payout','refund','rebate',
+  'discount','surcharge','exclusion','limit','umbrella','excess','primary','appraisal','settlement','adjuster',
+  'actuary','exposure','retention','copay','grace','mortgage','escrow','garage','fleet','cargo',
+  'trailer','warehouse','vandalism','burglary','theft','arson','flood','wildfire','hailstorm','windstorm',
+  'lightning','earthquake','sinkhole','mudslide','tornado','hurricane','blizzard','freeze','collision','rollover',
+  'carjacking','towing','roadside','odometer','title','registration','inspection','citation','violation','suspension',
+  'revocation','license','beneficiary','dependent','cosigner','lessee','lessor','bailee','trustee','custodian',
+  'reinstate','overturn','appeal','lien','easement','trespass','negligence','nuisance','defect','malfunction'
+];
+const TERMS_T2 = [
+  'deductible','liability','policyholder','underwriter','declaration','application','endorsement','cancellation',
+  'depreciation','betterment','subrogation','indemnity','warranty','concealment','registration card','insurance card',
+  'proof of loss','grace period','named insured','loss payee','total loss','actual cash value','replacement cost',
+  'bodily injury','property damage','collision coverage','comprehensive coverage','medical payments','no fault',
+  'hit and run','at fault driver','defensive driving','accident forgiveness','gap insurance','rental reimbursement',
+  'towing and labor','non owner policy','named driver','youthful operator','assigned risk','high risk driver',
+  'telematics device','usage based insurance','custom parts coverage','classic car policy','diminished value',
+  'loss of use','personal property','other structures','scheduled property','home inventory','dwelling limit',
+  'fire damage','wind damage','hail damage','water damage','sewer backup','sump pump failure','mold exclusion',
+  'wear and tear','jewelry rider','fine arts rider','four point inspection','wind mitigation','hurricane deductible',
+  'defensible space','home warranty','vacant dwelling','short term rental','home business','dog bite liability',
+  'swimming pool liability','attractive nuisance','ordinance or law','code upgrade','debris removal','loss assessment',
+  'cargo insurance','motor truck cargo','garage keepers','garage liability','radius of operation','hazmat endorsement',
+  'trailer interchange','owner operator','rideshare endorsement','delivery vehicle','food truck coverage',
+  'business income','extra expense','equipment breakdown','inland marine','equipment floater','builders risk',
+  'general liability','products liability','completed operations','professional liability','errors and omissions'
+];
+const TERMS_T3 = [
+  'statute of limitations','declaratory judgment','material misrepresentation','incontestability clause',
+  'duty to defend','reservation of rights','uninsured motorist','underinsured motorist','personal injury protection',
+  'stacked coverage','non stacked coverage','financial responsibility','assigned risk pool','moving violation',
+  'suspended license','revoked license','windshield coverage','glass coverage','non owned auto','hired auto coverage',
+  'commercial auto policy','business auto policy','bobtail insurance','non trucking liability','physical damage coverage',
+  'DOT number filing','MCS ninety endorsement','ICC filing requirement','cargo liability limit','livery coverage',
+  'downtime coverage','named peril policy','open peril policy','all risk policy','flood insurance policy',
+  'earthquake endorsement','scheduled personal property','unscheduled personal property','loss of rents',
+  'loss of income','builders risk policy','vacant home insurance','unoccupied dwelling','landlord insurance policy',
+  'condo association master policy','HOA master policy','trampoline exclusion','attractive nuisance doctrine',
+  'business owners policy','commercial general liability','directors and officers liability','employment practices liability',
+  'cyber liability coverage','data breach coverage','workers compensation insurance','employers liability coverage',
+  'umbrella liability policy','excess liability policy','key person insurance','business interruption coverage',
+  'contingent business interruption','civil authority coverage','ingress egress coverage','ordinance or law coverage',
+  'blanket coverage limit','scheduled coverage limit','coinsurance clause','agreed value endorsement',
+  'actual loss sustained','tenant improvements and betterments','leasehold interest coverage','spoilage coverage',
+  'utility interruption coverage','property in transit','installation floater','builders risk exclusion'
+];
+const TERMS_T4 = [
+  'uninsured motorist bodily injury coverage','underinsured motorist property damage','personal injury protection benefits',
+  'comprehensive and collision deductible','actual cash value versus replacement cost','named insured and additional insured',
+  'loss payee and mortgagee clause','duty to defend and indemnify','declaratory judgment action filed',
+  'statute of limitations for filing a claim','material misrepresentation on application','reservation of rights letter',
+  'first notice of loss reported','proof of loss documentation required','subrogation against the at fault party',
+  'coinsurance penalty for underinsuring','agreed value versus actual cash value','ordinance or law coverage endorsement',
+  'business income and extra expense coverage','contingent business interruption coverage','equipment breakdown endorsement',
+  'commercial general liability aggregate limit','products and completed operations liability','employment practices liability insurance',
+  'directors and officers liability insurance','errors and omissions professional liability','cyber liability and data breach coverage',
+  'workers compensation and employers liability','business owners policy package coverage','builders risk property in course of construction',
+  'motor truck cargo legal liability','non trucking use liability coverage','bobtail physical damage coverage',
+  'hired and non owned auto liability','garage keepers legal liability coverage','trailer interchange agreement coverage',
+  'four point inspection for older homes','wind mitigation inspection discount','hurricane deductible percentage of dwelling',
+  'sewer backup and sump pump overflow','scheduled personal property floater endorsement','home business liability exclusion',
+  'short term rental business pursuits exclusion','dog bite liability exclusion by breed','swimming pool attractive nuisance liability'
+];
+const TIER_WORDS = [TERMS_T1, TERMS_T2, TERMS_T3, TERMS_T4];
+
+// ---- State ----
+const S = {
+  score:0, combo:0, bestCombo:0, multi:1, wave:1, lives:3, tier:1, termsTyped:0,
+  running:false, paused:false, audio:true,
+  sharks:[], spawnAcc:0, last:0, raf:null, idc:0,
+  buffer:'', stageW:0, stageH:0, dockTop:0, highScore:0, usedWords:new Set()
+};
+const MAX_SHARKS_BASE = 2;
+
+// ---- DOM ----
+const stage = document.getElementById('stage');
+const banner = document.getElementById('banner');
+const dockZone = document.getElementById('dockZone');
+const $ = id => document.getElementById(id);
+
+// ---- Audio (tiny synth, no files — same approach as Peril Defender) ----
+let actx=null;
+function ensureAudio(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function beep(freq, dur=.08, type='sine', vol=.05){
+  if(!S.audio || !actx) return;
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.type=type; o.frequency.value=freq; g.gain.value=vol;
+  o.connect(g); g.connect(actx.destination); o.start();
+  g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime+dur); o.stop(actx.currentTime+dur);
+}
+const sKey    =()=>{ beep(740,.03,'triangle',.03); };
+const sPop    =()=>{ beep(620,.07,'triangle',.06); setTimeout(()=>beep(980,.09,'triangle',.06),60); };
+const sMiss   =()=>{ beep(150,.16,'sawtooth',.05); };
+const sImpact =()=>{ beep(220,.18,'square',.06); setTimeout(()=>beep(120,.22,'square',.06),90); };
+const sWave   =()=>{ [523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.12,'triangle',.05),i*90)); };
+
+// ---- Bubble decoration ----
+function spawnBubbles(){
+  for(let i=0;i<14;i++){
+    const b=document.createElement('div'); b.className='bubble';
+    const size=6+Math.random()*16;
+    b.style.width=size+'px'; b.style.height=size+'px';
+    b.style.left=Math.random()*100+'%';
+    b.style.animationDuration=(6+Math.random()*8)+'s';
+    b.style.animationDelay=(Math.random()*8)+'s';
+    stage.appendChild(b);
+  }
+}
+
+// ---- Stage metrics ----
+function measure(){
+  const h = stage.clientHeight, w = stage.clientWidth;
+  S.stageH = h > 40 ? h : Math.max(360, Math.round(window.innerHeight * 0.5));
+  S.stageW = w > 40 ? w : Math.max(320, Math.round(window.innerWidth * 0.6));
+  const dz = dockZone.offsetHeight || 70;
+  S.dockTop = Math.max(220, S.stageH - dz);
+}
+window.addEventListener('resize', measure);
+if('ResizeObserver' in window){ try{ new ResizeObserver(measure).observe(stage); }catch(e){} }
+
+// ---- Difficulty pacing ----
+function tierForWave(w){ return w<=2?1 : w<=5?2 : w<=9?3 : 4; }
+function maxSharksForWave(w){ return Math.min(6, MAX_SHARKS_BASE + Math.floor(w/2)); }
+function wordPoolForTier(tier){
+  // Blend in a little of the previous tier too, so easy words don't vanish
+  // outright the moment a harder tier unlocks — keeps pacing smooth.
+  let pool = TIER_WORDS[tier-1].slice();
+  if(tier>1) pool = pool.concat(TIER_WORDS[tier-2]);
+  return pool;
+}
+
+// ---- Spawning ----
+function pickWord(){
+  const pool = wordPoolForTier(S.tier).filter(w => !S.usedWords.has(w));
+  const list = pool.length ? pool : wordPoolForTier(S.tier);
+  return list[Math.floor(Math.random()*list.length)];
+}
+function spawnShark(){
+  if(S.sharks.length >= maxSharksForWave(S.wave)) return;
+  const word = pickWord();
+  S.usedWords.add(word);
+  if(S.usedWords.size > 40) S.usedWords.clear(); // let words recycle eventually
+  const el = document.createElement('div');
+  el.className = 'shark';
+  el.innerHTML = `<span class="fin">🦈</span><span class="wd"><span class="done"></span><span class="rest">${escHtml(word)}</span></span>`;
+  stage.insertBefore(el, dockZone);
+  const id = ++S.idc;
+  const baseX = 40 + Math.random()*Math.max(40, S.stageW-80);
+  S.sharks.push({
+    id, el, word, lower:word.toLowerCase(), done:'',
+    depth:0, speed: 0.065 + S.wave*0.006 + Math.random()*0.02,
+    baseX, phase: Math.random()*Math.PI*2
+  });
+}
+
+// ---- Typing logic ----
+// Typer Shark's classic rule: you don't click a target — the FIRST
+// letter you type picks out every shark whose word starts with it;
+// each next letter narrows the field until one remains and completes.
+// A keystroke that matches nothing just restarts the buffer at that
+// one character (never punished — same forgiving feel as the original).
+function handleChar(ch){
+  if(!S.running || S.paused) return;
+  ch = ch.toLowerCase();
+  let next = S.buffer + ch;
+  let matches = S.sharks.filter(s => s.lower.startsWith(next));
+  if(!matches.length){
+    next = ch;
+    matches = S.sharks.filter(s => s.lower.startsWith(next));
+    if(!matches.length){ next = ''; matches = []; }
+  }
+  S.buffer = next;
+  S.sharks.forEach(s => s.el.classList.remove('locked'));
+  S.sharks.forEach(s=>{
+    const isMatch = matches.includes(s);
+    s.done = isMatch ? next : '';
+    const doneSpan = s.el.querySelector('.done'), restSpan = s.el.querySelector('.rest');
+    if(isMatch){
+      doneSpan.textContent = s.word.slice(0, next.length);
+      restSpan.textContent = s.word.slice(next.length);
+      if(matches.length===1) s.el.classList.add('locked');
+    } else {
+      doneSpan.textContent = '';
+      restSpan.textContent = s.word;
+    }
+  });
+  if(S.buffer){
+    sKey();
+    banner.innerHTML = 'Typing: <b>'+escHtml(S.buffer)+'</b>';
+  } else {
+    banner.textContent = 'Start typing an insurance term…';
+  }
+  if(matches.length===1 && matches[0].lower===S.buffer){
+    popShark(matches[0]);
+  }
+}
+function handleBackspace(){
+  if(!S.buffer) return;
+  S.buffer = S.buffer.slice(0,-1);
+  if(!S.buffer){ handleChar(''); S.buffer=''; refreshNoMatchDisplay(); banner.textContent='Start typing an insurance term…'; return; }
+  // Re-run matching from scratch with the shortened buffer.
+  const kept = S.buffer; S.buffer='';
+  [...kept].forEach((c,i)=>{ if(i<kept.length-1) applyCharSilently(c); });
+  handleChar(kept.slice(-1));
+}
+// Backspace needs to replay all-but-last characters without re-triggering
+// sound/banner spam for each intermediate step — this applies one char to
+// the match-state only, used solely by handleBackspace() above.
+function applyCharSilently(ch){
+  let next = S.buffer + ch;
+  let matches = S.sharks.filter(s => s.lower.startsWith(next));
+  if(!matches.length){ next = ch; matches = S.sharks.filter(s => s.lower.startsWith(next)); if(!matches.length) next=''; }
+  S.buffer = next;
+}
+function refreshNoMatchDisplay(){
+  S.sharks.forEach(s=>{
+    s.el.classList.remove('locked');
+    s.el.querySelector('.done').textContent='';
+    s.el.querySelector('.rest').textContent=s.word;
+  });
+}
+
+function popShark(s){
+  S.combo++; S.bestCombo=Math.max(S.bestCombo,S.combo);
+  S.multi=Math.min(5, 1+Math.floor(S.combo/4));
+  const gain = Math.round((20 + s.word.length*4) * S.multi);
+  S.score += gain; S.termsTyped++;
+  sPop();
+  floatText(s, '+'+gain, 'var(--lime)');
+  burst(s, '#2ee6d6');
+  s.el.classList.add('pop'); setTimeout(()=>s.el.remove(), 300);
+  S.sharks = S.sharks.filter(x=>x.id!==s.id);
+  S.buffer=''; banner.textContent='Start typing an insurance term…';
+  bumpWave();
+  updateHUD();
+}
+
+// ---- Impact (shark reaches the dock) ----
+function impact(s){
+  S.lives = Math.max(0, S.lives-1);
+  S.combo=0; S.multi=1; S.buffer='';
+  sImpact();
+  dockZone.classList.add('hit'); setTimeout(()=>dockZone.classList.remove('hit'),400);
+  stage.classList.add('flash-bad'); setTimeout(()=>stage.classList.remove('flash-bad'),350);
+  s.el.remove();
+  S.sharks = S.sharks.filter(x=>x.id!==s.id);
+  banner.textContent='Start typing an insurance term…';
+  updateHUD();
+  if(S.lives<=0) gameOver();
+}
+
+// ---- Waves ----
+function bumpWave(){
+  const target = 1 + Math.floor(S.termsTyped / 6);
+  if(target>S.wave){
+    S.wave=target;
+    const newTier=tierForWave(S.wave);
+    if(newTier>S.tier){ S.tier=newTier; sWave(); flashBanner('📈 Tier '+S.tier+' terms unlocked — longer words incoming!'); }
+    else { flashBanner('🌊 Wave '+S.wave+' — sharks are faster now!'); }
+  }
+}
+let bannerTimer=null;
+function flashBanner(msg){
+  banner.innerHTML='<b>'+msg+'</b>';
+  clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(()=>{ banner.textContent = S.buffer ? ('Typing: '+S.buffer) : 'Start typing an insurance term…'; }, 1700);
+}
+
+// ---- FX ----
+function floatText(s, txt, color){
+  const f=document.createElement('div'); f.className='float'; f.textContent=txt; f.style.color=color;
+  f.style.left=s.baseX+'px'; f.style.top=(parseFloat(s.el.style.top)||0)+'px';
+  stage.insertBefore(f, dockZone); setTimeout(()=>f.remove(),800);
+}
+function burst(s, color){
+  const x=parseFloat(s.el.style.left)||s.baseX, y=parseFloat(s.el.style.top)||0;
+  for(let i=0;i<10;i++){
+    const sp=document.createElement('div'); sp.className='spark'; sp.style.background=color;
+    sp.style.left=x+'px'; sp.style.top=y+'px';
+    stage.insertBefore(sp, dockZone);
+    const ang=Math.random()*Math.PI*2, dist=30+Math.random()*46;
+    requestAnimationFrame(()=>{
+      sp.style.transition='transform .55s ease, opacity .55s ease';
+      sp.style.transform=`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist}px) scale(0)`;
+      sp.style.opacity='0';
+    });
+    setTimeout(()=>sp.remove(),600);
+  }
+}
+
+// ---- HUD ----
+function updateHUD(){
+  $('score').querySelector('b').textContent=S.score;
+  $('combo').querySelector('b').textContent=S.combo;
+  $('multi').textContent='×'+S.multi;
+  $('wave').querySelector('b').textContent=S.wave;
+  $('hearts').textContent = '❤'.repeat(S.lives) + '🖤'.repeat(Math.max(0,3-S.lives));
+}
+
+// ---- Loop ----
+// Depth (0..1) drives both the downward travel AND the scale-up — the
+// "swims toward you from the deep" pseudo-3D illusion Typer Shark is
+// built around, done entirely with a 2D transform (translate + scale),
+// no 3D engine required.
+function loop(ts){
+  if(!S.running){ return; }
+  if(S.paused){ S.last=ts; S.raf=requestAnimationFrame(loop); return; }
+  const dt=Math.min(.05,(ts-S.last)/1000)||0; S.last=ts;
+
+  S.spawnAcc+=dt;
+  const interval=Math.max(0.55, 1.9 - S.wave*0.11);
+  if(S.spawnAcc>=interval){ S.spawnAcc=0; spawnShark(); }
+
+  for(let i=S.sharks.length-1;i>=0;i--){
+    const s=S.sharks[i];
+    s.depth = Math.min(1, s.depth + s.speed*dt);
+    const y = 20 + s.depth*(S.dockTop-40);
+    const scale = 0.45 + s.depth*0.85;
+    const wiggle = Math.sin(ts/400 + s.phase) * (10*(1-s.depth*0.5));
+    const x = Math.max(10, Math.min(S.stageW-40, s.baseX+wiggle));
+    s.el.style.left = x+'px'; s.el.style.top = y+'px';
+    s.el.style.transform = `scale(${scale})`;
+    s.el.style.zIndex = Math.round(10+s.depth*10);
+    s.el.style.opacity = Math.min(1, 0.55+s.depth*0.6);
+    if(s.depth>=1) impact(s);
+  }
+  S.raf=requestAnimationFrame(loop);
+}
+
+// ---- Game control ----
+function startGame(){
+  ensureAudio();
+  [...stage.querySelectorAll('.shark,.float,.spark')].forEach(n=>n.remove());
+  Object.assign(S,{score:0,combo:0,bestCombo:0,multi:1,wave:1,lives:3,tier:1,termsTyped:0,
+    running:true,paused:false,sharks:[],spawnAcc:0,last:performance.now(),idc:0,buffer:'',usedWords:new Set()});
+  updateHUD();
+  banner.textContent='Start typing an insurance term…';
+  $('startOverlay').hidden=true; $('overOverlay').hidden=true;
+  $('pauseBtn').textContent='⏸ Pause';
+  measure();
+  setTimeout(measure, 80);
+  S.last=performance.now();
+  cancelAnimationFrame(S.raf); S.raf=requestAnimationFrame(loop);
+}
+function gameOver(){
+  S.running=false; cancelAnimationFrame(S.raf);
+  S.highScore=Math.max(S.highScore,S.score);
+  saveHighScore(S.score);
+  $('finalScore').textContent=S.score;
+  $('finalCombo').textContent='×'+S.bestCombo;
+  $('finalTerms').textContent=S.termsTyped;
+  $('finalHigh').textContent=S.highScore;
+  const acc = S.score>=3000?'Master Underwriter — that typing speed is claim-stopping.'
+            : S.score>=1200?'Sharp patrol. A few terms slipped past, but solid reflexes.'
+            : 'Good start — the dock held. Run it back and beat your score.';
+  $('overMsg').textContent=acc;
+  $('overOverlay').hidden=false;
+}
+function togglePause(){
+  if(!S.running) return;
+  S.paused=!S.paused;
+  $('pauseBtn').textContent=S.paused?'▶ Resume':'⏸ Pause';
+  if(S.paused) flashBanner('⏸ Paused');
+}
+function quitToMenu(){
+  S.running=false; S.paused=false;
+  cancelAnimationFrame(S.raf);
+  clearTimeout(bannerTimer);
+  $('overOverlay').hidden=true;
+  $('startOverlay').hidden=false;
+  $('pauseBtn').textContent='⏸ Pause';
+}
+
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* Leaderboard bridge — copied verbatim from the pattern every leaderboard
+   game in this app uses (see CLAUDE.md / games/peril_defender.html). */
+const GAME_SLUG = 'claim-shark';
+function saveHighScore(score){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null);
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+function renderLeaderboard(entries){
+  const lists = [$('lbListStart'), $('lbListOver')];
+  let html;
+  if(entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+  else if(entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+  else if(!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+  else { html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escHtml(e.name)}</span><span class="lb-score">${e.score}</span></li>`).join(''); }
+  lists.forEach(el => { if(el) el.innerHTML = html; });
+}
+window.addEventListener('message', (e) => {
+  if(e.origin !== window.location.origin) return;
+  const data = e.data;
+  if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+  clearTimeout(requestLeaderboard._t);
+  renderLeaderboard(data.entries || []);
+});
+requestLeaderboard();
+
+// ---- Events ----
+$('startBtn').addEventListener('click', startGame);
+$('restartBtn').addEventListener('click', startGame);
+$('pauseBtn').addEventListener('click', togglePause);
+$('menuBtn').addEventListener('click', quitToMenu);
+$('muteBtn').addEventListener('click', ()=>{ S.audio=!S.audio; $('muteBtn').textContent=S.audio?'🔊':'🔇'; });
+
+document.addEventListener('keydown', e=>{
+  if(!S.running || S.paused){
+    if(e.key.toLowerCase()==='m'){ S.audio=!S.audio; $('muteBtn').textContent=S.audio?'🔊':'🔇'; }
+    return;
+  }
+  if(e.key==='Backspace'){ e.preventDefault(); handleBackspace(); return; }
+  if(e.key.length===1 && /[a-zA-Z ]/.test(e.key)){ e.preventDefault(); handleChar(e.key); }
+});
+
+// ---- Init ----
+spawnBubbles();
+measure();
+window.addEventListener('load', measure);
+</script>
+</body>
+</html>
