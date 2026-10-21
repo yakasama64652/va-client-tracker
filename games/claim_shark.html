@@ -6,26 +6,35 @@
 <title>Claim Shark · Typing Defense</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
+/* "Reef Patrol" palette — deliberately its own identity, not Peril
+   Defender's cyan/magenta/violet "control room" look: warm sandy gold +
+   coral against a seafoam-green reef accent, rounded Fredoka display
+   font instead of Bricolage Grotesque, so the two games don't read as
+   reskins of each other even though they share the same DOM/CSS/JS
+   arcade-shell mechanics. */
 :root{
-  --bg:#031423; --bg2:#04233a; --panel:rgba(255,255,255,.045); --panel-2:rgba(255,255,255,.07);
-  --ink:#eaf6ff; --muted:#86b0cf; --faint:#4d7793;
-  --cyan:#2ee6d6; --lime:#b6ff5a; --magenta:#ff4d9d; --amber:#ffc24d; --violet:#9b8cff;
-  --danger:#ff5a6e; --good:#36e07f; --line:rgba(255,255,255,.1);
-  --font-d:'Bricolage Grotesque',sans-serif; --font-b:'Outfit',sans-serif; --font-m:'JetBrains Mono',monospace;
+  --bg:#031d1a; --bg2:#042b24; --panel:rgba(255,255,255,.045); --panel-2:rgba(255,255,255,.07);
+  --ink:#f3fff9; --muted:#8fc2b8; --faint:#4f8277;
+  --reef:#17e3a1; --sand:#ffe08a; --coral:#ff7a5c; --gold:#ffb24d; --steel:#5fb8c9;
+  --danger:#ff5a6e; --good:#2be38a; --line:rgba(255,255,255,.1);
+  --font-d:'Fredoka',sans-serif; --font-b:'Nunito',sans-serif; --font-m:'JetBrains Mono',monospace;
 }
 *{box-sizing:border-box;}
 html,body{height:100%;}
 body{
   margin:0; font-family:var(--font-b); color:var(--ink); overflow-x:hidden; overflow-y:auto;
   background:
-    radial-gradient(60% 50% at 20% -5%, rgba(46,230,214,.14), transparent 60%),
-    radial-gradient(55% 50% at 100% 0%, rgba(46,140,230,.16), transparent 60%),
-    radial-gradient(70% 60% at 50% 120%, rgba(46,230,214,.12), transparent 60%),
+    radial-gradient(60% 50% at 20% -5%, rgba(23,227,161,.14), transparent 60%),
+    radial-gradient(55% 50% at 100% 0%, rgba(255,122,92,.14), transparent 60%),
+    radial-gradient(70% 60% at 50% 120%, rgba(255,178,77,.1), transparent 60%),
     linear-gradient(180deg,var(--bg),var(--bg2));
 }
-/* faint sonar-grid backdrop, same trick as Peril Defender's control-room grid */
+/* faint sonar-grid backdrop — same underlying technique as Peril
+   Defender's control-room grid (a tiled line-gradient masked to a
+   center vignette), but that's a shared CSS trick, not a shared look:
+   the actual colors/fonts/card design below are this game's own. */
 body::before{
   content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.4;
   background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
@@ -41,26 +50,26 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
   border-radius:16px; padding:12px 18px; backdrop-filter:blur(10px);}
 .brand{display:flex; align-items:center; gap:12px; min-width:200px;}
 .brand .badge{width:42px; height:42px; border-radius:11px; display:grid; place-items:center; font-size:1.4rem;
-  background:conic-gradient(from 200deg,var(--cyan),var(--violet),var(--magenta),var(--cyan));
-  box-shadow:0 0 22px rgba(46,230,214,.4); }
+  background:conic-gradient(from 200deg,var(--reef),var(--steel),var(--coral),var(--reef));
+  box-shadow:0 0 22px rgba(23,227,161,.4); }
 .brand h1{font-size:1.12rem; line-height:1; font-weight:800;}
 .brand small{color:var(--muted); font-family:var(--font-m); font-size:.62rem; letter-spacing:1.5px; text-transform:uppercase;}
 .stats{display:flex; gap:22px; margin-left:auto; flex-wrap:wrap;}
 .stat{text-align:center; min-width:64px;}
 .stat label{display:block; font-family:var(--font-m); font-size:.58rem; letter-spacing:1.5px; color:var(--faint); text-transform:uppercase;}
 .stat b{font-family:var(--font-m); font-size:1.35rem; font-weight:700;}
-#score b{color:var(--cyan);} #combo b{color:var(--lime);} #wave b{color:var(--amber);}
-.combo-x{color:var(--lime); font-size:.8rem;}
+#score b{color:var(--reef);} #combo b{color:var(--sand);} #wave b{color:var(--gold);}
+.combo-x{color:var(--sand); font-size:.8rem;}
 .lives-wrap{min-width:110px;}
 .lives-wrap .hearts{font-size:1.25rem; letter-spacing:3px; margin-top:4px;}
 .icon-btn{font-family:var(--font-b); font-weight:600; cursor:pointer; color:var(--ink); font-size:.82rem;
   background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:9px 13px; transition:.18s;}
-.icon-btn:hover{background:var(--panel-2); border-color:var(--cyan); color:var(--cyan);}
+.icon-btn:hover{background:var(--panel-2); border-color:var(--reef); color:var(--reef);}
 
 /* ---------- STAGE ---------- */
 .stage{position:relative; flex:1; min-height:420px; border-radius:18px; overflow:hidden;
   background:
-    radial-gradient(120% 70% at 50% -10%, rgba(46,230,214,.1), transparent 60%),
+    radial-gradient(120% 70% at 50% -10%, rgba(23,227,161,.1), transparent 60%),
     linear-gradient(180deg,#07324f 0%,#052238 45%,#021220 100%);
   border:1px solid var(--line); box-shadow:inset 0 0 70px rgba(0,0,0,.55);}
 .stage.flash-bad{animation:badflash .35s ease;}
@@ -75,30 +84,32 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
   font-family:var(--font-m); font-size:.85rem; letter-spacing:.5px; padding:7px 18px; border-radius:999px;
   background:rgba(2,18,32,.75); border:1px solid var(--line); color:var(--muted); white-space:nowrap; max-width:92%;
   overflow:hidden; text-overflow:ellipsis; z-index:6; backdrop-filter:blur(6px); min-width:120px; text-align:center;}
-.typed-banner b{color:var(--lime); font-weight:700;}
+.typed-banner b{color:var(--sand); font-weight:700;}
 
-/* shark token */
-.shark{position:absolute; left:0; top:0; padding:8px 14px; border-radius:14px; user-select:none; white-space:nowrap;
-  background:linear-gradient(160deg,rgba(46,230,214,.14),rgba(46,140,230,.1)); border:1.5px solid rgba(120,200,230,.45);
-  box-shadow:0 8px 26px -10px rgba(0,0,0,.6); display:flex; gap:9px; align-items:center;
+/* shark token — wd font bumped up from .86rem (Andy's "falling text is
+   too small" fix); padding/gap grew to match so bigger text doesn't
+   feel cramped inside the pill. */
+.shark{position:absolute; left:0; top:0; padding:10px 18px; border-radius:14px; user-select:none; white-space:nowrap;
+  background:linear-gradient(160deg,rgba(23,227,161,.16),rgba(255,178,77,.1)); border:1.5px solid rgba(90,220,180,.5);
+  box-shadow:0 8px 26px -10px rgba(0,0,0,.6); display:flex; gap:11px; align-items:center;
   will-change:transform; transform-origin:center center;}
-.shark .fin{font-size:1.4rem; filter:drop-shadow(0 0 6px rgba(120,220,230,.5));}
-.shark .wd{font-family:var(--font-m); font-size:.86rem; font-weight:600; letter-spacing:.2px;}
-.shark .wd .done{color:var(--lime);}
+.shark .fin{font-size:1.7rem; filter:drop-shadow(0 0 6px rgba(90,220,180,.5));}
+.shark .wd{font-family:var(--font-m); font-size:1.12rem; font-weight:600; letter-spacing:.2px;}
+.shark .wd .done{color:var(--sand);}
 .shark .wd .rest{color:var(--ink);}
-.shark.locked{border-color:var(--amber); box-shadow:0 0 0 2px var(--amber),0 10px 30px -8px rgba(255,194,77,.7);}
+.shark.locked{border-color:var(--gold); box-shadow:0 0 0 2px var(--gold),0 10px 30px -8px rgba(255,178,77,.7);}
 .shark.pop{animation:pop .3s ease forwards; pointer-events:none;}
 @keyframes pop{0%{transform-origin:center;}100%{opacity:0;filter:brightness(2);}}
 
 /* dock / boat zone */
 .dock-zone{position:absolute; left:0; right:0; bottom:0; height:70px; z-index:5;
   display:flex; align-items:center; justify-content:center; gap:14px; font-family:var(--font-m);
-  letter-spacing:2px; font-size:.72rem; color:var(--cyan); text-transform:uppercase;
-  background:linear-gradient(0deg,rgba(46,230,214,.14),transparent);
-  border-top:2px dashed rgba(46,230,214,.4);}
-.dock-zone .b{font-size:1.7rem; filter:drop-shadow(0 0 10px rgba(46,230,214,.5));}
+  letter-spacing:2px; font-size:.72rem; color:var(--reef); text-transform:uppercase;
+  background:linear-gradient(0deg,rgba(23,227,161,.14),transparent);
+  border-top:2px dashed rgba(23,227,161,.4);}
+.dock-zone .b{font-size:1.7rem; filter:drop-shadow(0 0 10px rgba(23,227,161,.5));}
 .dock-zone.hit{animation:dhit .4s ease;}
-@keyframes dhit{0%,100%{background:linear-gradient(0deg,rgba(46,230,214,.14),transparent);}40%{background:linear-gradient(0deg,rgba(255,90,110,.4),transparent);}}
+@keyframes dhit{0%,100%{background:linear-gradient(0deg,rgba(23,227,161,.14),transparent);}40%{background:linear-gradient(0deg,rgba(255,90,110,.4),transparent);}}
 
 .float{position:absolute; font-family:var(--font-m); font-weight:700; font-size:1.1rem; pointer-events:none; z-index:8;
   animation:floatup .8s ease forwards; text-shadow:0 2px 10px rgba(0,0,0,.6);}
@@ -109,35 +120,43 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
 .overlay{position:absolute; inset:0; z-index:30; display:grid; place-items:center; padding:24px;
   background:rgba(2,10,18,.84); backdrop-filter:blur(8px);}
 .overlay[hidden]{display:none !important;}
-.card{width:min(640px,94%); border-radius:22px; padding:34px 34px 30px; text-align:center;
-  background:linear-gradient(160deg,rgba(8,40,62,.95),rgba(3,15,26,.97)); border:1px solid var(--line);
+.card{width:min(640px,94%); border-radius:26px; padding:38px 34px 30px; text-align:center;
+  background:linear-gradient(160deg,rgba(6,46,40,.95),rgba(2,20,17,.97)); border:1px solid var(--line);
   box-shadow:0 40px 90px -30px #000, inset 0 1px 0 rgba(255,255,255,.06); position:relative; overflow:hidden;
   max-height:92vh; overflow-y:auto;}
-.card .kicker{font-family:var(--font-m); font-size:.66rem; letter-spacing:3px; text-transform:uppercase; color:var(--cyan);}
-.card h2{font-size:2.3rem; font-weight:800; margin:8px 0 4px; line-height:1;}
-.card h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+/* Shark-tooth zigzag along the top edge — Claim Shark's own signature
+   decoration, standing in for Peril Defender's diagonal corner-gradient
+   border trick so the two cards don't read as the same template. */
+.card::before{content:""; position:absolute; top:0; left:0; right:0; height:14px;
+  background:
+    linear-gradient(135deg, transparent 50%, var(--reef) 50%) 0 0/16px 16px repeat-x,
+    linear-gradient(-135deg, transparent 50%, var(--reef) 50%) 0 0/16px 16px repeat-x;
+  opacity:.55;}
+.card .kicker{font-family:var(--font-m); font-size:.66rem; letter-spacing:3px; text-transform:uppercase; color:var(--gold);}
+.card h2{font-size:2.5rem; font-weight:700; margin:10px 0 4px; line-height:1;}
+.card h2 .g{background:linear-gradient(100deg,var(--reef),var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent;}
 .card p{color:var(--muted); font-size:.95rem; line-height:1.5; margin:10px auto 0; max-width:480px;}
 .how{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:22px 0 6px; text-align:left;}
 .how .step{background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:13px; padding:13px;}
-.how .step .n{font-family:var(--font-m); color:var(--cyan); font-size:.72rem;}
-.how .step .t{font-weight:600; font-size:.84rem; margin-top:4px;}
+.how .step .n{font-family:var(--font-m); color:var(--reef); font-size:.72rem;}
+.how .step .t{font-weight:700; font-size:.84rem; margin-top:4px; font-family:var(--font-d);}
 .how .step .d{font-size:.72rem; color:var(--muted); margin-top:3px; line-height:1.3;}
-.btn{font-family:var(--font-d); font-weight:700; font-size:1.05rem; cursor:pointer; color:#021019; border:none;
-  border-radius:13px; padding:14px 30px; margin-top:22px; transition:transform .12s, box-shadow .12s;
-  background:linear-gradient(100deg,var(--cyan),var(--lime)); box-shadow:0 12px 30px -8px rgba(46,230,214,.6);}
-.btn:hover{transform:translateY(-2px); box-shadow:0 16px 36px -8px rgba(46,230,214,.7);}
+.btn{font-family:var(--font-d); font-weight:600; font-size:1.05rem; cursor:pointer; color:#02231d; border:none;
+  border-radius:999px; padding:14px 32px; margin-top:22px; transition:transform .12s, box-shadow .12s;
+  background:linear-gradient(100deg,var(--reef),var(--gold)); box-shadow:0 12px 30px -8px rgba(23,227,161,.55);}
+.btn:hover{transform:translateY(-2px); box-shadow:0 16px 36px -8px rgba(23,227,161,.65);}
 .btn.ghost{background:transparent; color:var(--ink); border:1.5px solid var(--line); box-shadow:none; font-size:.92rem; padding:12px 22px; margin-left:10px;}
-.btn.ghost:hover{border-color:var(--cyan); color:var(--cyan);}
+.btn.ghost:hover{border-color:var(--reef); color:var(--reef);}
 .final-stats{display:flex; justify-content:center; gap:28px; margin:18px 0 6px; flex-wrap:wrap;}
 .final-stats .fs label{font-family:var(--font-m); font-size:.6rem; letter-spacing:1.5px; color:var(--faint); text-transform:uppercase; display:block;}
 .final-stats .fs b{font-family:var(--font-m); font-size:1.9rem;}
 .leaderboard{margin-top:22px; text-align:left; background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:13px; padding:14px 16px;}
-.leaderboard .lb-title{font-family:var(--font-m); font-size:.66rem; letter-spacing:2px; text-transform:uppercase; color:var(--amber); margin-bottom:8px;}
+.leaderboard .lb-title{font-family:var(--font-m); font-size:.66rem; letter-spacing:2px; text-transform:uppercase; color:var(--gold); margin-bottom:8px;}
 .lb-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; max-height:180px; overflow-y:auto;}
 .lb-list li{display:flex; align-items:center; gap:10px; font-size:.82rem; padding:4px 2px;}
 .lb-list li .lb-rank{font-family:var(--font-m); color:var(--faint); width:1.4em; flex:none;}
 .lb-list li .lb-name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.lb-list li .lb-score{font-family:var(--font-m); font-weight:700; color:var(--cyan);}
+.lb-list li .lb-score{font-family:var(--font-m); font-weight:700; color:var(--reef);}
 .lb-list li.lb-empty,.lb-list li.lb-note{color:var(--muted); font-size:.78rem;}
 
 @media(max-width:860px){
@@ -208,10 +227,10 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
       <div class="kicker" id="overKicker">Patrol Report</div>
       <h2><span class="g">Claims</span> Processed</h2>
       <div class="final-stats">
-        <div class="fs"><label>Final Score</label><b id="finalScore" style="color:var(--cyan)">0</b></div>
-        <div class="fs"><label>Best Combo</label><b id="finalCombo" style="color:var(--lime)">0</b></div>
-        <div class="fs"><label>Terms Typed</label><b id="finalTerms" style="color:var(--amber)">0</b></div>
-        <div class="fs"><label>High Score</label><b id="finalHigh" style="color:var(--violet)">0</b></div>
+        <div class="fs"><label>Final Score</label><b id="finalScore" style="color:var(--reef)">0</b></div>
+        <div class="fs"><label>Best Combo</label><b id="finalCombo" style="color:var(--sand)">0</b></div>
+        <div class="fs"><label>Terms Typed</label><b id="finalTerms" style="color:var(--gold)">0</b></div>
+        <div class="fs"><label>High Score</label><b id="finalHigh" style="color:var(--steel)">0</b></div>
       </div>
       <p id="overMsg"></p>
       <button class="btn" id="restartBtn">Run It Back ▸</button>
@@ -472,7 +491,7 @@ function popShark(s){
   const gain = Math.round((20 + s.word.length*4) * S.multi);
   S.score += gain; S.termsTyped++;
   sPop();
-  floatText(s, '+'+gain, 'var(--lime)');
+  floatText(s, '+'+gain, 'var(--sand)');
   burst(s, '#2ee6d6');
   s.el.classList.add('pop'); setTimeout(()=>s.el.remove(), 300);
   S.sharks = S.sharks.filter(x=>x.id!==s.id);
@@ -561,7 +580,7 @@ function loop(ts){
     const s=S.sharks[i];
     s.depth = Math.min(1, s.depth + s.speed*dt);
     const y = 20 + s.depth*(S.dockTop-40);
-    const scale = 0.45 + s.depth*0.85;
+    const scale = 0.55 + s.depth*0.85;
     const wiggle = Math.sin(ts/400 + s.phase) * (10*(1-s.depth*0.5));
     const x = Math.max(10, Math.min(S.stageW-40, s.baseX+wiggle));
     s.el.style.left = x+'px'; s.el.style.top = y+'px';
