@@ -195,6 +195,16 @@
    individual keys inside it). Same sandboxed-iframe/postMessage relay as
    the leaderboard actions above, not called by the game directly.
 
+   POST body `{ action: 'budgetLoad', token }` / `{ action: 'budgetSave',
+   token, state }`: the Budget tab's persistent save (va_budget_state, one
+   jsonb row per VA — see fetchBudgetState()/saveBudgetState()). Load
+   returns `state: null` for a first-time user, not an error — the client
+   seeds its own default categories in that case. Save always upserts the
+   VA's COMPLETE current state, never a partial patch, same reasoning as
+   farmSimSave above. Called directly from VADashboard.html (no iframe/
+   postMessage relay — the Budget tab is native dashboard content, not an
+   embedded game).
+
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token's signature and that account's *current* va_accounts status —
    called on every VADashboard.html load, so a later Deny takes effect
@@ -1158,6 +1168,40 @@ async function saveFarmSimState(serviceKey, email, state) {
   }
 }
 
+// Personal Budgeting (Budget nav tab) — one jsonb blob per VA in its own
+// va_budget_state table, same reasoning as va_farm_sim_state just above:
+// exactly one reader/writer (the VA's own budget), realistic transaction
+// volume (hundreds/year) nowhere near large enough to need normalizing
+// into separate transactions/categories/goals tables for a v1.
+async function fetchBudgetState(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_budget_state?player_email=eq.${encodeURIComponent(email)}&select=state&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length ? rows[0].state : null;
+}
+// Same wholesale-replace caveat as saveFarmSimState(): `state` must always
+// be the VA's COMPLETE current budget (all transactions/categories/goals),
+// never a partial patch, or merge-duplicates silently erases every field
+// the caller didn't include.
+async function saveBudgetState(serviceKey, email, state) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_budget_state?on_conflict=player_email`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    },
+    body: JSON.stringify([{ player_email: email, state, updated_at: new Date().toISOString() }])
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    throw new Error(text || 'Could not save your budget right now.');
+  }
+}
+
 // ===== Victory Volcano (phd.html) — vv_employees / vv_kv =====
 // Both tables have RLS enabled with no anon/authenticated policies at all
 // (same posture as internal_team_members) — only this server, using the
@@ -1569,6 +1613,40 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA farmSimSave failed', e);
       res.status(500).json({ ok: false, error: 'Could not save your farm right now.' });
+    }
+    return;
+  }
+
+  // Personal Budgeting only — see fetchBudgetState()/saveBudgetState()
+  // above. `state` is null for a first-time user (no row saved yet); the
+  // client seeds its own default categories in that case, not the server.
+  if (body.action === 'budgetLoad') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const state = await fetchBudgetState(serviceKey, email);
+      res.status(200).json({ ok: true, state });
+    } catch (e) {
+      console.error('VA budgetLoad failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load your budget right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'budgetSave') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    if (!body.state || typeof body.state !== 'object') { res.status(400).json({ ok: false, error: 'Invalid budget state.' }); return; }
+    try {
+      await saveBudgetState(serviceKey, email, body.state);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('VA budgetSave failed', e);
+      res.status(500).json({ ok: false, error: 'Could not save your budget right now.' });
     }
     return;
   }
