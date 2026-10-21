@@ -6479,7 +6479,12 @@ export default function VictoryVolcano() {
                 )}
               </div>
 
-              <VolcanoIcon size={40} erupting />
+              {/* Andy asked for the old VolcanoIcon SVG here replaced with the
+                  short lavaclip.gif animation (public/lavaclip.gif, native
+                  400x225) — only this main-header usage, not the other
+                  VolcanoIcon call sites (eruption cards, modal header,
+                  empty state), which are unrelated and unchanged. */}
+              <img src={`${import.meta.env.BASE_URL}lavaclip.gif`} alt="Victory Volcano" style={{ height: 40, width: "auto", borderRadius: 8, flexShrink: 0 }} />
               <div>
                 <div style={{ fontSize: 22, fontWeight: 900, color: "#fff", letterSpacing: "-0.02em", lineHeight: 1, fontFamily: "'Monument Extended', Poppins, sans-serif" }}>
                   Victory Volcano

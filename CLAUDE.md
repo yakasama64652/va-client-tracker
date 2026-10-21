@@ -104,9 +104,15 @@ carried far more risk of introducing bugs than keeping it as-is.
   place, which `phd.html` just rides along with harmlessly.
 - **To make a change**: edit `victory volcano/src/*`, then
   `cd "victory volcano" && npm install && npm run build`, then copy
-  `dist/index.html` → `phd.html` and `dist/assets/*` + `dist/volcano.svg` →
-  `phd_assets/`. There is no watch/dev-server step in the deployed app —
-  only the rebuild-and-copy above ships a change.
+  `dist/index.html` → `phd.html` and everything else under `dist/`
+  (`dist/assets/*`, plus every loose file `dist/` puts at its own root —
+  currently `volcano.svg` and `lavaclip.gif`, both from
+  `victory volcano/public/`, Vite's convention for a static file copied
+  as-is rather than bundled) → `phd_assets/`. Delete the old content-hashed
+  bundle under `phd_assets/assets/` once the new one is copied in — each
+  build's filename hash changes, so the previous one is immediately dead
+  weight, not a fallback. There is no watch/dev-server step in the deployed
+  app — only the rebuild-and-copy above ships a change.
 - **Identity, not Supabase Auth**: index.html mints a dedicated `phd` session
   token the same way team-leaders/training already do (`mintPhdToken`/
   `verifyPhdToken` in `api/_session.js`, gated on Internal Data's Security
