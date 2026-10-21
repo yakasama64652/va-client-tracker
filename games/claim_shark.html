@@ -567,10 +567,13 @@ function updateHUD(){
 }
 
 // ---- Loop ----
-// Depth (0..1) drives both the downward travel AND the scale-up — the
-// "swims toward you from the deep" pseudo-3D illusion Typer Shark is
-// built around, done entirely with a 2D transform (translate + scale),
-// no 3D engine required.
+// Depth (0..1) drives the downward travel toward the dock. The token's
+// on-screen size stays fixed at all times (Andy's request: the falling
+// text was readable at one size but kept growing/shrinking as a shark
+// moved, so the font size itself is pinned — no depth-based scale-up)
+// — this trades away the earlier "swims toward you from the deep"
+// pseudo-3D illusion for a constant, always-readable term.
+const SHARK_SCALE = 1;
 function loop(ts){
   if(!S.running){ return; }
   if(S.paused){ S.last=ts; S.raf=requestAnimationFrame(loop); return; }
@@ -584,7 +587,7 @@ function loop(ts){
     const s=S.sharks[i];
     s.depth = Math.min(1, s.depth + s.speed*dt);
     const y = 20 + s.depth*(S.dockTop-40);
-    const scale = 0.55 + s.depth*0.85;
+    const scale = SHARK_SCALE;
     const wiggle = Math.sin(ts/400 + s.phase) * (10*(1-s.depth*0.5));
     // `left` sets the token's un-scaled left edge, but transform-origin
     // is center center, so the visible (scaled) box is offset from that:
