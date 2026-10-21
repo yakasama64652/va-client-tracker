@@ -539,9 +539,22 @@ const POND_SOLID_RECTS = [{
 const ANIMAL_BARN = { x:820, y:150, w:115, h:95 };
 const BARN_YARD = { x:790, y:250, w:160, h:110 };
 const BARN_CAPACITY = 6;
+// bbarn2.png itself has a sandy pen baked into its left ~58% (fenced in
+// its own art, separate from BARN_YARD's rope boundary below) — Andy
+// flagged that bought animals were rendering on open grass outside the
+// barn instead of inside that pen. Measured via pixel analysis of the
+// source sprite (sandy-color bbox x:7-399,y:93-545 of its 682x562 trimmed
+// size), inset further to clear the fence-post border, then scaled to
+// ANIMAL_BARN's on-screen size. BARN_YARD/ANIMAL_TRADER below are
+// unrelated and unchanged — that's still the rope-fenced area south of the
+// barn where the trader NPC stands.
+const ANIMAL_BARN_PEN = { x: ANIMAL_BARN.x+9, y: ANIMAL_BARN.y+17, w:53, h:59 };
 function barnSlotPos(i){
   const col = i % 3, row = Math.floor(i/3);
-  return { x: BARN_YARD.x + 35 + col*55, y: BARN_YARD.y + 35 + row*45 };
+  return {
+    x: ANIMAL_BARN_PEN.x + (ANIMAL_BARN_PEN.w/3)*(col+0.5),
+    y: ANIMAL_BARN_PEN.y + (ANIMAL_BARN_PEN.h/2)*(row+0.5),
+  };
 }
 const ANIMAL_TRADER = { x: BARN_YARD.x+BARN_YARD.w/2, y: BARN_YARD.y+BARN_YARD.h+28 };
 
@@ -853,11 +866,14 @@ function drawAnimal(a, x, y, t){
   if(!img || !img.complete || !img.naturalWidth) return;
   const frame = Math.floor(t*4)%4;
   const sx = frame*32;
-  ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x,y+13,13,4,0,0,Math.PI*2); ctx.fill();
+  // Drawn smaller than the sprite's native 32x32 (and with no ground
+  // shadow, per Andy's request) to fit ANIMAL_BARN_PEN's tight interior —
+  // the shadow also didn't line up well against the dark barn-pen floor.
+  const SIZE = 16;
   const fed = a.lastFedDay === G.currentDay;
   ctx.save();
   if(!fed) ctx.globalAlpha = .6;
-  ctx.drawImage(img, sx,0,32,32, x-16,y-16,32,32);
+  ctx.drawImage(img, sx,0,32,32, x-SIZE/2,y-SIZE/2,SIZE,SIZE);
   ctx.restore();
 }
 
