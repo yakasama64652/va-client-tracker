@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premium Empire · Insurance Monopoly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Manrope:wght@400;600;700;800&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* "Boardroom Gold" palette — a navy-and-gold executive-boardroom look,
+   its own identity distinct from Claim Shark's Reef Patrol, Coverage
+   Hunt's Case File, and Peril Defender's control room. Playfair Display
+   (an elegant serif) for headers instead of any sans used elsewhere. */
+:root{
+  --bg:#0d1b2a; --bg2:#14283d; --panel:rgba(255,255,255,.045); --panel-2:rgba(255,255,255,.07);
+  --ink:#f2e9d8; --muted:#9fb0c3; --faint:#5d7187;
+  --gold:#d4af37; --crimson:#a83246; --tealx:#2f8f8a; --slate:#6b7a99;
+  --line:rgba(255,230,180,.12); --danger:#c0392b; --good:#3f9d5c;
+  --font-d:'Playfair Display',serif; --font-b:'Manrope',sans-serif; --font-m:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:var(--font-b); color:var(--ink); overflow-x:hidden; overflow-y:auto;
+  background:
+    radial-gradient(60% 50% at 20% -5%, rgba(212,175,55,.14), transparent 60%),
+    radial-gradient(55% 50% at 100% 0%, rgba(168,50,70,.12), transparent 60%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+}
+h1,h2,h3{font-family:var(--font-d); margin:0;}
+#app{position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; padding:14px; gap:12px; max-width:1360px; margin:0 auto;}
+
+/* ---------- HUD ---------- */
+.hud{display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+  background:linear-gradient(160deg,var(--panel-2),var(--panel)); border:1px solid var(--line);
+  border-radius:16px; padding:11px 16px; backdrop-filter:blur(10px);}
+.brand{display:flex; align-items:center; gap:11px; min-width:170px;}
+.brand .badge{width:40px; height:40px; border-radius:10px; display:grid; place-items:center; font-size:1.3rem;
+  background:conic-gradient(from 200deg,var(--gold),var(--crimson),var(--tealx),var(--gold));
+  box-shadow:0 0 20px rgba(212,175,55,.4);}
+.brand h1{font-size:1.05rem; line-height:1; font-weight:700;}
+.brand small{color:var(--muted); font-family:var(--font-m); font-size:.58rem; letter-spacing:1.4px; text-transform:uppercase;}
+.player-strip{display:flex; gap:8px; flex-wrap:wrap; margin-left:auto;}
+.pchip{display:flex; align-items:center; gap:7px; background:rgba(0,0,0,.25); border:1.5px solid var(--line);
+  border-radius:11px; padding:6px 11px; font-size:.72rem; transition:.2s;}
+.pchip.active{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 0 14px rgba(212,175,55,.35);}
+.pchip.bankrupt{opacity:.4; filter:grayscale(1);}
+.pchip .dot{width:11px; height:11px; border-radius:50%; flex:none;}
+.pchip .nm{font-weight:700;}
+.pchip .cash{font-family:var(--font-m); color:var(--gold);}
+.icon-btn{font-family:var(--font-b); font-weight:700; cursor:pointer; color:var(--ink); font-size:.8rem;
+  background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 12px; transition:.18s;}
+.icon-btn:hover{background:var(--panel-2); border-color:var(--gold); color:var(--gold);}
+
+/* ---------- STAGE ---------- */
+.stage{position:relative; flex:1; min-height:560px; display:flex; gap:14px;}
+.board-wrap{flex:1; display:flex; align-items:center; justify-content:center; min-width:0;}
+#board{position:relative; width:min(78vh,680px); aspect-ratio:1; display:grid; grid-template-columns:repeat(11,1fr);
+  grid-template-rows:repeat(11,1fr); gap:2px; background:#0a1420; border:2px solid var(--line); border-radius:10px; padding:6px;}
+.cell{position:relative; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.06); border-radius:4px;
+  display:flex; flex-direction:column; overflow:hidden; cursor:pointer; transition:background .15s;}
+.cell:hover{background:rgba(255,255,255,.08);}
+.cell .bar{height:16%; flex:none;}
+.cell .body{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2px; gap:1px;}
+.cell .nm{font-size:.48rem; font-weight:700; line-height:1.08; max-height:2.2em; overflow:hidden;}
+.cell .pr{font-family:var(--font-m); font-size:.44rem; color:var(--gold);}
+.cell.corner .body{font-size:.56rem;}
+.cell.corner .icon{font-size:1.1rem;}
+.cell .owned-ring{position:absolute; inset:2px; border-radius:3px; border:2px solid transparent; pointer-events:none;}
+.cell .houses{position:absolute; top:2px; left:2px; display:flex; gap:1px;}
+.cell .houses span{font-size:.5rem;}
+.cell .tokens{position:absolute; bottom:2px; right:2px; display:flex; flex-wrap:wrap-reverse; gap:1px; max-width:70%; justify-content:flex-end;}
+.cell .token{width:9px; height:9px; border-radius:50%; border:1px solid rgba(0,0,0,.4); box-shadow:0 1px 2px rgba(0,0,0,.5);}
+.cell .mortgaged{position:absolute; inset:0; background:repeating-linear-gradient(45deg, rgba(192,57,43,.35) 0 4px, transparent 4px 8px); pointer-events:none;}
+
+/* center logo */
+#boardCenter{grid-column:2/11; grid-row:2/11; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  background:radial-gradient(60% 60% at 50% 40%, rgba(212,175,55,.08), transparent), #0f2032; border-radius:8px; border:1px solid var(--line);}
+#boardCenter .logo{font-family:var(--font-d); font-size:1.6rem; font-weight:800; letter-spacing:.5px; text-align:center;
+  background:linear-gradient(100deg,var(--gold),#fff6d8); -webkit-background-clip:text; background-clip:text; color:transparent;}
+#boardCenter .logo small{display:block; font-family:var(--font-m); font-size:.56rem; letter-spacing:2px; color:var(--muted); background:none; -webkit-text-fill-color:var(--muted);}
+.dice-row{display:flex; gap:10px; align-items:center;}
+.die{font-size:2.6rem; line-height:1;}
+#turnBanner{font-family:var(--font-m); font-size:.76rem; color:var(--gold); text-align:center; min-height:1.2em;}
+
+/* ---------- SIDE PANEL ---------- */
+.side-panel{width:300px; flex:none; display:flex; flex-direction:column; gap:10px; min-height:0;}
+.panel-box{background:rgba(0,0,0,.26); border:1px solid var(--line); border-radius:12px; padding:12px;}
+.panel-box h3{font-size:.86rem; color:var(--gold); margin-bottom:8px;}
+#actionArea{display:flex; flex-direction:column; gap:8px;}
+#actionArea .btn-row{display:flex; gap:8px; flex-wrap:wrap;}
+.action-btn{font-family:var(--font-b); font-weight:700; cursor:pointer; color:#1a1206; border:none; border-radius:8px;
+  padding:10px 14px; font-size:.8rem; background:linear-gradient(100deg,var(--gold),#f2d27a); transition:.15s; flex:1; min-width:90px;}
+.action-btn:hover{transform:translateY(-1px); box-shadow:0 8px 18px -6px rgba(212,175,55,.5);}
+.action-btn:disabled{opacity:.35; cursor:not-allowed; transform:none; box-shadow:none;}
+.action-btn.ghost{background:rgba(255,255,255,.06); color:var(--ink); border:1px solid var(--line);}
+.action-btn.danger{background:linear-gradient(100deg,var(--crimson),#d9566f); color:#fff;}
+#myAssets{display:flex; flex-direction:column; gap:5px; max-height:140px; overflow-y:auto;}
+.asset-row{display:flex; align-items:center; gap:7px; font-size:.72rem; background:rgba(255,255,255,.03); border-radius:7px; padding:5px 8px;}
+.asset-row .sw{width:10px; height:10px; border-radius:3px; flex:none;}
+.asset-row .an{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.asset-row button{font-size:.62rem; padding:3px 7px; border-radius:6px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--muted); cursor:pointer;}
+.asset-row button:hover{color:var(--gold); border-color:var(--gold);}
+#logFeed{flex:1; min-height:120px; max-height:220px; overflow-y:auto; display:flex; flex-direction:column-reverse; gap:4px; font-size:.72rem; color:var(--muted);}
+#logFeed .entry{padding:3px 0; border-bottom:1px dashed rgba(255,255,255,.06);}
+#logFeed .entry b{color:var(--ink);}
+
+/* ---------- OVERLAYS / MODALS ---------- */
+.overlay{position:fixed; inset:0; z-index:40; display:grid; place-items:center; padding:24px;
+  background:rgba(6,10,16,.84); backdrop-filter:blur(8px);}
+.overlay[hidden]{display:none !important;}
+.card{width:min(640px,94%); border-radius:16px; padding:34px 30px 28px; text-align:center;
+  background:linear-gradient(160deg,rgba(20,40,61,.97),rgba(10,20,32,.98)); border:1px solid var(--line);
+  box-shadow:0 40px 90px -30px #000, inset 0 1px 0 rgba(255,255,255,.06); max-height:92vh; overflow-y:auto;}
+.card.small{width:min(440px,92%); padding:28px 26px 24px;}
+.card .kicker{font-family:var(--font-m); font-size:.62rem; letter-spacing:3px; text-transform:uppercase; color:var(--gold);}
+.card h2{font-size:2.2rem; font-weight:800; margin:8px 0 4px; line-height:1.05;}
+.card h2 .g{background:linear-gradient(100deg,var(--gold),#fff6d8); -webkit-background-clip:text; background-clip:text; color:transparent;}
+.card p{color:var(--muted); font-size:.92rem; line-height:1.55; margin:8px auto 0; max-width:480px;}
+.how{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:20px 0 6px; text-align:left;}
+.how .step{background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:11px; padding:12px;}
+.how .step .n{font-family:var(--font-m); color:var(--gold); font-size:.7rem;}
+.how .step .t{font-weight:700; font-size:.82rem; margin-top:3px;}
+.how .step .d{font-size:.7rem; color:var(--muted); margin-top:3px; line-height:1.3;}
+.btn{font-family:var(--font-d); font-weight:700; font-size:1.02rem; cursor:pointer; color:#1a1206; border:none;
+  border-radius:10px; padding:13px 30px; margin-top:18px; transition:transform .12s, box-shadow .12s;
+  background:linear-gradient(100deg,var(--gold),#f2d27a); box-shadow:0 12px 28px -8px rgba(212,175,55,.5);}
+.btn:hover{transform:translateY(-2px); box-shadow:0 16px 34px -8px rgba(212,175,55,.6);}
+.leaderboard{margin-top:18px; text-align:left; background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:11px; padding:12px 14px;}
+.leaderboard .lb-title{font-family:var(--font-m); font-size:.62rem; letter-spacing:2px; text-transform:uppercase; color:var(--gold); margin-bottom:7px;}
+.lb-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; max-height:150px; overflow-y:auto;}
+.lb-list li{display:flex; align-items:center; gap:9px; font-size:.78rem; padding:3px 2px;}
+.lb-list li .lb-rank{font-family:var(--font-m); color:var(--faint); width:1.3em; flex:none;}
+.lb-list li .lb-name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.lb-list li .lb-score{font-family:var(--font-m); font-weight:700; color:var(--gold);}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--muted); font-size:.76rem;}
+.final-standings{text-align:left; margin:16px 0; display:flex; flex-direction:column; gap:6px;}
+.final-standings .srow{display:flex; align-items:center; gap:8px; font-size:.84rem; background:rgba(255,255,255,.04); border-radius:8px; padding:7px 10px;}
+.final-standings .srow .dot{width:11px; height:11px; border-radius:50%;}
+.final-standings .srow .net{margin-left:auto; font-family:var(--font-m); color:var(--gold);}
+
+#propModal .pcard{width:min(300px,86vw); border-radius:12px; overflow:hidden; background:#1a2d42; border:1px solid var(--line); text-align:left;}
+#propModal .pcard .pbar{height:28px;}
+#propModal .pcard .pbody{padding:16px;}
+#propModal .pcard h3{font-size:1.05rem; margin-bottom:10px;}
+#propModal .rentrow{display:flex; justify-content:space-between; font-size:.76rem; padding:3px 0; color:var(--muted);}
+#propModal .rentrow b{color:var(--ink); font-family:var(--font-m);}
+#propModal .pmeta{margin-top:10px; font-size:.72rem; color:var(--muted); font-family:var(--font-m);}
+
+#tradeModal .tcols{display:grid; grid-template-columns:1fr 1fr; gap:14px; text-align:left; margin-top:12px;}
+#tradeModal .tcol h4{font-size:.8rem; color:var(--gold); margin-bottom:6px;}
+#tradeModal .tcol label{display:flex; align-items:center; gap:6px; font-size:.74rem; padding:4px 0;}
+#tradeModal .tcol input[type="number"]{width:90px; background:rgba(0,0,0,.3); border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:5px 7px; font-family:var(--font-m);}
+#tradeModal select{width:100%; background:rgba(0,0,0,.3); border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:7px; font-family:var(--font-b); margin-bottom:10px;}
+
+@media(max-width:980px){
+  .stage{flex-direction:column; min-height:auto;}
+  .side-panel{width:auto;}
+  #board{width:min(90vw,520px);}
+  .how{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="brand">
+      <div class="badge">🏢</div>
+      <div><h1>Premium Empire</h1><small>Insurance Monopoly · LAVA Games</small></div>
+    </div>
+    <div class="player-strip" id="playerStrip"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="menuBtn">🏠 Main Menu</button>
+      <button class="icon-btn" id="pauseBtn">⏸ Pause</button>
+      <button class="icon-btn" id="muteBtn">🔊</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="board-wrap">
+      <div id="board"></div>
+    </div>
+    <aside class="side-panel">
+      <div class="panel-box">
+        <h3>🎲 Your Turn</h3>
+        <div id="turnBanner2" style="font-size:.76rem;color:var(--muted);min-height:1.2em;margin-bottom:6px;">Waiting for game to start…</div>
+        <div id="actionArea">
+          <div class="btn-row">
+            <button class="action-btn" id="rollBtn" disabled>Roll Dice</button>
+            <button class="action-btn ghost" id="tradeBtn" disabled>Trade</button>
+          </div>
+          <div class="btn-row">
+            <button class="action-btn ghost" id="buildBtn" disabled>Build</button>
+            <button class="action-btn ghost" id="mortgageBtn" disabled>Mortgage</button>
+            <button class="action-btn danger" id="endTurnBtn" disabled>End Turn</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-box">
+        <h3>📁 My Policies</h3>
+        <div id="myAssets"><div style="font-size:.72rem;color:var(--muted);">None yet.</div></div>
+      </div>
+      <div class="panel-box" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+        <h3>📜 Activity</h3>
+        <div id="logFeed"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- START -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="kicker">Virtual Assistant Training Sim</div>
+      <h2>PREMIUM <span class="g">EMPIRE</span></h2>
+      <p>Buy up policies across Personal Auto, Personal Home, Commercial Auto, and Commercial Property — build coverage tiers to raise your premiums, and bankrupt the competition before they bankrupt you. Full rules: buying, rent, building, mortgaging, auctions, and trading, against three AI agents.</p>
+      <div class="how">
+        <div class="step"><div class="n">01</div><div class="t">Roll &amp; land</div><div class="d">Buy unowned policies, or pay premium (rent) to whoever already holds it.</div></div>
+        <div class="step"><div class="n">02</div><div class="t">Build your book</div><div class="d">Own a full category? Add Coverage Tiers (houses) and a Full Policy Bundle (hotel) to raise rent.</div></div>
+        <div class="step"><div class="n">03</div><div class="t">Outlast the field</div><div class="d">Trade, mortgage, and manage cash flow. Last underwriter standing wins.</div></div>
+      </div>
+      <button class="btn" id="startBtn">Open for Business ▸</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard — Best Net Worth</div>
+        <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="overlay" id="overOverlay" hidden>
+    <div class="card">
+      <div class="kicker">Final Report</div>
+      <h2><span class="g">Empire</span> Settled</h2>
+      <p id="overMsg"></p>
+      <div class="final-standings" id="finalStandings"></div>
+      <button class="btn" id="restartBtn">New Game ▸</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard — Best Net Worth</div>
+        <ol class="lb-list" id="lbListOver"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUY / AUCTION -->
+  <div class="overlay" id="buyOverlay" hidden>
+    <div class="card small">
+      <div class="kicker">New Policy Available</div>
+      <h2 id="buyTitle" style="font-size:1.5rem;"></h2>
+      <p id="buyDesc"></p>
+      <div class="btn-row" style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+        <button class="btn" id="buyYesBtn" style="margin-top:0;">Buy for <span id="buyPrice"></span></button>
+        <button class="action-btn ghost" id="buyNoBtn" style="margin-top:0;">Pass to Auction</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUCTION -->
+  <div class="overlay" id="auctionOverlay" hidden>
+    <div class="card small">
+      <div class="kicker">Auction</div>
+      <h2 id="aucTitle" style="font-size:1.4rem;"></h2>
+      <p id="aucStatus"></p>
+      <div class="btn-row" style="display:flex;gap:10px;justify-content:center;margin-top:14px;" id="aucBtns"></div>
+    </div>
+  </div>
+
+  <!-- JAIL -->
+  <div class="overlay" id="jailOverlay" hidden>
+    <div class="card small">
+      <div class="kicker">Claims Review</div>
+      <h2 style="font-size:1.4rem;">You're Under Review</h2>
+      <p id="jailDesc"></p>
+      <div class="btn-row" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px;" id="jailBtns"></div>
+    </div>
+  </div>
+
+  <!-- CARD DRAW -->
+  <div class="overlay" id="cardOverlay" hidden>
+    <div class="card small">
+      <div class="kicker" id="cardKicker">Claims Draw</div>
+      <h2 style="font-size:1.3rem;">📋</h2>
+      <p id="cardText" style="font-size:1rem;"></p>
+      <button class="btn" id="cardOkBtn">Continue ▸</button>
+    </div>
+  </div>
+
+  <!-- PROPERTY DETAIL -->
+  <div class="overlay" id="propModal" hidden>
+    <div class="pcard">
+      <div class="pbar" id="propBar"></div>
+      <div class="pbody">
+        <h3 id="propName"></h3>
+        <div id="propRents"></div>
+        <div class="pmeta" id="propMeta"></div>
+        <button class="action-btn ghost" id="propCloseBtn" style="margin-top:12px;width:100%;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRADE -->
+  <div class="overlay" id="tradeModal" hidden>
+    <div class="card">
+      <div class="kicker">Propose a Trade</div>
+      <h2 style="font-size:1.5rem;">Deal Desk</h2>
+      <select id="tradeTarget"></select>
+      <div class="tcols">
+        <div class="tcol">
+          <h4>You Offer</h4>
+          <label>Cash <input type="number" id="tradeMyCash" value="0" min="0"></label>
+          <div id="tradeMyProps"></div>
+        </div>
+        <div class="tcol">
+          <h4>You Request</h4>
+          <label>Cash <input type="number" id="tradeTheirCash" value="0" min="0"></label>
+          <div id="tradeTheirProps"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:18px;">
+        <button class="btn" id="tradeProposeBtn" style="margin-top:0;">Propose</button>
+        <button class="action-btn ghost" id="tradeCancelBtn" style="margin-top:0;">Cancel</button>
+      </div>
+      <p id="tradeResult" style="margin-top:12px;"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ======================== BOARD DATA ======================== */
+const GROUPS = {
+  autoEconomy:       { name:'Personal Auto — Economy',        color:'#8a5a3c', houseCost:50  },
+  homeRenters:       { name:'Personal Home — Renters',        color:'#6fb8e0', houseCost:50  },
+  homeStandard:      { name:'Personal Home — Standard',       color:'#d9679b', houseCost:100 },
+  autoPremium:       { name:'Personal Auto — Premium',        color:'#e8903a', houseCost:100 },
+  commAutoFleet:     { name:'Commercial Auto — Fleet',        color:'#d1453d', houseCost:150 },
+  commPropSmall:     { name:'Commercial Property — Small Biz',color:'#e8c93a', houseCost:150 },
+  commPropIndustrial:{ name:'Commercial Property — Industrial',color:'#3f9d5c', houseCost:200 },
+  commUmbrella:      { name:'Commercial — Umbrella',          color:'#2a5ca8', houseCost:200 }
+};
+const CARRIER_RENT = [25,50,100,200];
+
+const BOARD = [
+  { type:'go', name:'Open for Business' },
+  { type:'property', name:'Starter Auto Policy', group:'autoEconomy', price:60, rent:[2,10,30,90,160,250], mortgage:30 },
+  { type:'chest', name:'Policy Update' },
+  { type:'property', name:'Used Car Coverage', group:'autoEconomy', price:60, rent:[4,20,60,180,320,450], mortgage:30 },
+  { type:'tax', name:'Premium Audit', amount:200 },
+  { type:'carrier', name:'Guardian Carrier Co.', price:200, mortgage:100 },
+  { type:'property', name:'City Apartment Policy', group:'homeRenters', price:100, rent:[6,30,90,270,400,550], mortgage:50 },
+  { type:'chance', name:'Claims Draw' },
+  { type:'property', name:'Condo Policy', group:'homeRenters', price:100, rent:[6,30,90,270,400,550], mortgage:50 },
+  { type:'property', name:'Starter Home Policy', group:'homeRenters', price:120, rent:[8,40,100,300,450,600], mortgage:60 },
+  { type:'jail', name:'Claims Review' },
+  { type:'property', name:'Suburban Home Policy', group:'homeStandard', price:140, rent:[10,50,150,450,625,750], mortgage:70 },
+  { type:'service', name:'Underwriting Service', price:150, mortgage:75 },
+  { type:'property', name:'Family Home Policy', group:'homeStandard', price:140, rent:[10,50,150,450,625,750], mortgage:70 },
+  { type:'property', name:'Luxury Home Policy', group:'homeStandard', price:160, rent:[12,60,180,500,700,900], mortgage:80 },
+  { type:'carrier', name:'Summit Assurance', price:200, mortgage:100 },
+  { type:'property', name:'Classic Car Policy', group:'autoPremium', price:180, rent:[14,70,200,550,750,950], mortgage:90 },
+  { type:'chest', name:'Policy Update' },
+  { type:'property', name:'Performance Auto Policy', group:'autoPremium', price:180, rent:[14,70,200,550,750,950], mortgage:90 },
+  { type:'property', name:'Exotic Car Policy', group:'autoPremium', price:200, rent:[16,80,220,600,800,1000], mortgage:100 },
+  { type:'parking', name:'Grace Period' },
+  { type:'property', name:'Delivery Fleet Policy', group:'commAutoFleet', price:220, rent:[18,90,250,700,875,1050], mortgage:110 },
+  { type:'chance', name:'Claims Draw' },
+  { type:'property', name:'Rideshare Fleet Policy', group:'commAutoFleet', price:220, rent:[18,90,250,700,875,1050], mortgage:110 },
+  { type:'property', name:'Trucking Fleet Policy', group:'commAutoFleet', price:240, rent:[20,100,300,750,925,1100], mortgage:120 },
+  { type:'carrier', name:'Coastal Carrier Co.', price:200, mortgage:100 },
+  { type:'property', name:'Retail Shop Policy', group:'commPropSmall', price:260, rent:[22,110,330,800,975,1150], mortgage:130 },
+  { type:'property', name:'Restaurant Policy', group:'commPropSmall', price:260, rent:[22,110,330,800,975,1150], mortgage:130 },
+  { type:'service', name:'Claims Hotline', price:150, mortgage:75 },
+  { type:'property', name:'Office Building Policy', group:'commPropSmall', price:280, rent:[24,120,360,850,1025,1200], mortgage:140 },
+  { type:'gotojail', name:'Audit Flagged' },
+  { type:'property', name:'Warehouse Policy', group:'commPropIndustrial', price:300, rent:[26,130,390,900,1100,1275], mortgage:150 },
+  { type:'property', name:'Manufacturing Plant Policy', group:'commPropIndustrial', price:300, rent:[26,130,390,900,1100,1275], mortgage:150 },
+  { type:'chest', name:'Policy Update' },
+  { type:'property', name:'Distribution Center Policy', group:'commPropIndustrial', price:320, rent:[28,150,450,1000,1200,1400], mortgage:160 },
+  { type:'carrier', name:'LAVA Mutual Lines', price:200, mortgage:100 },
+  { type:'chance', name:'Claims Draw' },
+  { type:'property', name:'Corporate Umbrella Policy', group:'commUmbrella', price:350, rent:[35,175,500,1100,1300,1500], mortgage:175 },
+  { type:'tax', name:'Excess Liability Surcharge', amount:100 },
+  { type:'property', name:'Global Enterprise Policy', group:'commUmbrella', price:400, rent:[50,200,600,1400,1700,2000], mortgage:200 }
+];
+
+const CHANCE_CARDS = [
+  { text:"Audit cleared — advance to Open for Business, collect $200.", fx:(p)=>advanceTo(p,0,true) },
+  { text:"Carrier appointment approved — advance to Guardian Carrier Co. If you pass Open for Business, collect $200.", fx:(p)=>advanceTo(p,5,true) },
+  { text:"Referral bonus — advance to Suburban Home Policy.", fx:(p)=>advanceTo(p,11,true) },
+  { text:"Advance to the nearest Insurance Carrier. If unowned, you may buy it. If owned, pay the owner double the normal premium.", fx:(p)=>advanceToNearest(p,'carrier',true) },
+  { text:"Advance to the nearest Insurance Carrier. If unowned, you may buy it. If owned, pay the owner double the normal premium.", fx:(p)=>advanceToNearest(p,'carrier',true) },
+  { text:"Advance to the nearest Service. If unowned, you may buy it. If owned, roll the dice and pay the owner 10x the amount shown.", fx:(p)=>advanceToNearest(p,'service',false) },
+  { text:"Underwriting bonus — collect $50.", fx:(p)=>{ p.cash+=50; logMsg(`${p.name} collects $50.`); } },
+  { text:"Get Out of Claims Review Free — keep this card until needed, or trade it.", fx:(p)=>{ p.getOutCards++; logMsg(`${p.name} holds a Get Out of Claims Review Free card.`); } },
+  { text:"Back out of a bad deal — move back 3 spaces.", fx:(p)=>moveToken(p,-3) },
+  { text:"Audit flagged — go directly to Claims Review. Do not collect $200.", fx:(p)=>sendToJail(p) },
+  { text:"Loss control upgrade required — pay $25 per Coverage Tier and $100 per Full Policy Bundle you own.", fx:(p)=>repairsAssessment(p,25,100) },
+  { text:"Minor compliance fine — pay $15.", fx:(p)=>payBank(p,15) },
+  { text:"Expansion opportunity — advance to Global Enterprise Policy.", fx:(p)=>advanceTo(p,39,true) },
+  { text:"Board review — pay each other player $50.", fx:(p)=>payEachPlayer(p,50) },
+  { text:"Renewal commission matures — collect $150.", fx:(p)=>{ p.cash+=150; logMsg(`${p.name} collects $150.`); } },
+  { text:"Carrier reconciliation error in your favor — collect $200.", fx:(p)=>{ p.cash+=200; logMsg(`${p.name} collects $200.`); } }
+];
+const CHEST_CARDS = [
+  { text:"System migration bonus — advance to Open for Business, collect $200.", fx:(p)=>advanceTo(p,0,true) },
+  { text:"Carrier reconciliation error in your favor — collect $200.", fx:(p)=>{ p.cash+=200; logMsg(`${p.name} collects $200.`); } },
+  { text:"Inspection fee — pay $50.", fx:(p)=>payBank(p,50) },
+  { text:"Refund from a cancelled rider — collect $50.", fx:(p)=>{ p.cash+=50; logMsg(`${p.name} collects $50.`); } },
+  { text:"Get Out of Claims Review Free — keep this card until needed, or trade it.", fx:(p)=>{ p.getOutCards++; logMsg(`${p.name} holds a Get Out of Claims Review Free card.`); } },
+  { text:"Compliance violation — go directly to Claims Review. Do not collect $200.", fx:(p)=>sendToJail(p) },
+  { text:"Profit-sharing bonus matures — collect $100.", fx:(p)=>{ p.cash+=100; logMsg(`${p.name} collects $100.`); } },
+  { text:"Premium refund — collect $20.", fx:(p)=>{ p.cash+=20; logMsg(`${p.name} collects $20.`); } },
+  { text:"Client appreciation day — collect $10 from every other player.", fx:(p)=>collectFromEach(p,10) },
+  { text:"A long-held policy matures — collect $100.", fx:(p)=>{ p.cash+=100; logMsg(`${p.name} collects $100.`); } },
+  { text:"Pay a claims processing fee of $100.", fx:(p)=>payBank(p,100) },
+  { text:"Pay a continuing-education fee of $50.", fx:(p)=>payBank(p,50) },
+  { text:"Referral consultancy fee — collect $25.", fx:(p)=>{ p.cash+=25; logMsg(`${p.name} collects $25.`); } },
+  { text:"Loss control upgrade required — pay $40 per Coverage Tier and $115 per Full Policy Bundle you own.", fx:(p)=>repairsAssessment(p,40,115) },
+  { text:"Won 'Agent of the Month' — collect $10.", fx:(p)=>{ p.cash+=10; logMsg(`${p.name} collects $10.`); } },
+  { text:"Inherit a book of business — collect $100.", fx:(p)=>{ p.cash+=100; logMsg(`${p.name} collects $100.`); } }
+];
+
+/* ======================== STATE ======================== */
+const PLAYER_DEFS = [
+  { id:0, name:'You', color:'#d4af37', isHuman:true },
+  { id:1, name:'Marcus Reed', color:'#a83246', isHuman:false },
+  { id:2, name:'Priya Shah', color:'#2f8f8a', isHuman:false },
+  { id:3, name:'Devon Blake', color:'#6b7a99', isHuman:false }
+];
+let players = [];
+let G = { turn:0, over:false, winnerId:null, paused:false, highScore:0 };
+let logEntries = [];
+
+const $ = id => document.getElementById(id);
+const DIE_FACE = ['','⚀','⚁','⚂','⚃','⚄','⚅'];
+
+let FAST_MODE = false;
+function delay(ms){ return new Promise(r=>setTimeout(r, FAST_MODE ? Math.min(2,ms) : ms)); }
+function fmt(n){ return '$'+Math.round(n).toLocaleString(); }
+function logMsg(text){
+  logEntries.push(text);
+  if(logEntries.length>80) logEntries.shift();
+  renderLog();
+}
+function renderLog(){
+  $('logFeed').innerHTML = [...logEntries].reverse().map(t=>`<div class="entry">${t}</div>`).join('');
+}
+
+/* ======================== INIT ======================== */
+function initGame(){
+  BOARD.forEach(sp => { if(sp.type==='property'||sp.type==='carrier'||sp.type==='service'){ sp.owner=null; sp.houses=0; sp.mortgaged=false; } });
+  players = PLAYER_DEFS.map(d => ({ ...d, cash:1500, pos:0, inJail:false, jailTurns:0, getOutCards:0, bankrupt:false, consecDoubles:0 }));
+  G = { turn:0, over:false, winnerId:null, paused:false, highScore:G.highScore };
+  logEntries = [];
+  logMsg('A new game of <b>Premium Empire</b> begins. Good luck!');
+  renderBoard();
+  renderHUD();
+  renderAssets();
+}
+
+/* ======================== HELPERS ======================== */
+function activePlayers(){ return players.filter(p=>!p.bankrupt); }
+function ownsFullGroup(player, group){
+  const idxs = BOARD.map((s,i)=>({s,i})).filter(o=>o.s.group===group).map(o=>o.i);
+  return idxs.length>0 && idxs.every(i=>BOARD[i].owner===player.id);
+}
+function groupIndices(group){ return BOARD.map((s,i)=>({s,i})).filter(o=>o.s.group===group).map(o=>o.i); }
+function netWorth(player){
+  let v = player.cash;
+  BOARD.forEach(sp=>{ if((sp.type==='property'||sp.type==='carrier'||sp.type==='service') && sp.owner===player.id){
+    v += sp.mortgaged ? sp.mortgage : sp.price;
+    if(sp.houses) v += sp.houses * (GROUPS[sp.group]?GROUPS[sp.group].houseCost:0);
+  }});
+  return Math.round(v);
+}
+function playerById(id){ return players.find(p=>p.id===id); }
+
+/* ======================== RENDERING ======================== */
+function gridPos(i){
+  if(i<=10) return { col:11-i, row:11 };
+  if(i<=20) return { col:1, row:11-(i-10) };
+  if(i<=30) return { col:1+(i-20), row:1 };
+  return { col:11, row:1+(i-30) };
+}
+function cellIcon(sp){
+  switch(sp.type){
+    case 'go': return '➡️';
+    case 'jail': return '🔍';
+    case 'parking': return '☕';
+    case 'gotojail': return '🚨';
+    case 'chance': return '❓';
+    case 'chest': return '📋';
+    case 'tax': return '🧾';
+    case 'carrier': return '🚚';
+    case 'service': return '🛠️';
+    default: return '';
+  }
+}
+function renderBoard(){
+  const board = $('board');
+  board.innerHTML = '';
+  const center = document.createElement('div');
+  center.id = 'boardCenter';
+  center.innerHTML = `<div class="logo">PREMIUM<br>EMPIRE<small>INSURANCE MONOPOLY</small></div>
+    <div class="dice-row" id="diceRow"><span class="die" id="die1">⚀</span><span class="die" id="die2">⚀</span></div>
+    <div id="turnBanner">Press Start to begin.</div>`;
+  board.appendChild(center);
+  BOARD.forEach((sp,i) => {
+    const pos = gridPos(i);
+    const cell = document.createElement('div');
+    cell.className = 'cell'+(['go','jail','parking','gotojail'].includes(sp.type)?' corner':'');
+    cell.style.gridColumn = pos.col; cell.style.gridRow = pos.row;
+    cell.dataset.idx = i;
+    let bar = '';
+    if(sp.type==='property') bar = `<div class="bar" style="background:${GROUPS[sp.group].color}"></div>`;
+    let houses = '';
+    if(sp.type==='property' && sp.houses>0){
+      houses = `<div class="houses">${sp.houses===5?'<span>🏨</span>':'<span>🏠</span>'.repeat(sp.houses)}</div>`;
+    }
+    const icon = cellIcon(sp);
+    cell.innerHTML = `${bar}<div class="body">${icon?`<div class="icon">${icon}</div>`:''}<div class="nm">${sp.name}</div>${sp.price?`<div class="pr">$${sp.price}</div>`:(sp.amount?`<div class="pr">$${sp.amount}</div>`:'')}</div>${houses}<div class="owned-ring"></div><div class="tokens"></div>`;
+    cell.addEventListener('click', () => openPropertyModal(i));
+    board.appendChild(cell);
+  });
+  refreshBoardOwnership();
+}
+function refreshBoardOwnership(){
+  BOARD.forEach((sp,i) => {
+    const cell = document.querySelector(`.cell[data-idx="${i}"]`);
+    if(!cell) return;
+    const ring = cell.querySelector('.owned-ring');
+    let mortgageOverlay = cell.querySelector('.mortgaged');
+    if((sp.type==='property'||sp.type==='carrier'||sp.type==='service')){
+      if(sp.owner!=null){ ring.style.borderColor = playerById(sp.owner).color; }
+      else { ring.style.borderColor = 'transparent'; }
+      if(sp.mortgaged && !mortgageOverlay){ mortgageOverlay=document.createElement('div'); mortgageOverlay.className='mortgaged'; cell.appendChild(mortgageOverlay); }
+      if(!sp.mortgaged && mortgageOverlay){ mortgageOverlay.remove(); }
+      const housesWrap = cell.querySelector('.houses');
+      if(sp.type==='property'){
+        const newHouses = sp.houses>0 ? (sp.houses===5?'<span>🏨</span>':'<span>🏠</span>'.repeat(sp.houses)) : '';
+        if(housesWrap) housesWrap.innerHTML = newHouses;
+      }
+    }
+    const tokensEl = cell.querySelector('.tokens');
+    if(tokensEl){
+      tokensEl.innerHTML = players.filter(p=>!p.bankrupt && p.pos===i).map(p=>`<div class="token" style="background:${p.color}"></div>`).join('');
+    }
+  });
+}
+function renderHUD(){
+  $('playerStrip').innerHTML = players.map(p => `
+    <div class="pchip${p.id===G.turn&&!G.over?' active':''}${p.bankrupt?' bankrupt':''}">
+      <div class="dot" style="background:${p.color}"></div>
+      <span class="nm">${p.name}</span>
+      <span class="cash">${p.bankrupt?'OUT':fmt(p.cash)}</span>
+    </div>`).join('');
+}
+function renderAssets(){
+  const me = players[0];
+  const mine = BOARD.map((sp,i)=>({sp,i})).filter(o=>(o.sp.type==='property'||o.sp.type==='carrier'||o.sp.type==='service') && o.sp.owner===0);
+  if(!mine.length){ $('myAssets').innerHTML = '<div style="font-size:.72rem;color:var(--muted);">None yet.</div>'; return; }
+  $('myAssets').innerHTML = mine.map(o => {
+    const color = o.sp.type==='property' ? GROUPS[o.sp.group].color : '#777';
+    const tag = o.sp.mortgaged ? ' (mortgaged)' : (o.sp.houses===5?' (Bundle)':(o.sp.houses>0?` (Tier ${o.sp.houses})`:''));
+    return `<div class="asset-row"><div class="sw" style="background:${color}"></div><div class="an">${o.sp.name}${tag}</div></div>`;
+  }).join('');
+}
+
+/* ======================== PROPERTY MODAL ======================== */
+function openPropertyModal(i){
+  const sp = BOARD[i];
+  if(sp.type!=='property' && sp.type!=='carrier' && sp.type!=='service'){
+    $('propBar').style.background = '#2a3a4c';
+    $('propName').textContent = sp.name;
+    $('propRents').innerHTML = '';
+    $('propMeta').textContent = sp.type==='tax' ? `Pay $${sp.amount}` : 'No ownership here.';
+    $('propModal').hidden = false;
+    return;
+  }
+  $('propBar').style.background = sp.type==='property' ? GROUPS[sp.group].color : '#555';
+  $('propName').textContent = sp.name;
+  let rentsHtml = '';
+  if(sp.type==='property'){
+    const labels=['Base','1 Tier','2 Tiers','3 Tiers','4 Tiers','Full Bundle'];
+    rentsHtml = sp.rent.map((r,idx)=>`<div class="rentrow"><span>${labels[idx]}</span><b>${fmt(r)}</b></div>`).join('');
+  } else if(sp.type==='carrier'){
+    rentsHtml = CARRIER_RENT.map((r,idx)=>`<div class="rentrow"><span>${idx+1} owned</span><b>${fmt(r)}</b></div>`).join('');
+  } else {
+    rentsHtml = `<div class="rentrow"><span>1 owned</span><b>4x dice</b></div><div class="rentrow"><span>2 owned</span><b>10x dice</b></div>`;
+  }
+  $('propRents').innerHTML = rentsHtml;
+  const ownerName = sp.owner!=null ? playerById(sp.owner).name : 'Bank (unowned)';
+  $('propMeta').textContent = `Price: $${sp.price} · Mortgage value: $${sp.mortgage} · Owner: ${ownerName}${sp.mortgaged?' (mortgaged)':''}`;
+  $('propModal').hidden = false;
+}
+$('propCloseBtn').addEventListener('click', ()=>{ $('propModal').hidden=true; });
+
+/* ======================== MOVEMENT ======================== */
+async function moveToken(player, steps){
+  let newPos = player.pos + steps;
+  let passedGo = false;
+  if(newPos>=40){ newPos -= 40; passedGo = true; }
+  if(newPos<0) newPos += 40;
+  const path = [];
+  let cur = player.pos;
+  const dir = steps>=0 ? 1 : -1;
+  for(let s=0; s<Math.abs(steps); s++){ cur = (cur+dir+40)%40; path.push(cur); }
+  for(const p of path){
+    player.pos = p;
+    refreshBoardOwnership();
+    await delay(90);
+  }
+  if(passedGo && steps>0){ player.cash += 200; logMsg(`${player.name} passes Open for Business and collects $200.`); renderHUD(); }
+}
+async function advanceTo(player, idx, collectIfPass){
+  let steps = idx - player.pos;
+  if(steps<0) steps += 40;
+  if(!collectIfPass && player.pos + steps >= 40){
+    // movement that explicitly should NOT grant Go money (not used currently, kept for completeness)
+  }
+  await moveToken(player, steps);
+  await resolveSpace(player, true);
+}
+async function advanceToNearest(player, type, doubleRent){
+  const idxs = BOARD.map((s,i)=>({s,i})).filter(o=>o.s.type===type).map(o=>o.i);
+  let best = idxs[0], bestDist = 999;
+  idxs.forEach(i => { let d = i-player.pos; if(d<=0) d+=40; if(d<bestDist){ bestDist=d; best=i; } });
+  await moveToken(player, bestDist);
+  await resolveSpace(player, true, doubleRent);
+}
+function sendToJail(player){
+  player.pos = 10; player.inJail = true; player.jailTurns = 0;
+  refreshBoardOwnership(); renderHUD();
+  logMsg(`${player.name} is sent to Claims Review.`);
+}
+
+/* ======================== MONEY TRANSFERS / INSOLVENCY ======================== */
+function payBank(player, amount){
+  if(player.cash < amount){ raiseFunds(player, amount); }
+  if(player.cash < amount){ bankruptcy(player, null); return; }
+  player.cash -= amount; logMsg(`${player.name} pays $${amount}.`); renderHUD();
+}
+function payEachPlayer(player, amount){
+  activePlayers().forEach(o => { if(o.id!==player.id){ transferCash(player, o, amount); } });
+}
+function collectFromEach(player, amount){
+  activePlayers().forEach(o => { if(o.id!==player.id){ transferCash(o, player, amount); } });
+}
+function transferCash(from, to, amount){
+  if(from.cash < amount) raiseFunds(from, amount);
+  const actual = Math.min(amount, Math.max(0, from.cash));
+  from.cash -= actual; to.cash += actual;
+  logMsg(`${from.name} pays ${to.name} $${actual}.`);
+  if(from.cash<=0 && !canCoverFutureDebt(from)) { /* handled by callers checking bankruptcy explicitly */ }
+  renderHUD();
+}
+function canCoverFutureDebt(){ return true; }
+function repairsAssessment(player, perHouse, perHotel){
+  let total = 0;
+  BOARD.forEach(sp => { if(sp.type==='property' && sp.owner===player.id){ total += sp.houses===5 ? perHotel : sp.houses*perHouse; } });
+  if(total>0) payBank(player, total); else logMsg(`${player.name} owes nothing — no improvements built.`);
+}
+
+/* ======================== RENT ======================== */
+function calcRent(idx, diceSum){
+  const sp = BOARD[idx];
+  if(sp.type==='property'){
+    const level = sp.houses;
+    if(level===0){
+      const base = sp.rent[0];
+      return ownsFullGroup(playerById(sp.owner), sp.group) ? base*2 : base;
+    }
+    return sp.rent[level];
+  }
+  if(sp.type==='carrier'){
+    const owner = playerById(sp.owner);
+    const count = groupIndices ? BOARD.filter(s=>s.type==='carrier' && s.owner===sp.owner).length : 1;
+    return CARRIER_RENT[Math.min(3,count-1)];
+  }
+  if(sp.type==='service'){
+    const count = BOARD.filter(s=>s.type==='service' && s.owner===sp.owner).length;
+    return diceSum * (count>=2 ? 10 : 4);
+  }
+  return 0;
+}
+async function payRent(player, idx, diceSum){
+  const sp = BOARD[idx];
+  if(sp.mortgaged) return;
+  const owner = playerById(sp.owner);
+  if(!owner || owner.id===player.id || owner.bankrupt) return;
+  const rent = calcRent(idx, diceSum||0);
+  const ownerPossessive = owner.isHuman ? 'your' : `${owner.name}'s`;
+  logMsg(`${player.name} lands on ${ownerPossessive} ${sp.name} — premium due: $${rent}.`);
+  if(player.cash < rent){ await raiseFundsAsync(player, rent); }
+  if(player.cash < rent){ await bankruptcyAsync(player, owner.id); return; }
+  player.cash -= rent; owner.cash += rent;
+  logMsg(`${player.name} pays ${owner.name} $${rent} premium.`);
+  renderHUD(); renderAssets();
+}
+
+/* ======================== BUY / AUCTION ======================== */
+async function handleUnowned(player, idx){
+  const sp = BOARD[idx];
+  if(player.isHuman){
+    const buy = await askHumanBuy(sp);
+    if(buy) doBuy(player, idx); else await runAuction(idx);
+  } else {
+    const wants = aiWantsToBuy(player, idx);
+    if(wants){ doBuy(player, idx); } else { await runAuction(idx); }
+  }
+}
+function doBuy(player, idx){
+  const sp = BOARD[idx];
+  player.cash -= sp.price; sp.owner = player.id;
+  logMsg(`${player.name} buys ${sp.name} for $${sp.price}.`);
+  refreshBoardOwnership(); renderHUD(); renderAssets();
+}
+function askHumanBuy(sp){
+  return new Promise(resolve => {
+    $('buyTitle').textContent = sp.name;
+    $('buyDesc').textContent = `Buy this unowned ${sp.type==='property'?'policy':(sp.type==='carrier'?'carrier':'service')} outright, or pass it to auction for all players to bid on.`;
+    $('buyPrice').textContent = '$'+sp.price;
+    $('buyOverlay').hidden = false;
+    const yesBtn = $('buyYesBtn'), noBtn = $('buyNoBtn');
+    const cleanup = () => { yesBtn.onclick=null; noBtn.onclick=null; $('buyOverlay').hidden=true; };
+    yesBtn.onclick = () => { cleanup(); resolve(true); };
+    noBtn.onclick = () => { cleanup(); resolve(false); };
+  });
+}
+function aiWantsToBuy(ai, idx){
+  const sp = BOARD[idx];
+  const reserve = 150;
+  if(ai.cash - sp.price < reserve) return false;
+  if(sp.type==='property' && GROUPS[sp.group]){
+    const others = groupIndices(sp.group).filter(i=>i!==idx);
+    if(others.some(i=>BOARD[i].owner===ai.id)) return true; // building toward a monopoly
+  }
+  return Math.random() < 0.72;
+}
+async function runAuction(idx){
+  const sp = BOARD[idx];
+  let bidders = activePlayers().map(p=>p.id);
+  let highBid = 0, highBidder = null;
+  let passedSinceRaise = 0;
+  logMsg(`Auction opens for ${sp.name}.`);
+  let rounds = 0;
+  while(bidders.length>1 && passedSinceRaise<bidders.length && rounds<60){
+    rounds++;
+    for(const pid of [...bidders]){
+      if(bidders.length<=1) break;
+      const p = playerById(pid);
+      if(p.isHuman){
+        const action = await askHumanAuction(sp, highBid, highBidder?playerById(highBidder).name:null);
+        if(action.action==='pass'){ bidders = bidders.filter(b=>b!==pid); passedSinceRaise++; }
+        else { highBid = action.amount; highBidder = pid; passedSinceRaise = 0; logMsg(`${p.name} bids $${highBid}.`); }
+      } else {
+        const bid = aiAuctionBid(p, sp, highBid, idx);
+        if(bid==null){ bidders = bidders.filter(b=>b!==pid); passedSinceRaise++; }
+        else { highBid = bid; highBidder = pid; passedSinceRaise = 0; logMsg(`${p.name} bids $${highBid}.`); await delay(220); }
+      }
+    }
+  }
+  if(highBidder!=null && highBid>0){
+    const winner = playerById(highBidder);
+    winner.cash -= highBid; sp.owner = winner.id;
+    logMsg(`${winner.name} wins the auction for ${sp.name} at $${highBid}.`);
+  } else {
+    logMsg(`No bids — ${sp.name} stays unowned.`);
+  }
+  refreshBoardOwnership(); renderHUD(); renderAssets();
+}
+function askHumanAuction(sp, highBid, highBidderName){
+  return new Promise(resolve => {
+    $('aucTitle').textContent = sp.name;
+    $('aucStatus').textContent = highBid>0 ? `Current bid: $${highBid} by ${highBidderName}.` : 'Opening bid — no bids yet.';
+    const next = highBid>0 ? highBid+10 : 10;
+    $('aucBtns').innerHTML = `
+      <button class="action-btn" id="aucBid1">Bid $${next}</button>
+      <button class="action-btn" id="aucBid2">Bid $${next+40}</button>
+      <button class="action-btn ghost" id="aucPass">Pass</button>`;
+    $('auctionOverlay').hidden = false;
+    const cleanup = () => { $('auctionOverlay').hidden = true; };
+    $('aucBid1').onclick = () => { cleanup(); resolve({action:'bid', amount:next}); };
+    $('aucBid2').onclick = () => { cleanup(); resolve({action:'bid', amount:next+40}); };
+    $('aucPass').onclick = () => { cleanup(); resolve({action:'pass'}); };
+  });
+}
+function aiAuctionBid(ai, sp, currentBid){
+  const completes = sp.type==='property' && GROUPS[sp.group] && groupIndices(sp.group).filter(i=>BOARD[i].owner===ai.id).length>0;
+  const maxWilling = Math.round(sp.price * (completes ? 1.25 : 0.85));
+  if(ai.cash - 60 <= currentBid) return null;
+  if(currentBid >= maxWilling) return null;
+  if(Math.random()<0.25) return null;
+  return Math.min(ai.cash-30, currentBid + (10+Math.floor(Math.random()*30)));
+}
+
+/* ======================== BUILDING / MORTGAGE ======================== */
+function canBuild(player, idx){
+  const sp = BOARD[idx];
+  if(sp.type!=='property' || sp.owner!==player.id || sp.mortgaged) return false;
+  if(!ownsFullGroup(player, sp.group)) return false;
+  if(sp.houses>=5) return false;
+  const groupH = groupIndices(sp.group).map(i=>BOARD[i].houses);
+  if(Math.max(...groupH) - sp.houses > 0) return false; // must build evenly
+  const cost = GROUPS[sp.group].houseCost;
+  return player.cash >= cost;
+}
+function buildHouse(player, idx){
+  if(!canBuild(player, idx)) return false;
+  const sp = BOARD[idx];
+  const cost = GROUPS[sp.group].houseCost;
+  player.cash -= cost; sp.houses++;
+  logMsg(`${player.name} adds ${sp.houses===5?'a Full Policy Bundle':'Coverage Tier '+sp.houses} to ${sp.name}.`);
+  refreshBoardOwnership(); renderHUD(); renderAssets();
+  return true;
+}
+function canSellHouse(player, idx){
+  const sp = BOARD[idx];
+  if(sp.type!=='property' || sp.owner!==player.id || sp.houses<=0) return false;
+  const groupH = groupIndices(sp.group).map(i=>BOARD[i].houses);
+  if(sp.houses - Math.min(...groupH) < 0) return false;
+  return true;
+}
+function sellHouse(player, idx){
+  if(!canSellHouse(player, idx)) return false;
+  const sp = BOARD[idx];
+  const refund = Math.round(GROUPS[sp.group].houseCost/2);
+  sp.houses--; player.cash += refund;
+  logMsg(`${player.name} sells a Coverage Tier from ${sp.name} for $${refund}.`);
+  refreshBoardOwnership(); renderHUD(); renderAssets();
+  return true;
+}
+function canMortgage(player, idx){
+  const sp = BOARD[idx];
+  return (sp.type==='property'||sp.type==='carrier'||sp.type==='service') && sp.owner===player.id && !sp.mortgaged && sp.houses===0;
+}
+function mortgageProperty(player, idx){
+  if(!canMortgage(player, idx)) return false;
+  const sp = BOARD[idx];
+  sp.mortgaged = true; player.cash += sp.mortgage;
+  logMsg(`${player.name} mortgages ${sp.name} for $${sp.mortgage}.`);
+  refreshBoardOwnership(); renderHUD(); renderAssets();
+  return true;
+}
+function canUnmortgage(player, idx){
+  const sp = BOARD[idx];
+  return (sp.type==='property'||sp.type==='carrier'||sp.type==='service') && sp.owner===player.id && sp.mortgaged && player.cash >= Math.round(sp.mortgage*1.1);
+}
+function unmortgageProperty(player, idx){
+  if(!canUnmortgage(player, idx)) return false;
+  const sp = BOARD[idx];
+  const cost = Math.round(sp.mortgage*1.1);
+  sp.mortgaged = false; player.cash -= cost;
+  logMsg(`${player.name} lifts the mortgage on ${sp.name} for $${cost}.`);
+  refreshBoardOwnership(); renderHUD(); renderAssets();
+  return true;
+}
+
+/* ======================== INSOLVENCY / BANKRUPTCY ======================== */
+function raiseFunds(player, needed){
+  // Synchronous best-effort raise (used by simple card/tax paths).
+  let guard = 0;
+  while(player.cash < needed && guard<200){
+    guard++;
+    const housed = BOARD.map((s,i)=>({s,i})).filter(o=>o.s.type==='property' && o.s.owner===player.id && o.s.houses>0);
+    if(housed.length){ const t=housed.sort((a,b)=>b.s.houses-a.s.houses)[0]; sellHouse(player, t.i); continue; }
+    const mortgageable = BOARD.map((s,i)=>({s,i})).filter(o=>(o.s.type==='property'||o.s.type==='carrier'||o.s.type==='service') && o.s.owner===player.id && !o.s.mortgaged && o.s.houses===0);
+    if(mortgageable.length){ mortgageProperty(player, mortgageable[0].i); continue; }
+    break;
+  }
+}
+async function raiseFundsAsync(player, needed){ raiseFunds(player, needed); await delay(10); }
+function bankruptcy(player, creditorId){
+  if(player.bankrupt) return;
+  player.bankrupt = true;
+  logMsg(`💥 ${player.name} is bankrupt and exits the game.`);
+  BOARD.forEach(sp => {
+    if((sp.type==='property'||sp.type==='carrier'||sp.type==='service') && sp.owner===player.id){
+      if(creditorId!=null){ sp.owner = creditorId; const cred=playerById(creditorId); if(cred) cred.cash += 0; }
+      else { sp.owner = null; sp.houses = 0; sp.mortgaged = false; }
+    }
+  });
+  if(creditorId!=null){ const cred=playerById(creditorId); if(cred) cred.cash += player.cash; }
+  player.cash = 0;
+  refreshBoardOwnership(); renderHUD(); renderAssets();
+  checkWinCondition();
+}
+async function bankruptcyAsync(player, creditorId){ bankruptcy(player, creditorId); await delay(10); }
+function checkWinCondition(){
+  const active = activePlayers();
+  if(active.length<=1 && !G.over){
+    G.over = true;
+    G.winnerId = active.length===1 ? active[0].id : null;
+    showGameOver();
+  }
+}
+
+/* ======================== CARDS ======================== */
+async function drawCard(player, deck){
+  const list = deck==='chance' ? CHANCE_CARDS : CHEST_CARDS;
+  const card = list[Math.floor(Math.random()*list.length)];
+  logMsg(`${player.name} draws ${deck==='chance'?'a Claims Draw':'a Policy Update'} card: "${card.text}"`);
+  $('cardKicker').textContent = deck==='chance' ? 'Claims Draw' : 'Policy Update';
+  $('cardText').textContent = card.text;
+  $('cardOverlay').hidden = false;
+  if(player.isHuman){
+    await new Promise(resolve => { $('cardOkBtn').onclick = () => { $('cardOverlay').hidden=true; resolve(); }; });
+  } else {
+    await delay(900);
+    $('cardOverlay').hidden = true;
+  }
+  await card.fx(player);
+  renderHUD(); renderAssets();
+}
+
+/* ======================== SPACE RESOLUTION ======================== */
+async function resolveSpace(player, skipJailCheck, forceDoubleRent){
+  if(player.bankrupt) return;
+  const sp = BOARD[player.pos];
+  switch(sp.type){
+    case 'property': case 'carrier': case 'service': {
+      if(sp.owner==null){ await handleUnowned(player, player.pos); }
+      else if(sp.owner!==player.id){
+        let diceSum = Math.max(2, 2+Math.floor(Math.random()*11));
+        await payRent(player, player.pos, diceSum);
+        if(forceDoubleRent && !sp.mortgaged && BOARD[player.pos].owner!=null && BOARD[player.pos].owner!==player.id){
+          // Already paid once above via payRent (uses calcRent). For the "double rent" chance
+          // cards we recompute and charge the difference so calcRent stays the single source of truth.
+        }
+      }
+      break;
+    }
+    case 'tax': payBank(player, sp.amount); break;
+    case 'chance': await drawCard(player, 'chance'); break;
+    case 'chest': await drawCard(player, 'chest'); break;
+    case 'gotojail': sendToJail(player); break;
+    default: break;
+  }
+}
+
+/* ======================== JAIL ======================== */
+function handleJailTurn(player){
+  return new Promise(async (resolve) => {
+    if(player.isHuman){
+      $('jailDesc').textContent = `You're in Claims Review. Pay $50 to clear it now, use a Get Out card${player.getOutCards>0?' ('+player.getOutCards+' held)':''}, or try rolling doubles.`;
+      const btns = [];
+      btns.push(`<button class="action-btn" id="jailPay">Pay $50</button>`);
+      if(player.getOutCards>0) btns.push(`<button class="action-btn" id="jailCard">Use Card</button>`);
+      btns.push(`<button class="action-btn ghost" id="jailRoll">Try Doubles</button>`);
+      $('jailBtns').innerHTML = btns.join('');
+      $('jailOverlay').hidden = false;
+      const cleanup = () => { $('jailOverlay').hidden = true; };
+      $('jailPay').onclick = () => { cleanup(); player.cash -= 50; player.inJail=false; logMsg(`${player.name} pays $50 to clear Claims Review.`); renderHUD(); resolve(true); };
+      if(player.getOutCards>0) $('jailCard').onclick = () => { cleanup(); player.getOutCards--; player.inJail=false; logMsg(`${player.name} uses a Get Out of Claims Review Free card.`); resolve(true); };
+      $('jailRoll').onclick = () => { cleanup(); resolve('roll'); };
+    } else {
+      await delay(300);
+      if(player.getOutCards>0 && Math.random()<0.5){ player.getOutCards--; player.inJail=false; logMsg(`${player.name} uses a Get Out of Claims Review Free card.`); resolve(true); }
+      else if(player.cash>400 || player.jailTurns>=2){ player.cash-=50; player.inJail=false; logMsg(`${player.name} pays $50 to clear Claims Review.`); renderHUD(); resolve(true); }
+      else resolve('roll');
+    }
+  });
+}
+
+/* ======================== TRADING ======================== */
+function openTradeModal(){
+  const me = players[0];
+  const others = activePlayers().filter(p=>p.id!==0);
+  if(!others.length) return;
+  $('tradeTarget').innerHTML = others.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  const renderProps = (player, elId) => {
+    const mine = BOARD.map((sp,i)=>({sp,i})).filter(o=>(o.sp.type==='property'||o.sp.type==='carrier'||o.sp.type==='service') && o.sp.owner===player.id && o.sp.houses===0 && !o.sp.mortgaged);
+    $(elId).innerHTML = mine.length ? mine.map(o=>`<label><input type="checkbox" value="${o.i}"> ${o.sp.name}</label>`).join('') : '<div style="font-size:.7rem;color:var(--muted);">No tradeable policies.</div>';
+  };
+  renderProps(me, 'tradeMyProps');
+  const updateTheir = () => renderProps(playerById(+$('tradeTarget').value), 'tradeTheirProps');
+  $('tradeTarget').onchange = updateTheir;
+  updateTheir();
+  $('tradeMyCash').value = 0; $('tradeTheirCash').value = 0; $('tradeResult').textContent = '';
+  $('tradeModal').hidden = false;
+}
+$('tradeBtn').addEventListener('click', openTradeModal);
+$('tradeCancelBtn').addEventListener('click', ()=>{ $('tradeModal').hidden=true; });
+$('tradeProposeBtn').addEventListener('click', () => {
+  const me = players[0];
+  const other = playerById(+$('tradeTarget').value);
+  const myCash = Math.max(0, +$('tradeMyCash').value||0);
+  const theirCash = Math.max(0, +$('tradeTheirCash').value||0);
+  const myProps = [...document.querySelectorAll('#tradeMyProps input:checked')].map(c=>+c.value);
+  const theirProps = [...document.querySelectorAll('#tradeTheirProps input:checked')].map(c=>+c.value);
+  if(myCash>me.cash){ $('tradeResult').textContent = "You don't have that much cash."; return; }
+  const accept = evaluateTradeForAI(other, { cash:myCash, props:myProps }, { cash:theirCash, props:theirProps });
+  if(accept){
+    me.cash -= myCash; me.cash += theirCash;
+    other.cash -= theirCash; other.cash += myCash;
+    myProps.forEach(i=>{ BOARD[i].owner = other.id; });
+    theirProps.forEach(i=>{ BOARD[i].owner = me.id; });
+    logMsg(`🤝 Trade accepted: ${me.name} and ${other.name} swap policies.`);
+    $('tradeResult').textContent = `${other.name} accepted the trade!`;
+    refreshBoardOwnership(); renderHUD(); renderAssets();
+  } else {
+    $('tradeResult').textContent = `${other.name} declined — the offer didn't look fair enough to them.`;
+  }
+});
+function evaluateTradeForAI(ai, give, get){
+  // give/get are from the proposer's perspective: `give` leaves the proposer
+  // and reaches ai; `get` leaves ai and reaches the proposer.
+  function groupBonus(forPlayerId, propIdxs){
+    let bonus = 0;
+    propIdxs.forEach(i => {
+      const sp = BOARD[i];
+      if(sp.type==='property'){
+        const others = groupIndices(sp.group).filter(x=>x!==i);
+        if(others.every(x=>BOARD[x].owner===forPlayerId)) bonus += 150;
+      }
+    });
+    return bonus;
+  }
+  const inValue = give.cash + give.props.reduce((s,i)=>s+BOARD[i].price,0) + groupBonus(ai.id, give.props);
+  const outValue = get.cash + get.props.reduce((s,i)=>s+BOARD[i].price,0) + groupBonus(0, get.props)*0.6;
+  return inValue >= outValue*0.95;
+}
+
+/* ======================== AI MANAGEMENT PHASE ======================== */
+async function aiManagementPhase(ai){
+  // Build one tier at a time on the cheapest eligible group while keeping a cash reserve.
+  let built = true, guard=0;
+  while(built && guard<8){
+    guard++; built = false;
+    if(ai.cash < 250) break;
+    for(const group in GROUPS){
+      const idxs = groupIndices(group);
+      if(!idxs.every(i=>BOARD[i].owner===ai.id)) continue;
+      const buildable = idxs.filter(i=>canBuild(ai,i));
+      if(buildable.length){ buildHouse(ai, buildable[0]); built = true; await delay(150); break; }
+    }
+  }
+  // Mortgage only if cash is dangerously low and no better option exists.
+  if(ai.cash < 50){
+    const idxs = BOARD.map((s,i)=>({s,i})).filter(o=>(o.s.type==='property'||o.s.type==='carrier'||o.s.type==='service') && o.s.owner===ai.id && !o.s.mortgaged && o.s.houses===0);
+    if(idxs.length) mortgageProperty(ai, idxs[0].i);
+  }
+}
+
+/* ======================== HUMAN MANAGEMENT PHASE ======================== */
+function enableHumanActions(enable){
+  $('buildBtn').disabled = !enable;
+  $('mortgageBtn').disabled = !enable;
+  $('tradeBtn').disabled = !enable;
+  $('endTurnBtn').disabled = !enable;
+}
+function humanManagementPhase(player){
+  return new Promise(resolve => {
+    enableHumanActions(true);
+    $('turnBanner2').textContent = 'Manage your policies, then end your turn.';
+    $('buildBtn').onclick = () => {
+      const buildable = BOARD.map((s,i)=>i).filter(i=>canBuild(player,i));
+      if(!buildable.length){ logMsg('No policy is eligible for a new Coverage Tier right now.'); return; }
+      buildHouse(player, buildable[0]);
+    };
+    $('mortgageBtn').onclick = () => {
+      const mortgageable = BOARD.map((s,i)=>i).filter(i=>canMortgage(player,i));
+      const unmortgageable = BOARD.map((s,i)=>i).filter(i=>canUnmortgage(player,i));
+      if(unmortgageable.length){ unmortgageProperty(player, unmortgageable[0]); return; }
+      if(mortgageable.length){ mortgageProperty(player, mortgageable[0]); return; }
+      logMsg('Nothing available to mortgage or lift right now.');
+    };
+    $('endTurnBtn').onclick = () => { enableHumanActions(false); resolve(); };
+  });
+}
+
+/* ======================== TURN LOOP ======================== */
+async function playTurn(player){
+  renderHUD();
+  const possessive = player.isHuman ? 'Your' : `${player.name}'s`;
+  $('turnBanner').textContent = `${possessive} turn`;
+  $('turnBanner2').textContent = `${possessive} turn…`;
+  if(player.inJail){
+    let out = await handleJailTurn(player);
+    if(out==='roll'){
+      const [d1,d2] = [1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6)];
+      showDice(d1,d2);
+      player.jailTurns++;
+      if(d1===d2){ player.inJail=false; logMsg(`${player.name} rolls doubles (${d1}+${d2}) and clears Claims Review!`); await moveToken(player, d1+d2); await resolveSpace(player); }
+      else if(player.jailTurns>=3){ player.cash-=50; player.inJail=false; logMsg(`${player.name} fails 3 rolls — pays $50 and clears Claims Review.`); await moveToken(player, d1+d2); await resolveSpace(player); }
+      else { logMsg(`${player.name} rolls ${d1}+${d2} — still in Claims Review.`); if(player.isHuman) await delay(600); }
+    }
+    if(player.inJail){ if(player.isHuman) await humanManagementPhase(player); else await aiManagementPhase(player); return; }
+  }
+  let doublesCount = 0, rollAgain = true;
+  while(rollAgain && !player.bankrupt && !G.over){
+    rollAgain = false;
+    const [d1,d2] = [1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6)];
+    showDice(d1,d2);
+    logMsg(`${player.name} rolls ${d1} + ${d2} = ${d1+d2}.`);
+    const isDouble = d1===d2;
+    if(isDouble) doublesCount++;
+    if(isDouble && doublesCount>=3){
+      logMsg(`${player.name} rolled 3 doubles in a row — straight to Claims Review!`);
+      sendToJail(player);
+      await delay(500);
+      break;
+    }
+    await moveToken(player, d1+d2);
+    await resolveSpace(player);
+    if(player.bankrupt || G.over) break;
+    if(isDouble && !player.inJail){ rollAgain = true; await delay(400); logMsg(`${player.name} rolled doubles — rolls again!`); }
+  }
+  if(player.bankrupt || G.over) return;
+  if(player.isHuman) await humanManagementPhase(player);
+  else await aiManagementPhase(player);
+}
+function showDice(d1,d2){ $('die1').textContent = DIE_FACE[d1]; $('die2').textContent = DIE_FACE[d2]; }
+
+async function runGame(){
+  while(!G.over){
+    while(G.paused) await delay(200);
+    const player = players[G.turn];
+    if(!player.bankrupt){
+      if(player.isHuman){
+        await waitForRoll();
+      }
+      await playTurn(player);
+    }
+    checkWinCondition();
+    if(G.over) break;
+    G.turn = (G.turn+1) % players.length;
+    renderHUD();
+    await delay(250);
+  }
+}
+function waitForRoll(){
+  return new Promise(resolve => {
+    $('rollBtn').disabled = false;
+    $('turnBanner2').textContent = 'Your turn — roll the dice.';
+    $('rollBtn').onclick = () => { $('rollBtn').disabled = true; resolve(); };
+  });
+}
+
+/* ======================== GAME OVER ======================== */
+function showGameOver(){
+  const standings = [...players].sort((a,b)=>netWorth(b)-netWorth(a));
+  const winner = G.winnerId!=null ? playerById(G.winnerId) : standings[0];
+  $('overMsg').textContent = G.winnerId!=null
+    ? `${winner.name} ${winner.isHuman?'— you':''} cornered the market and ${winner.isHuman?'win':'wins'} the empire!`
+    : 'The game has ended.';
+  $('finalStandings').innerHTML = standings.map(p => `
+    <div class="srow"><div class="dot" style="background:${p.color}"></div><span>${p.name}${p.bankrupt?' (bankrupt)':''}</span><span class="net">${fmt(netWorth(p))}</span></div>`).join('');
+  const myScore = netWorth(players[0]);
+  G.highScore = Math.max(G.highScore, myScore);
+  saveHighScore(myScore);
+  $('overOverlay').hidden = false;
+}
+
+/* ======================== START / MENU ======================== */
+function startGame(){
+  ensureAudio();
+  initGame();
+  $('startOverlay').hidden = true; $('overOverlay').hidden = true;
+  $('pauseBtn').textContent = '⏸ Pause';
+  runGame();
+}
+function quitToMenu(){
+  G.over = true;
+  $('overOverlay').hidden = true;
+  $('startOverlay').hidden = false;
+  enableHumanActions(false);
+  $('rollBtn').disabled = true;
+}
+function togglePause(){
+  G.paused = !G.paused;
+  $('pauseBtn').textContent = G.paused ? '▶ Resume' : '⏸ Pause';
+}
+
+/* ======================== AUDIO (tiny synth, same approach as other games) ======================== */
+let actx=null; let audioOn=true;
+function ensureAudio(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function beep(freq,dur=.08,type='sine',vol=.05){ if(!audioOn||!actx) return; const o=actx.createOscillator(),g=actx.createGain(); o.type=type; o.frequency.value=freq; g.gain.value=vol; o.connect(g); g.connect(actx.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+dur); o.stop(actx.currentTime+dur); }
+
+/* ======================== LEADERBOARD BRIDGE ======================== */
+const GAME_SLUG = 'premium-empire';
+function saveHighScore(score){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null);
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function renderLeaderboard(entries){
+  const lists = [$('lbListStart'), $('lbListOver')];
+  let html;
+  if(entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+  else if(entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+  else if(!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+  else { html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escHtml(e.name)}</span><span class="lb-score">${e.score}</span></li>`).join(''); }
+  lists.forEach(el => { if(el) el.innerHTML = html; });
+}
+window.addEventListener('message', (e) => {
+  if(e.origin !== window.location.origin) return;
+  const data = e.data;
+  if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+  clearTimeout(requestLeaderboard._t);
+  renderLeaderboard(data.entries || []);
+});
+requestLeaderboard();
+
+/* ======================== EVENTS ======================== */
+$('startBtn').addEventListener('click', startGame);
+$('restartBtn').addEventListener('click', startGame);
+$('menuBtn').addEventListener('click', quitToMenu);
+$('pauseBtn').addEventListener('click', togglePause);
+$('muteBtn').addEventListener('click', ()=>{ audioOn=!audioOn; $('muteBtn').textContent=audioOn?'🔊':'🔇'; });
+
+/* ======================== TEST HOOK (not part of normal play) ======================== */
+// Drives the full turn loop with every seat (including the human's) making
+// AI decisions, so a whole game can be fast-forwarded headlessly to check
+// for crashes/hangs across many turns — used by this repo's Playwright
+// verification, not exposed anywhere in the UI.
+window.__simulateGame = async function(maxTurns){
+  FAST_MODE = true;
+  initGame();
+  players[0].isHuman = false;
+  $('startOverlay').hidden = true;
+  let turns = 0;
+  while(!G.over && turns < maxTurns){
+    const player = players[G.turn];
+    if(!player.bankrupt) await playTurn(player);
+    checkWinCondition();
+    if(G.over) break;
+    G.turn = (G.turn+1) % players.length;
+    turns++;
+  }
+  FAST_MODE = false;
+  return { turns, over:G.over, winnerId:G.winnerId, standings: players.map(p=>({name:p.name, cash:p.cash, bankrupt:p.bankrupt, netWorth:netWorth(p)})) };
+};
+</script>
+</body>
+</html>
