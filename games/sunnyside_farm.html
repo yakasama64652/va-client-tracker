@@ -91,10 +91,41 @@
   --line:#e8dcc4;
   --money:#2e7d32; --warn:#c0392b; --gold:#b8860b; --energy:#3fa8d3;
   --font-d:'Baloo 2',sans-serif; --font-b:'Nunito',sans-serif; --font-m:'JetBrains Mono',monospace;
+  /* Retro 8-bit palette — start screen only (see "Start screen" section
+     below); everything else in the game keeps the warm/soft palette above. */
+  --retro-grass-light:#8bc34a; --retro-grass-dark:#689f38;
+  --retro-board-bg:#fdf6e3; --retro-board-border:#5d4037;
+  --retro-text-dark:#3e2723; --retro-text-accent:#e65100;
+  --retro-btn-top:#aed581; --retro-btn-main:#558b2f; --retro-btn-bottom:#33691e;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;font-family:var(--font-b);color:var(--ink);background:#3f7a38;overflow:hidden}
+/* Scrolling checkerboard grass + pixel clouds — the backdrop behind the
+   start screen's board (see #startOverlay below), not a body background:
+   #app has 12px of padding around the HUD/canvas during actual gameplay,
+   and anything painted on body itself would show through that gap. Instead
+   #sky is toggled in lockstep with #startOverlay (launchGame()/
+   returnToMainMenu()) so this backdrop only ever exists while the start
+   screen itself is showing. */
+.sky{
+  position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;
+  background-color:var(--retro-grass-dark);
+  background-image:conic-gradient(var(--retro-grass-light) 90deg, transparent 90deg 180deg, var(--retro-grass-light) 180deg 270deg, transparent 270deg);
+  background-size:64px 64px;
+  animation:retro-scroll-grass 6s linear infinite;
+}
+.cloud{position:absolute;left:-150px;width:32px;height:32px;background:rgba(255,255,255,.9);
+  box-shadow:32px 0 0 rgba(255,255,255,.9),64px 0 0 rgba(255,255,255,.9),96px 0 0 rgba(255,255,255,.9),
+    16px -32px 0 rgba(255,255,255,.9),48px -32px 0 rgba(255,255,255,.9),80px -32px 0 rgba(255,255,255,.9);
+  animation:retro-cloud-drift linear infinite}
+.cloud-1{top:10%;animation-duration:45s}
+.cloud-2{top:40%;animation-duration:35s;animation-delay:-15s;transform:scale(1.5)}
+.cloud-3{top:72%;animation-duration:50s;animation-delay:-25s;transform:scale(.8);opacity:.7}
+@keyframes retro-scroll-grass{0%{background-position:0 0}100%{background-position:64px 64px}}
+@keyframes retro-cloud-drift{0%{left:-150px}100%{left:110vw}}
+@keyframes retro-bounce-flower{0%{transform:translateY(0) scale(1)}100%{transform:translateY(-8px) scale(1.08)}}
+@keyframes retro-pulse-btn{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.88;filter:brightness(1.15)}}
 h1,h2,h3{font-family:var(--font-d);margin:0}
 /* Fills whatever iframe this is loaded into — `vh` inside an iframe is
    relative to the IFRAME's own viewport, not the outer VA Dashboard page,
@@ -102,7 +133,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
    the real Fullscreen API (which would take over the whole browser
    window, sidebar included — not what was asked for). The scene below
    grows to fill whatever's left after the HUD via flex:1. */
-#app{max-width:none;width:100%;height:100vh;margin:0;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+#app{position:relative;z-index:1;max-width:none;width:100%;height:100vh;margin:0;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:10px}
 
 /* ---------- HUD ---------- */
 .hud{display:none;align-items:center;gap:14px;flex-wrap:wrap;background:var(--cream-2);border:2px solid var(--line);border-radius:16px;padding:10px 16px}
@@ -143,9 +174,20 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 @media (hover:hover) and (pointer:fine){ #touchControls{display:none} }
 
 /* ---------- panel shell ---------- */
-.panel{background:var(--cream);border:2.5px solid var(--wood-dk);border-radius:20px;padding:22px;box-shadow:0 14px 30px -18px rgba(20,15,10,.4);max-width:640px;width:100%;align-self:center;overflow-y:auto;max-height:100%}
-.panel h2{font-family:'Press Start 2P',cursive;font-size:1.35rem;line-height:1.6;color:#3d6b2f;text-wrap:balance}
-.panel .sub{color:var(--ink-soft);font-size:13.5px;line-height:1.55;margin:6px 0 0}
+/* .panel is only ever used by #startOverlay (the other overlays below use
+   .overlay-card instead), so this is the full retro "wooden board" look
+   Andy asked for, not a shared base other screens inherit. */
+.panel{
+  position:relative;z-index:10;
+  background-color:var(--retro-board-bg);
+  border:10px solid var(--retro-board-border);
+  border-radius:0;
+  padding:26px 22px;
+  box-shadow:10px 10px 0 rgba(0,0,0,.4), inset 5px 5px 0 rgba(255,255,255,.5), inset -5px -5px 0 rgba(0,0,0,.15);
+  max-width:720px;width:100%;align-self:center;overflow-y:auto;max-height:94vh;
+}
+.panel h2{font-family:'Press Start 2P',cursive;font-size:clamp(1.1rem,4vw,1.7rem);line-height:1.5;color:#2e7d32;text-wrap:balance;text-shadow:3px 3px 0 #a5d6a7,6px 6px 0 var(--retro-board-border);margin:4px 0 2px}
+.panel .sub{font-family:'Press Start 2P',cursive;color:var(--retro-text-dark);font-size:11px;line-height:2;margin:10px 0 0;text-shadow:1px 1px 0 rgba(255,255,255,.8)}
 .btn{font-family:var(--font-d);font-weight:700;font-size:1rem;cursor:pointer;color:#fff;border:none;border-radius:13px;padding:13px 26px;transition:transform .12s;background:linear-gradient(100deg,#6fb155,#3d6b2f);box-shadow:0 10px 24px -10px rgba(63,107,47,.7)}
 .btn:hover{transform:translateY(-2px)}
 .btn:disabled{opacity:.5;cursor:default;transform:none}
@@ -153,20 +195,37 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 .btn.ghost{background:none;color:var(--ink);border:2px solid var(--line)}
 .btn.small{padding:8px 16px;font-size:.85rem;border-radius:10px}
 
-/* ---------- Start screen ---------- */
+/* ---------- Start screen (retro 8-bit board, per Andy's reference) ---------- */
 #startOverlay{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
-.kicker{font-family:var(--font-m);font-size:.68rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold)}
-.lesson-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:10px 0;text-align:left;width:100%}
+/* Corner nails — decorative only, same four-corner trick as the reference. */
+.nail{position:absolute;width:12px;height:12px;background:#9e9e9e;border:2px solid #424242;box-shadow:2px 2px 0 rgba(0,0,0,.3)}
+.nail-tl{top:8px;left:8px} .nail-tr{top:8px;right:8px} .nail-bl{bottom:8px;left:8px} .nail-br{bottom:8px;right:8px}
+.sunflower{display:inline-block;animation:retro-bounce-flower 1s ease-in-out infinite alternate}
+.kicker{font-family:'Press Start 2P',cursive;font-size:.62rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--retro-text-accent);text-shadow:2px 2px 0 rgba(0,0,0,.1)}
+.lesson-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0;text-align:left;width:100%}
 @media (max-width:560px){ .lesson-grid{grid-template-columns:1fr} }
-.lesson-grid .li{display:flex;align-items:center;gap:7px;background:var(--cream-2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px}
-.leaderboard{width:100%;text-align:left;background:var(--cream-2);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-top:4px}
-.lb-title{font-family:var(--font-m);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
-.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
-.lb-list li{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 2px}
-.lb-list li .lb-rank{font-family:var(--font-m);color:var(--ink-soft);width:1.4em;flex:none}
-.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lb-list li .lb-score{font-family:var(--font-m);font-weight:700;color:var(--money)}
-.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--ink-soft);font-size:11.5px}
+.lesson-grid .li{display:flex;align-items:flex-start;gap:10px;background:#f7ecd5;border:3px solid #d7ccc8;border-radius:0;padding:12px;font-family:'Press Start 2P',cursive;font-size:9.5px;line-height:1.7;color:var(--retro-text-dark);box-shadow:4px 4px 0 rgba(93,64,55,.15);transition:transform .15s,background-color .15s}
+.lesson-grid .li:hover{transform:translateY(-2px);background:#fff8e1}
+.lesson-grid .li .feature-emoji{font-size:1.1rem;line-height:1;flex:none}
+/* The hero Start button (#startBtn) and the New Game confirm/cancel pair
+   both use the shared .btn class above everywhere else in this game (shop,
+   seed picker, quiz, sleep overlay) — scoped to #startOverlay so only the
+   start screen's buttons get the chunky pixel-button treatment. */
+#startOverlay .btn{font-family:'Press Start 2P',cursive;font-size:.68rem;padding:14px 18px;color:#fff;background:var(--retro-btn-main);border-style:solid;border-width:4px;border-color:var(--retro-btn-top) var(--retro-btn-bottom) var(--retro-btn-bottom) var(--retro-btn-top);border-radius:0;box-shadow:0 6px 0 #1b5e20,0 10px 14px rgba(0,0,0,.35);text-shadow:1px 1px 0 #1b5e20;text-transform:uppercase;transition:transform .1s,box-shadow .1s}
+#startOverlay .btn:hover{transform:none}
+#startOverlay .btn:active{transform:translateY(6px);box-shadow:0 0 0 #1b5e20,0 3px 6px rgba(0,0,0,.35);border-color:var(--retro-btn-bottom) var(--retro-btn-top) var(--retro-btn-top) var(--retro-btn-bottom)}
+#startOverlay .btn.gold{background:linear-gradient(100deg,#ffd166,var(--gold));border-color:#ffe29a #8a6508 #8a6508 #ffe29a;box-shadow:0 6px 0 #8a6508,0 10px 14px rgba(0,0,0,.3)}
+#startOverlay .btn.ghost{background:#efebe9;color:var(--retro-text-dark);border-color:#fff #bdb5ad #bdb5ad #fff;box-shadow:0 6px 0 #a1887f,0 10px 14px rgba(0,0,0,.2);text-shadow:none}
+#startOverlay #startBtn{font-size:1rem;padding:18px 26px;animation:retro-pulse-btn 1.5s infinite}
+.leaderboard{width:100%;text-align:left;background:#efebe9;border:3px dashed var(--retro-board-border);border-radius:0;padding:16px;margin-top:4px;box-shadow:inset 3px 3px 0 rgba(0,0,0,.05)}
+.lb-title{font-family:'Press Start 2P',cursive;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--retro-text-accent);text-align:center;margin-bottom:12px;text-shadow:1px 1px 0 rgba(0,0,0,.1)}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;max-height:140px;overflow-y:auto}
+.lb-list li{display:flex;align-items:flex-end;font-family:'Press Start 2P',cursive;font-size:11px;color:var(--retro-text-dark);padding:2px}
+.lb-list li .lb-rank{color:var(--ink-soft);flex:none;margin-right:6px}
+.lb-list li .lb-name{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list li .lb-dots{flex:1;border-bottom:3px dotted #a1887f;margin:0 10px;position:relative;top:-4px}
+.lb-list li .lb-score{color:#2e7d32;text-shadow:1px 1px 0 #a5d6a7;flex:none}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--ink-soft);font-size:9.5px;line-height:1.6}
 
 /* ---------- Overlays (shop / seed picker / insurance office / sleep) ---------- */
 .overlay-backdrop{display:none;position:fixed;inset:0;background:rgba(20,15,10,.55);align-items:center;justify-content:center;z-index:50;padding:16px}
@@ -198,6 +257,7 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
 </style>
 </head>
 <body>
+<div class="sky" id="sky"><div class="cloud cloud-1"></div><div class="cloud cloud-2"></div><div class="cloud cloud-3"></div></div>
 <div id="app">
 
   <div class="hud" id="hud">
@@ -228,16 +288,17 @@ h1,h2,h3{font-family:var(--font-d);margin:0}
   </div>
 
   <div class="panel" id="startOverlay">
+    <div class="nail nail-tl"></div><div class="nail nail-tr"></div><div class="nail nail-bl"></div><div class="nail nail-br"></div>
     <p class="kicker">Virtual Assistant Break Room</p>
-    <h2>🌻 LAVA Farm</h2>
+    <h2><span class="sunflower">🌻</span> LAVA Farm</h2>
     <p class="sub">Till, plant, water, and harvest your own persistent farm — it saves to your account, so you can pick up right where you left off next time. Raise animals, sell at the shop, and grow your gold. The Insurance Office on the farm has a few optional quick questions if you want a small bonus.</p>
     <div class="lesson-grid">
-      <div class="li">🌱 Till → plant → water → harvest, real growth stages</div>
-      <div class="li">🐔 Feed animals daily for eggs &amp; milk</div>
-      <div class="li">🛒 Sell at the shop, buy more seeds</div>
-      <div class="li">😴 Sleep to advance the day and grow your crops</div>
-      <div class="li">💾 Your farm saves itself — close the tab any time</div>
-      <div class="li">🏢 Visit the Insurance Office for optional bonus gold</div>
+      <div class="li"><span class="feature-emoji">🌱</span><span>Till → plant → water → harvest, real growth stages</span></div>
+      <div class="li"><span class="feature-emoji">🐔</span><span>Feed animals daily for eggs &amp; milk</span></div>
+      <div class="li"><span class="feature-emoji">🛒</span><span>Sell at the shop, buy more seeds</span></div>
+      <div class="li"><span class="feature-emoji">😴</span><span>Sleep to advance the day and grow your crops</span></div>
+      <div class="li"><span class="feature-emoji">💾</span><span>Your farm saves itself — close the tab any time</span></div>
+      <div class="li"><span class="feature-emoji">🏢</span><span>Visit the Insurance Office for optional bonus gold</span></div>
     </div>
     <div id="startButtons" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
       <button class="btn" id="startBtn">🌻 Loading your farm…</button>
@@ -1645,6 +1706,10 @@ let loopStarted = false;
 function launchGame(){
   if(!loadResolved) return;
   $('startOverlay').style.display = 'none';
+  // The retro checkerboard/clouds backdrop (.sky) is only for the start
+  // screen — hidden in lockstep with it so it never shows through the
+  // #app padding gap around the HUD/canvas during actual gameplay.
+  $('sky').style.display = 'none';
   $('hud').classList.add('show');
   $('sceneWrap').style.display = 'block';
   uiState = 'explore';
@@ -1667,6 +1732,7 @@ function returnToMainMenu(){
   hasSavedGame = true;
   renderStartButtons();
   $('startOverlay').style.display = '';
+  $('sky').style.display = '';
 }
 $('mainMenuBtn').onclick = returnToMainMenu;
 $('confirmNewGameBtn').onclick = () => {
@@ -1710,7 +1776,7 @@ function renderLeaderboard(entries){
   if(entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
   else if(entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
   else if(!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
-  else { html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escHtml(e.name)}</span><span class="lb-score">${money(e.score)}</span></li>`).join(''); }
+  else { html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escHtml(e.name)}</span><span class="lb-dots"></span><span class="lb-score">${money(e.score)}</span></li>`).join(''); }
   if(el) el.innerHTML = html;
 }
 
