@@ -410,9 +410,13 @@ function spawnShark(){
   el.innerHTML = `<span class="fin">🦈</span><span class="wd"><span class="done"></span><span class="rest">${escHtml(word)}</span></span>`;
   stage.insertBefore(el, dockZone);
   const id = ++S.idc;
+  // Measured once here rather than re-read every frame in loop() — the
+  // token's own text never changes after spawn, so its natural width
+  // (white-space:nowrap) is stable for the shark's whole lifetime.
+  const width = el.offsetWidth || 150;
   const baseX = 40 + Math.random()*Math.max(40, S.stageW-80);
   S.sharks.push({
-    id, el, word, lower:word.toLowerCase(), done:'',
+    id, el, word, lower:word.toLowerCase(), done:'', width,
     depth:0, speed: 0.065 + S.wave*0.006 + Math.random()*0.02,
     baseX, phase: Math.random()*Math.PI*2
   });
@@ -582,7 +586,17 @@ function loop(ts){
     const y = 20 + s.depth*(S.dockTop-40);
     const scale = 0.55 + s.depth*0.85;
     const wiggle = Math.sin(ts/400 + s.phase) * (10*(1-s.depth*0.5));
-    const x = Math.max(10, Math.min(S.stageW-40, s.baseX+wiggle));
+    // `left` sets the token's un-scaled left edge, but transform-origin
+    // is center center, so the visible (scaled) box is offset from that:
+    // visible span = [left + half*(1-scale), left + half*(1+scale)].
+    // Clamp `left` itself so the visible span stays inside the stage —
+    // a fixed margin here (sized for the old, narrower font) let long
+    // words scaled up near either edge bleed past the stage's
+    // overflow:hidden border and get clipped.
+    const half = s.width/2;
+    const minX = 8 + half*(scale-1);
+    const maxX = Math.max(minX, S.stageW - 8 - half*(1+scale));
+    const x = Math.max(minX, Math.min(maxX, s.baseX+wiggle));
     s.el.style.left = x+'px'; s.el.style.top = y+'px';
     s.el.style.transform = `scale(${scale})`;
     s.el.style.zIndex = Math.round(10+s.depth*10);
