@@ -80,8 +80,6 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
     linear-gradient(180deg, #1a212c 0%, #11161e 55%, #0a0d13 100%);}
 .scene-box::before{content:""; position:absolute; inset:0; background:
   repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 4px);}
-.scene-watermark{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  font-size:9rem; opacity:.05; filter:grayscale(1) brightness(1.6); pointer-events:none; z-index:1; user-select:none;}
 .spotlight-layer{position:absolute; inset:0; pointer-events:none; z-index:3;
   background:radial-gradient(circle 220px at var(--mx,50%) var(--my,50%), rgba(240,169,74,.1) 0%, transparent 60%);}
 /* Real pixel-art cast members standing in the scene — the actual fix for
@@ -90,14 +88,25 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
    firefighter for the kitchen fire, a delivery van for the van cases,
    etc. — see the `cast` field on each case). A slow idle bob keeps them
    from reading as a flat, static sticker. */
-.scene-cast{position:absolute; inset:0; z-index:1; pointer-events:none;}
+.scene-cast{position:absolute; inset:0; z-index:2; pointer-events:none;}
 .scene-char{position:absolute; bottom:6%; height:46%; max-height:150px; width:auto;
   image-rendering:pixelated; filter:drop-shadow(0 10px 10px rgba(0,0,0,.55));
   animation:charBob 2.6s ease-in-out infinite;}
-.scene-char.one{left:50%; transform:translateX(-50%);}
-.scene-char.two-a{left:30%; transform:translateX(-50%); animation-delay:-.4s;}
-.scene-char.two-b{left:70%; transform:translateX(-50%); animation-delay:-1.3s;}
+.scene-char.one{left:50%;}
+.scene-char.two-a{left:30%; animation-delay:-.4s;}
+.scene-char.two-b{left:70%; animation-delay:-1.3s;}
 @keyframes charBob{0%,100%{margin-top:0;}50%{margin-top:-7px;}}
+/* A big, theme-matched "hero prop" per case (🔥 for the kitchen fire, 💧
+   for the burst pipe, 🚐 for the van cases, etc. — see each case's `prop`
+   field) plus a soft color tint across the whole scene (`tint`) are what
+   actually make the 12 cases read as visually distinct rooms instead of
+   the same dark box twelve times over. */
+.scene-box::after{content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+  background:radial-gradient(65% 60% at 50% 55%, var(--tint,transparent), transparent 72%); opacity:.3;}
+.scene-hero{position:absolute; top:14%; left:50%; transform:translateX(-50%); font-size:4.2rem; z-index:1;
+  opacity:.5; filter:drop-shadow(0 0 22px var(--tint,rgba(240,169,74,.4))); pointer-events:none;
+  animation:heroDrift 4s ease-in-out infinite;}
+@keyframes heroDrift{0%,100%{transform:translateX(-50%) translateY(0);}50%{transform:translateX(-50%) translateY(-6px);}}
 /* A quick camera-flash when a clue is examined — reinforces "capturing
    evidence" and makes clicking a hotspot feel like an event, not just a
    silent list update. */
@@ -126,6 +135,29 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
   text-shadow:0 0 10px rgba(92,184,92,.6);}
 .stamp.show{animation:stampIn .5s cubic-bezier(.17,.89,.32,1.49) forwards;}
 @keyframes stampIn{0%{transform:translate(-50%,-50%) rotate(-14deg) scale(2.4); opacity:0;}60%{opacity:1;}100%{transform:translate(-50%,-50%) rotate(-14deg) scale(1); opacity:1;}}
+
+/* Evidence zoom-in — clicking a hotspot now pops a large Polaroid-style
+   card front and center before it files into the case notes, instead of
+   silently appending a line to a sidebar list. This is the main fix for
+   "not interactive": examining a clue is now a small event with its own
+   beat, not an invisible state change. */
+.evidence-popup{position:absolute; left:50%; top:50%; z-index:10; width:200px; text-align:center;
+  background:#f3efe4; color:#241a10; border-radius:6px; padding:16px 14px 12px; box-shadow:0 24px 60px -12px rgba(0,0,0,.7);
+  transform:translate(-50%,-50%) scale(.3) rotate(-3deg); opacity:0; pointer-events:none;
+  transition:transform .4s cubic-bezier(.19,1.3,.34,1), opacity .25s;}
+.evidence-popup.show{transform:translate(-50%,-50%) scale(1) rotate(-2deg); opacity:1;}
+.evidence-popup .epi{font-size:2.6rem; line-height:1;}
+.evidence-popup .epl{font-family:var(--font-d); font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.4px; margin-top:6px;}
+.evidence-popup .epd{font-family:var(--font-b); font-size:.7rem; color:#5a4a30; margin-top:4px; line-height:1.35;}
+
+/* Detective rank — climbs with cases solved, shown in the HUD and
+   announced with a brief toast on promotion, giving the session a longer
+   arc than "score keeps going up." */
+.rank-toast{position:fixed; top:18px; left:50%; transform:translateX(-50%) translateY(-12px); z-index:60;
+  background:linear-gradient(100deg,var(--amber),#f7d08a); color:#1a1206; font-family:var(--font-d); font-weight:700;
+  letter-spacing:.4px; text-transform:uppercase; font-size:.85rem; padding:10px 20px; border-radius:999px;
+  box-shadow:0 14px 30px -8px rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .3s, transform .3s;}
+.rank-toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
 
 .panel-box{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column;}
 .panel-box h3{font-size:.86rem; color:var(--amber); margin-bottom:8px; font-family:var(--font-d); letter-spacing:1px;}
@@ -195,6 +227,7 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
       <div><h1>Claim Detective</h1><small>Point &amp; Click Mystery · LAVA Games</small></div>
     </div>
     <div class="hud-stats">
+      <div class="stat"><label>Rank</label><b id="rankVal" style="font-size:.95rem;">Rookie Detective</b></div>
       <div class="stat"><label>Score</label><b id="scoreVal">0</b></div>
       <div class="stat"><label>Cases Solved</label><b id="solvedVal">0</b></div>
     </div>
@@ -212,7 +245,7 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
         <p id="caseIntro">Case description goes here.</p>
       </div>
       <div class="scene-box" id="sceneBox">
-        <div class="scene-watermark" id="sceneWatermark"></div>
+        <div class="scene-hero" id="sceneHero"></div>
         <div class="scene-cast" id="sceneCast"></div>
         <div class="spotlight-layer" id="spotlight"></div>
         <div class="scene-flash" id="sceneFlash"></div>
@@ -236,6 +269,7 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
     </div>
   </main>
 </div>
+<div class="rank-toast" id="rankToast"></div>
 
 <div class="overlay" id="startOverlay">
   <div class="card">
@@ -263,7 +297,7 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
 // player) and a 3-choice question with a one-line "why" on every
 // option, matching this app's quiz-format convention.
 var CASES = [
-  { category:'Personal Auto', title:'The Hit and Run', cast:['taxidriver','police'],
+  { category:'Personal Auto', title:'The Hit and Run', cast:['taxidriver','police'], prop:'💥', tint:'#d9534f',
     intro:"A client's sedan was found with a fresh dent and paint scrape in a shopping mall parking lot. No one left a note.",
     clues:[
       {icon:'🚗', label:'Damaged Bumper', text:"A deep dent and streak of red paint transfer on the rear bumper — not the client's car color."},
@@ -278,7 +312,7 @@ var CASES = [
       { text:'Liability coverage', ok:false, why:"Liability only pays for damage you cause to someone else — not the client's own car." },
       { text:'Comprehensive coverage', ok:false, why:'Comprehensive covers non-collision perils like theft or weather, not a collision with another vehicle.' }
     ]},
-  { category:'Personal Auto', title:'Cracked by Gravel', cast:['taxidriver'],
+  { category:'Personal Auto', title:'Cracked by Gravel', cast:['taxidriver'], castFlip:[true], prop:'🪨', tint:'#8b93a0',
     intro:"While driving behind a gravel truck on the highway, the client's windshield was struck by debris and cracked.",
     clues:[
       {icon:'🪨', label:'Debris Impact', text:'A small chip with a spreading crack, consistent with a rock strike.'},
@@ -293,7 +327,7 @@ var CASES = [
       { text:'Collision coverage', ok:false, why:'Collision requires hitting another vehicle or object directly, not being struck by flying debris.' },
       { text:'Liability coverage', ok:false, why:"Liability pays for damage you cause to others — not your own windshield." }
     ]},
-  { category:'Personal Auto', title:'Garage Door Mishap', cast:['civilian'],
+  { category:'Personal Auto', title:'Garage Door Mishap', cast:['civilian'], prop:'🚪', tint:'#c98a38',
     intro:'The client backed out of their driveway too quickly and clipped their own closed garage door.',
     clues:[
       {icon:'🚪', label:'Dented Garage Door', text:'A bumper-height dent across the door panel.'},
@@ -308,7 +342,7 @@ var CASES = [
       { text:'Comprehensive coverage', ok:false, why:'Comprehensive is for non-collision events; this was a direct collision with an object.' },
       { text:'Liability coverage', ok:false, why:'No other party or property was involved for liability to apply to.' }
     ]},
-  { category:'Personal Home', title:'Kitchen Grease Fire', cast:['firefighter','civilian'],
+  { category:'Personal Home', title:'Kitchen Grease Fire', cast:['firefighter','civilian'], prop:'🔥', tint:'#e8703a',
     intro:'A grease fire broke out on the stovetop while cooking, scorching the cabinets and ceiling before being extinguished.',
     clues:[
       {icon:'🔥', label:'Charred Stove', text:'Stovetop and surrounding cabinets show heavy fire damage.'},
@@ -323,7 +357,7 @@ var CASES = [
       { text:'Flood insurance', ok:false, why:'There was no water involved — flood coverage has nothing to do with this loss.' },
       { text:'Personal liability coverage', ok:false, why:"Liability covers injuries to others, not fire damage to the home itself." }
     ]},
-  { category:'Personal Home', title:'The Burst Pipe', cast:['civilian'],
+  { category:'Personal Home', title:'The Burst Pipe', cast:['civilian'], castFlip:[true], prop:'💧', tint:'#4f9bd9',
     intro:'An upstairs bathroom pipe burst overnight, soaking the ceiling and furniture below before anyone noticed.',
     clues:[
       {icon:'🚿', label:'Burst Pipe', text:'A corroded supply line failed suddenly overnight.'},
@@ -338,7 +372,7 @@ var CASES = [
       { text:'Flood insurance', ok:false, why:'Flood coverage is for external rising water, not an interior plumbing failure.' },
       { text:'Not covered', ok:false, why:"Gradual leaks are often excluded, but a sudden pipe burst like this one is covered." }
     ]},
-  { category:'Personal Home', title:'Storm-Downed Fence', cast:['civilian'],
+  { category:'Personal Home', title:'Storm-Downed Fence', cast:['civilian'], prop:'🌪️', tint:'#5c8ba3',
     intro:"A severe windstorm tore through the neighborhood and knocked over the client's backyard fence.",
     clues:[
       {icon:'🌪️', label:'Weather Report', text:'Confirmed sustained winds over 60 mph that afternoon.'},
@@ -353,7 +387,7 @@ var CASES = [
       { text:'Dwelling coverage', ok:false, why:'Dwelling coverage protects the main house structure, not detached items like a fence.' },
       { text:'Personal liability', ok:false, why:'No injury or third-party damage was involved here.' }
     ]},
-  { category:'Commercial Auto', title:'Delivery Van Fender Bender', cast:['deliveryvan','police'],
+  { category:'Commercial Auto', title:'Delivery Van Fender Bender', cast:['deliveryvan','police'], prop:'🚐', tint:'#4faecf',
     intro:'A company delivery van rear-ended another car while the driver was out making scheduled deliveries.',
     clues:[
       {icon:'📦', label:'Delivery Manifest', text:'Confirms the driver was on an active delivery route at the time.'},
@@ -368,7 +402,7 @@ var CASES = [
       { text:'Personal auto liability', ok:false, why:"The van is a business-use vehicle, not a personal one." },
       { text:'Motor truck cargo coverage', ok:false, why:"Cargo coverage is for goods being hauled, not a collision." }
     ]},
-  { category:'Commercial Auto', title:'Cargo Break-In', cast:['deliveryvan','police'],
+  { category:'Commercial Auto', title:'Cargo Break-In', cast:['deliveryvan','police'], castFlip:[true,false], prop:'🔓', tint:'#5c5c8a',
     intro:"A trucking company's trailer was broken into overnight at a rest stop, and tools inside were stolen.",
     clues:[
       {icon:'🔓', label:'Broken Lock', text:"The trailer's rear lock was pried open."},
@@ -383,7 +417,7 @@ var CASES = [
       { text:'Commercial auto liability', ok:false, why:"That's for injury or damage the vehicle causes to others, not cargo theft." },
       { text:'General liability', ok:false, why:'General liability covers third-party injury/property claims, not stolen cargo.' }
     ]},
-  { category:'Commercial Auto', title:'The Rented Van', cast:['deliveryvan','taxidriver'],
+  { category:'Commercial Auto', title:'The Rented Van', cast:['deliveryvan','taxidriver'], castFlip:[true,true], prop:'🔑', tint:'#3fae9e',
     intro:'A business rented a van for a busy week and got into a minor fender bender while it was in their care.',
     clues:[
       {icon:'📃', label:'Rental Agreement', text:'Shows the business rented the van for seven days.'},
@@ -398,7 +432,7 @@ var CASES = [
       { text:'Non-owned auto coverage', ok:false, why:"That covers employees' personal vehicles used for work, not a company rental." },
       { text:'Standard owned-vehicle coverage', ok:false, why:"The van isn't owned by the business, so owned-vehicle coverage doesn't apply." }
     ]},
-  { category:'Commercial Property', title:'Walk-In Cooler Failure', cast:['civilian'],
+  { category:'Commercial Property', title:'Walk-In Cooler Failure', cast:['civilian'], prop:'🧊', tint:'#4fc9d9',
     intro:"A restaurant's walk-in cooler suddenly stopped running overnight, spoiling a large stock of inventory.",
     clues:[
       {icon:'🥶', label:'Cooler Compressor', text:'The compressor failed due to an electrical short, per the technician.'},
@@ -413,7 +447,7 @@ var CASES = [
       { text:'General liability', ok:false, why:"General liability covers third-party injury or property damage, not the restaurant's own equipment." },
       { text:'Business income coverage alone', ok:false, why:"That replaces lost income during a closure — it doesn't by itself cover the spoiled inventory." }
     ]},
-  { category:'Commercial Property', title:'Slip on a Wet Floor', cast:['paramedic','civilian'],
+  { category:'Commercial Property', title:'Slip on a Wet Floor', cast:['paramedic','civilian'], castFlip:[false,true], prop:'⚠️', tint:'#d9b23f',
     intro:'A customer slipped on a wet floor near the entrance and was injured, with no wet-floor sign in sight.',
     clues:[
       {icon:'💧', label:'Wet Floor', text:'A puddle near the entrance with no warning sign nearby.'},
@@ -428,7 +462,7 @@ var CASES = [
       { text:'Workers compensation', ok:false, why:'Workers comp covers injured employees, not customers.' },
       { text:'Commercial property coverage', ok:false, why:"That covers damage to the business's own property, not a visitor's injury." }
     ]},
-  { category:'Commercial Property', title:'Storm Hits the Build Site', cast:['civilian'],
+  { category:'Commercial Property', title:'Storm Hits the Build Site', cast:['civilian'], castFlip:[true], prop:'⛈️', tint:'#6b7a99',
     intro:'A home addition under construction was damaged by a storm before the project was finished.',
     clues:[
       {icon:'🌩️', label:'Storm Report', text:'Confirms high winds and hail moved through the area overnight.'},
@@ -477,6 +511,37 @@ function shuffle(arr){
 }
 function reshuffleOrder(){ order = shuffle(CASES.map(function(_,i){ return i; })); orderPos = 0; }
 
+/* ======================== DETECTIVE RANK ======================== */
+// A longer-arc goal than the score counter alone — climbs with cases
+// solved and announces itself with a toast, so a long session has
+// milestones beyond "number go up."
+var RANKS = [
+  { at:0, title:'Rookie Detective' },
+  { at:3, title:'Field Investigator' },
+  { at:6, title:'Senior Investigator' },
+  { at:9, title:'Lead Detective' },
+  { at:12, title:'Master Detective' },
+  { at:18, title:'Legendary Detective' }
+];
+var lastRankTitle = RANKS[0].title;
+function rankForSolved(n){
+  var r = RANKS[0];
+  RANKS.forEach(function(x){ if (n >= x.at) r = x; });
+  return r.title;
+}
+function updateRank(){
+  var title = rankForSolved(solved);
+  $('rankVal').textContent = title;
+  if (title !== lastRankTitle){
+    lastRankTitle = title;
+    var toast = $('rankToast');
+    toast.textContent = '⭐ Promoted: ' + title;
+    toast.classList.add('show');
+    clearTimeout(updateRank._t);
+    updateRank._t = setTimeout(function(){ toast.classList.remove('show'); }, 2200);
+  }
+}
+
 /* ======================== AUDIO (tiny synth, no files) ======================== */
 var actx = null;
 function ensureAudio(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
@@ -499,17 +564,22 @@ function renderCase(){
   $('caseTag').textContent = 'Case ' + (solved+1) + ' · ' + current.category;
   $('caseTitle').textContent = current.title;
   $('caseIntro').textContent = current.intro;
-  $('sceneWatermark').textContent = CATEGORY_WATERMARK[current.category] || '🔍';
+
+  var tint = current.tint || 'rgba(240,169,74,.4)';
+  $('sceneBox').style.setProperty('--tint', tint);
+  $('sceneHero').textContent = current.prop || (CATEGORY_WATERMARK[current.category] || '🔍');
 
   var castEl = $('sceneCast');
   castEl.innerHTML = '';
   var cast = current.cast || [];
+  var flips = current.castFlip || [];
   cast.forEach(function(key, i){
     var src = NPC_IMG[key];
     if (!src) return;
     var img = document.createElement('img');
     img.src = src; img.alt = '';
     img.className = 'scene-char ' + (cast.length > 1 ? ('two-' + (i===0?'a':'b')) : 'one');
+    img.style.transform = 'translateX(-50%)' + (flips[i] ? ' scaleX(-1)' : '');
     castEl.appendChild(img);
   });
 
@@ -567,6 +637,19 @@ function examineClue(idx, hsEl){
   card.className = 'clue-card';
   card.innerHTML = '<div class="ct"><span>'+clue.icon+'</span><span>'+escHtml(clue.label)+'</span></div><div class="cd">'+escHtml(clue.text)+'</div>';
   list.appendChild(card);
+
+  // Zoom the evidence in big, front-and-center, before it settles into
+  // the case notes list — makes examining a clue feel like an actual
+  // moment instead of a silent sidebar update.
+  var popup = document.createElement('div');
+  popup.className = 'evidence-popup';
+  popup.innerHTML = '<div class="epi">'+clue.icon+'</div><div class="epl">'+escHtml(clue.label)+'</div><div class="epd">'+escHtml(clue.text)+'</div>';
+  $('sceneBox').appendChild(popup);
+  requestAnimationFrame(function(){ popup.classList.add('show'); });
+  setTimeout(function(){
+    popup.classList.remove('show');
+    setTimeout(function(){ popup.remove(); }, 400);
+  }, 1500);
 }
 
 function submitAnswer(choice, btn){
@@ -581,6 +664,7 @@ function submitAnswer(choice, btn){
     var gained = base + bonus;
     score += gained; solved++;
     $('scoreVal').textContent = score; $('solvedVal').textContent = solved;
+    updateRank();
     saveHighScore(score);
     $('detFeedback').textContent = 'Case closed! +' + gained + ' pts — ' + choice.why;
     $('detFeedback').className = 'det-feedback good';
@@ -626,8 +710,8 @@ sceneBox.addEventListener('mousemove', function(e){
 /* ======================== START / MENU ======================== */
 function startGame(){
   ensureAudio();
-  score = 0; solved = 0;
-  $('scoreVal').textContent = 0; $('solvedVal').textContent = 0;
+  score = 0; solved = 0; lastRankTitle = RANKS[0].title;
+  $('scoreVal').textContent = 0; $('solvedVal').textContent = 0; $('rankVal').textContent = RANKS[0].title;
   running = true;
   reshuffleOrder();
   renderCase();
