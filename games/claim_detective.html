@@ -59,12 +59,25 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
 .case-banner h2{font-size:1.25rem; margin:5px 0 6px;}
 .case-banner p{margin:0; font-size:.86rem; color:var(--muted); line-height:1.5;}
 
-.scene-box{position:relative; flex:1; min-height:300px; background:#05070a; border:1px solid var(--line);
-  border-radius:12px; overflow:hidden; box-shadow:inset 0 0 40px rgba(0,0,0,.6);}
+/* The scene reads as a moody, lit desk/room by default — a radial "lamp
+   glow" plus a soft floor gradient — not a flat black void. The mouse-
+   follow spotlight (below) is a subtle highlight on top of that, not the
+   only source of visibility: it used to darken everything outside a
+   160px circle down to 82% opacity black, which (a) left the resting
+   state looking broken/empty before anyone moved their mouse, and (b)
+   made the scene nearly unusable on touch devices, which have no
+   persistent hover position to begin with. */
+.scene-box{position:relative; flex:1; min-height:300px; border:1px solid var(--line); border-radius:12px; overflow:hidden;
+  box-shadow:inset 0 0 50px rgba(0,0,0,.55);
+  background:
+    radial-gradient(60% 55% at 50% 12%, rgba(240,169,74,.1), transparent 70%),
+    linear-gradient(180deg, #1a212c 0%, #11161e 55%, #0a0d13 100%);}
 .scene-box::before{content:""; position:absolute; inset:0; background:
-  repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 4px);}
+  repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 4px);}
+.scene-watermark{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-size:9rem; opacity:.07; filter:grayscale(1) brightness(1.6); pointer-events:none; z-index:1; user-select:none;}
 .spotlight-layer{position:absolute; inset:0; pointer-events:none; z-index:3;
-  background:radial-gradient(circle 160px at var(--mx,50%) var(--my,50%), transparent 0%, rgba(5,7,10,.82) 72%);}
+  background:radial-gradient(circle 220px at var(--mx,50%) var(--my,50%), rgba(240,169,74,.1) 0%, transparent 60%);}
 .hotspot{position:absolute; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%;
   display:flex; align-items:center; justify-content:center; font-size:1.4rem; cursor:pointer; z-index:2;
   background:rgba(240,169,74,.1); border:2px solid var(--amber); box-shadow:0 0 14px rgba(240,169,74,.5);
@@ -167,6 +180,7 @@ h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:u
         <p id="caseIntro">Case description goes here.</p>
       </div>
       <div class="scene-box" id="sceneBox">
+        <div class="scene-watermark" id="sceneWatermark"></div>
         <div class="spotlight-layer" id="spotlight"></div>
         <div class="scene-idle" id="sceneIdle">Click around the scene to examine evidence.</div>
         <div class="stamp" id="stamp">CASE CLOSED</div>
@@ -397,6 +411,10 @@ var CASES = [
     ]}
 ];
 var SLOTS = [ {x:22,y:30}, {x:76,y:24}, {x:30,y:74}, {x:78,y:72} ];
+// A big, faint category silhouette behind the hotspots — gives the scene
+// visual context (so it reads as "a car case" or "a home case" at a
+// glance) instead of being an empty backdrop with icons floating in it.
+var CATEGORY_WATERMARK = { 'Personal Auto':'🚗', 'Personal Home':'🏠', 'Commercial Auto':'🚚', 'Commercial Property':'🏢' };
 
 /* ======================== STATE ======================== */
 var order = [], orderPos = 0, current = null;
@@ -434,6 +452,7 @@ function renderCase(){
   $('caseTag').textContent = 'Case ' + (solved+1) + ' · ' + current.category;
   $('caseTitle').textContent = current.title;
   $('caseIntro').textContent = current.intro;
+  $('sceneWatermark').textContent = CATEGORY_WATERMARK[current.category] || '🔍';
 
   var box = $('sceneBox');
   // Clear everything except the always-present spotlight layer, idle hint, and stamp.
