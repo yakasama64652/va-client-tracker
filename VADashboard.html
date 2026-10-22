@@ -509,6 +509,18 @@
   .chat-send-btn svg{width:16px;height:16px;stroke:currentColor}
   @media (max-width:480px){ .chat-panel{right:12px;bottom:84px;width:calc(100vw - 24px)} .chat-fab{right:16px;bottom:16px} }
 
+  /* Generic in-app confirm dialog — see showConfirm() in the script. */
+  .confirm-overlay{display:none;position:fixed;inset:0;background:rgba(15,10,20,.55);align-items:center;justify-content:center;z-index:200;padding:20px}
+  .confirm-overlay.open{display:flex}
+  .confirm-modal{width:100%;max-width:360px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;padding:22px 22px 18px;box-shadow:0 30px 70px -20px rgba(0,0,0,.5)}
+  .confirm-modal-title{font-family:var(--display);font-weight:700;font-size:16px;color:var(--dash-text);margin-bottom:8px}
+  .confirm-modal-body{font-size:13px;color:var(--dash-muted);line-height:1.55}
+  .confirm-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+  .confirm-modal-cancel{background:none;border:1px solid var(--dash-border);border-radius:10px;padding:9px 16px;font-family:var(--body);font-size:13px;font-weight:600;color:var(--dash-muted);cursor:pointer}
+  .confirm-modal-cancel:hover{color:var(--dash-text);border-color:#cfc9da}
+  .confirm-modal-ok{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;border-radius:10px;padding:9px 18px;font-family:var(--body);font-size:13px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .15s}
+  .confirm-modal-ok:hover{opacity:.92}
+
   .follows-modal-overlay{position:fixed;inset:0;background:rgba(15,10,20,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
   .follows-modal-overlay.open{display:flex}
   .follows-modal{width:100%;max-width:380px;max-height:72vh;display:flex;flex-direction:column;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;box-shadow:0 30px 70px -20px rgba(0,0,0,.5);overflow:hidden}
@@ -989,6 +1001,22 @@
       <button type="button" class="chat-send-btn" id="chatSendBtn" aria-label="Send">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/></svg>
       </button>
+    </div>
+  </div>
+</div>
+<!-- Generic in-app confirm dialog — replaces the browser's native confirm()
+     (shows the raw vercel.app domain, which read as unpolished/unsafe-
+     looking) for destructive actions inside the dashboard's own chrome,
+     starting with "delete conversation". See showConfirm() near the end
+     of the script. Not wired to every confirm() in this file — scoped to
+     chat for now. -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-modal">
+    <div class="confirm-modal-title" id="confirmModalTitle">Are you sure?</div>
+    <div class="confirm-modal-body" id="confirmModalBody"></div>
+    <div class="confirm-modal-actions">
+      <button type="button" class="confirm-modal-cancel" id="confirmModalCancel">Cancel</button>
+      <button type="button" class="confirm-modal-ok" id="confirmModalOk">Delete</button>
     </div>
   </div>
 </div>
@@ -3050,6 +3078,29 @@
   }
   authInit();
 
+  // Generic in-app confirm dialog — a promise-based replacement for the
+  // browser's native confirm() for destructive actions inside the
+  // dashboard's own chrome (its "lava-automation.vercel.app says" chrome
+  // read as unpolished). Only chat's delete-conversation uses it today;
+  // other confirm() calls in this file are left as-is, out of scope here.
+  let _confirmResolve = null;
+  function showConfirm(title, body, okLabel){
+    return new Promise((resolve) => {
+      _confirmResolve = resolve;
+      $('confirmModalTitle').textContent = title;
+      $('confirmModalBody').textContent = body;
+      $('confirmModalOk').textContent = okLabel || 'Confirm';
+      $('confirmOverlay').classList.add('open');
+    });
+  }
+  function closeConfirm(result){
+    $('confirmOverlay').classList.remove('open');
+    if(_confirmResolve){ const resolve = _confirmResolve; _confirmResolve = null; resolve(result); }
+  }
+  $('confirmModalCancel').onclick = () => closeConfirm(false);
+  $('confirmModalOk').onclick = () => closeConfirm(true);
+  $('confirmOverlay').addEventListener('click', (e) => { if(e.target === $('confirmOverlay')) closeConfirm(false); });
+
   // ===== Floating VA-to-VA messenger =====
   // Message history is always read/written through api/va-session.js's
   // chat* actions (verifyVaToken resolves the sender server-side, same as
@@ -3180,7 +3231,8 @@
   // not a destructive delete) — the other participant's copy is untouched,
   // and a new message from them brings it right back for this viewer too.
   async function deleteChatConversation(email){
-    if(!confirm('Delete this conversation? This only removes it from your own inbox — new messages will bring it back.')) return;
+    const ok = await showConfirm('Delete conversation?', 'This only removes it from your own inbox — new messages will bring it back.', 'Delete');
+    if(!ok) return;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'chatDeleteConversation', token: currentVaToken, withEmail: email }) });
       const data = await r.json().catch(()=>({}));
