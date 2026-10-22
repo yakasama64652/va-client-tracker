@@ -1,697 +1,523 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ARCADE INSURANCE HANGMAN</title>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --pixel-green: #39ff14;
-            --pixel-dark: #0a0a12;
-            --pixel-pink: #ff007f;
-            --pixel-blue: #00f0ff;
-            --pixel-yellow: #ffec27;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Insurance Hangman</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Mulish:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* "Chalkboard" theme — a real schoolyard-hangman look (slate-green board
+   in a wood frame, chalk-handwriting title, hand-drawn gallows) instead of
+   the old neon-arcade-cabinet skin this file shipped with. Deliberately
+   its own identity, distinct from every other Insurance Game's palette. */
+:root{
+  --wood:#8a5a34; --wood-dark:#5c3a1e; --wood-light:#a97a4e;
+  --board:#1b3b30; --board2:#123026;
+  --chalk:#f5f2e9; --chalk-dim:#a9c2b6;
+  --yellow:#f2c94c; --pink:#ff6b81; --blue:#6ec8f0; --green:#7ddc9e;
+  --line:rgba(245,242,233,.18);
+  --font-d:'Architects Daughter',cursive; --font-b:'Mulish',sans-serif; --font-m:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:var(--font-b); color:var(--chalk); overflow-x:hidden; overflow-y:auto; min-height:100vh;
+  display:flex; align-items:center; justify-content:center; padding:18px;
+  background:radial-gradient(120% 90% at 50% -10%, #2a2016, #140f0a);
+}
+h1,h2{font-family:var(--font-d); margin:0;}
 
-        * {
-            box-sizing: border-box;
-            font-family: 'Press Start 2P', monospace;
-            image-rendering: pixelated;
-        }
+/* Wooden-framed chalkboard */
+.frame{
+  width:100%; max-width:920px; padding:16px; border-radius:14px;
+  background:linear-gradient(160deg,var(--wood-light),var(--wood) 55%,var(--wood-dark));
+  box-shadow:0 30px 70px -25px #000, inset 0 0 0 4px rgba(0,0,0,.25);
+}
+.board{
+  background:radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.04), transparent 60%), linear-gradient(160deg,var(--board),var(--board2));
+  border-radius:8px; padding:18px; box-shadow:inset 0 0 40px rgba(0,0,0,.5);
+}
 
-        body {
-            background-color: var(--pixel-dark);
-            background-image: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1964&auto=format&fit=crop'); /* Cyber grid illusion */
-            background-size: cover;
-            background-position: center;
-            color: #fff;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            overflow-x: hidden;
-            padding: 20px;
-        }
+.hud{display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding-bottom:14px; margin-bottom:14px; border-bottom:2px dashed var(--line);}
+.hud h1{font-size:1.7rem; color:var(--chalk); text-shadow:0 2px 0 rgba(0,0,0,.4);}
+.hud .sub{font-family:var(--font-m); font-size:.62rem; letter-spacing:2px; color:var(--chalk-dim); text-transform:uppercase; margin-top:2px;}
+.hud-stats{display:flex; gap:16px; margin-left:auto; align-items:center; flex-wrap:wrap;}
+.stat{text-align:center;}
+.stat label{display:block; font-family:var(--font-m); font-size:.56rem; letter-spacing:1.5px; color:var(--chalk-dim); text-transform:uppercase;}
+.stat b{font-family:var(--font-m); font-size:1.2rem; color:var(--yellow);}
+.mistake-dots{display:flex; gap:4px; margin-top:3px;}
+.mistake-dots span{width:9px; height:9px; border-radius:50%; border:1.5px solid var(--pink); background:transparent;}
+.mistake-dots span.hit{background:var(--pink);}
+.menu-btn{font-family:var(--font-b); font-weight:700; cursor:pointer; color:var(--chalk); font-size:.78rem;
+  background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:8px; padding:8px 12px; transition:.15s;}
+.menu-btn:hover{background:rgba(255,255,255,.12); border-color:var(--yellow); color:var(--yellow);}
 
-        /* CRT Screen Scanline Overlay Effect */
-        body::before {
-            content: " ";
-            display: block;
-            position: fixed;
-            top: 0; left: 0; bottom: 0; right: 0;
-            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-            z-index: 9999;
-            background-size: 100% 4px, 6px 100%;
-            pointer-events: none;
-        }
+.stage{display:flex; gap:22px; flex-wrap:wrap;}
+.gallows-wrap{flex:none; width:210px; display:flex; flex-direction:column; align-items:center; gap:8px;}
+.gallows-wrap svg{width:100%; height:auto;}
+.gallows-wrap .fig-part{opacity:0; transition:opacity .25s ease;}
+.gallows-wrap .fig-part.shown{opacity:1;}
+.category-badge{font-family:var(--font-m); font-size:.62rem; letter-spacing:1.5px; text-transform:uppercase; padding:5px 11px;
+  border-radius:999px; border:1.5px solid currentColor;}
 
-        /* Arcade Cabinet Frame */
-        .arcade-container {
-            background: #1c1c3a;
-            border: 8px solid #3a3a78;
-            box-shadow: 0 0 0 8px #000, 0 20px 0 #000, 0 0 30px rgba(0,240,255,0.4);
-            border-radius: 4px;
-            width: 100%;
-            max-width: 800px;
-            padding: 20px;
-            text-align: center;
-            position: relative;
-        }
+.play-area{flex:1; min-width:260px; display:flex; flex-direction:column;}
+.hint-box{font-family:var(--font-b); font-size:.92rem; line-height:1.55; color:var(--blue); min-height:60px;
+  border-bottom:2px dashed var(--line); padding-bottom:12px; margin-bottom:18px;}
+.hint-box b{color:var(--chalk);}
 
-        .arcade-header {
-            background: linear-gradient(180deg, var(--pixel-pink) 0%, #b30059 100%);
-            border: 4px solid #fff;
-            padding: 15px 10px;
-            margin-bottom: 25px;
-            box-shadow: 0 6px 0 #000;
-            transform: skewX(-4deg);
-        }
+.word-display{display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-bottom:24px; min-height:44px; align-items:flex-end;}
+.letter-space{border-bottom:4px solid var(--chalk); width:26px; font-family:var(--font-m); font-size:1.3rem; font-weight:700;
+  text-align:center; color:var(--chalk); height:34px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:2px;}
+.letter-space.guessed{border-bottom-color:var(--yellow); color:var(--yellow); animation:popIn .25s ease;}
+.word-gap{width:16px;}
+@keyframes popIn{0%{transform:translateY(-6px) scale(.7); opacity:0;}100%{transform:translateY(0) scale(1); opacity:1;}}
 
-        .arcade-header h1 {
-            margin: 0;
-            font-size: 18px;
-            color: #fff;
-            text-shadow: 3px 3px 0px #000;
-            letter-spacing: 2px;
-            animation: blink 1.5s infinite;
-        }
+.keyboard{display:grid; grid-template-columns:repeat(9,1fr); gap:7px;}
+@media(max-width:700px){ .keyboard{grid-template-columns:repeat(6,1fr);} .stage{flex-direction:column; align-items:center;} }
+.key-btn{font-family:var(--font-b); font-weight:700; background:rgba(255,255,255,.05); border:1.5px solid var(--line);
+  color:var(--chalk); padding:10px 0; font-size:.84rem; cursor:pointer; border-radius:7px; transition:.12s;}
+.key-btn:hover:not(:disabled){background:rgba(255,255,255,.14); border-color:var(--chalk);}
+.key-btn:disabled{opacity:.3; cursor:not-allowed;}
+.key-btn.correct{background:var(--green); border-color:var(--green); color:#0c2015;}
+.key-btn.wrong{background:var(--pink); border-color:var(--pink); color:#2b0a10;}
 
-        .stats-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #000;
-            border: 4px solid var(--pixel-blue);
-            padding: 10px;
-            margin-bottom: 20px;
-            font-size: 10px;
-            color: var(--pixel-yellow);
-        }
+/* ---------- MODALS ---------- */
+.modal{display:none; position:fixed; inset:0; background:rgba(5,10,8,.82); z-index:1000; justify-content:center; align-items:center; padding:20px; backdrop-filter:blur(4px);}
+.modal-content{background:linear-gradient(160deg,var(--board),var(--board2)); border:3px solid var(--wood-light); border-radius:12px;
+  max-width:480px; width:100%; padding:30px; text-align:center; box-shadow:0 30px 70px -20px #000;}
+.modal-title{font-family:var(--font-d); font-size:1.8rem; margin-bottom:16px;}
+.win-title{color:var(--green);} .lose-title{color:var(--pink);}
+.modal-body{font-size:.9rem; line-height:1.7; margin-bottom:22px; color:var(--chalk-dim);}
+.action-btn{font-family:var(--font-d); font-weight:700; background:linear-gradient(100deg,var(--yellow),#f7e08a); border:none;
+  color:#3a2c05; padding:13px 26px; font-size:1.05rem; cursor:pointer; border-radius:10px; box-shadow:0 10px 24px -8px rgba(242,201,76,.5); transition:.15s;}
+.action-btn:hover{transform:translateY(-2px);}
 
-        .menu-btn-top {
-            background: linear-gradient(180deg, #444 0%, #222 100%);
-            border: 3px solid #000;
-            border-bottom: 6px solid #000;
-            color: var(--pixel-yellow);
-            padding: 6px 10px;
-            font-size: 9px;
-            letter-spacing: 1px;
-            cursor: pointer;
-            border-radius: 4px;
-            transition: all 0.05s ease;
-        }
-
-        .menu-btn-top:active {
-            border-bottom-width: 3px;
-            transform: translateY(3px);
-        }
-
-        /* Screen Area */
-        .game-screen {
-            background-color: #050510;
-            border: 6px solid #222;
-            border-radius: 10px;
-            padding: 20px;
-            box-shadow: inset 0 0 20px rgba(57, 255, 20, 0.3);
-            margin-bottom: 20px;
-        }
-
-        /* Custom Pixel Art Canvas instead of basic shapes */
-        .gallows-container {
-            height: 140px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin-bottom: 15px;
-        }
-
-        /* Custom Pure CSS Pixel Art Sprite for Statuses */
-        .pixel-sprite {
-            width: 64px;
-            height: 64px;
-            background-size: contain;
-            background-repeat: no-repeat;
-            image-rendering: pixelated;
-            transition: transform 0.3s ease;
-        }
-
-        /* Dynamic hint styling */
-        .hint-box {
-            font-size: 10px;
-            line-height: 1.6;
-            color: var(--pixel-blue);
-            min-height: 50px;
-            border-bottom: 2px dashed #333;
-            padding-bottom: 10px;
-            margin-bottom: 20px;
-        }
-
-        /* Hidden Word Display */
-        .word-display {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-bottom: 25px;
-            min-height: 40px;
-        }
-
-        .letter-space {
-            border-bottom: 5px solid var(--pixel-green);
-            width: 24px;
-            font-size: 18px;
-            text-align: center;
-            color: #fff;
-            text-shadow: 2px 2px 0px #000;
-            height: 30px;
-        }
-
-        .letter-space.guessed {
-            border-bottom: 5px solid transparent;
-            color: var(--pixel-yellow);
-            animation: bounce 0.2s ease-in-out;
-        }
-
-        /* Arcade Keyboard / Controls */
-        .keyboard {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 8px;
-            background: #25254d;
-            padding: 15px;
-            border: 4px solid #000;
-            box-shadow: inset 0 4px 0 rgba(255,255,255,0.2);
-        }
-
-        @media (max-width: 600px) {
-            .keyboard { grid-template-columns: repeat(5, 1fr); }
-            .arcade-header h1 { font-size: 12px; }
-        }
-
-        .key-btn {
-            background: linear-gradient(180deg, #444 0%, #222 100%);
-            border: 3px solid #000;
-            border-bottom: 6px solid #000;
-            color: #fff;
-            padding: 10px 0;
-            font-size: 11px;
-            cursor: pointer;
-            border-radius: 4px;
-            transition: all 0.05s ease;
-        }
-
-        .key-btn:active:not(:disabled) {
-            border-bottom-width: 3px;
-            transform: translateY(3px);
-        }
-
-        .key-btn:disabled {
-            background: #111;
-            border-color: #222;
-            color: #444;
-            cursor: not-allowed;
-        }
-
-        .key-btn.correct {
-            background: linear-gradient(180deg, var(--pixel-green) 0%, #229900 100%);
-            color: #000;
-        }
-
-        .key-btn.wrong {
-            background: linear-gradient(180deg, var(--pixel-pink) 0%, #99004c 100%);
-            color: #fff;
-        }
-
-        /* Modal Alerts */
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.85);
-            z-index: 1000;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
-
-        .modal-content {
-            background: #111;
-            border: 6px solid var(--pixel-yellow);
-            max-width: 500px;
-            width: 100%;
-            padding: 30px;
-            text-align: center;
-            box-shadow: 0 0 20px var(--pixel-yellow);
-        }
-
-        .modal-title {
-            font-size: 20px;
-            margin-bottom: 20px;
-            text-shadow: 2px 2px 0 #000;
-        }
-
-        .win-title { color: var(--pixel-green); }
-        .lose-title { color: var(--pixel-pink); }
-
-        .modal-body {
-            font-size: 10px;
-            line-height: 1.8;
-            margin-bottom: 25px;
-            color: #bbb;
-        }
-
-        .action-btn {
-            background: linear-gradient(180deg, var(--pixel-yellow) 0%, #b39b00 100%);
-            border: 4px solid #000;
-            border-bottom: 8px solid #000;
-            color: #000;
-            padding: 12px 20px;
-            font-size: 12px;
-            cursor: pointer;
-            font-weight: bold;
-        }
-
-        .action-btn:active {
-            border-bottom-width: 4px;
-            transform: translateY(4px);
-        }
-
-        /* Animations */
-        @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.8; }
-        }
-
-        @keyframes bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-5px); }
-        }
-
-        /* Leaderboard (start overlay + end-of-round modal) */
-        .leaderboard {
-            background: #000;
-            border: 3px solid var(--pixel-blue);
-            padding: 12px;
-            margin-top: 20px;
-            text-align: left;
-        }
-        .leaderboard .lb-title {
-            font-size: 10px;
-            color: var(--pixel-yellow);
-            margin-bottom: 8px;
-            letter-spacing: 1px;
-        }
-        .lb-list {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            max-height: 160px;
-            overflow-y: auto;
-            font-size: 10px;
-        }
-        .lb-list li {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .lb-list li .lb-rank {
-            color: #888;
-            width: 1.6em;
-            flex: none;
-        }
-        .lb-list li .lb-name {
-            flex: 1;
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            color: #fff;
-        }
-        .lb-list li .lb-score {
-            color: var(--pixel-green);
-            font-weight: bold;
-        }
-        .lb-list li.lb-empty, .lb-list li.lb-note {
-            color: #888;
-        }
-    </style>
+.leaderboard{background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:20px; text-align:left;}
+.leaderboard .lb-title{font-family:var(--font-m); font-size:.62rem; letter-spacing:2px; color:var(--yellow); margin-bottom:8px; text-transform:uppercase;}
+.lb-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; max-height:160px; overflow-y:auto; font-size:.8rem;}
+.lb-list li{display:flex; align-items:center; gap:8px;}
+.lb-list li .lb-rank{color:var(--chalk-dim); width:1.5em; flex:none; font-family:var(--font-m);}
+.lb-list li .lb-name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.lb-list li .lb-score{color:var(--green); font-weight:700; font-family:var(--font-m);}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--chalk-dim);}
+</style>
 </head>
 <body>
 
-    <div class="arcade-container">
-        <div class="arcade-header">
-            <h1>INSURANCE GLOSSARY HERO</h1>
-        </div>
-
-        <div class="stats-bar">
-            <div>SCORE:<span id="score-val">0000</span></div>
-            <div>LIVES:<span id="lives-val">🤖🤖🤖🤖🤖🤖</span></div>
-            <button id="main-menu-btn" class="menu-btn-top" type="button">&#8592; MENU</button>
-        </div>
-
-        <div class="game-screen">
-            <div class="gallows-container">
-                <img id="status-sprite" class="pixel-sprite" src="https://api.dicebear.com/7.x/pixel-art/svg?seed=happy&backgroundColor=transparent" alt="Status Mascot">
-            </div>
-
-            <div id="hint-text" class="hint-box">
-                LOADING HINT...
-            </div>
-
-            <div id="word-container" class="word-display">
-                </div>
-        </div>
-
-        <div class="keyboard" id="keyboard-container">
-            </div>
+<div class="frame">
+  <div class="board">
+    <div class="hud">
+      <div>
+        <h1>Insurance Hangman</h1>
+        <div class="sub">Word Guess · LAVA Games</div>
+      </div>
+      <div class="hud-stats">
+        <div class="stat"><label>Score</label><b id="score-val">0</b></div>
+        <div class="stat"><label>Mistakes</label><div class="mistake-dots" id="mistake-dots"></div></div>
+        <button id="main-menu-btn" class="menu-btn" type="button">🏠 Menu</button>
+      </div>
     </div>
 
-    <div class="modal" id="start-modal" style="display:flex;">
-        <div class="modal-content" id="start-content-box">
-            <div class="modal-title" style="color:var(--pixel-blue);">INSURANCE GLOSSARY HERO</div>
-            <div class="modal-body">
-                Guess the insurance term one letter at a time before you run out of lives!<br><br>
-                Click a key (or use your keyboard) to guess a letter. Read the mission hint for clues.
-            </div>
-            <button class="action-btn" id="start-btn-main">&#9654; START GAME</button>
-            <div class="leaderboard">
-                <div class="lb-title">&#127942; TOP SCORES</div>
-                <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading&hellip;</li></ol>
-            </div>
-        </div>
+    <div class="stage">
+      <div class="gallows-wrap">
+        <svg viewBox="0 0 200 200">
+          <!-- gallows scaffold, always visible -->
+          <line x1="15" y1="185" x2="110" y2="185" stroke="var(--chalk)" stroke-width="5" stroke-linecap="round"/>
+          <line x1="35" y1="185" x2="35" y2="20" stroke="var(--chalk)" stroke-width="5" stroke-linecap="round"/>
+          <line x1="35" y1="20" x2="120" y2="20" stroke="var(--chalk)" stroke-width="5" stroke-linecap="round"/>
+          <line x1="35" y1="52" x2="62" y2="20" stroke="var(--chalk)" stroke-width="5" stroke-linecap="round"/>
+          <line x1="120" y1="20" x2="120" y2="40" stroke="var(--chalk)" stroke-width="4" stroke-linecap="round"/>
+          <!-- figure parts, revealed one per wrong guess -->
+          <circle id="fig-1" class="fig-part" cx="120" cy="56" r="16" fill="none" stroke="var(--yellow)" stroke-width="4"/>
+          <line id="fig-2" class="fig-part" x1="120" y1="72" x2="120" y2="124" stroke="var(--yellow)" stroke-width="4" stroke-linecap="round"/>
+          <line id="fig-3" class="fig-part" x1="120" y1="84" x2="98" y2="104" stroke="var(--yellow)" stroke-width="4" stroke-linecap="round"/>
+          <line id="fig-4" class="fig-part" x1="120" y1="84" x2="142" y2="104" stroke="var(--yellow)" stroke-width="4" stroke-linecap="round"/>
+          <line id="fig-5" class="fig-part" x1="120" y1="124" x2="100" y2="158" stroke="var(--pink)" stroke-width="4" stroke-linecap="round"/>
+          <line id="fig-6" class="fig-part" x1="120" y1="124" x2="140" y2="158" stroke="var(--pink)" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <div id="category-badge" class="category-badge" style="color:var(--blue)">CATEGORY</div>
+      </div>
+
+      <div class="play-area">
+        <div id="hint-text" class="hint-box">Loading hint…</div>
+        <div id="word-container" class="word-display"></div>
+        <div class="keyboard" id="keyboard-container"></div>
+      </div>
     </div>
+  </div>
+</div>
 
-    <div class="modal" id="game-modal">
-        <div class="modal-content" id="modal-content-box">
-            <div id="modal-status" class="modal-title">SYSTEM ERROR</div>
-            <div id="modal-details" class="modal-body">Details go here.</div>
-            <button class="action-btn" onclick="startNewGame()">NEXT LEVEL</button>
-            <div class="leaderboard">
-                <div class="lb-title">&#127942; TOP SCORES</div>
-                <ol class="lb-list" id="lbListModal"><li class="lb-empty">Loading&hellip;</li></ol>
-            </div>
-        </div>
+<div class="modal" id="start-modal" style="display:flex;">
+  <div class="modal-content" id="start-content-box">
+    <div class="modal-title" style="color:var(--blue);">Insurance Hangman</div>
+    <div class="modal-body">
+      Guess the insurance term one letter at a time before the gallows drawing is complete. Over 100 real personal and commercial auto/home terms, each with a definition hint — click a letter below or just use your keyboard.
     </div>
+    <button class="action-btn" id="start-btn-main">▶ Start Game</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Top Scores</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+</div>
 
-    <script>
-        // Comprehensive US P&C (Personal & Commercial) Insurance Glossary Data Set
-        const glossary = [
-            {
-                word: "DEDUCTIBLE",
-                hint: "The specific out-of-pocket amount a policyholder must pay before their insurance company begins paying for covered losses."
-            },
-            {
-                word: "SUBROGATION",
-                hint: "The process where an insurance company pursues a third party that caused an insurance loss to the insured in order to recover compensation."
-            },
-            {
-                word: "PREMIUM",
-                hint: "The regular amount of money an individual or business must pay to an insurance company to keep a policy active."
-            },
-            {
-                word: "ENDORSEMENT",
-                hint: "An amendment or addition added to an existing insurance contract that changes its original terms or scope of coverage."
-            },
-            {
-                word: "UNDERWRITER",
-                hint: "The professional who assesses risks, determines acceptability, and establishes pricing/premiums for insurance applicants."
-            },
-            {
-                word: "LIABILITY",
-                hint: "Legal responsibility for damage, injury, or loss caused to another person or their property."
-            },
-            {
-                word: "EXCLUSION",
-                hint: "Specific hazards, perils, or conditions listed explicitly in an insurance policy for which the insurer will NOT provide coverage."
-            },
-            {
-                word: "ACTUARY",
-                hint: "A highly specialized statistician who uses mathematical models to analyze probabilities of risk and forecast financial consequences."
-            },
-            {
-                word: "BENEFICIARY",
-                hint: "The person or legal entity designated in a policy to receive payout benefits upon a valid claim trigger."
-            },
-            {
-                word: "INDEMNITY",
-                hint: "The core insurance principle of restoring an insured party to the same financial position they were in immediately prior to a loss."
-            },
-            {
-                word: "COLLISION",
-                hint: "Personal Auto coverage that pays for damage to your own vehicle resulting from an accident with another vehicle or an object."
-            },
-            {
-                word: "COMPREHENSIVE",
-                hint: "Personal Auto coverage that protects against damage to your vehicle from non-collision events like theft, fire, vandalism, or animal strikes."
-            },
-            {
-                word: "UMBRELLA",
-                hint: "A type of excess liability insurance providing high-limit coverage over and above standard primary personal or commercial policies."
-            },
-            {
-                word: "REINSURANCE",
-                hint: "Insurance purchased by insurance companies from another firm to manage risk exposure and share liabilities from massive catastrophic claims."
-            },
-            {
-                word: "PERIL",
-                hint: "The specific cause of a potential loss, such as a fire, lightning strike, windstorm, wind, or theft."
-            }
-        ];
+<div class="modal" id="game-modal">
+  <div class="modal-content" id="modal-content-box">
+    <div id="modal-status" class="modal-title">Round Over</div>
+    <div id="modal-details" class="modal-body">Details go here.</div>
+    <button class="action-btn" onclick="startNewGame()">Next Word ▸</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Top Scores</div>
+      <ol class="lb-list" id="lbListModal"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+</div>
 
-        // Unique dynamic pixel sprite links to reflect status changes without basic vector elements
-        const sprites = {
-            6: "https://api.dicebear.com/7.x/pixel-art/svg?seed=happy&backgroundColor=transparent&flip=false", // Full Health
-            5: "https://api.dicebear.com/7.x/pixel-art/svg?seed=smile&backgroundColor=transparent",
-            4: "https://api.dicebear.com/7.x/pixel-art/svg?seed=neutral&backgroundColor=transparent",
-            3: "https://api.dicebear.com/7.x/pixel-art/svg?seed=sad&backgroundColor=transparent",
-            2: "https://api.dicebear.com/7.x/pixel-art/svg?seed=confused&backgroundColor=transparent",
-            1: "https://api.dicebear.com/7.x/pixel-art/svg?seed=scared&backgroundColor=transparent", // Critical Danger
-            0: "https://api.dicebear.com/7.x/pixel-art/svg?seed=dead&backgroundColor=transparent"   // Game Over
-        };
+<script>
+// ---- Word bank: 100+ real personal & commercial auto/home insurance terms,
+// each tagged by category and given a plain-language definition hint. Terms
+// are single words or short phrases (hangman doesn't penalize spaces — they
+// render as a gap, not a blank, and are auto-revealed).
+const CATEGORY_COLORS = {
+  'Personal Auto': 'var(--yellow)',
+  'Personal Home': 'var(--blue)',
+  'Commercial Auto': 'var(--pink)',
+  'Commercial Property': 'var(--green)'
+};
+const GLOSSARY = [
+  // ---- Personal Auto ----
+  { word:"LIABILITY", category:"Personal Auto", hint:"Coverage that pays for injury or damage you cause to others in an accident." },
+  { word:"COLLISION", category:"Personal Auto", hint:"Pays for damage to your own car from hitting another vehicle or object." },
+  { word:"COMPREHENSIVE", category:"Personal Auto", hint:"Covers non-collision damage like theft, fire, vandalism, or hitting an animal." },
+  { word:"DEDUCTIBLE", category:"Personal Auto", hint:"The amount you pay out of pocket before your insurer pays the rest of a claim." },
+  { word:"PREMIUM", category:"Personal Auto", hint:"The amount you pay, usually monthly or annually, to keep your policy active." },
+  { word:"UNINSURED MOTORIST", category:"Personal Auto", hint:"Coverage that protects you if the at-fault driver has no insurance at all." },
+  { word:"UNDERINSURED MOTORIST", category:"Personal Auto", hint:"Coverage that fills the gap when the at-fault driver's limits aren't enough." },
+  { word:"MEDICAL PAYMENTS", category:"Personal Auto", hint:"Coverage that pays medical bills for you and your passengers regardless of fault." },
+  { word:"GAP INSURANCE", category:"Personal Auto", hint:"Covers the difference between what you owe on a car loan and its actual cash value." },
+  { word:"NAMED DRIVER", category:"Personal Auto", hint:"A specific person listed on the policy as authorized and rated to drive the vehicle." },
+  { word:"DEFENSIVE DRIVING", category:"Personal Auto", hint:"A course that can lower a driver's premium by reducing their risk profile." },
+  { word:"ACCIDENT FORGIVENESS", category:"Personal Auto", hint:"A feature that keeps your first at-fault accident from raising your rate." },
+  { word:"RENTAL REIMBURSEMENT", category:"Personal Auto", hint:"Coverage that pays for a rental car while yours is being repaired." },
+  { word:"ROADSIDE ASSISTANCE", category:"Personal Auto", hint:"An add-on covering towing, jump-starts, and lockouts away from home." },
+  { word:"TELEMATICS", category:"Personal Auto", hint:"A usage-tracking device or app that can adjust your rate based on driving habits." },
+  { word:"DECLARATIONS PAGE", category:"Personal Auto", hint:"The summary page of a policy listing coverages, limits, and premium." },
+  { word:"ENDORSEMENT", category:"Personal Auto", hint:"A document that officially changes or adds to an existing policy's terms." },
+  { word:"SURCHARGE", category:"Personal Auto", hint:"An added charge to a premium, often after a ticket or at-fault accident." },
+  { word:"HIT AND RUN", category:"Personal Auto", hint:"When the at-fault driver flees the scene without exchanging information." },
+  { word:"NO FAULT", category:"Personal Auto", hint:"A system where your own insurer pays your claim regardless of who caused the accident." },
+  { word:"YOUTHFUL OPERATOR", category:"Personal Auto", hint:"A young driver on a policy who typically raises the household's premium." },
+  { word:"ASSIGNED RISK", category:"Personal Auto", hint:"A high-risk driver placed into a state pool when standard insurers decline them." },
+  { word:"CLASSIC CAR POLICY", category:"Personal Auto", hint:"Specialty coverage for older vehicles based on agreed value, not market value." },
+  { word:"DIMINISHED VALUE", category:"Personal Auto", hint:"The drop in a vehicle's resale value after being damaged and repaired." },
+  { word:"TOWING AND LABOR", category:"Personal Auto", hint:"A low-cost add-on covering the cost of towing and minor roadside repairs." },
+  { word:"NON OWNER POLICY", category:"Personal Auto", hint:"Liability coverage for someone who drives but doesn't own a vehicle." },
+  { word:"ODOMETER", category:"Personal Auto", hint:"The mileage reading insurers use to help calculate a usage-based rate." },
+  { word:"WINDSHIELD COVERAGE", category:"Personal Auto", hint:"An add-on that waives the deductible specifically for glass repair or replacement." },
 
-        let currentWordObj;
-        let selectedWord = "";
-        let guessedLetters = [];
-        let maxLives = 6;
-        let remainingLives = maxLives;
-        let runningScore = 0;
-        // True only while a round is actually in progress. Guards handleGuess() and the
-        // physical-keyboard listener so that quitting to the Main Menu can't be silently
-        // continued by a stray keystroke landing on the (still-rendered, just hidden
-        // behind the modal) letter keys from the abandoned round.
-        let gameActive = false;
+  // ---- Personal Home ----
+  { word:"DWELLING", category:"Personal Home", hint:"The physical structure of a home, the core of what a homeowners policy insures." },
+  { word:"PERIL", category:"Personal Home", hint:"A specific event, like fire or theft, that could cause a covered loss." },
+  { word:"ACTUAL CASH VALUE", category:"Personal Home", hint:"A payout basis that factors in depreciation on a damaged item." },
+  { word:"REPLACEMENT COST", category:"Personal Home", hint:"A payout basis that pays to replace an item new, without deducting depreciation." },
+  { word:"LOSS OF USE", category:"Personal Home", hint:"Coverage for extra living expenses while your home is being repaired after a claim." },
+  { word:"PERSONAL PROPERTY", category:"Personal Home", hint:"Coverage for your belongings, like furniture and electronics, inside the home." },
+  { word:"OTHER STRUCTURES", category:"Personal Home", hint:"Coverage for structures not attached to the house, like a shed or fence." },
+  { word:"SCHEDULED PROPERTY", category:"Personal Home", hint:"A rider listing specific high-value items, like jewelry, for full coverage." },
+  { word:"HOME INVENTORY", category:"Personal Home", hint:"A room-by-room record of belongings used to support a claim after a loss." },
+  { word:"FIRE DAMAGE", category:"Personal Home", hint:"One of the most common perils covered under a standard home policy." },
+  { word:"WIND DAMAGE", category:"Personal Home", hint:"Damage from a storm, often subject to a separate deductible in coastal states." },
+  { word:"HAIL DAMAGE", category:"Personal Home", hint:"Roof and siding damage from a hailstorm, a common homeowners claim." },
+  { word:"WATER DAMAGE", category:"Personal Home", hint:"Sudden damage from a burst pipe, typically covered unlike a gradual leak." },
+  { word:"SEWER BACKUP", category:"Personal Home", hint:"An add-on covering damage from water backing up through drains, usually excluded otherwise." },
+  { word:"MOLD EXCLUSION", category:"Personal Home", hint:"A common limitation for mold growth resulting from long-term moisture." },
+  { word:"WEAR AND TEAR", category:"Personal Home", hint:"Gradual deterioration from age, which is never a covered peril." },
+  { word:"WIND MITIGATION", category:"Personal Home", hint:"Home features like a reinforced roof that can earn a premium discount." },
+  { word:"HURRICANE DEDUCTIBLE", category:"Personal Home", hint:"A separate, often percentage-based deductible for hurricane or named-storm losses." },
+  { word:"VACANT DWELLING", category:"Personal Home", hint:"A home sitting empty, which usually needs its own special policy form." },
+  { word:"ORDINANCE OR LAW", category:"Personal Home", hint:"Coverage for the extra cost of rebuilding to meet updated building codes." },
+  { word:"DEBRIS REMOVAL", category:"Personal Home", hint:"Coverage for clearing damaged materials away after a covered loss." },
+  { word:"FLOOD INSURANCE", category:"Personal Home", hint:"A separate policy covering rising water, excluded from standard home policies." },
+  { word:"EARTHQUAKE ENDORSEMENT", category:"Personal Home", hint:"An add-on covering shake damage, excluded from a standard home policy." },
+  { word:"DWELLING LIMIT", category:"Personal Home", hint:"The maximum amount a policy will pay to rebuild the home's structure." },
+  { word:"LANDLORD POLICY", category:"Personal Home", hint:"Coverage for a rental property owner, separate from a tenant's own policy." },
+  { word:"RENTERS INSURANCE", category:"Personal Home", hint:"A tenant's policy covering belongings and liability inside a rented home." },
+  { word:"CONDO POLICY", category:"Personal Home", hint:"Coverage for a unit owner's interior and belongings; the HOA covers the exterior." },
+  { word:"EASEMENT", category:"Personal Home", hint:"A legal right for someone else to use part of your property." },
+  { word:"HOME WARRANTY", category:"Personal Home", hint:"A service contract covering appliance and system breakdowns, distinct from insurance." },
 
-        // Initialize keyboard keys dynamically
-        function setupKeyboard() {
-            const kbContainer = document.getElementById("keyboard-container");
-            kbContainer.innerHTML = "";
-            const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-            
-            letters.forEach(letter => {
-                const button = document.createElement("button");
-                button.textContent = letter;
-                button.classList.add("key-btn");
-                button.setAttribute("id", `key-${letter}`);
-                button.addEventListener("click", () => handleGuess(letter));
-                kbContainer.appendChild(button);
-            });
+  // ---- Commercial Auto ----
+  { word:"FLEET", category:"Commercial Auto", hint:"A group of vehicles owned by one business, insured under a single commercial policy." },
+  { word:"HIRED AUTO", category:"Commercial Auto", hint:"Coverage for vehicles a business rents or leases rather than owns outright." },
+  { word:"NON OWNED AUTO", category:"Commercial Auto", hint:"Coverage for employees' personal vehicles when used for company business." },
+  { word:"GARAGE KEEPERS", category:"Commercial Auto", hint:"Coverage protecting customers' vehicles while in a repair shop's care." },
+  { word:"MOTOR TRUCK CARGO", category:"Commercial Auto", hint:"Coverage for goods being hauled by a trucking business if they're damaged." },
+  { word:"BOBTAIL INSURANCE", category:"Commercial Auto", hint:"Liability coverage for a truck tractor driven without an attached trailer." },
+  { word:"NON TRUCKING LIABILITY", category:"Commercial Auto", hint:"Coverage for an owner-operator's downtime when not dispatched under a carrier." },
+  { word:"CARGO INSURANCE", category:"Commercial Auto", hint:"Protection for goods in transit if they're lost or damaged en route." },
+  { word:"DOT NUMBER", category:"Commercial Auto", hint:"A federal registration required before a commercial trucking operation can run." },
+  { word:"RIDESHARE ENDORSEMENT", category:"Commercial Auto", hint:"An add-on filling the personal policy's gap while a driver is logged into an app." },
+  { word:"DELIVERY VEHICLE", category:"Commercial Auto", hint:"A commercial vehicle used to transport goods, often needing its own business policy." },
+  { word:"BUSINESS AUTO POLICY", category:"Commercial Auto", hint:"The standard commercial policy covering vehicles owned or used by a company." },
+  { word:"RADIUS OF OPERATION", category:"Commercial Auto", hint:"How far a commercial vehicle typically travels, a key rating factor for truckers." },
+  { word:"OWNER OPERATOR", category:"Commercial Auto", hint:"An independent trucker who owns their truck but hauls under a motor carrier." },
+  { word:"TRAILER INTERCHANGE", category:"Commercial Auto", hint:"Coverage for physical damage to a trailer being pulled under another carrier's agreement." },
+  { word:"PHYSICAL DAMAGE COVERAGE", category:"Commercial Auto", hint:"Commercial coverage for damage to the business's own vehicles." },
+  { word:"SYMBOL", category:"Commercial Auto", hint:"A code on a commercial auto policy defining exactly which vehicles are covered." },
+  { word:"LIVERY COVERAGE", category:"Commercial Auto", hint:"Insurance for vehicles that transport passengers for a fee, like a limo service." },
+  { word:"FOOD TRUCK COVERAGE", category:"Commercial Auto", hint:"A combined auto and property policy built for mobile food vendors." },
+  { word:"DOWNTIME COVERAGE", category:"Commercial Auto", hint:"Reimburses lost income while a commercial vehicle is out of service for repairs." },
+  { word:"FINANCIAL RESPONSIBILITY", category:"Commercial Auto", hint:"The state-required minimum insurance a commercial vehicle must carry to operate." },
+  { word:"TRUCKING FLEET POLICY", category:"Commercial Auto", hint:"A business auto policy rated for a company's entire truck fleet." },
+
+  // ---- Commercial Property / General Liability ----
+  { word:"BUSINESS INCOME", category:"Commercial Property", hint:"Coverage replacing lost profit and expenses while a business can't operate after a loss." },
+  { word:"EXTRA EXPENSE", category:"Commercial Property", hint:"Coverage for the added costs of staying open after a covered property loss." },
+  { word:"EQUIPMENT BREAKDOWN", category:"Commercial Property", hint:"Coverage for the sudden mechanical or electrical failure of business equipment." },
+  { word:"INLAND MARINE", category:"Commercial Property", hint:"Coverage for property that moves, like tools, equipment, or goods in transit." },
+  { word:"BUILDERS RISK", category:"Commercial Property", hint:"Coverage for a structure while it's still under construction." },
+  { word:"GENERAL LIABILITY", category:"Commercial Property", hint:"Coverage for bodily injury or property damage a business causes to others." },
+  { word:"PRODUCTS LIABILITY", category:"Commercial Property", hint:"Coverage for harm caused by a product a business made or sold." },
+  { word:"COMPLETED OPERATIONS", category:"Commercial Property", hint:"Coverage for a claim arising after a contractor's job is already finished." },
+  { word:"PROFESSIONAL LIABILITY", category:"Commercial Property", hint:"Coverage for a financial loss caused by a professional's error or advice." },
+  { word:"ERRORS AND OMISSIONS", category:"Commercial Property", hint:"Another name for professional liability, covering mistakes in services rendered." },
+  { word:"WORKERS COMPENSATION", category:"Commercial Property", hint:"Coverage paying medical costs and lost wages for an employee hurt on the job." },
+  { word:"EMPLOYERS LIABILITY", category:"Commercial Property", hint:"Coverage for lawsuits an injured employee brings outside the workers comp system." },
+  { word:"UMBRELLA LIABILITY", category:"Commercial Property", hint:"Extra liability limits sitting above a business's primary policies." },
+  { word:"EXCESS LIABILITY", category:"Commercial Property", hint:"Additional coverage raising the limit on one specific underlying policy." },
+  { word:"KEY PERSON INSURANCE", category:"Commercial Property", hint:"A policy protecting a business against the loss of a critical employee or owner." },
+  { word:"DIRECTORS AND OFFICERS", category:"Commercial Property", hint:"Coverage protecting company leaders from lawsuits over their management decisions." },
+  { word:"EMPLOYMENT PRACTICES LIABILITY", category:"Commercial Property", hint:"Coverage for claims like wrongful termination or harassment." },
+  { word:"CYBER LIABILITY", category:"Commercial Property", hint:"Coverage for costs following a data breach or ransomware attack." },
+  { word:"DATA BREACH", category:"Commercial Property", hint:"An incident exposing sensitive information, a common trigger for a cyber policy." },
+  { word:"BUSINESS OWNERS POLICY", category:"Commercial Property", hint:"A bundled package combining property and liability coverage for a small business." },
+  { word:"COINSURANCE", category:"Commercial Property", hint:"A clause requiring a business to insure property to a set percentage of its value." },
+  { word:"AGREED VALUE", category:"Commercial Property", hint:"A valuation method waiving the coinsurance penalty by setting a fixed insured value upfront." },
+  { word:"NAMED INSURED", category:"Commercial Property", hint:"The person or entity specifically identified as covered on a policy." },
+  { word:"ADDITIONAL INSURED", category:"Commercial Property", hint:"A party added to someone else's policy for coverage on a specific job or contract." },
+  { word:"CERTIFICATE OF INSURANCE", category:"Commercial Property", hint:"A document proving a business carries the coverage it claims to have." },
+  { word:"LOSS PAYEE", category:"Commercial Property", hint:"A lender named on a policy to receive payment if insured property is damaged." },
+  { word:"SUBROGATION", category:"Commercial Property", hint:"An insurer's right to recover what it paid from the party actually at fault." },
+  { word:"DECLARATIONS", category:"Commercial Property", hint:"The section of any policy summarizing who, what, and how much is covered." },
+  { word:"UNDERWRITER", category:"Commercial Property", hint:"The professional who evaluates risk and decides whether, and how, to insure it." },
+  { word:"ACTUARY", category:"Commercial Property", hint:"A statistician who uses mathematical models to analyze risk and forecast losses." },
+  { word:"REINSURANCE", category:"Commercial Property", hint:"Insurance an insurer buys from another company to share risk on catastrophic claims." }
+];
+
+let currentWordObj;
+let selectedWord = "";
+let guessedLetters = [];
+const maxWrong = 6;
+let wrongGuesses = 0;
+let runningScore = 0;
+let usedWords = new Set();
+// True only while a round is actually in progress. Guards handleGuess() and the
+// physical-keyboard listener so that quitting to the Main Menu can't be silently
+// continued by a stray keystroke landing on the (still-rendered, just hidden
+// behind the modal) letter keys from the abandoned round.
+let gameActive = false;
+
+function pickNextWord(){
+  if(usedWords.size >= GLOSSARY.length) usedWords.clear();
+  let pick;
+  do { pick = GLOSSARY[Math.floor(Math.random()*GLOSSARY.length)]; } while(usedWords.has(pick.word));
+  usedWords.add(pick.word);
+  return pick;
+}
+
+function setupKeyboard() {
+    const kbContainer = document.getElementById("keyboard-container");
+    kbContainer.innerHTML = "";
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(letter => {
+        const button = document.createElement("button");
+        button.textContent = letter;
+        button.classList.add("key-btn");
+        button.setAttribute("id", `key-${letter}`);
+        button.addEventListener("click", () => handleGuess(letter));
+        kbContainer.appendChild(button);
+    });
+}
+
+function startNewGame() {
+    document.getElementById("game-modal").style.display = "none";
+    currentWordObj = pickNextWord();
+    selectedWord = currentWordObj.word.toUpperCase();
+    guessedLetters = [];
+    wrongGuesses = 0;
+    gameActive = true;
+
+    updateStatsDisplay();
+    document.getElementById("hint-text").innerHTML = `<b>DEFINITION:</b><br>${currentWordObj.hint}`;
+    const badge = document.getElementById("category-badge");
+    badge.textContent = currentWordObj.category.toUpperCase();
+    badge.style.color = CATEGORY_COLORS[currentWordObj.category] || 'var(--blue)';
+    updateGallows();
+
+    const wordContainer = document.getElementById("word-container");
+    wordContainer.innerHTML = "";
+    for (let i = 0; i < selectedWord.length; i++) {
+        if(selectedWord[i] === ' '){
+            const gap = document.createElement("div");
+            gap.className = "word-gap";
+            wordContainer.appendChild(gap);
+        } else {
+            const space = document.createElement("div");
+            space.classList.add("letter-space");
+            space.setAttribute("id", `space-${i}`);
+            wordContainer.appendChild(space);
         }
+    }
+    setupKeyboard();
+}
 
-        // Start/Restart Core Setup
-        function startNewGame() {
-            // Close modal
-            document.getElementById("game-modal").style.display = "none";
-            
-            // Pick a word randomly
-            currentWordObj = glossary[Math.floor(Math.random() * glossary.length)];
-            selectedWord = currentWordObj.word.toUpperCase();
-            guessedLetters = [];
-            remainingLives = maxLives;
-            gameActive = true;
+function updateStatsDisplay() {
+    document.getElementById("score-val").textContent = runningScore;
+    const dots = document.getElementById("mistake-dots");
+    dots.innerHTML = "";
+    for(let i=0;i<maxWrong;i++){
+        const d = document.createElement("span");
+        if(i < wrongGuesses) d.classList.add("hit");
+        dots.appendChild(d);
+    }
+}
 
-            // Render stats and updates
-            updateStatsDisplay();
-            document.getElementById("hint-text").innerHTML = `MISSION DEFINITION:<br>${currentWordObj.hint}`;
-            document.getElementById("status-sprite").src = sprites[remainingLives];
+function updateGallows(){
+    for(let i=1;i<=maxWrong;i++){
+        document.getElementById(`fig-${i}`).classList.toggle('shown', i<=wrongGuesses);
+    }
+}
 
-            // Setup word blanks
-            const wordContainer = document.getElementById("word-container");
-            wordContainer.innerHTML = "";
-            for (let i = 0; i < selectedWord.length; i++) {
-                const space = document.createElement("div");
-                space.classList.add("letter-space");
-                space.setAttribute("id", `space-${i}`);
-                wordContainer.appendChild(space);
-            }
+function handleGuess(letter) {
+    if (!gameActive || guessedLetters.includes(letter) || wrongGuesses >= maxWrong) return;
 
-            setupKeyboard();
+    guessedLetters.push(letter);
+    const keyBtn = document.getElementById(`key-${letter}`);
+    keyBtn.disabled = true;
+
+    if (selectedWord.includes(letter)) {
+        keyBtn.classList.add("correct");
+        revealCorrectLetters();
+        checkWinCondition();
+    } else {
+        keyBtn.classList.add("wrong");
+        wrongGuesses++;
+        updateGallows();
+        updateStatsDisplay();
+        checkLoseCondition();
+    }
+}
+
+function revealCorrectLetters() {
+    for (let i = 0; i < selectedWord.length; i++) {
+        if (selectedWord[i] !== ' ' && guessedLetters.includes(selectedWord[i])) {
+            const space = document.getElementById(`space-${i}`);
+            space.textContent = selectedWord[i];
+            space.classList.add("guessed");
         }
+    }
+}
 
-        function updateStatsDisplay() {
-            document.getElementById("score-val").textContent = String(runningScore).padStart(4, '0');
-            
-            // Build custom pixel heart system indicators
-            let livesIcons = "";
-            for (let i = 0; i < maxLives; i++) {
-                livesIcons += (i < remainingLives) ? "❤️" : "💀";
-            }
-            document.getElementById("lives-val").textContent = livesIcons;
+function checkWinCondition() {
+    const allGuessed = selectedWord.split("").every(ch => ch === ' ' || guessedLetters.includes(ch));
+    if (allGuessed) {
+        runningScore += 60 + (maxWrong - wrongGuesses) * 10;
+        updateStatsDisplay();
+        showEndModal(true);
+    }
+}
+
+function checkLoseCondition() {
+    if (wrongGuesses >= maxWrong) showEndModal(false);
+}
+
+function showEndModal(isWin) {
+    gameActive = false;
+    const modal = document.getElementById("game-modal");
+    const title = document.getElementById("modal-status");
+    const details = document.getElementById("modal-details");
+
+    modal.style.display = "flex";
+
+    // Report the current running score to the VA Dashboard after every round
+    // (win or lose) — runningScore never resets, so reporting here naturally
+    // captures the player's highest-ever cumulative total for this session.
+    saveHighScore(runningScore);
+
+    if (isWin) {
+        title.textContent = "Word Solved!";
+        title.className = "modal-title win-title";
+        details.innerHTML = `Nice work — the term was <b style="color:var(--yellow)">${selectedWord}</b>.<br><br>${currentWordObj.hint}`;
+    } else {
+        title.textContent = "Game Over";
+        title.className = "modal-title lose-title";
+        details.innerHTML = `The drawing's complete! The term was:<br><b style="color:var(--blue)">${selectedWord}</b>.<br><br>${currentWordObj.hint}`;
+    }
+}
+
+document.addEventListener("keydown", (e) => {
+    const key = e.key.toUpperCase();
+    if (key.match(/^[A-Z]$/)) {
+        const targetBtn = document.getElementById(`key-${key}`);
+        if (gameActive && targetBtn && !targetBtn.disabled && document.getElementById("game-modal").style.display !== "flex") {
+            handleGuess(key);
         }
+    }
+});
 
-        // Process user inputs
-        function handleGuess(letter) {
-            if (!gameActive || guessedLetters.includes(letter) || remainingLives <= 0) return;
+/* Reports the running score to the VA Dashboard (the parent page this file is
+   framed inside of) over postMessage — this file has no Supabase access or auth
+   token of its own. Opened standalone (outside the dashboard) window.parent ===
+   window, so the message just goes nowhere; requestLeaderboard()'s own timeout
+   (see below) covers that case instead of this ever needing a feature check. */
+const GAME_SLUG = 'insurance-hangman';
+const $ = id => document.getElementById(id);
+function saveHighScore(score){
+    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+    renderLeaderboard(null);
+    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+    clearTimeout(requestLeaderboard._t);
+    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+function renderLeaderboard(entries){
+    const lists = [$('lbListStart'), $('lbListModal')];
+    let html;
+    if(entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+    else if(entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+    else if(!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+    else { html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escLb(e.name)}</span><span class="lb-score">${e.score}</span></li>`).join(''); }
+    lists.forEach(el => { if(el) el.innerHTML = html; });
+}
+function escLb(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+window.addEventListener('message', (e) => {
+    if(e.origin !== window.location.origin) return;
+    const data = e.data;
+    if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+    clearTimeout(requestLeaderboard._t);
+    renderLeaderboard(data.entries || []);
+});
+requestLeaderboard();
 
-            guessedLetters.push(letter);
-            const keyBtn = document.getElementById(`key-${letter}`);
-            keyBtn.disabled = true;
+document.getElementById("start-btn-main").addEventListener("click", () => {
+    document.getElementById("start-modal").style.display = "none";
+    startNewGame();
+});
 
-            if (selectedWord.includes(letter)) {
-                keyBtn.classList.add("correct");
-                revealCorrectLetters();
-                checkWinCondition();
-            } else {
-                keyBtn.classList.add("wrong");
-                remainingLives--;
-                document.getElementById("status-sprite").src = sprites[remainingLives];
-                updateStatsDisplay();
-                checkLoseCondition();
-            }
-        }
-
-        function revealCorrectLetters() {
-            for (let i = 0; i < selectedWord.length; i++) {
-                if (guessedLetters.includes(selectedWord[i])) {
-                    const space = document.getElementById(`space-${i}`);
-                    space.textContent = selectedWord[i];
-                    space.classList.add("guessed");
-                }
-            }
-        }
-
-        function checkWinCondition() {
-            const allGuessed = selectedWord.split("").every(letter => guessedLetters.includes(letter));
-            if (allGuessed) {
-                runningScore += 100;
-                updateStatsDisplay();
-                showEndModal(true);
-            }
-        }
-
-        function checkLoseCondition() {
-            if (remainingLives <= 0) {
-                showEndModal(false);
-            }
-        }
-
-        function showEndModal(isWin) {
-            gameActive = false;
-            const modal = document.getElementById("game-modal");
-            const box = document.getElementById("modal-content-box");
-            const title = document.getElementById("modal-status");
-            const details = document.getElementById("modal-details");
-
-            modal.style.display = "flex";
-
-            // Report the current running score to the VA Dashboard after every round
-            // (win or lose) — runningScore never resets, so reporting here naturally
-            // captures the player's highest-ever cumulative total for this session.
-            saveHighScore(runningScore);
-
-            if (isWin) {
-                box.style.borderColor = "var(--pixel-green)";
-                box.style.boxShadow = "0 0 20px var(--pixel-green)";
-                title.textContent = "STAGE CLEAR";
-                title.className = "modal-title win-title";
-                details.innerHTML = `EXCELLENT WORK VA!<br><br>You correctly logged <b style="color:var(--pixel-yellow)">${selectedWord}</b>.<br>+100 Core Data Points acquired.`;
-            } else {
-                box.style.borderColor = "var(--pixel-pink)";
-                box.style.boxShadow = "0 0 20px var(--pixel-pink)";
-                title.textContent = "GAME OVER";
-                title.className = "modal-title lose-title";
-                details.innerHTML = `TRANSMISSION FAILURE!<br><br>The correct insurance standard was:<br><b style="color:var(--pixel-blue)">${selectedWord}</b>.<br><br>Review the hint provided and refresh your parameters.`;
-            }
-        }
-
-        // Support physical desktop keyboard typing entries
-        document.addEventListener("keydown", (e) => {
-            const key = e.key.toUpperCase();
-            if (key.match(/^[A-Z]$/)) {
-                const targetBtn = document.getElementById(`key-${key}`);
-                if (gameActive && targetBtn && !targetBtn.disabled && document.getElementById("game-modal").style.display !== "flex") {
-                    handleGuess(key);
-                }
-            }
-        });
-
-        /* Reports the running score to the VA Dashboard (the parent page this file is
-           framed inside of) over postMessage — this file has no Supabase access or auth
-           token of its own. Opened standalone (outside the dashboard) window.parent ===
-           window, so the message just goes nowhere; requestLeaderboard()'s own timeout
-           (see below) covers that case instead of this ever needing a feature check. */
-        const GAME_SLUG = 'insurance-hangman';
-        const $ = id => document.getElementById(id);
-        function saveHighScore(score){
-            try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
-        }
-        function requestLeaderboard(){
-            renderLeaderboard(null);
-            try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
-            clearTimeout(requestLeaderboard._t);
-            requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
-        }
-        // entries: array of {name,score} | null (loading) | undefined (timed out, e.g. opened outside the dashboard)
-        function renderLeaderboard(entries){
-            const lists = [$('lbListStart'), $('lbListModal')];
-            let html;
-            if(entries === null){
-                html = '<li class="lb-empty">Loading&hellip;</li>';
-            } else if(entries === undefined){
-                html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>';
-            } else if(!entries.length){
-                html = '<li class="lb-empty">No scores yet — be the first!</li>';
-            } else {
-                html = entries.map((e,i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${escLb(e.name)}</span><span class="lb-score">${e.score}</span></li>`).join('');
-            }
-            lists.forEach(el => { if(el) el.innerHTML = html; });
-        }
-        function escLb(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-        window.addEventListener('message', (e) => {
-            if(e.origin !== window.location.origin) return;
-            const data = e.data;
-            if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
-            clearTimeout(requestLeaderboard._t);
-            renderLeaderboard(data.entries || []);
-        });
-        requestLeaderboard();
-
-        // Gate the very first round behind the Start overlay's button.
-        document.getElementById("start-btn-main").addEventListener("click", () => {
-            document.getElementById("start-modal").style.display = "none";
-            startNewGame();
-        });
-
-        // Quit the current run and return to the same Start overlay the game begins on.
-        // No resetGame()/score submission here — this is an honest "bail out", not a
-        // completed round, so saveHighScore() must NOT be called. gameActive = false
-        // also neutralizes the global keydown listener so a stray keystroke on the
-        // abandoned round's (still-rendered, just visually covered) letter keys can't
-        // keep advancing play behind the menu overlay.
-        function returnToMainMenu() {
-            gameActive = false;
-            document.getElementById("game-modal").style.display = "none";
-            document.getElementById("start-modal").style.display = "flex";
-        }
-        document.getElementById("main-menu-btn").addEventListener("click", returnToMainMenu);
-
-        // Initialize execution setup on load (the Start overlay is already visible via
-        // inline markup — gameplay begins only once the player clicks Start, above).
-        window.onload = () => { /* overlay shown by default; wait for Start button */ };
-    </script>
+// Quit the current run and return to the same Start overlay the game begins on.
+// No resetGame()/score submission here — this is an honest "bail out", not a
+// completed round, so saveHighScore() must NOT be called. gameActive = false
+// also neutralizes the global keydown listener so a stray keystroke on the
+// abandoned round's (still-rendered, just visually covered) letter keys can't
+// keep advancing play behind the menu overlay.
+function returnToMainMenu() {
+    gameActive = false;
+    document.getElementById("game-modal").style.display = "none";
+    document.getElementById("start-modal").style.display = "flex";
+}
+document.getElementById("main-menu-btn").addEventListener("click", returnToMainMenu);
+</script>
 </body>
 </html>
