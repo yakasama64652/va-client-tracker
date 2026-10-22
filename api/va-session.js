@@ -207,7 +207,8 @@
 
    POST body `{ action: 'chatConversations', token }` / `{ action:
    'chatHistory', token, withEmail }` / `{ action: 'chatSend', token,
-   toEmail, body }` / `{ action: 'chatMarkRead', token, withEmail }`: the
+   toEmail, body }` / `{ action: 'chatMarkRead', token, withEmail }` /
+   `{ action: 'chatDeleteConversation', token, withEmail }`: the
    floating Messenger-style chat widget (va_messages, one row per message —
    see fetchChatConversations()/fetchChatThread()/insertChatMessage()
    above). This is the only read/write path for message history — the
@@ -220,7 +221,11 @@
    deriveChatChannel()) right after the row lands, so an open chat window
    updates immediately; chatConversations/chatHistory remain the source of
    truth for anything the client missed (reload, a second device, a dropped
-   socket).
+   socket). chatDeleteConversation is Messenger-style: it only hides the
+   thread from the VA who deleted it (va_chat_clears — a per-viewer "hide
+   anything at or before this timestamp" cursor, see fetchChatClear()),
+   never the other participant's copy, and a new message after that
+   cursor naturally brings the conversation back for them.
 
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token's signature and that account's *current* va_accounts status —
@@ -1249,9 +1254,52 @@ async function sendChatBroadcast(serviceKey, channel, event, payload) {
     console.error('Chat broadcast failed', e);
   }
 }
-async function fetchChatThread(serviceKey, email, withEmail, limit) {
+// "Delete conversation" — Messenger-style, hides it from the deleting VA
+// only, not a destructive delete of the other participant's copy. A
+// deletion is just a per-viewer cursor (va_chat_clears: one row per
+// viewer+pair, `cleared_at`); fetchChatThread/fetchChatConversations below
+// simply never show that pair's messages at or before the cursor to that
+// viewer, and a new message after it naturally brings the conversation
+// back — no row is ever actually removed from va_messages.
+async function fetchChatClear(serviceKey, email, withEmail) {
   const pair = chatPairKey(email, withEmail);
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_messages?pair_key=eq.${encodeURIComponent(pair)}&select=id,sender_email,recipient_email,body,created_at,read_at&order=created_at.asc&limit=${limit}`, {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_chat_clears?viewer_email=eq.${encodeURIComponent(email)}&pair_key=eq.${encodeURIComponent(pair)}&select=cleared_at&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return rows.length ? rows[0].cleared_at : null;
+}
+async function fetchChatClears(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_chat_clears?viewer_email=eq.${encodeURIComponent(email)}&select=pair_key,cleared_at`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return new Map();
+  const rows = await r.json();
+  return new Map(rows.map(row => [row.pair_key, row.cleared_at]));
+}
+async function setChatClear(serviceKey, email, withEmail) {
+  const pair = chatPairKey(email, withEmail);
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_chat_clears?on_conflict=viewer_email,pair_key`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    },
+    body: JSON.stringify([{ viewer_email: email, pair_key: pair, cleared_at: new Date().toISOString() }])
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    throw new Error(text || 'Could not delete that conversation.');
+  }
+}
+async function fetchChatThread(serviceKey, email, withEmail, limit, afterIso) {
+  const pair = chatPairKey(email, withEmail);
+  let url = `${SUPABASE_URL}/rest/v1/va_messages?pair_key=eq.${encodeURIComponent(pair)}&select=id,sender_email,recipient_email,body,created_at,read_at&order=created_at.asc&limit=${limit}`;
+  if (afterIso) url += `&created_at=gt.${encodeURIComponent(afterIso)}`;
+  const r = await fetch(url, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
   });
   if (!r.ok) return [];
@@ -1259,9 +1307,12 @@ async function fetchChatThread(serviceKey, email, withEmail, limit) {
 }
 async function fetchChatConversations(serviceKey, email) {
   const e = encodeURIComponent(email);
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_messages?or=(sender_email.eq.${e},recipient_email.eq.${e})&select=sender_email,recipient_email,body,created_at,read_at&order=created_at.desc&limit=500`, {
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
-  });
+  const [r, clears] = await Promise.all([
+    fetch(`${SUPABASE_URL}/rest/v1/va_messages?or=(sender_email.eq.${e},recipient_email.eq.${e})&select=sender_email,recipient_email,body,created_at,read_at&order=created_at.desc&limit=500`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    }),
+    fetchChatClears(serviceKey, email)
+  ]);
   if (!r.ok) return [];
   const rows = await r.json();
   const self = email.toLowerCase();
@@ -1269,6 +1320,8 @@ async function fetchChatConversations(serviceKey, email) {
   for (const row of rows) {
     const partner = String(self === String(row.sender_email).toLowerCase() ? row.recipient_email : row.sender_email);
     const key = partner.toLowerCase();
+    const clearedAt = clears.get(chatPairKey(email, partner));
+    if (clearedAt && new Date(row.created_at) <= new Date(clearedAt)) continue; // hidden for this viewer only — see the doc comment above
     if (!byPartner.has(key)) byPartner.set(key, { email: partner, lastBody: row.body, lastAt: row.created_at, unread: 0 });
     if (String(row.recipient_email).toLowerCase() === self && !row.read_at) byPartner.get(key).unread++;
   }
@@ -1781,7 +1834,8 @@ module.exports = async function handler(req, res) {
     const withEmail = String(body.withEmail || '').trim().toLowerCase();
     if (!withEmail || !EMAIL_RE.test(withEmail)) { res.status(400).json({ ok: false, error: 'Invalid conversation.' }); return; }
     try {
-      const messages = await fetchChatThread(serviceKey, email, withEmail, 300);
+      const clearedAt = await fetchChatClear(serviceKey, email, withEmail);
+      const messages = await fetchChatThread(serviceKey, email, withEmail, 300, clearedAt);
       markChatRead(serviceKey, email, withEmail).catch(() => {});
       res.status(200).json({ ok: true, messages });
     } catch (e) {
@@ -1832,6 +1886,26 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA chatMarkRead failed', e);
       res.status(500).json({ ok: false, error: 'Could not update that right now.' });
+    }
+    return;
+  }
+
+  // "Delete conversation" — see the doc comment above fetchChatClear()
+  // above. Only hides the thread from this viewer going forward; the
+  // other participant's copy, and the rows themselves, are untouched.
+  if (body.action === 'chatDeleteConversation') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const withEmail = String(body.withEmail || '').trim().toLowerCase();
+    if (!withEmail || !EMAIL_RE.test(withEmail)) { res.status(400).json({ ok: false, error: 'Invalid conversation.' }); return; }
+    try {
+      await setChatClear(serviceKey, email, withEmail);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('VA chatDeleteConversation failed', e);
+      res.status(500).json({ ok: false, error: 'Could not delete that conversation right now.' });
     }
     return;
   }

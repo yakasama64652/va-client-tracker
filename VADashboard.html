@@ -476,15 +476,23 @@
   .chat-search-results{position:absolute;left:12px;right:12px;top:calc(100% - 2px);max-height:240px;overflow-y:auto;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:12px;box-shadow:0 20px 50px -20px var(--dash-shadow);z-index:5}
   .chat-list-body{flex:1;overflow-y:auto}
   .chat-empty{padding:24px 16px;text-align:center;font-size:12.5px;color:var(--dash-muted);line-height:1.6}
-  .chat-list-item{width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--dash-border);text-align:left;cursor:pointer;color:inherit}
+  /* .chat-list-item is a plain row (not a button — it hosts two buttons
+     side by side: open the thread, or delete the conversation), so a
+     click anywhere outside either button does nothing rather than
+     silently nesting a <button> inside a <button>. */
+  .chat-list-item{width:100%;display:flex;align-items:center;border-bottom:1px solid var(--dash-border)}
   .chat-list-item:hover{background:var(--dash-bg)}
   .chat-list-item.unread .chat-list-name{font-weight:700}
+  .chat-list-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 4px 10px 14px;background:none;border:0;text-align:left;cursor:pointer;color:inherit}
   .chat-list-avatar{flex:none;width:36px;height:36px;border-radius:50%;background:var(--dash-bg);border:1px solid var(--dash-border);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--xt-accent);overflow:hidden}
   .chat-list-avatar img{width:100%;height:100%;object-fit:cover}
   .chat-list-info{flex:1;min-width:0}
   .chat-list-name{font-size:13px;color:var(--dash-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .chat-list-preview{font-size:11.5px;color:var(--dash-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
-  .chat-list-badge{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--xt-accent);color:#fff;font-family:var(--mono);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .chat-list-badge{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--xt-accent);color:#fff;font-family:var(--mono);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-right:6px}
+  .chat-list-delete{flex:none;width:28px;height:28px;margin-right:10px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:none;border:0;color:var(--dash-muted);opacity:.55;cursor:pointer;transition:opacity .15s,color .15s,background .15s}
+  .chat-list-delete:hover{opacity:1;color:var(--red);background:var(--dash-bg)}
+  .chat-list-delete svg{width:14px;height:14px;stroke:currentColor}
   .chat-thread-view{flex:1;display:flex;flex-direction:column;min-height:0}
   .chat-thread-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
   .chat-bubble{max-width:78%;padding:8px 12px;border-radius:16px;font-size:13px;line-height:1.45}
@@ -3100,14 +3108,19 @@
   function chatListItemHTML(c){
     const avatarHtml = c.photoUrl ? `<img src="${escHtml(c.photoUrl)}" alt="">` : escHtml(initialsOf(c.name || c.email));
     const preview = c.lastBody ? escHtml(c.lastBody).slice(0, 60) : 'Say hello 👋';
-    return `<button type="button" class="chat-list-item${c.unread ? ' unread' : ''}" data-action="chat-open" data-email="${escHtml(c.email)}">
-      <div class="chat-list-avatar">${avatarHtml}</div>
-      <div class="chat-list-info">
-        <div class="chat-list-name">${escHtml(c.name || c.email)}</div>
-        <div class="chat-list-preview">${preview}</div>
-      </div>
+    return `<div class="chat-list-item${c.unread ? ' unread' : ''}">
+      <button type="button" class="chat-list-open" data-action="chat-open" data-email="${escHtml(c.email)}">
+        <div class="chat-list-avatar">${avatarHtml}</div>
+        <div class="chat-list-info">
+          <div class="chat-list-name">${escHtml(c.name || c.email)}</div>
+          <div class="chat-list-preview">${preview}</div>
+        </div>
+      </button>
       ${c.unread ? `<span class="chat-list-badge">${c.unread > 9 ? '9+' : c.unread}</span>` : ''}
-    </button>`;
+      <button type="button" class="chat-list-delete" data-action="chat-delete" data-email="${escHtml(c.email)}" title="Delete conversation" aria-label="Delete conversation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+      </button>
+    </div>`;
   }
   function renderChatList(){
     const el = $('chatListBody');
@@ -3160,6 +3173,32 @@
     }catch(e){
       console.error('VA chatHistory failed', e);
       $('chatThreadBody').innerHTML = '<div class="chat-empty">Could not reach the server.</div>';
+    }
+  }
+  // Messenger-style: only removes this conversation from the viewer's own
+  // inbox (server-side it's a per-viewer "hide anything up to now" cursor,
+  // not a destructive delete) — the other participant's copy is untouched,
+  // and a new message from them brings it right back for this viewer too.
+  async function deleteChatConversation(email){
+    if(!confirm('Delete this conversation? This only removes it from your own inbox — new messages will bring it back.')) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'chatDeleteConversation', token: currentVaToken, withEmail: email }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){
+        chatConversations = chatConversations.filter(c => c.email.toLowerCase() !== email.toLowerCase());
+        renderChatList();
+        updateChatBadge();
+        if(chatActiveWith && chatActiveWith.toLowerCase() === email.toLowerCase()){
+          chatActiveWith = null;
+          chatMessages = [];
+          showChatView('list');
+        }
+      } else {
+        alert((data && data.error) || 'Could not delete that conversation.');
+      }
+    }catch(e){
+      console.error('VA chatDeleteConversation failed', e);
+      alert('Could not reach the server.');
     }
   }
   async function sendChatMessage(){
@@ -3260,6 +3299,11 @@
     _chatSearchDebounce = setTimeout(() => runChatSearch(query), 300);
   });
   $('chatPanel').addEventListener('click', (e) => {
+    const deleteBtn = e.target.closest('[data-action="chat-delete"]');
+    if(deleteBtn){
+      deleteChatConversation(deleteBtn.getAttribute('data-email'));
+      return;
+    }
     const openBtn = e.target.closest('[data-action="chat-open"]');
     if(openBtn){
       const email = openBtn.getAttribute('data-email');
