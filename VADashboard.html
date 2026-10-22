@@ -453,6 +453,54 @@
      count — a centered modal over everything else, closed by its own X,
      clicking the backdrop, or navigating to someone's profile from
      inside it. */
+  /* Floating VA-to-VA messenger — a Messenger-style bubble in the lower
+     right, hidden until dashboard-mode (signed in). See initChat()/
+     handleIncomingChat() near the end of the script for the Realtime
+     Broadcast wiring that makes delivery instant. */
+  .chat-fab{display:none;position:fixed;right:24px;bottom:24px;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;box-shadow:0 14px 30px -10px rgba(0,0,0,.45);color:#fff;align-items:center;justify-content:center;cursor:pointer;z-index:150;transition:transform .15s}
+  .chat-fab:hover{transform:translateY(-2px) scale(1.04)}
+  .chat-fab svg{width:25px;height:25px;stroke:currentColor}
+  body.dashboard-mode .chat-fab{display:flex}
+  .chat-fab-badge{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--red);color:#fff;font-family:var(--mono);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1;border:2px solid var(--dash-bg)}
+  .chat-panel{display:none;position:fixed;right:24px;bottom:92px;width:340px;max-width:calc(100vw - 32px);height:480px;max-height:calc(100vh - 140px);background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;box-shadow:0 30px 70px -20px rgba(0,0,0,.5);z-index:150;flex-direction:column;overflow:hidden}
+  .chat-panel.open{display:flex}
+  .chat-panel-head{flex:none;display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--dash-border)}
+  .chat-panel-title{flex:1;font-family:var(--display);font-weight:700;font-size:14px;color:var(--dash-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chat-back-btn,.chat-close-btn{flex:none;background:none;border:0;width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--dash-muted);cursor:pointer}
+  .chat-back-btn:hover,.chat-close-btn:hover{color:var(--dash-text);background:var(--dash-bg)}
+  .chat-back-btn svg,.chat-close-btn svg{width:15px;height:15px;stroke:currentColor}
+  .chat-list-view{flex:1;display:flex;flex-direction:column;min-height:0}
+  .chat-search-row{position:relative;flex:none;padding:10px 12px;border-bottom:1px solid var(--dash-border)}
+  .chat-search-input{width:100%;background:var(--dash-bg);border:1px solid var(--dash-border);border-radius:10px;padding:8px 12px;font-family:var(--body);font-size:13px;color:var(--dash-text)}
+  .chat-search-input:focus{outline:2px solid var(--xt-accent);outline-offset:-1px}
+  .chat-search-results{position:absolute;left:12px;right:12px;top:calc(100% - 2px);max-height:240px;overflow-y:auto;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:12px;box-shadow:0 20px 50px -20px var(--dash-shadow);z-index:5}
+  .chat-list-body{flex:1;overflow-y:auto}
+  .chat-empty{padding:24px 16px;text-align:center;font-size:12.5px;color:var(--dash-muted);line-height:1.6}
+  .chat-list-item{width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--dash-border);text-align:left;cursor:pointer;color:inherit}
+  .chat-list-item:hover{background:var(--dash-bg)}
+  .chat-list-item.unread .chat-list-name{font-weight:700}
+  .chat-list-avatar{flex:none;width:36px;height:36px;border-radius:50%;background:var(--dash-bg);border:1px solid var(--dash-border);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--xt-accent);overflow:hidden}
+  .chat-list-avatar img{width:100%;height:100%;object-fit:cover}
+  .chat-list-info{flex:1;min-width:0}
+  .chat-list-name{font-size:13px;color:var(--dash-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chat-list-preview{font-size:11.5px;color:var(--dash-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+  .chat-list-badge{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--xt-accent);color:#fff;font-family:var(--mono);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .chat-thread-view{flex:1;display:flex;flex-direction:column;min-height:0}
+  .chat-thread-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+  .chat-bubble{max-width:78%;padding:8px 12px;border-radius:16px;font-size:13px;line-height:1.45}
+  .chat-bubble-time{font-size:9.5px;margin-top:3px;opacity:.7}
+  .chat-bubble.me{align-self:flex-end;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));color:#fff;border-bottom-right-radius:5px}
+  .chat-bubble.them{align-self:flex-start;background:var(--dash-bg);color:var(--dash-text);border:1px solid var(--dash-border);border-bottom-left-radius:5px}
+  .chat-compose-hint{flex:none;padding:0 14px;font-size:11px;color:var(--red);min-height:0}
+  .chat-compose-hint:not(:empty){min-height:16px;padding-bottom:2px}
+  .chat-compose-row{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--dash-border)}
+  .chat-compose-input{flex:1;background:var(--dash-bg);border:1px solid var(--dash-border);border-radius:999px;padding:9px 16px;font-family:var(--body);font-size:13px;color:var(--dash-text)}
+  .chat-compose-input:focus{outline:2px solid var(--xt-accent);outline-offset:-1px}
+  .chat-send-btn{flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));border:0;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .15s}
+  .chat-send-btn:hover{opacity:.92}
+  .chat-send-btn svg{width:16px;height:16px;stroke:currentColor}
+  @media (max-width:480px){ .chat-panel{right:12px;bottom:84px;width:calc(100vw - 24px)} .chat-fab{right:16px;bottom:16px} }
+
   .follows-modal-overlay{position:fixed;inset:0;background:rgba(15,10,20,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
   .follows-modal-overlay.open{display:flex}
   .follows-modal{width:100%;max-width:380px;max-height:72vh;display:flex;flex-direction:column;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;box-shadow:0 30px 70px -20px rgba(0,0,0,.5);overflow:hidden}
@@ -547,6 +595,11 @@
   @media (max-width:480px){ .topbar{padding:18px 18px} .card-inner{padding:18px 16px 20px} }
   @media (prefers-reduced-motion:reduce){ .hero,.dash,body{animation:none} .spinner{animation:spin 1.4s linear infinite} }
 </style>
+<!-- Floating messenger only — client-side Realtime Broadcast subscribe,
+     never a direct table read/write (see api/va-session.js's chat*
+     actions). Same pinned version/hash as index.html's own Supabase
+     client; bump both together on purpose when actually upgrading. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0" integrity="sha384-JBR+x8blGwjDRO63aHCGiZMD4VNiTR4ZUGA+N6ZKLf3zNt1fK8IBpcgPaMrxqWBp" crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="stars"></div>
@@ -891,6 +944,45 @@
       <p>Contact your LAVA Automation admin for anything about your account or check-ins.</p>
     </div>
   </aside>
+</div>
+<!-- Floating VA-to-VA messenger — see initChat()/handleIncomingChat() near
+     the end of the script below. Delivery is instant via Supabase Realtime
+     Broadcast (anon key, client-side) on a per-VA channel the server hands
+     back in the `profile` response as `chatChannel`; message history is
+     always read/written through api/va-session.js's chat* actions
+     (verifyVaToken), same zero-client-trust posture as the rest of this
+     dashboard. -->
+<button type="button" class="chat-fab" id="chatFab" title="Messages" aria-label="Messages">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>
+  <span class="chat-fab-badge" id="chatFabBadge" style="display:none">0</span>
+</button>
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-panel-head">
+    <button type="button" class="chat-back-btn" id="chatBackBtn" style="display:none" aria-label="Back to conversations">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <div class="chat-panel-title" id="chatPanelTitle">Messages</div>
+    <button type="button" class="chat-close-btn" id="chatCloseBtn" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="chat-list-view" id="chatListView">
+    <div class="chat-search-row">
+      <input type="text" id="chatSearchInput" class="chat-search-input" placeholder="Start a new conversation..." maxlength="60" autocomplete="off">
+      <div class="chat-search-results" id="chatSearchResults" style="display:none"></div>
+    </div>
+    <div class="chat-list-body" id="chatListBody"><div class="chat-empty">No conversations yet. Search above to message someone.</div></div>
+  </div>
+  <div class="chat-thread-view" id="chatThreadView" style="display:none">
+    <div class="chat-thread-body" id="chatThreadBody"></div>
+    <div class="chat-compose-hint" id="chatComposeHint"></div>
+    <div class="chat-compose-row">
+      <input type="text" id="chatComposeInput" class="chat-compose-input" placeholder="Message..." maxlength="2000" autocomplete="off">
+      <button type="button" class="chat-send-btn" id="chatSendBtn" aria-label="Send">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/></svg>
+      </button>
+    </div>
+  </div>
 </div>
 <div class="follows-modal-overlay" id="followsModalOverlay">
   <div class="follows-modal">
@@ -2797,6 +2889,7 @@
         renderProfile(data.email || email, data.va, data.followers, data.following);
         currentVaIsAdmin = !!data.isAdmin;
         renderEventPosterCard();
+        initChat(data.chatChannel);
       }
     }catch(e){ console.error('VA profile fetch failed', e); }
   }
@@ -2948,6 +3041,243 @@
     if(result === 'pending') showPendingStep();
   }
   authInit();
+
+  // ===== Floating VA-to-VA messenger =====
+  // Message history is always read/written through api/va-session.js's
+  // chat* actions (verifyVaToken resolves the sender server-side, same as
+  // every other action here) — this client never trusts itself for "who
+  // sent this" or "am I allowed to read this thread." The only thing this
+  // Supabase client is used for is *subscribing* to Realtime Broadcast on
+  // this VA's own channel (an HMAC the server derived and handed back in
+  // the `profile` response as `chatChannel`), so a new message appears
+  // instantly without polling. Broadcast never touches a table row, so
+  // there's no RLS policy riding on the public anon key below — the same
+  // key index.html already exposes to any browser that loads it.
+  const CHAT_SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
+  const CHAT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzanh6Y21meHRlc3RrZXR0ZHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNTQ3MzksImV4cCI6MjA5MzczMDczOX0.G9i7nrGVzD8WrKFg7642HvRs9GeTPgkRMuFw8vQ-6C0';
+  let chatSupa = null;
+  let myChatChannel = null;
+  let chatConversations = [];
+  let chatActiveWith = null; // email of the open thread, or null = list view
+  let chatMessages = [];
+  let chatOpen = false;
+  const chatSeenIds = new Set();
+
+  function ensureChatSupa(){
+    if(chatSupa) return chatSupa;
+    if(!window.supabase) return null; // CDN unreachable/offline — history still loads via the plain fetch actions below, just without instant push
+    try{ chatSupa = window.supabase.createClient(CHAT_SUPABASE_URL, CHAT_SUPABASE_ANON_KEY); }catch(e){ console.error('Chat Supabase client failed', e); chatSupa = null; }
+    return chatSupa;
+  }
+  function initChat(channel){
+    if(!channel || !currentVaToken) return;
+    myChatChannel = channel;
+    loadChatConversations();
+    const supa = ensureChatSupa();
+    if(!supa) return;
+    try{
+      supa.channel(myChatChannel)
+        .on('broadcast', { event: 'message' }, (msg) => handleIncomingChat(msg.payload))
+        .subscribe();
+    }catch(e){ console.error('Chat channel subscribe failed', e); }
+  }
+
+  function chatTimeLabel(iso){
+    try{ return postDateLabel(iso); }catch(e){ return ''; }
+  }
+  function updateChatBadge(){
+    const total = chatConversations.reduce((sum, c) => sum + (c.unread || 0), 0);
+    const badge = $('chatFabBadge');
+    if(total){ badge.textContent = total > 9 ? '9+' : String(total); badge.style.display = ''; }
+    else { badge.style.display = 'none'; }
+  }
+  function showChatView(view){
+    $('chatListView').style.display = view === 'list' ? 'flex' : 'none';
+    $('chatThreadView').style.display = view === 'thread' ? 'flex' : 'none';
+    $('chatBackBtn').style.display = view === 'thread' ? '' : 'none';
+    $('chatPanelTitle').textContent = view === 'thread' ? (chatConversations.find(c => c.email.toLowerCase() === (chatActiveWith||'').toLowerCase())||{}).name || chatActiveWith : 'Messages';
+  }
+  function chatListItemHTML(c){
+    const avatarHtml = c.photoUrl ? `<img src="${escHtml(c.photoUrl)}" alt="">` : escHtml(initialsOf(c.name || c.email));
+    const preview = c.lastBody ? escHtml(c.lastBody).slice(0, 60) : 'Say hello 👋';
+    return `<button type="button" class="chat-list-item${c.unread ? ' unread' : ''}" data-action="chat-open" data-email="${escHtml(c.email)}">
+      <div class="chat-list-avatar">${avatarHtml}</div>
+      <div class="chat-list-info">
+        <div class="chat-list-name">${escHtml(c.name || c.email)}</div>
+        <div class="chat-list-preview">${preview}</div>
+      </div>
+      ${c.unread ? `<span class="chat-list-badge">${c.unread > 9 ? '9+' : c.unread}</span>` : ''}
+    </button>`;
+  }
+  function renderChatList(){
+    const el = $('chatListBody');
+    if(!chatConversations.length){ el.innerHTML = '<div class="chat-empty">No conversations yet. Search above to message someone.</div>'; return; }
+    const sorted = [...chatConversations].sort((a, b) => new Date(b.lastAt || 0) - new Date(a.lastAt || 0));
+    el.innerHTML = sorted.map(chatListItemHTML).join('');
+  }
+  async function loadChatConversations(){
+    if(!currentVaToken) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'chatConversations', token: currentVaToken }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && Array.isArray(data.conversations)){
+        chatConversations = data.conversations;
+        renderChatList();
+        updateChatBadge();
+      }
+    }catch(e){ console.error('VA chatConversations failed', e); }
+  }
+  function chatBubbleHTML(m){
+    const mine = String(m.senderEmail).toLowerCase() === (currentVaEmail||'').toLowerCase();
+    return `<div class="chat-bubble ${mine ? 'me' : 'them'}"><div>${escHtml(m.body)}</div><div class="chat-bubble-time">${chatTimeLabel(m.createdAt)}</div></div>`;
+  }
+  function renderChatThread(){
+    const el = $('chatThreadBody');
+    el.innerHTML = chatMessages.length ? chatMessages.map(chatBubbleHTML).join('') : '<div class="chat-empty">No messages yet. Say hello 👋</div>';
+    el.scrollTop = el.scrollHeight;
+  }
+  async function openChatThread(email, name, photoUrl){
+    chatActiveWith = email;
+    let convo = chatConversations.find(c => c.email.toLowerCase() === email.toLowerCase());
+    if(!convo){ convo = { email, name: name || email, photoUrl: photoUrl || null, unread: 0 }; chatConversations.unshift(convo); }
+    showChatView('thread');
+    chatMessages = [];
+    $('chatThreadBody').innerHTML = '<div class="chat-empty">Loading…</div>';
+    $('chatComposeHint').textContent = '';
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'chatHistory', token: currentVaToken, withEmail: email }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && Array.isArray(data.messages)){
+        chatMessages = data.messages.map(row => ({ id: row.id, senderEmail: row.sender_email, recipientEmail: row.recipient_email, body: row.body, createdAt: row.created_at }));
+        chatMessages.forEach(m => chatSeenIds.add(m.id));
+        renderChatThread();
+        convo.unread = 0;
+        renderChatList();
+        updateChatBadge();
+      } else {
+        $('chatThreadBody').innerHTML = '<div class="chat-empty">Could not load this conversation.</div>';
+      }
+    }catch(e){
+      console.error('VA chatHistory failed', e);
+      $('chatThreadBody').innerHTML = '<div class="chat-empty">Could not reach the server.</div>';
+    }
+  }
+  async function sendChatMessage(){
+    const input = $('chatComposeInput');
+    const text = input.value.trim();
+    if(!text || !chatActiveWith) return;
+    input.value = '';
+    $('chatComposeHint').textContent = '';
+    const optimistic = { id: 'tmp-' + Date.now(), senderEmail: currentVaEmail, recipientEmail: chatActiveWith, body: text, createdAt: new Date().toISOString() };
+    chatMessages.push(optimistic);
+    renderChatThread();
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'chatSend', token: currentVaToken, toEmail: chatActiveWith, body: text }) });
+      const data = await r.json().catch(()=>({}));
+      const idx = chatMessages.indexOf(optimistic);
+      if(data && data.ok && data.message){
+        chatSeenIds.add(data.message.id);
+        if(idx > -1) chatMessages[idx] = data.message;
+        renderChatThread();
+        let convo = chatConversations.find(c => c.email.toLowerCase() === chatActiveWith.toLowerCase());
+        if(convo){ convo.lastBody = text; convo.lastAt = data.message.createdAt; renderChatList(); }
+      } else {
+        if(idx > -1) chatMessages.splice(idx, 1);
+        renderChatThread();
+        input.value = text;
+        $('chatComposeHint').textContent = (data && data.error) || 'Could not send that message.';
+      }
+    }catch(e){
+      console.error('VA chatSend failed', e);
+      const idx = chatMessages.indexOf(optimistic);
+      if(idx > -1) chatMessages.splice(idx, 1);
+      renderChatThread();
+      input.value = text;
+      $('chatComposeHint').textContent = 'Could not reach the server.';
+    }
+  }
+  // Fires for both participants' channels (chatSend broadcasts to sender
+  // and recipient alike, for multi-device sync) — chatSeenIds dedupes the
+  // sender's own echo of a message it already rendered optimistically.
+  function handleIncomingChat(payload){
+    if(!payload || chatSeenIds.has(payload.id)) return;
+    chatSeenIds.add(payload.id);
+    const self = (currentVaEmail || '').toLowerCase();
+    const isIncoming = String(payload.senderEmail).toLowerCase() !== self;
+    const partner = isIncoming ? payload.senderEmail : payload.recipientEmail;
+    const partnerKey = String(partner).toLowerCase();
+    const threadOpenHere = chatOpen && chatActiveWith && chatActiveWith.toLowerCase() === partnerKey;
+    if(threadOpenHere){
+      chatMessages.push(payload);
+      renderChatThread();
+      if(isIncoming) fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'chatMarkRead', token: currentVaToken, withEmail: partner }) }).catch(()=>{});
+    }
+    let convo = chatConversations.find(c => c.email.toLowerCase() === partnerKey);
+    if(!convo){ convo = { email: partner, name: (isIncoming && payload.senderName) || partner, photoUrl: null, unread: 0 }; chatConversations.unshift(convo); }
+    convo.lastBody = payload.body;
+    convo.lastAt = payload.createdAt;
+    if(isIncoming && !threadOpenHere) convo.unread = (convo.unread || 0) + 1;
+    renderChatList();
+    updateChatBadge();
+  }
+
+  function chatSearchResultHTML(u){
+    const avatarHtml = u.photoUrl ? `<img src="${escHtml(u.photoUrl)}" alt="">` : escHtml(initialsOf(u.name || u.email));
+    return `<button type="button" class="chat-list-item" data-action="chat-start" data-email="${escHtml(u.email)}" data-name="${escHtml(u.name || u.email)}" data-photo="${escHtml(u.photoUrl || '')}">
+      <div class="chat-list-avatar">${avatarHtml}</div>
+      <div class="chat-list-info"><div class="chat-list-name">${escHtml(u.name || u.email)}</div></div>
+    </button>`;
+  }
+  let _chatSearchDebounce = null, _chatSearchSeq = 0;
+  async function runChatSearch(query){
+    const seq = ++_chatSearchSeq;
+    const el = $('chatSearchResults');
+    if(!query){ el.innerHTML = ''; el.style.display = 'none'; return; }
+    el.style.display = '';
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'searchUsers', token: currentVaToken, query }) });
+      const data = await r.json().catch(()=>({}));
+      if(seq !== _chatSearchSeq) return;
+      if(data && data.ok && Array.isArray(data.results)){
+        el.innerHTML = data.results.length ? data.results.map(chatSearchResultHTML).join('') : '<div class="chat-empty">No one found.</div>';
+      }
+    }catch(e){ console.error('VA chat searchUsers failed', e); }
+  }
+
+  $('chatFab').onclick = () => {
+    chatOpen = true;
+    $('chatPanel').classList.add('open');
+    showChatView('list');
+    loadChatConversations();
+  };
+  $('chatCloseBtn').onclick = () => { chatOpen = false; $('chatPanel').classList.remove('open'); };
+  $('chatBackBtn').onclick = () => { chatActiveWith = null; showChatView('list'); loadChatConversations(); };
+  $('chatSendBtn').onclick = sendChatMessage;
+  $('chatComposeInput').addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); sendChatMessage(); } });
+  $('chatSearchInput').addEventListener('input', function(){
+    clearTimeout(_chatSearchDebounce);
+    const query = this.value.trim();
+    _chatSearchDebounce = setTimeout(() => runChatSearch(query), 300);
+  });
+  $('chatPanel').addEventListener('click', (e) => {
+    const openBtn = e.target.closest('[data-action="chat-open"]');
+    if(openBtn){
+      const email = openBtn.getAttribute('data-email');
+      const convo = chatConversations.find(c => c.email.toLowerCase() === email.toLowerCase()) || {};
+      openChatThread(email, convo.name, convo.photoUrl);
+      return;
+    }
+    const startBtn = e.target.closest('[data-action="chat-start"]');
+    if(startBtn){
+      const email = startBtn.getAttribute('data-email');
+      const name = startBtn.getAttribute('data-name');
+      const photo = startBtn.getAttribute('data-photo');
+      $('chatSearchInput').value = '';
+      $('chatSearchResults').innerHTML = '';
+      $('chatSearchResults').style.display = 'none';
+      openChatThread(email, name, photo || null);
+    }
+  });
 </script>
 </body>
 </html>

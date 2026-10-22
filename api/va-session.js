@@ -205,6 +205,23 @@
    postMessage relay — the Budget tab is native dashboard content, not an
    embedded game).
 
+   POST body `{ action: 'chatConversations', token }` / `{ action:
+   'chatHistory', token, withEmail }` / `{ action: 'chatSend', token,
+   toEmail, body }` / `{ action: 'chatMarkRead', token, withEmail }`: the
+   floating Messenger-style chat widget (va_messages, one row per message —
+   see fetchChatConversations()/fetchChatThread()/insertChatMessage()
+   above). This is the only read/write path for message history — the
+   client's anon-key Supabase connection is used purely to *subscribe* to
+   Realtime Broadcast for instant delivery, which never touches this table,
+   so there is no client-side RLS policy to get right (this app's VA
+   identity is a custom HMAC token, not a real Supabase Auth session, so
+   `auth.uid()`-based RLS isn't available without one). chatSend fires a
+   Broadcast to both the sender's and recipient's channel (see
+   deriveChatChannel()) right after the row lands, so an open chat window
+   updates immediately; chatConversations/chatHistory remain the source of
+   truth for anything the client missed (reload, a second device, a dropped
+   socket).
+
    POST body `{ action: 'verify', token }`: re-checks a previously minted
    token's signature and that account's *current* va_accounts status —
    called on every VADashboard.html load, so a later Deny takes effect
@@ -217,7 +234,7 @@
    access; every other action still independently re-checks via
    verifyVaToken(). */
 const crypto = require('crypto');
-const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, internalStillActive, accountStillActive, emailAllowedForBranch, verifyPhdToken, INACTIVE_RETENTION } = require('./_session');
+const { mintVaToken, verifyVaToken, verifyVaTokenSignature, vaStillActive, internalStillActive, accountStillActive, emailAllowedForBranch, verifyPhdToken, vaAccountApproved, INACTIVE_RETENTION } = require('./_session');
 const { sendMail } = require('./_mail');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
@@ -1202,6 +1219,94 @@ async function saveBudgetState(serviceKey, email, state) {
   }
 }
 
+// Floating Messenger-style chat widget — one va_messages row per message,
+// RLS-locked to service-role only (same posture as every other VA-scoped
+// table above). `pair_key` is the two participants' emails, lowercased and
+// sorted, joined with `|` — a single equality filter then finds a whole
+// thread in one PostgREST call instead of an OR/AND combination across two
+// columns in either order.
+function chatPairKey(a, b) {
+  return [String(a).toLowerCase(), String(b).toLowerCase()].sort().join('|');
+}
+// A VA's own channel name for Realtime Broadcast — an HMAC of their email
+// using the same SESSION_SECRET as va tokens, so it's unguessable without
+// the server secret even though the client holds the public anon key.
+// Handed to the client once, in the `profile` response, as `chatChannel`.
+function deriveChatChannel(email) {
+  return 'chat-' + crypto.createHmac('sha256', process.env.SESSION_SECRET).update('chat|' + String(email).toLowerCase()).digest('hex').slice(0, 32);
+}
+// Best-effort: delivery still lands via chatHistory/chatConversations on
+// the next load if this fails (dropped connection, Realtime hiccup), so a
+// broadcast failure must never fail the chatSend request itself.
+async function sendChatBroadcast(serviceKey, channel, event, payload) {
+  try {
+    await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ topic: channel, event, payload, private: false }] })
+    });
+  } catch (e) {
+    console.error('Chat broadcast failed', e);
+  }
+}
+async function fetchChatThread(serviceKey, email, withEmail, limit) {
+  const pair = chatPairKey(email, withEmail);
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_messages?pair_key=eq.${encodeURIComponent(pair)}&select=id,sender_email,recipient_email,body,created_at,read_at&order=created_at.asc&limit=${limit}`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  return r.json();
+}
+async function fetchChatConversations(serviceKey, email) {
+  const e = encodeURIComponent(email);
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_messages?or=(sender_email.eq.${e},recipient_email.eq.${e})&select=sender_email,recipient_email,body,created_at,read_at&order=created_at.desc&limit=500`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return [];
+  const rows = await r.json();
+  const self = email.toLowerCase();
+  const byPartner = new Map();
+  for (const row of rows) {
+    const partner = String(self === String(row.sender_email).toLowerCase() ? row.recipient_email : row.sender_email);
+    const key = partner.toLowerCase();
+    if (!byPartner.has(key)) byPartner.set(key, { email: partner, lastBody: row.body, lastAt: row.created_at, unread: 0 });
+    if (String(row.recipient_email).toLowerCase() === self && !row.read_at) byPartner.get(key).unread++;
+  }
+  const partners = [...byPartner.values()];
+  if (!partners.length) return [];
+  const profileByEmail = await resolveProfilesByEmail(serviceKey, partners.map(p => p.email.toLowerCase()));
+  return partners.map(p => {
+    const profile = profileByEmail.get(p.email.toLowerCase());
+    return {
+      email: p.email,
+      name: (profile && profile.name) || p.email,
+      photoUrl: (profile && profile.photoUrl) || null,
+      lastBody: p.lastBody, lastAt: p.lastAt, unread: p.unread
+    };
+  });
+}
+async function insertChatMessage(serviceKey, sender, recipient, text) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_messages`, {
+    method: 'POST',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify([{ sender_email: sender, recipient_email: recipient, body: text, pair_key: chatPairKey(sender, recipient) }])
+  });
+  if (!r.ok) {
+    const text2 = await r.text().catch(() => '');
+    throw new Error(text2 || 'Could not send that message.');
+  }
+  const rows = await r.json();
+  return rows[0];
+}
+async function markChatRead(serviceKey, email, withEmail) {
+  const pair = chatPairKey(email, withEmail);
+  await fetch(`${SUPABASE_URL}/rest/v1/va_messages?pair_key=eq.${encodeURIComponent(pair)}&recipient_email=eq.${encodeURIComponent(email)}&read_at=is.null`, {
+    method: 'PATCH',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ read_at: new Date().toISOString() })
+  });
+}
+
 // ===== Victory Volcano (phd.html) — vv_employees / vv_kv =====
 // Both tables have RLS enabled with no anon/authenticated policies at all
 // (same posture as internal_team_members) — only this server, using the
@@ -1321,7 +1426,7 @@ module.exports = async function handler(req, res) {
         countFollowers(serviceKey, email),
         fetchFollowing(serviceKey, email)
       ]);
-      res.status(200).json({ ok: true, email, va, isAdmin, followers, following: followingSet.size });
+      res.status(200).json({ ok: true, email, va, isAdmin, followers, following: followingSet.size, chatChannel: deriveChatChannel(email) });
     } catch (e) {
       console.error('VA profile fetch failed', e);
       res.status(500).json({ ok: false, error: 'Could not load your profile right now.' });
@@ -1647,6 +1752,86 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA budgetSave failed', e);
       res.status(500).json({ ok: false, error: 'Could not save your budget right now.' });
+    }
+    return;
+  }
+
+  // Floating Messenger-style chat widget — see the doc-comment paragraph
+  // above and the helper functions above the Victory Volcano section.
+  if (body.action === 'chatConversations') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      const conversations = await fetchChatConversations(serviceKey, email);
+      res.status(200).json({ ok: true, conversations });
+    } catch (e) {
+      console.error('VA chatConversations failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load your messages right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'chatHistory') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const withEmail = String(body.withEmail || '').trim().toLowerCase();
+    if (!withEmail || !EMAIL_RE.test(withEmail)) { res.status(400).json({ ok: false, error: 'Invalid conversation.' }); return; }
+    try {
+      const messages = await fetchChatThread(serviceKey, email, withEmail, 300);
+      markChatRead(serviceKey, email, withEmail).catch(() => {});
+      res.status(200).json({ ok: true, messages });
+    } catch (e) {
+      console.error('VA chatHistory failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load that conversation right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'chatSend') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const toEmail = String(body.toEmail || '').trim().toLowerCase();
+    const text = String(body.body || '').trim().slice(0, 2000);
+    if (!toEmail || !EMAIL_RE.test(toEmail)) { res.status(400).json({ ok: false, error: 'Invalid recipient.' }); return; }
+    if (!text) { res.status(400).json({ ok: false, error: 'Message is empty.' }); return; }
+    if (toEmail === email.toLowerCase()) { res.status(400).json({ ok: false, error: "You can't message yourself." }); return; }
+    try {
+      const recipientOk = toEmail.endsWith(INTERNAL_DOMAIN) || await vaAccountApproved(toEmail);
+      if (!recipientOk) { res.status(400).json({ ok: false, error: 'That person is not available to message.' }); return; }
+      const name = await displayNameFor(serviceKey, email);
+      const row = await insertChatMessage(serviceKey, email, toEmail, text);
+      const outPayload = { id: row.id, senderEmail: email, senderName: name, recipientEmail: toEmail, body: text, createdAt: row.created_at };
+      await Promise.all([
+        sendChatBroadcast(serviceKey, deriveChatChannel(toEmail), 'message', outPayload),
+        sendChatBroadcast(serviceKey, deriveChatChannel(email), 'message', outPayload)
+      ]);
+      res.status(200).json({ ok: true, message: outPayload });
+    } catch (e) {
+      console.error('VA chatSend failed', e);
+      res.status(500).json({ ok: false, error: 'Could not send that message right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'chatMarkRead') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const withEmail = String(body.withEmail || '').trim().toLowerCase();
+    if (!withEmail || !EMAIL_RE.test(withEmail)) { res.status(400).json({ ok: false, error: 'Invalid conversation.' }); return; }
+    try {
+      await markChatRead(serviceKey, email, withEmail);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('VA chatMarkRead failed', e);
+      res.status(500).json({ ok: false, error: 'Could not update that right now.' });
     }
     return;
   }
