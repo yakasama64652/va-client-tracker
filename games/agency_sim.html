@@ -273,6 +273,25 @@ body{
   // pixel art (game assets/Bed.png, fridge.png, shelf.png, sink.png,
   // sinktable.png and variants) — confirmed commercial usage rights,
   // trimmed to their bounding box and downscaled for in-game use.
+  //
+  // houseInterior is the full "emptyhousee" floor-plan image (game
+  // assets/BUILDINGS AND STRUCTURES/emptyhousee.png) — the base layout
+  // drawn behind the interior scene, replacing the old procedurally-
+  // tiled wall/floor bands (int_wall_paint/panel/base, int_floor_tile,
+  // now removed — nothing else referenced them).
+  //
+  // The 17 new "Break Room"/office furniture pieces below (dresser
+  // through roundtable) are fresh crops from four more packs Andy added
+  // to game assets/FURNITURES/: TopDownHouse_FurnitureState1.png,
+  // cabinets_LRK.png, livingroom_LRK.png, and kitchen_LRK.png (same
+  // Bitglow Asset Pack license as the existing int_* pieces above, so
+  // the same personal+commercial usage grant applies), plus two pieces
+  // (conftable, roundtable) from Interior_Props_01.png, a generic
+  // RPG/house interior tileset Andy added alongside them. Each was
+  // isolated with an alpha-channel connected-components scan (every
+  // sheet here has true transparency, confirmed by sampling — not a
+  // baked-in white background to color-key) rather than eyeballed, and
+  // visually verified upscaled before being cropped to its own file.
   var ASSETS = {
     house: 'agency_sim_assets/building.png',
     grass: 'agency_sim_assets/grass.png',
@@ -299,10 +318,7 @@ body{
     rugFurn: 'agency_sim_assets/deco_rug.png',
     cabinetFurn: 'agency_sim_assets/deco_cabinet.png',
     artFurn: 'agency_sim_assets/deco_art.png',
-    wallPaint: 'agency_sim_assets/int_wall_paint.png',
-    wallPanel: 'agency_sim_assets/int_wall_panel.png',
-    wallBase: 'agency_sim_assets/int_wall_base.png',
-    floorTile: 'agency_sim_assets/int_floor_tile.png',
+    houseInterior: 'agency_sim_assets/emptyhousee.png',
     floorLamp: 'agency_sim_assets/int_floorlamp.png',
     tableLamp: 'agency_sim_assets/int_tablelamp.png',
     indoorPlant: 'agency_sim_assets/int_plant.png',
@@ -323,7 +339,24 @@ body{
     sink: 'agency_sim_assets/int_sink.png',
     sink2: 'agency_sim_assets/int_sink2.png',
     sinktable: 'agency_sim_assets/int_sinktable.png',
-    sinktable2: 'agency_sim_assets/int_sinktable2.png'
+    sinktable2: 'agency_sim_assets/int_sinktable2.png',
+    dresser: 'agency_sim_assets/int_dresser.png',
+    armchairOrange: 'agency_sim_assets/int_armchair_orange.png',
+    bench: 'agency_sim_assets/int_bench.png',
+    displayShelf: 'agency_sim_assets/int_displayshelf.png',
+    wardrobe: 'agency_sim_assets/int_wardrobe.png',
+    libraryShelf: 'agency_sim_assets/int_libraryshelf.png',
+    consoleTable: 'agency_sim_assets/int_consoletable.png',
+    cabinetSupply: 'agency_sim_assets/int_cabinet_supply.png',
+    sofaBlush: 'agency_sim_assets/int_sofa_blush.png',
+    armchairBlush: 'agency_sim_assets/int_armchair_blush.png',
+    chairGuest: 'agency_sim_assets/int_chair_guest.png',
+    ottoman: 'agency_sim_assets/int_ottoman.png',
+    kitchenette: 'agency_sim_assets/int_kitchenette.png',
+    fridgeMini: 'agency_sim_assets/int_fridge_mini.png',
+    stove: 'agency_sim_assets/int_stove.png',
+    confTable: 'agency_sim_assets/int_conftable.png',
+    roundTable: 'agency_sim_assets/int_roundtable.png'
   };
   var IMG = {};
   Object.keys(ASSETS).forEach(function(k){
@@ -352,15 +385,18 @@ body{
   var CUSTOMER_OFF_X = 410;
   var GROUND_MIN_Y = 60, GROUND_MAX_Y = H - 6;
 
-  // ---------- interior room (walls/floor built from 1:1 pixel crops,
-  // tiled left-to-right — no scaling, so the brick/panel/tile patterns
-  // never show a stretch seam) ----------
-  var INTERIOR = {
-    wallPaintH: 31, wallPanelH: 32, wallBaseH: 52,
-    tileW: 62, floorTileH: 48
-  };
-  INTERIOR.wallsH = INTERIOR.wallPaintH + INTERIOR.wallPanelH + INTERIOR.wallBaseH;
-  var INTERIOR_MIN_Y = INTERIOR.wallsH, INTERIOR_MAX_Y = H - 4;
+  // ---------- interior room ("emptyhousee" floor-plan image, scaled to
+  // fit the canvas height so the whole multi-room layout stays visible
+  // at once rather than being cropped — its 768x704 aspect ratio is
+  // much taller/narrower than the 384x240 stage, so it's letterboxed
+  // (solid-color bars) left/right instead of stretched, which would
+  // distort the pixel art) ----------
+  var INTERIOR_IMG = { w: 768, h: 704 };
+  var INTERIOR_SCALE = H / INTERIOR_IMG.h;
+  var INTERIOR_DRAW_W = Math.round(INTERIOR_IMG.w * INTERIOR_SCALE);
+  var INTERIOR_DRAW_X = Math.round((W - INTERIOR_DRAW_W) / 2);
+  var INTERIOR_MIN_X = INTERIOR_DRAW_X + 4, INTERIOR_MAX_X = INTERIOR_DRAW_X + INTERIOR_DRAW_W - 4;
+  var INTERIOR_MIN_Y = 10, INTERIOR_MAX_Y = H - 4;
 
   // ---------- shop / decoration ----------
   // Every item carries which scene it's placed in (the exterior lawn
@@ -407,7 +443,24 @@ body{
     { key:'sink',        name:'Kitchen Sink',   cost:25, w:32, h:32, scene:'interior' },
     { key:'sink2',       name:'Bathroom Sink',  cost:20, w:34, h:30, scene:'interior' },
     { key:'sinktable',   name:'Wood Vanity',    cost:30, w:50, h:34, scene:'interior' },
-    { key:'sinktable2',  name:'Stone Vanity',   cost:35, w:46, h:42, scene:'interior' }
+    { key:'sinktable2',  name:'Stone Vanity',   cost:35, w:46, h:42, scene:'interior' },
+    { key:'dresser',       name:'Wood Dresser',        cost:35, w:25, h:35,  scene:'interior' },
+    { key:'armchairOrange', name:'Orange Armchair',    cost:40, w:23, h:36,  scene:'interior' },
+    { key:'bench',          name:'Reception Bench',    cost:45, w:42, h:23,  scene:'interior' },
+    { key:'displayShelf',   name:'Display Shelf',      cost:45, w:46, h:47,  scene:'interior' },
+    { key:'wardrobe',       name:'Storage Wardrobe',   cost:35, w:24, h:41,  scene:'interior' },
+    { key:'libraryShelf',   name:'Law Library Shelf',  cost:55, w:48, h:48,  scene:'interior' },
+    { key:'consoleTable',   name:'Console Table',      cost:25, w:48, h:25,  scene:'interior' },
+    { key:'cabinetSupply',  name:'Supply Cabinet',     cost:35, w:48, h:45,  scene:'interior' },
+    { key:'sofaBlush',      name:'Blush Sofa',         cost:60, w:48, h:32,  scene:'interior' },
+    { key:'armchairBlush',  name:'Blush Armchair',     cost:40, w:31, h:48,  scene:'interior' },
+    { key:'chairGuest',     name:'Guest Chair',        cost:25, w:32, h:48,  scene:'interior' },
+    { key:'ottoman',        name:'Accent Ottoman',     cost:15, w:31, h:32,  scene:'interior' },
+    { key:'kitchenette',    name:'Break Room Kitchenette', cost:70, w:145, h:65, scene:'interior' },
+    { key:'fridgeMini',     name:'Break Room Fridge',  cost:35, w:24, h:56,  scene:'interior' },
+    { key:'stove',          name:'Break Room Stove',   cost:30, w:32, h:42,  scene:'interior' },
+    { key:'confTable',      name:'Conference Table',   cost:50, w:64, h:26,  scene:'interior' },
+    { key:'roundTable',     name:'Round Table',        cost:25, w:32, h:35,  scene:'interior' }
   ];
   var DECOR = {};
   SHOP_ITEMS.forEach(function(item){
@@ -416,7 +469,7 @@ body{
   var purchaseCount = { exterior: 0, interior: 0 };
   var SPAWN_BASE = {
     exterior: { x: BUILD.x + BUILD.w + 8, y: BUILD.y + BUILD.h - 28 },
-    interior: { x: 150, y: INTERIOR_MIN_Y + 20 }
+    interior: { x: INTERIOR_DRAW_X + 50, y: 30 }
   };
   function nextSpawnSpot(scene){
     var n = purchaseCount[scene];
@@ -828,7 +881,9 @@ body{
       var d = DECOR[dragKey];
       var minY = d.scene === 'interior' ? INTERIOR_MIN_Y : GROUND_MIN_Y;
       var maxY = d.scene === 'interior' ? INTERIOR_MAX_Y : GROUND_MAX_Y;
-      d.x = Math.max(0, Math.min(W - d.w, pt.x - dragOffset.x));
+      var minX = d.scene === 'interior' ? INTERIOR_MIN_X : 0;
+      var maxX = d.scene === 'interior' ? INTERIOR_MAX_X : W;
+      d.x = Math.max(minX, Math.min(maxX - d.w, pt.x - dragOffset.x));
       d.y = Math.max(minY, Math.min(maxY - d.h, pt.y - dragOffset.y));
     } else {
       var hk = hitTest(pt);
@@ -866,27 +921,14 @@ body{
     if (!IMG.house.complete) return;
     ctx.drawImage(IMG.house, BUILD_SRC.x,BUILD_SRC.y,BUILD_SRC.w,BUILD_SRC.h, BUILD.x,BUILD.y,BUILD.w,BUILD.h);
   }
-  // Interior room background — three wall bands (paint/panel/base) and
-  // a floor tile, each tiled at native 1:1 scale (no stretching) so the
-  // brick/panel/grid patterns repeat cleanly; the far-right column just
-  // gets clipped by the canvas edge instead of a forced partial tile.
+  // Interior room background — the "emptyhousee" floor-plan image drawn
+  // whole (not tiled), scaled to fit the stage height, letterboxed left/
+  // right so its own aspect ratio is preserved instead of stretched.
   function drawInteriorRoom(){
-    if (!IMG.wallPaint.complete || !IMG.floorTile.complete) return;
-    var bands = [
-      { img: IMG.wallPaint, y: 0, h: INTERIOR.wallPaintH, srcW: INTERIOR.tileW },
-      { img: IMG.wallPanel, y: INTERIOR.wallPaintH, h: INTERIOR.wallPanelH, srcW: INTERIOR.tileW },
-      { img: IMG.wallBase, y: INTERIOR.wallPaintH + INTERIOR.wallPanelH, h: INTERIOR.wallBaseH, srcW: INTERIOR.tileW }
-    ];
-    bands.forEach(function(band){
-      for (var x = 0; x < W; x += band.srcW){
-        ctx.drawImage(band.img, 0, 0, band.srcW, band.h, x, band.y, band.srcW, band.h);
-      }
-    });
-    for (var fy = INTERIOR.wallsH; fy < H; fy += INTERIOR.floorTileH){
-      for (var fx = 0; fx < W; fx += INTERIOR.tileW){
-        ctx.drawImage(IMG.floorTile, 0, 0, INTERIOR.tileW, INTERIOR.floorTileH, fx, fy, INTERIOR.tileW, INTERIOR.floorTileH);
-      }
-    }
+    ctx.fillStyle = '#2c1e15';
+    ctx.fillRect(0, 0, W, H);
+    if (!IMG.houseInterior.complete) return;
+    ctx.drawImage(IMG.houseInterior, 0, 0, INTERIOR_IMG.w, INTERIOR_IMG.h, INTERIOR_DRAW_X, 0, INTERIOR_DRAW_W, H);
   }
   function overshoot(t){
     var c4 = (2*Math.PI)/3;
