@@ -369,7 +369,24 @@ body{
   var canvas = $('stage');
   var ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  var W = 384, H = 240, TILE = 16;
+  var W = 384, TILE = 16;
+  // The exterior scene (building/lawn/customer) and the interior scene
+  // (now a single tall-ish floor-plan image) need different aspect
+  // ratios to each fill the stage without cropping or wasted margin, so
+  // the canvas is actually resized per scene (see setViewMode()) rather
+  // than forcing one fixed height on both. H always tracks whichever is
+  // currently active; H_EXT/H_INT are the two fixed values it switches
+  // between.
+  var H_EXT = 240;
+  var INTERIOR_IMG = { w: 768, h: 704 };
+  // Fit-to-WIDTH at an exact 0.5 scale (384/768) — H_INT is picked to
+  // exactly match the resulting scaled height, so the whole image fills
+  // every pixel of the stage with no letterboxing and nothing cropped,
+  // instead of the old fixed-240-tall canvas forcing a fit-to-height
+  // scale that left big empty margins down both sides.
+  var INTERIOR_SCALE = W / INTERIOR_IMG.w;
+  var H_INT = Math.round(INTERIOR_IMG.h * INTERIOR_SCALE);
+  var H = H_EXT;
 
   var BUILD_SRC = { x: 148, y: 3, w: 72, h: 95 };
   var BUILD = { x: 137, y: 8, w: 110, h: 145 };
@@ -383,20 +400,11 @@ body{
   var COUNTER = { x: 202, y: 180 };
   var AGENT_SPOT = { x: 160, y: 182 };
   var CUSTOMER_OFF_X = 410;
-  var GROUND_MIN_Y = 60, GROUND_MAX_Y = H - 6;
+  var GROUND_MIN_Y = 60, GROUND_MAX_Y = H_EXT - 6;
 
-  // ---------- interior room ("emptyhousee" floor-plan image, scaled to
-  // fit the canvas height so the whole multi-room layout stays visible
-  // at once rather than being cropped — its 768x704 aspect ratio is
-  // much taller/narrower than the 384x240 stage, so it's letterboxed
-  // (solid-color bars) left/right instead of stretched, which would
-  // distort the pixel art) ----------
-  var INTERIOR_IMG = { w: 768, h: 704 };
-  var INTERIOR_SCALE = H / INTERIOR_IMG.h;
-  var INTERIOR_DRAW_W = Math.round(INTERIOR_IMG.w * INTERIOR_SCALE);
-  var INTERIOR_DRAW_X = Math.round((W - INTERIOR_DRAW_W) / 2);
-  var INTERIOR_MIN_X = INTERIOR_DRAW_X + 4, INTERIOR_MAX_X = INTERIOR_DRAW_X + INTERIOR_DRAW_W - 4;
-  var INTERIOR_MIN_Y = 10, INTERIOR_MAX_Y = H - 4;
+  var INTERIOR_DRAW_W = W, INTERIOR_DRAW_X = 0;
+  var INTERIOR_MIN_X = 4, INTERIOR_MAX_X = W - 4;
+  var INTERIOR_MIN_Y = 10, INTERIOR_MAX_Y = H_INT - 4;
 
   // ---------- shop / decoration ----------
   // Every item carries which scene it's placed in (the exterior lawn
@@ -853,7 +861,7 @@ body{
   // ---------- drag to place ----------
   function canvasPoint(e){
     var rect = canvas.getBoundingClientRect();
-    var sx = W / rect.width, sy = H / rect.height;
+    var sx = canvas.width / rect.width, sy = canvas.height / rect.height;
     return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
   }
   function hitTest(pt){
@@ -922,13 +930,14 @@ body{
     ctx.drawImage(IMG.house, BUILD_SRC.x,BUILD_SRC.y,BUILD_SRC.w,BUILD_SRC.h, BUILD.x,BUILD.y,BUILD.w,BUILD.h);
   }
   // Interior room background — the "emptyhousee" floor-plan image drawn
-  // whole (not tiled), scaled to fit the stage height, letterboxed left/
-  // right so its own aspect ratio is preserved instead of stretched.
+  // whole (not tiled) at an exact 0.5 scale that fills the entire
+  // (taller, interior-only) canvas with no letterboxing and nothing
+  // cropped — see H_INT's comment above for how that scale was chosen.
   function drawInteriorRoom(){
     ctx.fillStyle = '#2c1e15';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, W, H_INT);
     if (!IMG.houseInterior.complete) return;
-    ctx.drawImage(IMG.houseInterior, 0, 0, INTERIOR_IMG.w, INTERIOR_IMG.h, INTERIOR_DRAW_X, 0, INTERIOR_DRAW_W, H);
+    ctx.drawImage(IMG.houseInterior, 0, 0, INTERIOR_IMG.w, INTERIOR_IMG.h, INTERIOR_DRAW_X, 0, INTERIOR_DRAW_W, H_INT);
   }
   function overshoot(t){
     var c4 = (2*Math.PI)/3;
@@ -1015,7 +1024,7 @@ body{
       }
     }
 
-    ctx.clearRect(0,0,W,H);
+    ctx.clearRect(0, 0, W, viewMode === 'interior' ? H_INT : H_EXT);
     if (viewMode === 'interior'){
       drawInteriorRoom();
       drawDecor(dt);
@@ -1058,6 +1067,17 @@ body{
     viewMode = mode;
     dragKey = null; hoverKey = null;
     canvas.style.cursor = 'default';
+    // The interior room is a different shape than the exterior lawn
+    // scene, so the stage itself resizes to match instead of forcing
+    // one fixed aspect ratio on both (that's what used to leave big
+    // empty margins beside the room). Changing canvas.height resets
+    // the 2D context's own state, including imageSmoothingEnabled, so
+    // it has to be re-disabled right after or pixel art starts
+    // blurring the moment you step inside.
+    H = mode === 'interior' ? H_INT : H_EXT;
+    canvas.height = H;
+    ctx.imageSmoothingEnabled = false;
+    document.querySelector('.stage-frame').style.aspectRatio = W + '/' + H;
     $('viewToggleBtn').textContent = mode === 'interior' ? '🌳 Go Outside' : '🚪 Go Inside';
     $('stageHint').innerHTML = mode === 'interior'
       ? 'Bought furniture lands near the door — <b>drag it</b> to arrange the room.'
