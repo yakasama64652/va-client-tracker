@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claim Detective</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Space+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* "Noir Case File" palette — a dim desk-lamp investigation look (near-
+   black navy, amber spotlight, condensed noir headline type) deliberately
+   distinct from every other Insurance Game's identity here: not the warm
+   parchment of Coverage Hunt's "Case File" look (this is a crime scene,
+   not a file cabinet), not Premium Empire's navy-and-gold boardroom, not
+   Claim Shark's seafoam Reef Patrol. */
+:root{
+  --bg:#0a0d12; --bg2:#141a22; --panel:rgba(255,255,255,.04); --panel-2:rgba(255,255,255,.07);
+  --ink:#eae6da; --muted:#8b93a0; --faint:#4e5866;
+  --amber:#f0a94a; --amber-dim:#c98a38; --good:#5cb85c; --danger:#d9534f;
+  --line:rgba(240,169,74,.18);
+  --font-d:'Oswald',sans-serif; --font-b:'Libre Baskerville',serif; --font-m:'Space Mono',monospace;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:var(--font-b); color:var(--ink); overflow-x:hidden; overflow-y:auto;
+  background:
+    radial-gradient(70% 55% at 50% -10%, rgba(240,169,74,.1), transparent 60%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+}
+h1,h2{font-family:var(--font-d); margin:0; letter-spacing:.3px; text-transform:uppercase;}
+#app{position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; padding:14px; gap:12px; max-width:1180px; margin:0 auto;}
+
+/* ---------- HUD ---------- */
+.hud{display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+  background:linear-gradient(160deg,var(--panel-2),var(--panel)); border:1px solid var(--line);
+  border-radius:14px; padding:11px 16px;}
+.brand{display:flex; align-items:center; gap:11px; min-width:190px;}
+.brand .badge{width:40px; height:40px; border-radius:10px; display:grid; place-items:center; font-size:1.3rem;
+  background:conic-gradient(from 200deg,var(--amber),#3a4150,var(--amber)); box-shadow:0 0 18px rgba(240,169,74,.35);}
+.brand h1{font-size:1.1rem; line-height:1;}
+.brand small{display:block; font-family:var(--font-m); font-size:.58rem; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin-top:3px;}
+.hud-stats{display:flex; gap:18px; margin-left:auto; align-items:center;}
+.stat{text-align:center;}
+.stat label{display:block; font-family:var(--font-m); font-size:.56rem; letter-spacing:1.5px; color:var(--faint); text-transform:uppercase;}
+.stat b{font-family:var(--font-m); font-size:1.2rem; color:var(--amber);}
+.icon-btn{font-family:var(--font-b); font-weight:700; cursor:pointer; color:var(--ink); font-size:.8rem;
+  background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:8px 12px; transition:.15s;}
+.icon-btn:hover{background:var(--panel-2); border-color:var(--amber); color:var(--amber);}
+
+/* ---------- STAGE ---------- */
+.stage{display:flex; gap:14px; flex-wrap:wrap; align-items:stretch;}
+.scene-col{flex:1 1 440px; min-width:0; display:flex; flex-direction:column; gap:10px;}
+.notes-col{flex:0 0 300px; min-width:260px; display:flex; flex-direction:column; gap:10px;}
+
+.case-banner{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px;}
+.case-banner .tag{font-family:var(--font-m); font-size:.62rem; letter-spacing:2px; color:var(--amber); text-transform:uppercase;}
+.case-banner h2{font-size:1.25rem; margin:5px 0 6px;}
+.case-banner p{margin:0; font-size:.86rem; color:var(--muted); line-height:1.5;}
+
+.scene-box{position:relative; flex:1; min-height:300px; background:#05070a; border:1px solid var(--line);
+  border-radius:12px; overflow:hidden; box-shadow:inset 0 0 40px rgba(0,0,0,.6);}
+.scene-box::before{content:""; position:absolute; inset:0; background:
+  repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 4px);}
+.spotlight-layer{position:absolute; inset:0; pointer-events:none; z-index:3;
+  background:radial-gradient(circle 160px at var(--mx,50%) var(--my,50%), transparent 0%, rgba(5,7,10,.82) 72%);}
+.hotspot{position:absolute; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:1.4rem; cursor:pointer; z-index:2;
+  background:rgba(240,169,74,.1); border:2px solid var(--amber); box-shadow:0 0 14px rgba(240,169,74,.5);
+  animation:hotspotPulse 1.7s ease-in-out infinite; transition:background .2s, border-color .2s;}
+.hotspot:hover{background:rgba(240,169,74,.22);}
+.hotspot.examined{background:rgba(92,184,92,.14); border-color:var(--good); box-shadow:none; animation:none; opacity:.7;}
+.hotspot .chk{position:absolute; top:-6px; right:-6px; width:16px; height:16px; border-radius:50%; background:var(--good);
+  color:#07270b; font-size:.62rem; display:flex; align-items:center; justify-content:center; font-weight:700;}
+@keyframes hotspotPulse{0%,100%{box-shadow:0 0 10px rgba(240,169,74,.5);}50%{box-shadow:0 0 22px rgba(240,169,74,.9);}}
+.scene-idle{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
+  padding:20px; color:var(--muted); font-size:.92rem; z-index:4;}
+
+.stamp{position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) rotate(-14deg) scale(0); z-index:5;
+  font-family:var(--font-d); font-size:2.2rem; font-weight:700; letter-spacing:3px; color:var(--good);
+  border:5px solid var(--good); border-radius:10px; padding:8px 22px; opacity:0; pointer-events:none;
+  text-shadow:0 0 10px rgba(92,184,92,.6);}
+.stamp.show{animation:stampIn .5s cubic-bezier(.17,.89,.32,1.49) forwards;}
+@keyframes stampIn{0%{transform:translate(-50%,-50%) rotate(-14deg) scale(2.4); opacity:0;}60%{opacity:1;}100%{transform:translate(-50%,-50%) rotate(-14deg) scale(1); opacity:1;}}
+
+.panel-box{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column;}
+.panel-box h3{font-size:.86rem; color:var(--amber); margin-bottom:8px; font-family:var(--font-d); letter-spacing:1px;}
+#clueList{display:flex; flex-direction:column; gap:7px; max-height:190px; overflow-y:auto; flex:1; min-height:60px;}
+.clue-empty{font-size:.78rem; color:var(--faint); font-style:italic;}
+.clue-card{background:rgba(255,255,255,.035); border:1px solid var(--line); border-radius:8px; padding:8px 10px; animation:clueIn .3s ease;}
+.clue-card .ct{font-weight:700; font-size:.8rem; display:flex; gap:6px; align-items:center;}
+.clue-card .cd{font-size:.75rem; color:var(--muted); margin-top:3px; line-height:1.4;}
+@keyframes clueIn{from{opacity:0; transform:translateY(-6px);}to{opacity:1; transform:translateY(0);}}
+
+.determination{margin-top:4px;}
+.determination .q{font-size:.86rem; font-weight:700; margin-bottom:8px; line-height:1.4;}
+.choice-btn{display:block; width:100%; text-align:left; font-family:var(--font-b); font-size:.8rem; padding:9px 11px;
+  border-radius:8px; border:1px solid var(--line); background:rgba(255,255,255,.03); color:var(--ink); cursor:pointer;
+  margin-bottom:6px; transition:background .12s, border-color .12s, transform .08s; line-height:1.35;}
+.choice-btn:hover:not(:disabled){background:rgba(240,169,74,.12); border-color:var(--amber); transform:translateX(2px);}
+.choice-btn:disabled{opacity:.55; cursor:default;}
+.choice-btn.correct{background:rgba(92,184,92,.2); border-color:var(--good); color:#d9f5d9;}
+.choice-btn.wrong{background:rgba(217,83,79,.2); border-color:var(--danger); color:#ffd9d7;}
+.det-feedback{font-size:.78rem; font-weight:700; min-height:16px; margin:4px 0 6px;}
+.det-feedback.good{color:var(--good);} .det-feedback.bad{color:var(--danger);}
+.next-case-btn{font-family:var(--font-d); font-weight:700; letter-spacing:.5px; cursor:pointer; color:#1a1206; border:none;
+  border-radius:8px; padding:10px 16px; background:linear-gradient(100deg,var(--amber),#f7d08a); width:100%; display:none;}
+
+/* ---------- START / OVER OVERLAY ---------- */
+.overlay{position:fixed; inset:0; z-index:40; display:grid; place-items:center; padding:20px; background:rgba(4,5,8,.85); backdrop-filter:blur(6px);}
+.overlay[hidden]{display:none !important;}
+.card{width:min(620px,94%); border-radius:14px; padding:34px 30px 26px; text-align:center;
+  background:linear-gradient(160deg,rgba(20,26,34,.97),rgba(8,10,14,.98)); border:1px solid var(--line);
+  box-shadow:0 40px 90px -30px #000; max-height:92vh; overflow-y:auto;}
+.card .kicker{font-family:var(--font-m); font-size:.62rem; letter-spacing:3px; text-transform:uppercase; color:var(--amber);}
+.card h2{font-size:2.1rem; margin:8px 0 4px;}
+.card h2 .g{color:var(--amber);}
+.card p{color:var(--muted); font-size:.92rem; line-height:1.55; margin:8px auto 0; max-width:480px; font-family:var(--font-b);}
+.how{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:20px 0 6px; text-align:left;}
+.how .step{background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:10px; padding:11px;}
+.how .step .n{font-family:var(--font-m); color:var(--amber); font-size:.68rem;}
+.how .step .t{font-weight:700; font-size:.84rem; margin-top:3px; font-family:var(--font-d); text-transform:uppercase; letter-spacing:.4px;}
+.how .step .d{font-size:.72rem; color:var(--muted); margin-top:3px; line-height:1.35;}
+.btn{font-family:var(--font-d); font-weight:700; letter-spacing:.5px; text-transform:uppercase; font-size:1rem; cursor:pointer;
+  color:#1a1206; border:none; border-radius:9px; padding:13px 28px; margin-top:16px; transition:transform .12s;
+  background:linear-gradient(100deg,var(--amber),#f7d08a); box-shadow:0 12px 28px -8px rgba(240,169,74,.5);}
+.btn:hover{transform:translateY(-2px);}
+.leaderboard{margin-top:18px; text-align:left; background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:10px; padding:12px 14px;}
+.leaderboard .lb-title{font-family:var(--font-m); font-size:.62rem; letter-spacing:2px; color:var(--amber); margin-bottom:7px; text-transform:uppercase;}
+.lb-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; max-height:150px; overflow-y:auto;}
+.lb-list li{display:flex; align-items:center; gap:9px; font-size:.78rem; padding:3px 2px;}
+.lb-list li .lb-rank{font-family:var(--font-m); color:var(--faint); width:1.3em; flex:none;}
+.lb-list li .lb-name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.lb-list li .lb-score{font-family:var(--font-m); font-weight:700; color:var(--amber);}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--muted); font-size:.76rem;}
+
+@media(max-width:860px){
+  .stage{flex-direction:column;}
+  .notes-col{flex:1 1 auto; min-width:0;}
+  .how{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="brand">
+      <div class="badge">🔎</div>
+      <div><h1>Claim Detective</h1><small>Point &amp; Click Mystery · LAVA Games</small></div>
+    </div>
+    <div class="hud-stats">
+      <div class="stat"><label>Score</label><b id="scoreVal">0</b></div>
+      <div class="stat"><label>Cases Solved</label><b id="solvedVal">0</b></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="muteBtn">🔊</button>
+      <button class="icon-btn" id="menuBtn">🏠 Main Menu</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="scene-col">
+      <div class="case-banner">
+        <div class="tag" id="caseTag">Case 1 · Personal Auto</div>
+        <h2 id="caseTitle">Case Title</h2>
+        <p id="caseIntro">Case description goes here.</p>
+      </div>
+      <div class="scene-box" id="sceneBox">
+        <div class="spotlight-layer" id="spotlight"></div>
+        <div class="scene-idle" id="sceneIdle">Click around the scene to examine evidence.</div>
+        <div class="stamp" id="stamp">CASE CLOSED</div>
+      </div>
+    </div>
+
+    <div class="notes-col">
+      <div class="panel-box" style="flex:0 0 auto;">
+        <h3>📋 Case Notes</h3>
+        <div id="clueList"><div class="clue-empty">No evidence examined yet.</div></div>
+      </div>
+      <div class="panel-box determination" style="flex:1;">
+        <h3>🧭 Your Determination</h3>
+        <div class="q" id="detQ">Examine the scene, then decide which coverage applies.</div>
+        <div id="detChoices"></div>
+        <div class="det-feedback" id="detFeedback"></div>
+        <button class="next-case-btn" id="nextCaseBtn">Next Case ▸</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <div class="kicker">Virtual Assistant Training Sim</div>
+    <h2>CLAIM <span class="g">DETECTIVE</span></h2>
+    <p>Step into the case file. Examine the scene for clues, then determine exactly which coverage applies — real personal and commercial scenarios, solved one clue at a time.</p>
+    <div class="how">
+      <div class="step"><div class="n">01</div><div class="t">Read the case</div><div class="d">Every case opens with a short real-world incident — personal or commercial, auto or home.</div></div>
+      <div class="step"><div class="n">02</div><div class="t">Examine the scene</div><div class="d">Click the glowing evidence markers to reveal clues in your case notes.</div></div>
+      <div class="step"><div class="n">03</div><div class="t">Make the call</div><div class="d">Pick the coverage the evidence supports. More clues examined, more points earned.</div></div>
+    </div>
+    <button type="button" class="btn" id="startBtn">▶ Open the Case File</button>
+    <div class="leaderboard">
+      <div class="lb-title">🏆 Leaderboard — Best Score</div>
+      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ======================== CASE BANK ======================== */
+// 12 cases, 3 per category, each with 4 supporting clues (no red
+// herrings — this is training material, so every clue should point
+// toward the correct, real-guidance determination, not trick the
+// player) and a 3-choice question with a one-line "why" on every
+// option, matching this app's quiz-format convention.
+var CASES = [
+  { category:'Personal Auto', title:'The Hit and Run',
+    intro:"A client's sedan was found with a fresh dent and paint scrape in a shopping mall parking lot. No one left a note.",
+    clues:[
+      {icon:'🚗', label:'Damaged Bumper', text:"A deep dent and streak of red paint transfer on the rear bumper — not the client's car color."},
+      {icon:'🎥', label:'Parking Camera', text:"The camera covering this row was out of service that day."},
+      {icon:'📝', label:'Witness Statement', text:'A shopper reports hearing a crunch and seeing a red SUV speed off.'},
+      {icon:'📄', label:'Policy Declarations', text:"The client's policy includes collision coverage with a $500 deductible."}
+    ],
+    question:'Based on the evidence, what coverage should pay for the repair?',
+    choices:[
+      { text:'Collision coverage — it pays for damage to your own car in a collision, hit-and-run or not', ok:true,
+        why:"Since the at-fault driver couldn't be identified, collision coverage pays for the client's own repairs, minus the deductible." },
+      { text:'Liability coverage', ok:false, why:"Liability only pays for damage you cause to someone else — not the client's own car." },
+      { text:'Comprehensive coverage', ok:false, why:'Comprehensive covers non-collision perils like theft or weather, not a collision with another vehicle.' }
+    ]},
+  { category:'Personal Auto', title:'Cracked by Gravel',
+    intro:"While driving behind a gravel truck on the highway, the client's windshield was struck by debris and cracked.",
+    clues:[
+      {icon:'🪨', label:'Debris Impact', text:'A small chip with a spreading crack, consistent with a rock strike.'},
+      {icon:'🚛', label:'Gravel Truck', text:'Dashcam footage shows an uncovered gravel truck directly ahead.'},
+      {icon:'📄', label:'Policy Rider', text:'The declarations page shows comprehensive coverage with a full glass endorsement.'},
+      {icon:'🛣️', label:'Highway Report', text:'No other vehicles were involved in any collision.'}
+    ],
+    question:'What coverage applies to this damage?',
+    choices:[
+      { text:'Comprehensive coverage — road debris is a non-collision peril it covers', ok:true,
+        why:'A rock strike from the road is exactly the kind of non-collision event comprehensive coverage is built for.' },
+      { text:'Collision coverage', ok:false, why:'Collision requires hitting another vehicle or object directly, not being struck by flying debris.' },
+      { text:'Liability coverage', ok:false, why:"Liability pays for damage you cause to others — not your own windshield." }
+    ]},
+  { category:'Personal Auto', title:'Garage Door Mishap',
+    intro:'The client backed out of their driveway too quickly and clipped their own closed garage door.',
+    clues:[
+      {icon:'🚪', label:'Dented Garage Door', text:'A bumper-height dent across the door panel.'},
+      {icon:'🚗', label:'Rear Bumper', text:"Matching scuff marks on the car's rear bumper."},
+      {icon:'👤', label:'No Other Party', text:'No other vehicle or person was involved.'},
+      {icon:'📄', label:'Policy Check', text:'Client carries both collision and comprehensive coverage.'}
+    ],
+    question:'Which coverage pays for this?',
+    choices:[
+      { text:'Collision coverage — it covers your car hitting an object, even your own property', ok:true,
+        why:'A single-vehicle collision with an object — like your own garage door — is still a covered collision loss.' },
+      { text:'Comprehensive coverage', ok:false, why:'Comprehensive is for non-collision events; this was a direct collision with an object.' },
+      { text:'Liability coverage', ok:false, why:'No other party or property was involved for liability to apply to.' }
+    ]},
+  { category:'Personal Home', title:'Kitchen Grease Fire',
+    intro:'A grease fire broke out on the stovetop while cooking, scorching the cabinets and ceiling before being extinguished.',
+    clues:[
+      {icon:'🔥', label:'Charred Stove', text:'Stovetop and surrounding cabinets show heavy fire damage.'},
+      {icon:'💨', label:'Smoke Stains', text:'Smoke damage spread across the kitchen ceiling.'},
+      {icon:'🧯', label:'Fire Report', text:'Fire department confirms an accidental cooking fire, not arson.'},
+      {icon:'📄', label:'Dwelling Limit', text:'Policy declarations show standard dwelling coverage.'}
+    ],
+    question:'What coverage applies to the kitchen damage?',
+    choices:[
+      { text:'Dwelling coverage — fire is a standard covered peril under a home policy', ok:true,
+        why:'Fire is one of the most basic covered perils on any standard homeowners policy.' },
+      { text:'Flood insurance', ok:false, why:'There was no water involved — flood coverage has nothing to do with this loss.' },
+      { text:'Personal liability coverage', ok:false, why:"Liability covers injuries to others, not fire damage to the home itself." }
+    ]},
+  { category:'Personal Home', title:'The Burst Pipe',
+    intro:'An upstairs bathroom pipe burst overnight, soaking the ceiling and furniture below before anyone noticed.',
+    clues:[
+      {icon:'🚿', label:'Burst Pipe', text:'A corroded supply line failed suddenly overnight.'},
+      {icon:'💧', label:'Ceiling Stain', text:'A large water stain spread across the downstairs ceiling.'},
+      {icon:'🛋️', label:'Soaked Furniture', text:'A sofa and rug below were soaked through.'},
+      {icon:'🔧', label:"Plumber's Report", text:'Plumber confirms a sudden pipe failure, not a long-term leak.'}
+    ],
+    question:'What coverage applies here?',
+    choices:[
+      { text:'Dwelling and personal property coverage — sudden water damage from a burst pipe is a covered peril', ok:true,
+        why:'A sudden, accidental pipe burst is a classic covered water-damage claim under a home policy.' },
+      { text:'Flood insurance', ok:false, why:'Flood coverage is for external rising water, not an interior plumbing failure.' },
+      { text:'Not covered', ok:false, why:"Gradual leaks are often excluded, but a sudden pipe burst like this one is covered." }
+    ]},
+  { category:'Personal Home', title:'Storm-Downed Fence',
+    intro:"A severe windstorm tore through the neighborhood and knocked over the client's backyard fence.",
+    clues:[
+      {icon:'🌪️', label:'Weather Report', text:'Confirmed sustained winds over 60 mph that afternoon.'},
+      {icon:'🚧', label:'Fallen Fence', text:'Several fence panels snapped and collapsed.'},
+      {icon:'🏠', label:'Main House', text:'The house itself sustained no damage.'},
+      {icon:'📄', label:'Policy Page', text:'Declarations page lists other structures coverage at 10% of the dwelling limit.'}
+    ],
+    question:'Which coverage pays for the fence?',
+    choices:[
+      { text:'Other structures coverage — it covers detached structures like fences and sheds', ok:true,
+        why:"A fence is a detached structure, exactly what other structures coverage is meant to protect." },
+      { text:'Dwelling coverage', ok:false, why:'Dwelling coverage protects the main house structure, not detached items like a fence.' },
+      { text:'Personal liability', ok:false, why:'No injury or third-party damage was involved here.' }
+    ]},
+  { category:'Commercial Auto', title:'Delivery Van Fender Bender',
+    intro:'A company delivery van rear-ended another car while the driver was out making scheduled deliveries.',
+    clues:[
+      {icon:'📦', label:'Delivery Manifest', text:'Confirms the driver was on an active delivery route at the time.'},
+      {icon:'🚐', label:'Van Damage', text:'Front bumper damage on the company van.'},
+      {icon:'🚗', label:'Other Car', text:"Rear bumper damage to the other driver's car."},
+      {icon:'📄', label:'Policy Check', text:'Business carries a commercial auto policy on the van.'}
+    ],
+    question:"What coverage applies to the other driver's damage?",
+    choices:[
+      { text:'Commercial auto liability — it covers injury or damage the business vehicle causes to others on business use', ok:true,
+        why:'The van was being used for business purposes, so commercial auto liability applies to the damage it caused.' },
+      { text:'Personal auto liability', ok:false, why:"The van is a business-use vehicle, not a personal one." },
+      { text:'Motor truck cargo coverage', ok:false, why:"Cargo coverage is for goods being hauled, not a collision." }
+    ]},
+  { category:'Commercial Auto', title:'Cargo Break-In',
+    intro:"A trucking company's trailer was broken into overnight at a rest stop, and tools inside were stolen.",
+    clues:[
+      {icon:'🔓', label:'Broken Lock', text:"The trailer's rear lock was pried open."},
+      {icon:'🧰', label:'Missing Tools', text:'An inventory count shows several thousand dollars in tools missing.'},
+      {icon:'👮', label:'Police Report', text:'Officers confirmed forced entry and filed a theft report.'},
+      {icon:'📄', label:'Cargo Policy', text:'The company carries motor truck cargo coverage.'}
+    ],
+    question:'What coverage covers the stolen tools?',
+    choices:[
+      { text:'Motor truck cargo coverage — it protects goods being hauled from theft or damage', ok:true,
+        why:'The tools were cargo being transported, so cargo coverage is exactly what applies.' },
+      { text:'Commercial auto liability', ok:false, why:"That's for injury or damage the vehicle causes to others, not cargo theft." },
+      { text:'General liability', ok:false, why:'General liability covers third-party injury/property claims, not stolen cargo.' }
+    ]},
+  { category:'Commercial Auto', title:'The Rented Van',
+    intro:'A business rented a van for a busy week and got into a minor fender bender while it was in their care.',
+    clues:[
+      {icon:'📃', label:'Rental Agreement', text:'Shows the business rented the van for seven days.'},
+      {icon:'🚐', label:'Van Damage', text:"Minor dent and scrape on the rented van's side panel."},
+      {icon:'🏢', label:'Fleet Records', text:"The business doesn't own any vehicles of this type."},
+      {icon:'📄', label:'Policy Endorsement', text:'Commercial policy includes a hired auto endorsement.'}
+    ],
+    question:"What coverage applies to the rented van's damage?",
+    choices:[
+      { text:'Hired auto coverage — it covers vehicles the business rents or leases rather than owns', ok:true,
+        why:'This van was rented, not owned, which is exactly what hired auto coverage is designed for.' },
+      { text:'Non-owned auto coverage', ok:false, why:"That covers employees' personal vehicles used for work, not a company rental." },
+      { text:'Standard owned-vehicle coverage', ok:false, why:"The van isn't owned by the business, so owned-vehicle coverage doesn't apply." }
+    ]},
+  { category:'Commercial Property', title:'Walk-In Cooler Failure',
+    intro:"A restaurant's walk-in cooler suddenly stopped running overnight, spoiling a large stock of inventory.",
+    clues:[
+      {icon:'🥶', label:'Cooler Compressor', text:'The compressor failed due to an electrical short, per the technician.'},
+      {icon:'🍗', label:'Spoiled Inventory', text:'An inventory list shows thousands in spoiled food.'},
+      {icon:'🔌', label:"Technician Report", text:'Confirms sudden mechanical failure, not neglected old wiring.'},
+      {icon:'📄', label:'Equipment Schedule', text:'Policy includes an equipment breakdown endorsement.'}
+    ],
+    question:'What coverage applies to the spoiled inventory?',
+    choices:[
+      { text:'Equipment breakdown coverage — it covers losses from a sudden mechanical or electrical failure', ok:true,
+        why:'A sudden compressor failure is the exact kind of breakdown this coverage is built to handle.' },
+      { text:'General liability', ok:false, why:"General liability covers third-party injury or property damage, not the restaurant's own equipment." },
+      { text:'Business income coverage alone', ok:false, why:"That replaces lost income during a closure — it doesn't by itself cover the spoiled inventory." }
+    ]},
+  { category:'Commercial Property', title:'Slip on a Wet Floor',
+    intro:'A customer slipped on a wet floor near the entrance and was injured, with no wet-floor sign in sight.',
+    clues:[
+      {icon:'💧', label:'Wet Floor', text:'A puddle near the entrance with no warning sign nearby.'},
+      {icon:'🤕', label:'Incident Report', text:"Store staff filed an injury report for the customer's fall."},
+      {icon:'👀', label:'Witness Statement', text:'Another shopper confirms there was no sign posted.'},
+      {icon:'📄', label:'Policy Page', text:'Store carries a general liability policy.'}
+    ],
+    question:"What coverage applies to the customer's injury claim?",
+    choices:[
+      { text:"General liability coverage — it covers third-party bodily injury on the business's premises", ok:true,
+        why:"A customer injured on the premises is a textbook general liability claim." },
+      { text:'Workers compensation', ok:false, why:'Workers comp covers injured employees, not customers.' },
+      { text:'Commercial property coverage', ok:false, why:"That covers damage to the business's own property, not a visitor's injury." }
+    ]},
+  { category:'Commercial Property', title:'Storm Hits the Build Site',
+    intro:'A home addition under construction was damaged by a storm before the project was finished.',
+    clues:[
+      {icon:'🌩️', label:'Storm Report', text:'Confirms high winds and hail moved through the area overnight.'},
+      {icon:'🏗️', label:'Unfinished Frame', text:"The partially built addition's frame and roofing materials were damaged."},
+      {icon:'📋', label:'Construction Contract', text:'Shows the project is still mid-construction, not yet complete.'},
+      {icon:'📄', label:'Builders Policy', text:'The contractor carries a builders risk policy for the project.'}
+    ],
+    question:'What coverage applies to the storm damage?',
+    choices:[
+      { text:'Builders risk coverage — it covers a structure while it is still under construction', ok:true,
+        why:"Builders risk exists specifically for buildings that aren't finished yet, like this addition." },
+      { text:'Standard homeowners dwelling coverage', ok:false, why:"That doesn't apply until construction is complete and the home policy is in force." },
+      { text:'General liability', ok:false, why:"General liability covers third-party injury/damage, not damage to the structure itself." }
+    ]}
+];
+var SLOTS = [ {x:22,y:30}, {x:76,y:24}, {x:30,y:74}, {x:78,y:72} ];
+
+/* ======================== STATE ======================== */
+var order = [], orderPos = 0, current = null;
+var score = 0, solved = 0, examined = {}, wrongCount = 0;
+var running = false, audioOn = true;
+var $ = function(id){ return document.getElementById(id); };
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+function shuffle(arr){
+  var a = arr.slice();
+  for (var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+  return a;
+}
+function reshuffleOrder(){ order = shuffle(CASES.map(function(_,i){ return i; })); orderPos = 0; }
+
+/* ======================== AUDIO (tiny synth, no files) ======================== */
+var actx = null;
+function ensureAudio(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function beep(freq, dur, type, vol){
+  if(!audioOn || !actx) return;
+  var o = actx.createOscillator(), g = actx.createGain();
+  o.type = type||'sine'; o.frequency.value = freq; g.gain.value = vol||.05;
+  o.connect(g); g.connect(actx.destination); o.start();
+  g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + (dur||.08));
+  o.stop(actx.currentTime + (dur||.08));
+}
+var sClue = function(){ beep(560,.06,'triangle',.05); };
+var sGood = function(){ [523,659,784].forEach(function(f,i){ setTimeout(function(){ beep(f,.12,'triangle',.05); }, i*90); }); };
+var sBad = function(){ beep(160,.16,'sawtooth',.05); };
+
+/* ======================== RENDER ======================== */
+function renderCase(){
+  current = CASES[order[orderPos]];
+  examined = {}; wrongCount = 0;
+  $('caseTag').textContent = 'Case ' + (solved+1) + ' · ' + current.category;
+  $('caseTitle').textContent = current.title;
+  $('caseIntro').textContent = current.intro;
+
+  var box = $('sceneBox');
+  // Clear everything except the always-present spotlight layer, idle hint, and stamp.
+  Array.prototype.slice.call(box.querySelectorAll('.hotspot')).forEach(function(h){ h.remove(); });
+  $('sceneIdle').style.display = 'none';
+  $('stamp').className = 'stamp';
+
+  current.clues.forEach(function(clue, idx){
+    var slot = SLOTS[idx];
+    var hs = document.createElement('div');
+    hs.className = 'hotspot';
+    hs.style.left = slot.x + '%'; hs.style.top = slot.y + '%';
+    hs.textContent = clue.icon;
+    hs.dataset.idx = idx;
+    hs.addEventListener('click', function(){ examineClue(idx, hs); });
+    box.appendChild(hs);
+  });
+
+  $('clueList').innerHTML = '<div class="clue-empty">No evidence examined yet.</div>';
+  $('detQ').textContent = current.question;
+  var choicesEl = $('detChoices');
+  choicesEl.innerHTML = '';
+  var order2 = current.choices.map(function(_,i){ return i; });
+  order2 = shuffle(order2);
+  order2.forEach(function(i){
+    var c = current.choices[i];
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'choice-btn';
+    btn.textContent = c.text;
+    btn.addEventListener('click', function(){ submitAnswer(c, btn); });
+    choicesEl.appendChild(btn);
+  });
+  $('detFeedback').textContent = ''; $('detFeedback').className = 'det-feedback';
+  $('nextCaseBtn').style.display = 'none';
+}
+
+function examineClue(idx, hsEl){
+  if (examined[idx]) return;
+  examined[idx] = true;
+  hsEl.classList.add('examined');
+  var chk = document.createElement('div');
+  chk.className = 'chk'; chk.textContent = '✓';
+  hsEl.appendChild(chk);
+  sClue();
+
+  var list = $('clueList');
+  if (list.querySelector('.clue-empty')) list.innerHTML = '';
+  var clue = current.clues[idx];
+  var card = document.createElement('div');
+  card.className = 'clue-card';
+  card.innerHTML = '<div class="ct"><span>'+clue.icon+'</span><span>'+escHtml(clue.label)+'</span></div><div class="cd">'+escHtml(clue.text)+'</div>';
+  list.appendChild(card);
+}
+
+function submitAnswer(choice, btn){
+  if (!running) return;
+  var allBtns = Array.prototype.slice.call(document.querySelectorAll('.choice-btn'));
+  if (choice.ok){
+    allBtns.forEach(function(b){ b.disabled = true; });
+    btn.classList.add('correct');
+    var cluesExamined = Object.keys(examined).length;
+    var base = wrongCount > 0 ? 50 : 100;
+    var bonus = Math.min(4, cluesExamined) * 15;
+    var gained = base + bonus;
+    score += gained; solved++;
+    $('scoreVal').textContent = score; $('solvedVal').textContent = solved;
+    saveHighScore(score);
+    $('detFeedback').textContent = 'Case closed! +' + gained + ' pts — ' + choice.why;
+    $('detFeedback').className = 'det-feedback good';
+    sGood();
+    var stamp = $('stamp');
+    stamp.classList.add('show');
+    $('nextCaseBtn').style.display = 'block';
+  } else {
+    wrongCount++;
+    btn.classList.add('wrong');
+    btn.disabled = true;
+    $('detFeedback').textContent = 'Not quite — ' + choice.why;
+    $('detFeedback').className = 'det-feedback bad';
+    sBad();
+  }
+}
+
+function nextCase(){
+  orderPos++;
+  if (orderPos >= order.length) reshuffleOrder();
+  renderCase();
+}
+$('nextCaseBtn').addEventListener('click', nextCase);
+
+/* ---------- mouse-follow investigation spotlight ---------- */
+var sceneBox = $('sceneBox'), spotlight = $('spotlight');
+sceneBox.addEventListener('mousemove', function(e){
+  var r = sceneBox.getBoundingClientRect();
+  var x = ((e.clientX - r.left) / r.width * 100);
+  var y = ((e.clientY - r.top) / r.height * 100);
+  spotlight.style.setProperty('--mx', x + '%');
+  spotlight.style.setProperty('--my', y + '%');
+});
+
+/* ======================== START / MENU ======================== */
+function startGame(){
+  ensureAudio();
+  score = 0; solved = 0;
+  $('scoreVal').textContent = 0; $('solvedVal').textContent = 0;
+  running = true;
+  reshuffleOrder();
+  renderCase();
+  $('startOverlay').hidden = true;
+}
+function quitToMenu(){
+  running = false;
+  $('startOverlay').hidden = false;
+}
+$('startBtn').addEventListener('click', startGame);
+$('menuBtn').addEventListener('click', quitToMenu);
+$('muteBtn').addEventListener('click', function(){ audioOn = !audioOn; $('muteBtn').textContent = audioOn ? '🔊' : '🔇'; });
+
+/* ======================== LEADERBOARD BRIDGE (same protocol as every
+   other Insurance Game — see games/peril_defender.html) ======================== */
+var GAME_SLUG = 'claim-detective';
+function saveHighScore(s){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(s)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null);
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(function(){ renderLeaderboard(undefined); }, 2500);
+}
+function renderLeaderboard(entries){
+  var lists = [$('lbListStart')];
+  var html;
+  if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
+  else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
+  else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
+  else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'</span></li>'; }).join(''); }
+  lists.forEach(function(el){ if (el) el.innerHTML = html; });
+}
+window.addEventListener('message', function(e){
+  if (e.origin !== window.location.origin) return;
+  var data = e.data;
+  if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+  clearTimeout(requestLeaderboard._t);
+  renderLeaderboard(data.entries || []);
+});
+requestLeaderboard();
+</script>
+</body>
+</html>
