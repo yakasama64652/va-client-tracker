@@ -394,6 +394,42 @@
             margin: 0 0 18px;
         }
 
+        /* Level / timer / total-score HUD — sits between the header and the
+           puzzle, same bold paper-cutout chip language as the subtitle pill. */
+        .hud-row {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 1;
+        }
+        .hud-chip {
+            background: var(--paper);
+            border: 3px solid var(--ink);
+            border-radius: 999px;
+            padding: 8px 18px;
+            font-family: var(--font-head);
+            font-weight: 600;
+            font-size: 0.92rem;
+            box-shadow: 3px 3px 0 var(--ink);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .hud-chip.timer.low {
+            background: var(--coral);
+            color: #fff;
+            animation: pulseTimer 0.6s ease infinite alternate;
+        }
+        @keyframes pulseTimer {
+            from { transform: scale(1); }
+            to { transform: scale(1.06); }
+        }
+        .win-stats { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+        #win-message .hud-chip { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.75); color: #fff; box-shadow: none; }
+
         /* Leaderboard */
         .leaderboard {
             margin-top: 20px;
@@ -448,7 +484,7 @@
         <div class="start-card">
             <div class="kicker">Virtual Assistant Training Sim</div>
             <h2>P&amp;C Insurance <span class="accent">Crossword</span> 🧩</h2>
-            <p>Fill in the grid using the Across and Down clues to test your Property &amp; Casualty insurance knowledge. Solve it correctly — without revealing letters — to post a real score.</p>
+            <p>Fill in the grid using the Across and Down clues to test your Property &amp; Casualty insurance knowledge. You've got 2 minutes per puzzle across 11 levels — solve it fully for a speed bonus. Clicking Reveal Letters ends the round early and only scores the words you'd already gotten right.</p>
             <button id="btn-start">▶ Start Puzzle</button>
             <div class="leaderboard">
                 <div class="lb-title">🏆 Leaderboard</div>
@@ -461,6 +497,12 @@
         <h1>P&amp;C Insurance <span class="accent">Crossword</span> 🧩</h1>
         <p class="subtitle"><span class="pill">Test your Property &amp; Casualty insurance knowledge!</span></p>
     </header>
+
+    <div class="hud-row">
+        <span class="hud-chip" id="hudLevel">Level 1 / 11</span>
+        <span class="hud-chip timer" id="hudTimer">⏱ 2:00</span>
+        <span class="hud-chip">🏅 Total Score: <span id="hudTotalScore">0</span></span>
+    </div>
 
     <div class="game-container">
         <div class="grid-container">
@@ -486,7 +528,11 @@
         </div>
         
         <div id="win-message">
-            <div class="win-text">🎉 Congratulations! You solved the crossword flawlessly!</div>
+            <div class="win-text" id="winText">🎉 Congratulations! You solved the crossword flawlessly!</div>
+            <div class="win-stats" id="winStats"></div>
+            <div class="toolbar" style="margin-top:16px">
+                <button id="btn-next-level">Next Level ▸</button>
+            </div>
             <div class="leaderboard">
                 <div class="lb-title">🏆 Leaderboard</div>
                 <ol class="lb-list" id="lbListWin"><li class="lb-empty">Loading…</li></ol>
@@ -495,45 +541,320 @@
     </div>
 
     <script>
-        // Layout schema mapping directly to your provided text design. Row-indexed matrix layout.
-        const gridLayout = [
-            ['.', '.', '.', 'P', 'O', 'L', 'I', 'C', 'Y', '.', '.'],
-            ['.', '.', '.', 'R', '.', '.', '.', 'L', '.', '.', '.'],
-            ['F', 'I', 'R', 'E', '.', '.', '.', 'A', 'U', 'T', 'O'],
-            ['.', '.', '.', 'M', '.', '.', '.', 'I', '.', '.', '.'],
-            ['.', '.', 'R', 'I', 'S', 'K', '.', 'M', '.', '.', '.'],
-            ['.', '.', '.', 'U', '.', '.', '.', '.', 'A', '.', '.'],
-            ['.', 'A', '.', 'M', '.', 'D', 'E', 'D', 'U', 'C', 'T'],
-            ['.', 'G', '.', '.', '.', '.', '.', '.', 'T', '.', '.'],
-            ['P', 'E', 'R', 'I', 'L', '.', '.', '.', 'O', '.', '.'],
-            ['.', 'N', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
-            ['.', 'T', '.', '.', '.', '.', '.', '.', '.', '.', '.']
+        // Each level is a self-contained grid + clue set. Levels 2-11 are
+        // generated from word placements (a horizontal "spine" word plus
+        // perpendicular crossers, each sharing one verified letter with the
+        // spine) by a one-off Node script, not hand-drawn — every
+        // intersection is independently re-verified by reading each clue's
+        // letters back off the finished grid before shipping, which is the
+        // only reliable way to guarantee "each letter correctly lined up"
+        // across 11 separate puzzles. gridLayout/clues below are mutable —
+        // loadLevel() swaps them to the active level's data.
+        const LEVELS = [
+            // ===== Level 1: POLICY (original puzzle) =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', 'P', 'O', 'L', 'I', 'C', 'Y', '.', '.'],
+                    ['.', '.', '.', 'R', '.', '.', '.', 'L', '.', '.', '.'],
+                    ['F', 'I', 'R', 'E', '.', '.', '.', 'A', 'U', 'T', 'O'],
+                    ['.', '.', '.', 'M', '.', '.', '.', 'I', '.', '.', '.'],
+                    ['.', '.', 'R', 'I', 'S', 'K', '.', 'M', '.', '.', '.'],
+                    ['.', '.', '.', 'U', '.', '.', '.', '.', 'A', '.', '.'],
+                    ['.', 'A', '.', 'M', '.', 'D', 'E', 'D', 'U', 'C', 'T'],
+                    ['.', 'G', '.', '.', '.', '.', '.', '.', 'T', '.', '.'],
+                    ['P', 'E', 'R', 'I', 'L', '.', '.', '.', 'O', '.', '.'],
+                    ['.', 'N', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', 'T', '.', '.', '.', '.', '.', '.', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'POLICY', row: 0, col: 3, text: 'A legal contract between the insurer and the insured.' },
+                    { dir: 'across', word: 'FIRE', row: 2, col: 0, text: 'A core property hazard covered under standard commercial/homeowners policies.' },
+                    { dir: 'across', word: 'AUTO', row: 2, col: 7, text: 'A major personal insurance line covering private passenger vehicles.' },
+                    { dir: 'across', word: 'RISK', row: 4, col: 2, text: 'The probability or threat of quantifiable damage, injury, liability, or loss.' },
+                    { dir: 'across', word: 'DEDUCT', row: 6, col: 5, text: 'Short for deductible; amount paid out-of-pocket before insurance kicks in.' },
+                    { dir: 'across', word: 'PERIL', row: 8, col: 0, text: 'A specific cause of loss, such as theft, windstorm, or flood.' },
+                    { dir: 'down', word: 'PREMIUM', row: 0, col: 3, text: 'The amount of money an individual or business pays for an insurance policy.' },
+                    { dir: 'down', word: 'CLAIM', row: 0, col: 7, text: 'A formal request by a policyholder for coverage or compensation.' },
+                    { dir: 'down', word: 'AUTO', row: 5, col: 8, text: 'Coverage line for private passenger vehicles (reading downward).' },
+                    { dir: 'down', word: 'AGENT', row: 6, col: 1, text: 'A person authorized to act on behalf of an insurance company to sell policies.' }
+                ]
+            },
+            // ===== Level 2: LIABILITY =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'S', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'U', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'R', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'E', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'T', '.'],
+                    ['.', 'L', 'I', 'A', 'B', 'I', 'L', 'I', 'T', 'Y', '.'],
+                    ['.', 'A', '.', 'U', 'R', '.', 'O', '.', 'O', '.', '.'],
+                    ['.', 'P', '.', 'T', 'O', '.', 'S', '.', 'R', '.', '.'],
+                    ['.', 'S', '.', 'O', 'K', '.', 'S', '.', 'T', '.', '.'],
+                    ['.', 'E', '.', '.', 'E', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', 'R', '.', '.', '.', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'LIABILITY', row: 5, col: 1, text: "Legal responsibility for injury or damage to others." },
+                    { dir: 'down', word: 'LAPSE', row: 5, col: 1, text: "A policy's end due to non-payment or non-renewal." },
+                    { dir: 'down', word: 'AUTO', row: 5, col: 3, text: "Insurance line for personal vehicles." },
+                    { dir: 'down', word: 'BROKER', row: 5, col: 4, text: "A licensed professional who sells policies on behalf of multiple insurers." },
+                    { dir: 'down', word: 'LOSS', row: 5, col: 6, text: "Financial harm an insurance claim seeks to cover." },
+                    { dir: 'down', word: 'TORT', row: 5, col: 8, text: "A civil wrong that can give rise to a liability claim." },
+                    { dir: 'down', word: 'SURETY', row: 0, col: 9, text: "A bond guaranteeing performance of an obligation." }
+                ]
+            },
+            // ===== Level 3: INSURANCE =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'Q', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'U', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'O', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'T', '.'],
+                    ['.', 'I', 'N', 'S', 'U', 'R', 'A', 'N', 'C', 'E', '.'],
+                    ['.', 'N', 'O', '.', '.', 'I', 'P', '.', 'A', '.', '.'],
+                    ['.', 'J', 'T', '.', '.', 'D', 'P', '.', 'R', '.', '.'],
+                    ['.', 'U', 'I', '.', '.', 'E', 'E', '.', 'G', '.', '.'],
+                    ['.', 'R', 'C', '.', '.', 'R', 'A', '.', 'O', '.', '.'],
+                    ['.', 'Y', 'E', '.', '.', '.', 'L', '.', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'INSURANCE', row: 5, col: 1, text: "Financial protection against loss, purchased through a premium." },
+                    { dir: 'down', word: 'INJURY', row: 5, col: 1, text: "Bodily harm that may be covered under liability or medical payments coverage." },
+                    { dir: 'down', word: 'NOTICE', row: 5, col: 2, text: "Formal notification of a claim or loss to the insurer." },
+                    { dir: 'down', word: 'RIDER', row: 5, col: 5, text: "An add-on provision that modifies a policy's coverage." },
+                    { dir: 'down', word: 'APPEAL', row: 5, col: 6, text: "A request to a higher authority to review a claim denial." },
+                    { dir: 'down', word: 'CARGO', row: 5, col: 8, text: "Goods transported by a commercial vehicle, often insured separately." },
+                    { dir: 'down', word: 'QUOTE', row: 1, col: 9, text: "An insurer's estimated premium before a policy is purchased." }
+                ]
+            },
+            // ===== Level 4: DEDUCTIBLE =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'L', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'E', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'A', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'S', '.'],
+                    ['D', 'E', 'D', 'U', 'C', 'T', 'I', 'B', 'L', 'E', '.'],
+                    ['A', '.', 'R', '.', 'L', '.', 'S', 'I', '.', '.', '.'],
+                    ['M', '.', 'I', '.', 'A', '.', 'S', 'N', '.', '.', '.'],
+                    ['A', '.', 'V', '.', 'U', '.', 'U', 'D', '.', '.', '.'],
+                    ['G', '.', 'E', '.', 'S', '.', 'E', 'E', '.', '.', '.'],
+                    ['E', '.', 'R', '.', 'E', '.', '.', 'R', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'DEDUCTIBLE', row: 5, col: 0, text: "The amount a policyholder pays out-of-pocket before coverage kicks in." },
+                    { dir: 'down', word: 'DAMAGE', row: 5, col: 0, text: "Physical harm to property that a claim seeks to compensate." },
+                    { dir: 'down', word: 'DRIVER', row: 5, col: 2, text: "The person operating an insured vehicle." },
+                    { dir: 'down', word: 'CLAUSE', row: 5, col: 4, text: "A specific provision within an insurance policy." },
+                    { dir: 'down', word: 'ISSUE', row: 5, col: 6, text: "To formally create and deliver a policy to the insured." },
+                    { dir: 'down', word: 'BINDER', row: 5, col: 7, text: "Temporary proof of coverage issued before the final policy is prepared." },
+                    { dir: 'down', word: 'LEASE', row: 1, col: 9, text: "A contract granting use of property for a period, often requiring liability coverage." }
+                ]
+            },
+            // ===== Level 5: COLLISION =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', 'A', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', 'U', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', 'T', '.', '.'],
+                    ['.', 'C', 'O', 'L', 'L', 'I', 'S', 'I', 'O', 'N', '.'],
+                    ['.', 'R', 'W', '.', 'I', 'N', '.', 'M', '.', 'A', '.'],
+                    ['.', 'E', 'N', '.', 'M', 'S', '.', 'P', '.', 'M', '.'],
+                    ['.', 'D', 'E', '.', 'I', 'U', '.', 'A', '.', 'E', '.'],
+                    ['.', 'I', 'R', '.', 'T', 'R', '.', 'C', '.', 'D', '.'],
+                    ['.', 'T', '.', '.', '.', 'E', '.', 'T', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'COLLISION', row: 5, col: 1, text: "Coverage for vehicle damage from striking another object." },
+                    { dir: 'down', word: 'CREDIT', row: 5, col: 1, text: "A premium reduction, e.g., for safety features or a clean driving record." },
+                    { dir: 'down', word: 'OWNER', row: 5, col: 2, text: "The person or business holding title to insured property." },
+                    { dir: 'down', word: 'LIMIT', row: 5, col: 4, text: "The maximum amount an insurer will pay under a policy." },
+                    { dir: 'down', word: 'INSURE', row: 5, col: 5, text: "To provide financial protection against a specified loss." },
+                    { dir: 'down', word: 'IMPACT', row: 5, col: 7, text: "The force of a crash that can trigger a collision claim." },
+                    { dir: 'down', word: 'AUTO', row: 2, col: 8, text: "Insurance line for privately owned passenger vehicles." },
+                    { dir: 'down', word: 'NAMED', row: 5, col: 9, text: "Referring to a specific individual listed on a policy, as in \"____ insured.\"" }
+                ]
+            },
+            // ===== Level 6: NEGLIGENCE =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'W', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', 'L', '.', 'A', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', 'I', '.', 'I', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', 'E', '.', 'V', '.'],
+                    ['N', 'E', 'G', 'L', 'I', 'G', 'E', 'N', 'C', 'E', '.'],
+                    ['O', 'X', '.', 'I', '.', 'R', 'R', '.', '.', '.', '.'],
+                    ['T', 'C', '.', 'A', '.', 'A', 'R', '.', '.', '.', '.'],
+                    ['I', 'E', '.', 'B', '.', 'C', 'O', '.', '.', '.', '.'],
+                    ['F', 'S', '.', 'L', '.', 'E', 'R', '.', '.', '.', '.'],
+                    ['Y', 'S', '.', 'E', '.', '.', '.', '.', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'NEGLIGENCE', row: 5, col: 0, text: "Failure to exercise reasonable care, often the basis of a liability claim." },
+                    { dir: 'down', word: 'NOTIFY', row: 5, col: 0, text: "To formally inform an insurer of a loss." },
+                    { dir: 'down', word: 'EXCESS', row: 5, col: 1, text: "Coverage that applies above the limits of an underlying policy." },
+                    { dir: 'down', word: 'LIABLE', row: 5, col: 3, text: "Legally responsible for causing injury or damage." },
+                    { dir: 'down', word: 'GRACE', row: 5, col: 5, text: "A short extra period after a premium due date before a policy lapses." },
+                    { dir: 'down', word: 'ERROR', row: 5, col: 6, text: "A mistake, such as in an application, that may lead to a dispute." },
+                    { dir: 'down', word: 'LIEN', row: 2, col: 7, text: "A legal claim against property as security for a debt, often tied to a lender's interest." },
+                    { dir: 'down', word: 'WAIVE', row: 1, col: 9, text: "To voluntarily give up a right, such as subrogation, under a policy." }
+                ]
+            },
+            // ===== Level 7: UNDERWRITER =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'V', 'M'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'A', 'O'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'L', 'T'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'U', 'O'],
+                    ['U', 'N', 'D', 'E', 'R', 'W', 'R', 'I', 'T', 'E', 'R'],
+                    ['.', 'A', 'E', 'Q', 'E', '.', 'E', '.', 'O', '.', '.'],
+                    ['.', 'M', 'F', 'U', 'F', '.', 'P', '.', 'T', '.', '.'],
+                    ['.', 'E', 'E', 'I', 'U', '.', 'A', '.', 'A', '.', '.'],
+                    ['.', 'D', 'N', 'T', 'N', '.', 'I', '.', 'L', '.', '.'],
+                    ['.', '.', 'D', 'Y', 'D', '.', 'R', '.', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'UNDERWRITER', row: 5, col: 0, text: "The professional who evaluates and prices risk for an insurer." },
+                    { dir: 'down', word: 'NAMED', row: 5, col: 1, text: "Referring to a specific individual listed on a policy." },
+                    { dir: 'down', word: 'DEFEND', row: 5, col: 2, text: "An insurer's duty to provide legal representation against a covered claim." },
+                    { dir: 'down', word: 'EQUITY', row: 5, col: 3, text: "The ownership value in property above any outstanding loan balance." },
+                    { dir: 'down', word: 'REFUND', row: 5, col: 4, text: "Money returned to a policyholder, e.g., after early cancellation." },
+                    { dir: 'down', word: 'REPAIR', row: 5, col: 6, text: "To restore damaged property to its pre-loss condition." },
+                    { dir: 'down', word: 'TOTAL', row: 5, col: 8, text: "Describes a vehicle deemed a loss when repair costs exceed its value." },
+                    { dir: 'down', word: 'VALUE', row: 1, col: 9, text: "The monetary worth assigned to insured property." },
+                    { dir: 'down', word: 'MOTOR', row: 1, col: 10, text: "Relating to vehicles, as in \"____ vehicle insurance.\"" }
+                ]
+            },
+            // ===== Level 8: SETTLEMENT =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', 'A', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', 'D', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', 'V', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', 'I', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', 'S', '.', '.', '.'],
+                    ['S', 'E', 'T', 'T', 'L', 'E', 'M', 'E', 'N', 'T', '.'],
+                    ['.', 'F', 'E', 'H', '.', 'X', '.', '.', '.', 'O', '.'],
+                    ['.', 'F', 'N', 'E', '.', 'T', '.', '.', '.', 'R', '.'],
+                    ['.', 'E', 'A', 'F', '.', 'E', '.', '.', '.', 'T', '.'],
+                    ['.', 'C', 'N', 'T', '.', 'N', '.', '.', '.', '.', '.'],
+                    ['.', 'T', 'T', '.', '.', 'D', '.', '.', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'SETTLEMENT', row: 5, col: 0, text: "The final resolution and payout of a claim." },
+                    { dir: 'down', word: 'EFFECT', row: 5, col: 1, text: "The date a policy's coverage begins, as in \"effective date.\"" },
+                    { dir: 'down', word: 'TENANT', row: 5, col: 2, text: "A person who rents and occupies property owned by someone else." },
+                    { dir: 'down', word: 'THEFT', row: 5, col: 3, text: "The unlawful taking of property, a common covered peril." },
+                    { dir: 'down', word: 'EXTEND', row: 5, col: 5, text: "To lengthen a policy's term or add coverage." },
+                    { dir: 'down', word: 'ADVISE', row: 0, col: 7, text: "What an agent does when recommending appropriate coverage to a client." },
+                    { dir: 'down', word: 'TORT', row: 5, col: 9, text: "A civil wrong that can give rise to a liability claim." }
+                ]
+            },
+            // ===== Level 9: ENDORSEMENT =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['E', 'N', 'D', 'O', 'R', 'S', 'E', 'M', 'E', 'N', 'T'],
+                    ['S', '.', 'E', '.', 'E', 'C', 'V', '.', '.', '.', 'O'],
+                    ['C', '.', 'D', '.', 'N', 'O', 'E', '.', '.', '.', 'T'],
+                    ['R', '.', 'U', '.', 'T', 'P', 'N', '.', '.', '.', 'A'],
+                    ['O', '.', 'C', '.', 'A', 'E', 'T', '.', '.', '.', 'L'],
+                    ['W', '.', 'T', '.', 'L', '.', '.', '.', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'ENDORSEMENT', row: 5, col: 0, text: "A written amendment that changes a policy's original terms." },
+                    { dir: 'down', word: 'ESCROW', row: 5, col: 0, text: "An account holding funds, such as for property taxes and insurance, managed by a lender." },
+                    { dir: 'down', word: 'DEDUCT', row: 5, col: 2, text: "To subtract the deductible amount from a claim payout." },
+                    { dir: 'down', word: 'RENTAL', row: 5, col: 4, text: "A substitute vehicle provided while an insured car is being repaired." },
+                    { dir: 'down', word: 'SCOPE', row: 5, col: 5, text: "The extent of coverage or damage assessed in a claim." },
+                    { dir: 'down', word: 'EVENT', row: 5, col: 6, text: "An occurrence, such as an accident, that may trigger a claim." },
+                    { dir: 'down', word: 'TOTAL', row: 5, col: 10, text: "Describes a vehicle deemed a loss when repair costs exceed its value." }
+                ]
+            },
+            // ===== Level 10: SUBROGATION =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', 'L'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', 'I'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', 'E'],
+                    ['S', 'U', 'B', 'R', 'O', 'G', 'A', 'T', 'I', 'O', 'N'],
+                    ['T', '.', 'O', 'A', '.', 'R', 'D', '.', 'T', '.', '.'],
+                    ['O', '.', 'N', 'T', '.', 'A', 'J', '.', 'E', '.', '.'],
+                    ['L', '.', 'D', 'E', '.', 'C', 'U', '.', 'M', '.', '.'],
+                    ['E', '.', '.', '.', '.', 'E', 'S', '.', '.', '.', '.'],
+                    ['N', '.', '.', '.', '.', '.', 'T', '.', '.', '.', '.']
+                ],
+                clues: [
+                    { dir: 'across', word: 'SUBROGATION', row: 5, col: 0, text: "An insurer's right to recover costs from the party responsible for a loss." },
+                    { dir: 'down', word: 'STOLEN', row: 5, col: 0, text: "Describes property reported missing due to theft." },
+                    { dir: 'down', word: 'BOND', row: 5, col: 2, text: "A contract guaranteeing one party will fulfill an obligation to another." },
+                    { dir: 'down', word: 'RATE', row: 5, col: 3, text: "The price per unit of coverage used to calculate a premium." },
+                    { dir: 'down', word: 'GRACE', row: 5, col: 5, text: "A short extra period after a premium due date before a policy lapses." },
+                    { dir: 'down', word: 'ADJUST', row: 5, col: 6, text: "What a claims professional does when evaluating and resolving a reported loss." },
+                    { dir: 'down', word: 'ITEM', row: 5, col: 8, text: "A single piece of scheduled property listed on a policy, such as jewelry." },
+                    { dir: 'down', word: 'LIEN', row: 2, col: 10, text: "A legal claim against property as security for a debt." }
+                ]
+            },
+            // ===== Level 11: ARBITRATION =====
+            {
+                gridLayout: [
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'C', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'A', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'R', '.'],
+                    ['.', '.', '.', '.', '.', '.', '.', '.', '.', 'G', '.'],
+                    ['A', 'R', 'B', 'I', 'T', 'R', 'A', 'T', 'I', 'O', 'N'],
+                    ['G', '.', 'R', 'N', 'H', '.', 'U', 'O', '.', '.', 'O'],
+                    ['E', '.', 'O', 'S', 'E', '.', 'T', 'R', '.', '.', 'T'],
+                    ['N', '.', 'K', 'U', 'F', '.', 'O', 'T', '.', '.', 'I'],
+                    ['T', '.', 'E', 'R', 'T', '.', '.', '.', '.', '.', 'C'],
+                    ['.', '.', 'R', 'E', '.', '.', '.', '.', '.', '.', 'E']
+                ],
+                clues: [
+                    { dir: 'across', word: 'ARBITRATION', row: 5, col: 0, text: "A dispute-resolution process used as an alternative to a lawsuit." },
+                    { dir: 'down', word: 'AGENT', row: 5, col: 0, text: "A licensed representative who sells and services policies." },
+                    { dir: 'down', word: 'BROKER', row: 5, col: 2, text: "A licensed professional who sells policies on behalf of multiple insurers." },
+                    { dir: 'down', word: 'INSURE', row: 5, col: 3, text: "To provide financial protection against a specified loss." },
+                    { dir: 'down', word: 'THEFT', row: 5, col: 4, text: "The unlawful taking of property, a common covered peril." },
+                    { dir: 'down', word: 'AUTO', row: 5, col: 6, text: "Insurance line for personal vehicles." },
+                    { dir: 'down', word: 'TORT', row: 5, col: 7, text: "A civil wrong that can give rise to a liability claim." },
+                    { dir: 'down', word: 'CARGO', row: 1, col: 9, text: "Goods transported by a commercial vehicle, often insured separately." },
+                    { dir: 'down', word: 'NOTICE', row: 5, col: 10, text: "Formal notification of a claim or loss to the insurer." }
+                ]
+            }
         ];
 
-        // Words schema. Clue numbers are NOT hardcoded — they are computed from the
-        // grid (see computeNumbering) so the box labels and clue list always match.
-        const clues = [
-            { dir: 'across', word: 'POLICY', row: 0, col: 3, text: 'A legal contract between the insurer and the insured.' },
-            { dir: 'across', word: 'FIRE', row: 2, col: 0, text: 'A core property hazard covered under standard commercial/homeowners policies.' },
-            { dir: 'across', word: 'AUTO', row: 2, col: 7, text: 'A major personal insurance line covering private passenger vehicles.' },
-            { dir: 'across', word: 'RISK', row: 4, col: 2, text: 'The probability or threat of quantifiable damage, injury, liability, or loss.' },
-            { dir: 'across', word: 'DEDUCT', row: 6, col: 5, text: 'Short for deductible; amount paid out-of-pocket before insurance kicks in.' },
-            { dir: 'across', word: 'PERIL', row: 8, col: 0, text: 'A specific cause of loss, such as theft, windstorm, or flood.' },
-
-            { dir: 'down', word: 'PREMIUM', row: 0, col: 3, text: 'The amount of money an individual or business pays for an insurance policy.' },
-            { dir: 'down', word: 'CLAIM', row: 0, col: 7, text: 'A formal request by a policyholder for coverage or compensation.' },
-            { dir: 'down', word: 'AUTO', row: 5, col: 8, text: 'Coverage line for private passenger vehicles (reading downward).' },
-            { dir: 'down', word: 'AGENT', row: 6, col: 1, text: 'A person authorized to act on behalf of an insurance company to sell policies.' }
-        ];
+        // Active level's data — swapped in by loadLevel(). Declared here
+        // (not inside LEVELS) since createGrid/renderClues/moveFocus/
+        // computeNumbering all read them as module-level state.
+        let gridLayout, clues, numberMap;
 
         const rows = 11;
         const cols = 11;
         const gridEl = document.getElementById('grid');
+        const TIME_LIMIT_SEC = 120; // 2 minutes per level
 
-        // ---- Scoring / start-gate state ----
-        let startTime = null;   // set when the player clicks Start; used to compute elapsed solve time
-        let usedReveal = false; // true once Reveal Letters is used — disqualifies the run from scoring
-        let gridInitialized = false; // true once the grid/clue DOM has been built — guards against double-building it if the player quits to Main Menu and presses Start again
+        // ---- Scoring / level state ----
+        let currentLevelIndex = 0;
+        let totalScore = 0;      // sums every level's score, ratcheted to the leaderboard after each level ends
+        let timeLeft = TIME_LIMIT_SEC;
+        let timerInterval = null;
+        let levelActive = false; // true while the current level's timer/input is live — guards against double-ending a level
+        let usedReveal = false;  // true once Reveal Letters is used this level — disqualifies it from the solve-speed bonus
 
         // Standard crossword numbering: scan top-to-bottom, left-to-right and number any
         // cell that begins an across word and/or a down word. This guarantees the numbers
@@ -557,14 +878,12 @@
             return map;
         }
 
-        const numberMap = computeNumbering();
-        // Attach the computed number to each clue based on its starting cell.
-        clues.forEach(c => { c.num = numberMap[`${c.row}-${c.col}`]; });
-
         // Render Clue Lists (sorted by their computed number)
         function renderClues() {
             const acrossList = document.getElementById('across-clues');
             const downList = document.getElementById('down-clues');
+            acrossList.innerHTML = '';
+            downList.innerHTML = '';
 
             [...clues].sort((a, b) => a.num - b.num).forEach(c => {
                 const li = document.createElement('li');
@@ -581,6 +900,7 @@
 
         // Initialize Crossword Grid Space
         function createGrid() {
+            gridEl.innerHTML = '';
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
                     const cell = document.createElement('div');
@@ -642,8 +962,112 @@
             }
         }
 
+        // ---- Timer ----
+        function fmtTime(s) {
+            const m = Math.floor(s / 60);
+            const ss = s % 60;
+            return `${m}:${String(ss).padStart(2, '0')}`;
+        }
+        function updateTimerDisplay() {
+            const el = document.getElementById('hudTimer');
+            el.textContent = '⏱ ' + fmtTime(timeLeft);
+            el.classList.toggle('low', timeLeft <= 20);
+        }
+        function startTimer() {
+            clearInterval(timerInterval);
+            updateTimerDisplay();
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    updateTimerDisplay();
+                    endLevel('timeout');
+                    return;
+                }
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        // Re-reads a clue's letters straight off the live DOM inputs — used
+        // to score "words answered correctly" at the moment a level ends,
+        // which must be checked BEFORE Reveal Letters overwrites the inputs.
+        function wordIsCorrect(clue) {
+            for (let i = 0; i < clue.word.length; i++) {
+                const r = clue.dir === 'across' ? clue.row : clue.row + i;
+                const c = clue.dir === 'across' ? clue.col + i : clue.col;
+                const input = document.querySelector(`.cell[data-row="${r}"][data-col="${c}"] input`);
+                if (!input || input.value.toUpperCase() !== clue.word[i]) return false;
+            }
+            return true;
+        }
+
+        // Ends the current level for one of three reasons and scores it —
+        // guarded by levelActive so a timeout firing the same instant as a
+        // manual Check (or a stray extra click) can never double-score or
+        // double-advance.
+        function endLevel(reason) {
+            if (!levelActive) return;
+            levelActive = false;
+            clearInterval(timerInterval);
+            document.querySelectorAll('.cell:not(.wall) input').forEach(inp => inp.disabled = true);
+
+            // Must run BEFORE the 'revealed' branch overwrites input values below.
+            const correct = clues.filter(wordIsCorrect);
+            const wordScore = correct.reduce((sum, c) => sum + c.word.length * 20, 0);
+            const elapsedSec = TIME_LIMIT_SEC - timeLeft;
+            const timeBonus = reason === 'solved' ? Math.max(0, TIME_LIMIT_SEC - elapsedSec) * 3 : 0;
+            const levelScore = wordScore + timeBonus;
+            totalScore += levelScore;
+
+            if (reason === 'revealed') {
+                document.querySelectorAll('.cell:not(.wall) input').forEach(input => {
+                    input.value = input.dataset.answer;
+                    input.parentElement.classList.remove('wrong-flash');
+                    input.parentElement.classList.add('correct-flash');
+                });
+            }
+
+            const titleEl = document.getElementById('winText');
+            if (reason === 'solved') titleEl.textContent = '🎉 Level solved! Great work.';
+            else if (reason === 'timeout') titleEl.textContent = "⏰ Time's up! Here's what you earned.";
+            else titleEl.textContent = '💡 Letters revealed — round over.';
+
+            document.getElementById('winStats').innerHTML =
+                `<span class="hud-chip">Words ${correct.length} / ${clues.length}</span>` +
+                `<span class="hud-chip">Level Score +${levelScore}</span>` +
+                `<span class="hud-chip">Total Score ${totalScore}</span>`;
+
+            document.getElementById('hudTotalScore').textContent = totalScore;
+            document.getElementById('win-message').style.display = 'block';
+            // Ratchets to the highest total ever reached across this session's levels.
+            saveHighScore(totalScore);
+        }
+
+        // Loads one level's grid/clues fresh (clearing and rebuilding the DOM,
+        // since each level's layout differs) and starts its 2-minute clock.
+        function loadLevel(index) {
+            currentLevelIndex = index;
+            const lvl = LEVELS[index];
+            gridLayout = lvl.gridLayout;
+            clues = lvl.clues.map(c => ({ ...c }));
+            numberMap = computeNumbering();
+            clues.forEach(c => { c.num = numberMap[`${c.row}-${c.col}`]; });
+
+            createGrid();
+            renderClues();
+            document.getElementById('win-message').style.display = 'none';
+            document.getElementById('hudLevel').textContent = `Level ${index + 1} / ${LEVELS.length}`;
+            document.getElementById('hudTotalScore').textContent = totalScore;
+
+            usedReveal = false;
+            timeLeft = TIME_LIMIT_SEC;
+            levelActive = true;
+            startTimer();
+        }
+
         // Action Handlers
         document.getElementById('btn-check').addEventListener('click', () => {
+            if (!levelActive) return;
             const inputs = document.querySelectorAll('.cell:not(.wall) input');
             let allCorrect = true;
 
@@ -662,62 +1086,49 @@
             });
 
             if (allCorrect && Array.from(inputs).every(i => i.value !== "")) {
-                document.getElementById('win-message').style.display = 'block';
-                // Only a genuine solve (no reveal-cheat) counts toward the leaderboard.
-                if (!usedReveal) {
-                    const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
-                    const score = Math.max(100, 1000 - elapsedSec * 5);
-                    saveHighScore(score);
-                }
+                endLevel('solved');
             }
         });
 
         document.getElementById('btn-reveal').addEventListener('click', () => {
-            usedReveal = true; // reveal is a cheat/assist path — disqualifies this run from scoring
-            const inputs = document.querySelectorAll('.cell:not(.wall) input');
-            inputs.forEach(input => {
-                input.value = input.dataset.answer;
-                input.parentElement.classList.remove('wrong-flash');
-                input.parentElement.classList.add('correct-flash');
-            });
-            document.getElementById('win-message').style.display = 'block';
+            if (!levelActive) return;
+            usedReveal = true; // reveal is a cheat/assist path — disqualifies this level from the speed bonus
+            endLevel('revealed');
         });
 
         document.getElementById('btn-reset').addEventListener('click', () => {
+            if (!levelActive) return; // after a level has ended, use Next Level / Main Menu instead
             const inputs = document.querySelectorAll('.cell:not(.wall) input');
             inputs.forEach(input => {
                 input.value = '';
                 input.parentElement.classList.remove('correct-flash', 'wrong-flash');
             });
-            document.getElementById('win-message').style.display = 'none';
-            // Give the player a fair, un-cheated run and a fresh clock after a reset.
+            // Give the player a fair, un-cheated run and a fresh 2-minute clock after a reset.
             usedReveal = false;
-            startTime = Date.now();
+            timeLeft = TIME_LIMIT_SEC;
+            startTimer();
+        });
+
+        document.getElementById('btn-next-level').addEventListener('click', () => {
+            // Loops back to Level 1 after Level 11 rather than stopping — keeps the
+            // game endlessly replayable instead of dead-ending the session.
+            loadLevel((currentLevelIndex + 1) % LEVELS.length);
         });
 
         // ---- Start gate: the puzzle doesn't begin (and the timer doesn't start) until clicked ----
         document.getElementById('btn-start').addEventListener('click', () => {
             document.getElementById('startOverlay').hidden = true;
-            usedReveal = false;
-            startTime = Date.now();
-            // createGrid()/renderClues() append DOM nodes rather than replacing them, so only
-            // build them once — otherwise quitting to Main Menu and pressing Start again would
-            // duplicate every cell and clue.
-            if (!gridInitialized) {
-                createGrid();
-                renderClues();
-                gridInitialized = true;
-            }
+            totalScore = 0;
+            loadLevel(0);
         });
 
-        // ---- Main Menu: an honest quit-to-title. This game has no backend persistence
-        // (score is only ever posted on a genuine solve, via saveHighScore below), so
-        // backing out just re-shows the start overlay and leaves the in-progress board as-is
-        // underneath it — same precedent as risk_quest.html's mainMenuBtn handler. There are
-        // no countdown timers or other deferred panel-switching callbacks in this game to guard
-        // against (requestLeaderboard's setTimeout only ever updates the leaderboard list, never
-        // a panel), so no extra "gameLive" guard is needed here.
+        // ---- Main Menu: an honest quit-to-title. Backing out mid-level just stops
+        // the clock and abandons that level unscored (no partial credit for simply
+        // quitting) and re-shows the start overlay; clicking Start again begins a
+        // full fresh run at Level 1 with totalScore reset to 0.
         document.getElementById('btn-main-menu').addEventListener('click', () => {
+            levelActive = false;
+            clearInterval(timerInterval);
             document.getElementById('win-message').style.display = 'none';
             document.getElementById('startOverlay').hidden = false;
         });
