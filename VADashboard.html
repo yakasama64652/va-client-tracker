@@ -484,7 +484,7 @@
   .chat-list-item:hover{background:var(--dash-bg)}
   .chat-list-item.unread .chat-list-name{font-weight:700}
   .chat-list-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 4px 10px 14px;background:none;border:0;text-align:left;cursor:pointer;color:inherit}
-  .chat-list-avatar{flex:none;width:36px;height:36px;border-radius:50%;background:var(--dash-bg);border:1px solid var(--dash-border);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--xt-accent);overflow:hidden}
+  .chat-list-avatar{position:relative;flex:none;width:36px;height:36px;border-radius:50%;background:var(--dash-bg);border:1px solid var(--dash-border);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--xt-accent);overflow:hidden}
   .chat-list-avatar img{width:100%;height:100%;object-fit:cover}
   .chat-list-info{flex:1;min-width:0}
   .chat-list-name{font-size:13px;color:var(--dash-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -493,6 +493,19 @@
   .chat-list-delete{flex:none;width:28px;height:28px;margin-right:10px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:none;border:0;color:var(--dash-muted);opacity:.55;cursor:pointer;transition:opacity .15s,color .15s,background .15s}
   .chat-list-delete:hover{opacity:1;color:var(--red);background:var(--dash-bg)}
   .chat-list-delete svg{width:14px;height:14px;stroke:currentColor}
+  /* Online/offline presence dot — green/red per Andy's exact spec (not the
+     usual gray-for-offline convention), reused on conversation-list
+     avatars, the "People You Follow" strip, and the thread header. See
+     initPresence() near the end of the script for the Realtime Presence
+     channel that drives these. */
+  .status-dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;border:2px solid var(--dash-surface);background:var(--muted,#9aa1ab)}
+  .status-dot.online{background:var(--green)}
+  .status-dot.offline{background:var(--red)}
+  #chatPanelStatusDot{position:static;flex:none;width:9px;height:9px;margin-right:2px;border:0}
+  .chat-following{flex:none;display:flex;gap:12px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--dash-border)}
+  .chat-following:empty{display:none}
+  .chat-follow-item{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:52px;background:none;border:0;cursor:pointer;color:inherit;padding:0}
+  .chat-follow-name{display:block;font-size:10.5px;color:var(--dash-text);max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
   .chat-thread-view{flex:1;display:flex;flex-direction:column;min-height:0}
   .chat-thread-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
   .chat-bubble{max-width:78%;padding:8px 12px;border-radius:16px;font-size:13px;line-height:1.45}
@@ -982,6 +995,7 @@
     <button type="button" class="chat-back-btn" id="chatBackBtn" style="display:none" aria-label="Back to conversations">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
     </button>
+    <span class="status-dot" id="chatPanelStatusDot" style="display:none"></span>
     <div class="chat-panel-title" id="chatPanelTitle">Messages</div>
     <button type="button" class="chat-close-btn" id="chatCloseBtn" aria-label="Close">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -992,6 +1006,7 @@
       <input type="text" id="chatSearchInput" class="chat-search-input" placeholder="Start a new conversation..." maxlength="60" autocomplete="off">
       <div class="chat-search-results" id="chatSearchResults" style="display:none"></div>
     </div>
+    <div class="chat-following" id="chatFollowing"></div>
     <div class="chat-list-body" id="chatListBody"><div class="chat-empty">No conversations yet. Search above to message someone.</div></div>
   </div>
   <div class="chat-thread-view" id="chatThreadView" style="display:none">
@@ -3123,6 +3138,9 @@
   let chatMessages = [];
   let chatOpen = false;
   const chatSeenIds = new Set();
+  let presenceChannel = null;
+  let onlineEmails = new Set(); // lowercased emails currently present on the shared presence channel
+  let followingList = []; // [{email,name,photoUrl,...}] — the "People You Follow" strip's data
 
   function ensureChatSupa(){
     if(chatSupa) return chatSupa;
@@ -3141,6 +3159,39 @@
         .on('broadcast', { event: 'message' }, (msg) => handleIncomingChat(msg.payload))
         .subscribe();
     }catch(e){ console.error('Chat channel subscribe failed', e); }
+    initPresence(supa);
+  }
+
+  // Online/offline presence — a single shared Realtime Presence channel
+  // every signed-in VA's open dashboard tab joins, tracked by plain email
+  // (lowercased). Deliberately simpler/lower-privacy than myChatChannel
+  // above (an unguessable per-VA HMAC, since that one guards actual
+  // message content): presence only ever reveals "this email currently
+  // has the dashboard open," which is no more exposed than the email
+  // directory searchUsers() already returns to any signed-in VA. Presence
+  // state is ephemeral and lives entirely in Supabase Realtime — nothing
+  // is written to a table, so there's no RLS policy to get right here.
+  function initPresence(supa){
+    try{
+      presenceChannel = supa.channel('chat-presence', { config: { presence: { key: (currentVaEmail||'').toLowerCase() } } });
+      presenceChannel.on('presence', { event: 'sync' }, () => {
+        onlineEmails = new Set(Object.keys(presenceChannel.presenceState()));
+        renderChatList();
+        renderFollowingList();
+        if(chatActiveWith) updateChatPanelStatusDot();
+      });
+      presenceChannel.subscribe(async (status) => {
+        if(status === 'SUBSCRIBED'){ try{ await presenceChannel.track({ at: Date.now() }); }catch(e){} }
+      });
+    }catch(e){ console.error('Chat presence channel failed', e); }
+  }
+  function isOnline(email){ return onlineEmails.has(String(email||'').toLowerCase()); }
+  function firstNameOf(name){ const n = String(name||'').trim(); return n ? n.split(/\s+/)[0] : name || ''; }
+  function updateChatPanelStatusDot(){
+    const dot = $('chatPanelStatusDot');
+    if(!chatActiveWith){ dot.style.display = 'none'; return; }
+    dot.style.display = '';
+    dot.className = 'status-dot ' + (isOnline(chatActiveWith) ? 'online' : 'offline');
   }
 
   function chatTimeLabel(iso){
@@ -3157,13 +3208,15 @@
     $('chatThreadView').style.display = view === 'thread' ? 'flex' : 'none';
     $('chatBackBtn').style.display = view === 'thread' ? '' : 'none';
     $('chatPanelTitle').textContent = view === 'thread' ? (chatConversations.find(c => c.email.toLowerCase() === (chatActiveWith||'').toLowerCase())||{}).name || chatActiveWith : 'Messages';
+    updateChatPanelStatusDot();
   }
   function chatListItemHTML(c){
     const avatarHtml = c.photoUrl ? `<img src="${escHtml(c.photoUrl)}" alt="">` : escHtml(initialsOf(c.name || c.email));
     const preview = c.lastBody ? escHtml(c.lastBody).slice(0, 60) : 'Say hello 👋';
+    const dotClass = isOnline(c.email) ? 'online' : 'offline';
     return `<div class="chat-list-item${c.unread ? ' unread' : ''}">
       <button type="button" class="chat-list-open" data-action="chat-open" data-email="${escHtml(c.email)}">
-        <div class="chat-list-avatar">${avatarHtml}</div>
+        <div class="chat-list-avatar">${avatarHtml}<span class="status-dot ${dotClass}"></span></div>
         <div class="chat-list-info">
           <div class="chat-list-name">${escHtml(c.name || c.email)}</div>
           <div class="chat-list-preview">${preview}</div>
@@ -3192,6 +3245,36 @@
         updateChatBadge();
       }
     }catch(e){ console.error('VA chatConversations failed', e); }
+  }
+  // "People You Follow" strip — reuses the same listFollows action the
+  // Followers/Following modal already calls (see openFollowsModal), just
+  // with no targetEmail so the server defaults to the caller's own
+  // following list. data-action="chat-start" (not "chat-open") since these
+  // people may have no existing conversation yet — chat-start already
+  // carries the name/photo straight from this fetch instead of relying on
+  // a chatConversations lookup that would come back empty.
+  function chatFollowItemHTML(u){
+    const avatarHtml = u.photoUrl ? `<img src="${escHtml(u.photoUrl)}" alt="">` : escHtml(initialsOf(u.name || u.email));
+    const dotClass = isOnline(u.email) ? 'online' : 'offline';
+    return `<button type="button" class="chat-follow-item" data-action="chat-start" data-email="${escHtml(u.email)}" data-name="${escHtml(u.name || u.email)}" data-photo="${escHtml(u.photoUrl || '')}">
+      <div class="chat-list-avatar">${avatarHtml}<span class="status-dot ${dotClass}"></span></div>
+      <span class="chat-follow-name">${escHtml(firstNameOf(u.name || u.email))}</span>
+    </button>`;
+  }
+  function renderFollowingList(){
+    const el = $('chatFollowing');
+    el.innerHTML = followingList.map(chatFollowItemHTML).join('');
+  }
+  async function loadFollowingList(){
+    if(!currentVaToken) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'listFollows', token: currentVaToken, kind:'following' }) });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok && Array.isArray(data.results)){
+        followingList = data.results;
+        renderFollowingList();
+      }
+    }catch(e){ console.error('VA listFollows (following strip) failed', e); }
   }
   function chatBubbleHTML(m){
     const mine = String(m.senderEmail).toLowerCase() === (currentVaEmail||'').toLowerCase();
@@ -3342,6 +3425,7 @@
     $('chatPanel').classList.add('open');
     showChatView('list');
     loadChatConversations();
+    loadFollowingList();
   };
   $('chatCloseBtn').onclick = () => { chatOpen = false; $('chatPanel').classList.remove('open'); };
   $('chatBackBtn').onclick = () => { chatActiveWith = null; showChatView('list'); loadChatConversations(); };
