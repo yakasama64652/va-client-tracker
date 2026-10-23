@@ -1549,7 +1549,8 @@
     }
   }
   async function deletePostFlow(postId){
-    if(!confirm('Delete this post? This can\'t be undone.')) return;
+    const ok = await showConfirm('Delete this post?', "This can't be undone.", 'Delete');
+    if(!ok) return;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'deletePost', token: currentVaToken, postId }) });
       const data = await r.json().catch(()=>({}));
@@ -3109,8 +3110,12 @@
   // Generic in-app confirm dialog — a promise-based replacement for the
   // browser's native confirm() for destructive actions inside the
   // dashboard's own chrome (its "lava-automation.vercel.app says" chrome
-  // read as unpolished). Only chat's delete-conversation uses it today;
-  // other confirm() calls in this file are left as-is, out of scope here.
+  // read as unpolished). Used by chat's delete-conversation and the Home
+  // feed's delete-post flow (deletePostFlow, defined earlier in this
+  // script — safe to reference showConfirm there since function
+  // declarations are hoisted); other confirm() calls in this file (event
+  // poster removal, Budget tab deletes, nickname reset) are left as-is,
+  // out of scope here.
   let _confirmResolve = null;
   function showConfirm(title, body, okLabel){
     return new Promise((resolve) => {
