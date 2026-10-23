@@ -197,15 +197,44 @@
   .notif-item-time{font-size:10.5px;color:var(--dash-muted);margin-top:2px}
   .notif-empty{padding:28px 16px;text-align:center;font-size:12.5px;color:var(--dash-muted)}
   @media (max-width:980px){ .notif-panel{left:auto;right:0} }
-  /* Music bell — reuses .notif-bell-btn/.notif-panel for the icon button
-     and dropdown shell (see above), styling only what's specific to the
-     player: a pulsing "now playing" dot on the bell, the search row,
-     result rows, and the transport bar. Ported from index.html's sidebar
-     music card/topbar widget, re-mapped from its --basalt/--snow/--magma
-     tokens onto this dashboard's own --dash-*/--xt-accent/--green tokens. */
-  .music-bell-wrap{position:relative;flex:none}
-  .music-bell-dot{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--green);animation:musicPulse 1.4s ease-in-out infinite}
-  @keyframes musicPulse{0%,100%{opacity:1}50%{opacity:.35}}
+  /* Music widget — fixed to the viewport's top-right corner, entirely
+     independent of the sidebar (a 3rd icon in the sidebar's cramped
+     220px-wide top-actions row overflowed into the main content area —
+     this replaces that). A round launcher button is always visible; the
+     "now playing" pill (viz bars + title + transport, mirroring index
+     .html's #topbarMusicWidget) appears beside it only once a track is
+     loaded, and the search dropdown opens below the launcher. Re-mapped
+     from index.html's --basalt/--snow/--magma tokens onto this
+     dashboard's own --dash-*/--xt-accent/--green tokens. */
+  .music-widget{position:fixed;top:20px;right:24px;z-index:140;display:flex;align-items:center;gap:8px}
+  .music-now-playing{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;border-radius:20px;background:var(--dash-surface);border:1px solid var(--dash-border);box-shadow:0 10px 30px -16px var(--dash-shadow)}
+  .music-viz{width:16px;height:14px;flex:none;position:relative;overflow:hidden}
+  .music-viz i{position:absolute;bottom:0;border-radius:50%;border:1px solid var(--xt-accent);opacity:.9}
+  .music-viz i:nth-child(1){left:2px;width:4px;height:4px}
+  .music-viz i:nth-child(2){left:9px;width:3px;height:3px}
+  .music-viz i:nth-child(3){left:5px;width:3.5px;height:3.5px}
+  .music-viz.playing i{animation:musicPopBurst 1.6s ease-in infinite}
+  .music-viz.playing i:nth-child(2){animation-delay:.55s}
+  .music-viz.playing i:nth-child(3){animation-delay:1.1s}
+  @keyframes musicPopBurst{
+    0%{transform:translateY(0) scale(1);opacity:.9;border-width:1px}
+    75%{transform:translateY(-11px) scale(1);opacity:.9;border-width:1px}
+    85%{transform:translateY(-12px) scale(1.8);opacity:1;border-width:2px}
+    100%{transform:translateY(-12px) scale(2.4);opacity:0;border-width:0}
+  }
+  .music-now-title{font-size:11.5px;color:var(--dash-text);max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .music-now-controls{display:flex;gap:0}
+  .music-now-controls button{width:24px;height:24px;padding:4px;border-radius:7px;background:none;border:0;display:flex;align-items:center;justify-content:center;color:var(--dash-muted);cursor:pointer;transition:color .15s,background .15s}
+  .music-now-controls button:hover{color:var(--dash-text);background:var(--dash-bg)}
+  .music-now-controls button:disabled{opacity:.3;cursor:default}
+  .music-now-controls button:disabled:hover{background:none;color:var(--dash-muted)}
+  .music-now-controls svg{width:13px;height:13px;stroke:currentColor}
+  .music-bell-btn{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--dash-surface);border:1px solid var(--dash-border);color:var(--dash-muted);cursor:pointer;box-shadow:0 10px 30px -16px var(--dash-shadow);transition:color .15s,border-color .15s}
+  .music-bell-btn:hover{color:var(--dash-text);border-color:var(--xt-accent)}
+  .music-bell-btn svg{width:17px;height:17px;stroke:currentColor}
+  .music-panel{position:absolute;top:calc(100% + 8px);right:0;width:300px;max-width:calc(100vw - 32px);max-height:380px;overflow-y:auto;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:14px;box-shadow:0 20px 50px -20px var(--dash-shadow);z-index:20;display:none}
+  .music-panel.open{display:block}
+  .music-panel-head{padding:12px 16px;border-bottom:1px solid var(--dash-border);font-family:var(--display);font-weight:700;font-size:13px;color:var(--dash-text)}
   .music-panel-body{padding:10px 12px 12px}
   .music-search-row{display:flex;gap:6px}
   .music-search-row .search-panel-input{flex:1;min-width:0}
@@ -223,19 +252,7 @@
   .music-result-channel{font-size:10.5px;color:var(--dash-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .music-empty,.music-loading,.music-error{font-size:11.5px;color:var(--dash-muted);padding:6px 2px}
   .music-error{color:var(--red)}
-  .music-player-bar{margin-top:10px;padding:10px 0 0;border-top:1px solid var(--dash-border);display:flex;align-items:center;gap:8px}
-  .music-player-bar img{width:36px;height:27px;border-radius:5px;object-fit:cover;flex:none}
-  .music-player-txt{min-width:0;flex:1}
-  .music-player-title{font-size:12px;color:var(--dash-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .music-player-sub{font-size:10.5px;color:var(--dash-muted);display:flex;align-items:center;gap:5px}
-  .music-player-dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none;animation:musicPulse 1.4s ease-in-out infinite}
-  .music-player-dot.paused{animation:none;background:var(--dash-muted)}
-  .music-player-controls{display:flex;gap:4px;flex:none}
-  .music-player-controls button{width:26px;height:26px;border-radius:7px;background:none;border:1px solid var(--dash-border);display:flex;align-items:center;justify-content:center;color:var(--dash-muted);cursor:pointer;transition:.15s}
-  .music-player-controls button:hover{color:var(--dash-text);border-color:var(--xt-accent)}
-  .music-player-controls button:disabled{opacity:.35;cursor:default}
-  .music-player-controls button:disabled:hover{color:var(--dash-muted);border-color:var(--dash-border)}
-  .music-player-controls svg{width:13px;height:13px;stroke:currentColor}
+  @media (max-width:480px){ .music-now-title{display:none} .music-widget{top:12px;right:12px} .music-panel{right:-12px} }
   /* A compact "it's you" row above the nav — same idea as Facebook's own
      sidebar profile shortcut. Clicking it jumps to the Profile tab;
      populated by renderProfile() alongside the full profile card. */
@@ -779,23 +796,6 @@
             <div id="notifList"></div>
           </div>
         </div>
-        <div class="music-bell-wrap">
-          <button type="button" class="notif-bell-btn" id="musicBellBtn" title="Music" aria-label="Music">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-            <span class="music-bell-dot" id="musicBellDot" style="display:none"></span>
-          </button>
-          <div class="notif-panel music-panel" id="musicPanel">
-            <div class="notif-panel-head">Music</div>
-            <div class="music-panel-body">
-              <div class="music-search-row">
-                <input type="text" id="musicSearchInput" class="search-panel-input" placeholder="Search for a song..." maxlength="100" autocomplete="off">
-                <button type="button" class="music-icon-btn" id="musicSearchBtn" title="Search" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
-              </div>
-              <div class="music-player-bar" id="musicPlayerBar" style="display:none"></div>
-              <div class="music-results" id="musicResults"><div class="music-empty">Search for a song to play it here.</div></div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
     <button type="button" class="sidebar-profile" id="sidebarProfileBtn">
@@ -1087,7 +1087,38 @@
     </div>
   </div>
 </div>
-<!-- Hidden YouTube IFrame Player host for the music bell panel — kept off-
+<!-- Music widget — fixed to the viewport's top-right corner (not in the
+     sidebar: a 3rd icon there overflowed the sidebar's 220px-wide top-
+     actions row into the main content). A round launcher always shows;
+     the "now playing" pill beside it (mirrors index.html's own
+     #topbarMusicWidget) appears only once a track is loaded. Search
+     results/playback logic lives in the script block below. -->
+<div class="music-widget" id="musicWidget">
+  <div class="music-now-playing" id="musicNowPlaying" style="display:none">
+    <div class="music-viz" id="musicViz"><i></i><i></i><i></i></div>
+    <span class="music-now-title" id="musicNowTitle"></span>
+    <div class="music-now-controls">
+      <button type="button" id="musicPrevBtn" title="Previous track" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 20L9 12l10-8v16z"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
+      <button type="button" id="musicPlayPauseBtn" title="Play/Pause" aria-label="Play/Pause"></button>
+      <button type="button" id="musicNextBtn" title="Next track" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
+      <button type="button" id="musicStopBtn" title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12"/></svg></button>
+    </div>
+  </div>
+  <button type="button" class="music-bell-btn" id="musicBellBtn" title="Music" aria-label="Music">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+  </button>
+  <div class="music-panel" id="musicPanel">
+    <div class="music-panel-head">Music</div>
+    <div class="music-panel-body">
+      <div class="music-search-row">
+        <input type="text" id="musicSearchInput" class="search-panel-input" placeholder="Search for a song..." maxlength="100" autocomplete="off">
+        <button type="button" class="music-icon-btn" id="musicSearchBtn" title="Search" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+      </div>
+      <div class="music-results" id="musicResults"><div class="music-empty">Search for a song to play it here.</div></div>
+    </div>
+  </div>
+</div>
+<!-- Hidden YouTube IFrame Player host for the music widget — kept off-
      screen with position:fixed/negative offset rather than display:none,
      since some browsers throttle/suspend media inside fully-hidden
      elements. Lives outside #musicPanel so playback keeps running even
@@ -1893,33 +1924,22 @@
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l16 9-16 9V3z"/></svg>';
   }
-  function renderMusicUI(){ renderMusicPlayerBar(); renderMusicResults(); updateMusicBellDot(); }
-  function updateMusicBellDot(){
-    const dot = $('musicBellDot');
-    if(dot) dot.style.display = musicIsPlaying ? '' : 'none';
-  }
-  function renderMusicPlayerBar(){
-    const bar = $('musicPlayerBar'); if(!bar) return;
-    if(!musicCurrentTrack){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
-    const t = musicCurrentTrack;
-    bar.style.display = 'flex';
-    bar.innerHTML = `<img src="${escHtml(t.thumbnail || '')}" alt="">
-      <div class="music-player-txt">
-        <div class="music-player-title" title="${escHtml(t.title)}">${escHtml(t.title)}</div>
-        <div class="music-player-sub"><span class="music-player-dot${musicIsPlaying ? '' : ' paused'}"></span>${escHtml(t.channel || '')}</div>
-      </div>
-      <div class="music-player-controls">
-        <button type="button" id="musicPrevBtn" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 20L9 12l10-8v16z"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
-        <button type="button" id="musicPlayPauseBtn" title="${musicIsPlaying ? 'Pause' : 'Play'}" aria-label="Play/Pause">${musicPlayIconSVG(musicIsPlaying)}</button>
-        <button type="button" id="musicNextBtn" title="Next" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
-        <button type="button" id="musicStopBtn" title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12"/></svg></button>
-      </div>`;
-    $('musicPrevBtn').disabled = musicQueueIndex <= 0;
-    $('musicPrevBtn').onclick = musicPrev;
-    $('musicPlayPauseBtn').onclick = musicTogglePlayPause;
-    $('musicNextBtn').disabled = musicQueueIndex < 0 || musicQueueIndex >= musicQueue.length - 1;
-    $('musicNextBtn').onclick = musicNext;
-    $('musicStopBtn').onclick = musicStop;
+  function renderMusicUI(){ renderMusicNowPlaying(); renderMusicResults(); }
+  // Top-right "now playing" pill — mirrors index.html's own
+  // renderTopbarMusicWidget(): hidden with no current track, otherwise
+  // shows the viz animation, title, and transport controls.
+  function renderMusicNowPlaying(){
+    const wrap = $('musicNowPlaying'); if(!wrap) return;
+    if(!musicCurrentTrack){ wrap.style.display = 'none'; return; }
+    wrap.style.display = 'flex';
+    const viz = $('musicViz'); if(viz) viz.classList.toggle('playing', musicIsPlaying);
+    const title = $('musicNowTitle');
+    if(title){ title.textContent = musicCurrentTrack.title; title.title = musicCurrentTrack.title; }
+    const pp = $('musicPlayPauseBtn');
+    if(pp){ pp.innerHTML = musicPlayIconSVG(musicIsPlaying); pp.title = musicIsPlaying ? 'Pause' : 'Play'; pp.onclick = musicTogglePlayPause; }
+    const prev = $('musicPrevBtn'); if(prev){ prev.disabled = musicQueueIndex <= 0; prev.onclick = musicPrev; }
+    const next = $('musicNextBtn'); if(next){ next.disabled = musicQueueIndex < 0 || musicQueueIndex >= musicQueue.length - 1; next.onclick = musicNext; }
+    const stop = $('musicStopBtn'); if(stop) stop.onclick = musicStop;
   }
   function renderMusicResults(){
     const box = $('musicResults'); if(!box) return;
