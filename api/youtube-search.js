@@ -1,18 +1,21 @@
-/* Server-side proxy for the sidebar's music search (search-a-song, play
-   audio via a hidden YouTube player — see index.html's #musicCard). The
-   browser never sees YOUTUBE_API_KEY (a Vercel env var, server-only); it
-   only ever sends the search text and its existing sign-in session token,
-   and gets back the handful of fields the player needs. Gated the same
-   way every other index.html endpoint is (the Google-sign-in session
-   token from google-login.js, re-checked here) so a stranger who finds
-   this URL can't burn through the API's daily quota on an app they were
-   never signed into.
+/* Server-side proxy for the music search feature (search-a-song, play
+   audio via a hidden YouTube player) shared by index.html's sidebar
+   #musicCard AND VADashboard.html's music bell panel. The browser never
+   sees YOUTUBE_API_KEY (a Vercel env var, server-only); it only ever
+   sends the search text and its existing sign-in session token, and
+   gets back the handful of fields the player needs. Gated so a stranger
+   who finds this URL can't burn through the API's daily quota on an app
+   they were never signed into — but the two callers carry two entirely
+   different, incompatible token formats (index.html's Google-sign-in
+   session token vs. VA Dashboard's own `va|<email>` HMAC token), so this
+   tries both verifiers and accepts whichever one resolves an email,
+   rather than picking just one caller to support.
 
    videoCategoryId=10 (Music) and safeSearch=strict narrow results toward
    what this feature is actually for — searching for a random show/movie
    clip isn't the use case — though YouTube's category tagging isn't
    perfect, so this is a bias, not a hard filter. */
-const { verifyToken } = require('./_session');
+const { verifyToken, verifyVaToken } = require('./_session');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
