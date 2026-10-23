@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coverage Pop · Bubble Defense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Quicksand:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* "Arcade Night" palette — its own identity, not Claim Shark's teal reef
+   or Peril Defender's cyan/magenta control room: an indigo/violet night
+   sky behind neon-pastel bubbles, rounded Baloo 2 display font, Quicksand
+   body copy. The four bubble colors ARE the insurance-category legend —
+   this game's whole visual hook, unlike every sibling game's single
+   accent gradient. */
+:root{
+  --bg:#120f28; --bg2:#1d1648; --panel:rgba(255,255,255,.05); --panel-2:rgba(255,255,255,.08);
+  --ink:#f4f1ff; --muted:#a79fd6; --faint:#5c5591; --line:rgba(255,255,255,.1);
+  --pa:#4da3ff; --ph:#44d98a; --ca:#ffb648; --cp:#c77dff; /* personal-auto, personal-home, commercial-auto, commercial-property */
+  --danger:#ff5a7a; --good:#44d98a; --gold:#ffd166;
+  --font-d:'Baloo 2',sans-serif; --font-b:'Quicksand',sans-serif; --font-m:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:var(--font-b); color:var(--ink); overflow-x:hidden; overflow-y:auto;
+  background:
+    radial-gradient(55% 45% at 15% 0%, rgba(77,163,255,.14), transparent 60%),
+    radial-gradient(55% 45% at 85% 0%, rgba(199,125,255,.14), transparent 60%),
+    radial-gradient(70% 60% at 50% 120%, rgba(68,217,138,.08), transparent 60%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.5;
+  background-image:radial-gradient(rgba(255,255,255,.12) 1px, transparent 1.4px);
+  background-size:26px 26px;
+}
+h1,h2,h3{font-family:var(--font-d); margin:0;}
+#app{position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; padding:14px; gap:12px; max-width:1200px; margin:0 auto;}
+
+/* ---------- HUD ---------- */
+.hud{display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+  background:linear-gradient(160deg,var(--panel-2),var(--panel)); border:1px solid var(--line);
+  border-radius:16px; padding:12px 18px; backdrop-filter:blur(10px);}
+.brand{display:flex; align-items:center; gap:12px; min-width:190px;}
+.brand .badge{width:42px; height:42px; border-radius:50%; display:grid; place-items:center; font-size:1.3rem;
+  background:conic-gradient(from 0deg,var(--pa),var(--ph),var(--ca),var(--cp),var(--pa));
+  box-shadow:0 0 22px rgba(199,125,255,.4);}
+.brand h1{font-size:1.1rem; line-height:1; font-weight:700;}
+.brand small{color:var(--muted); font-family:var(--font-m); font-size:.6rem; letter-spacing:1.5px; text-transform:uppercase;}
+.stats{display:flex; gap:22px; margin-left:auto; flex-wrap:wrap;}
+.stat{text-align:center; min-width:64px;}
+.stat label{display:block; font-family:var(--font-m); font-size:.58rem; letter-spacing:1.5px; color:var(--faint); text-transform:uppercase;}
+.stat b{font-family:var(--font-m); font-size:1.3rem; font-weight:700;}
+#score b{color:var(--gold);} #level b{color:var(--cp);} #left b{color:var(--ph);}
+.icon-btn{font-family:var(--font-b); font-weight:600; cursor:pointer; color:var(--ink); font-size:.82rem;
+  background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:9px 13px; transition:.18s;}
+.icon-btn:hover{background:var(--panel-2); border-color:var(--cp); color:var(--cp);}
+
+/* legend — always visible so a color can be read back to its category */
+.legend{display:flex; gap:10px; flex-wrap:wrap; justify-content:center; padding:2px 4px;}
+.legend .chip{display:flex; align-items:center; gap:6px; font-size:.72rem; font-weight:600; color:var(--muted);
+  background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:5px 12px;}
+.legend .chip .dot{width:11px; height:11px; border-radius:50%; flex:none;}
+.legend .chip.pa .dot{background:var(--pa);} .legend .chip.ph .dot{background:var(--ph);}
+.legend .chip.ca .dot{background:var(--ca);} .legend .chip.cp .dot{background:var(--cp);}
+
+/* ---------- STAGE ---------- */
+.stage-wrap{flex:1; min-height:0; display:flex; align-items:flex-start; justify-content:center;}
+.stage{position:relative; width:100%; max-width:480px; height:640px; border-radius:18px; overflow:hidden;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(199,125,255,.12), transparent 60%),
+    linear-gradient(180deg,#171036 0%,#0f0b26 55%,#090618 100%);
+  border:1px solid var(--line); box-shadow:inset 0 0 70px rgba(0,0,0,.5); cursor:crosshair; touch-action:none;}
+.stage.flash-bad{animation:badflash .35s ease;}
+@keyframes badflash{0%,100%{box-shadow:inset 0 0 70px rgba(0,0,0,.5);}30%{box-shadow:inset 0 0 90px rgba(255,90,122,.5);}}
+
+.bubble{position:absolute; border-radius:50%; display:grid; place-items:center; user-select:none;
+  box-shadow:inset 0 -4px 8px rgba(0,0,0,.25), inset 0 3px 5px rgba(255,255,255,.35), 0 3px 8px rgba(0,0,0,.35);
+  will-change:transform; font-size:1.05rem;}
+.bubble.pa{background:radial-gradient(circle at 32% 28%, #9ed2ff, var(--pa));}
+.bubble.ph{background:radial-gradient(circle at 32% 28%, #a9f2cb, var(--ph));}
+.bubble.ca{background:radial-gradient(circle at 32% 28%, #ffdca3, var(--ca));}
+.bubble.cp{background:radial-gradient(circle at 32% 28%, #e8c6ff, var(--cp));}
+.bubble.pop{animation:pop .28s ease forwards; pointer-events:none;}
+@keyframes pop{0%{transform:scale(1);opacity:1;}100%{transform:scale(1.5);opacity:0;}}
+.bubble.falling{transition:transform .5s cubic-bezier(.4,0,1,1), opacity .5s linear; transform:translateY(240px) rotate(70deg); opacity:0;}
+.projectile{position:absolute; border-radius:50%; display:grid; place-items:center; font-size:1.05rem;
+  box-shadow:inset 0 -4px 8px rgba(0,0,0,.25), inset 0 3px 5px rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.45); z-index:4;}
+
+.danger-line{position:absolute; left:0; right:0; z-index:3; border-top:2px dashed rgba(255,90,122,.55);
+  display:flex; align-items:center; justify-content:center; pointer-events:none;}
+.danger-line span{background:rgba(9,6,24,.8); color:var(--danger); font-family:var(--font-m); font-size:.6rem;
+  letter-spacing:1.5px; text-transform:uppercase; padding:2px 10px; border-radius:999px; transform:translateY(-50%);}
+
+.cannon-zone{position:absolute; left:0; right:0; bottom:0; height:96px; z-index:5; pointer-events:none;}
+.cannon{position:absolute; width:14px; height:54px; border-radius:7px; left:50%; bottom:40px;
+  background:linear-gradient(180deg,#8f87c9,#4a437f); transform-origin:50% 100%; box-shadow:0 0 14px rgba(199,125,255,.4);}
+.next-preview{position:absolute; bottom:10px; display:flex; align-items:center; gap:6px; font-family:var(--font-m);
+  font-size:.62rem; letter-spacing:1px; text-transform:uppercase; color:var(--muted);}
+.next-preview .bubble{position:static; width:22px; height:22px; font-size:.6rem;}
+
+.aim-hint{position:absolute; top:12px; left:50%; transform:translateX(-50%); font-family:var(--font-m);
+  font-size:.74rem; color:var(--muted); background:rgba(9,6,24,.72); border:1px solid var(--line);
+  padding:6px 16px; border-radius:999px; z-index:6; white-space:nowrap;}
+
+.float{position:absolute; font-family:var(--font-m); font-weight:700; font-size:1.05rem; pointer-events:none; z-index:8;
+  animation:floatup .8s ease forwards; text-shadow:0 2px 10px rgba(0,0,0,.6);}
+@keyframes floatup{0%{transform:translateY(0);opacity:1;}100%{transform:translateY(-44px);opacity:0;}}
+
+/* ---------- SCENARIO BANNER (non-blocking — a fast bubble-shooter can't
+   pause for a modal every time a scenario appears without breaking flow,
+   unlike this app's usual blocking multiple-choice quiz overlays) ---------- */
+.scenario{position:absolute; top:10px; left:10px; right:10px; z-index:7; background:rgba(9,6,24,.88);
+  border:1px solid var(--line); border-radius:14px; padding:10px 14px; backdrop-filter:blur(6px);
+  transform:translateY(-130%); transition:transform .3s ease; max-height:none;}
+.scenario.show{transform:translateY(0);}
+.scenario .sc-label{font-family:var(--font-m); font-size:.6rem; letter-spacing:2px; text-transform:uppercase; color:var(--gold);}
+.scenario .sc-text{font-size:.82rem; line-height:1.4; margin-top:4px;}
+.scenario .sc-bar{height:3px; border-radius:999px; background:var(--line); margin-top:8px; overflow:hidden;}
+.scenario .sc-bar i{display:block; height:100%; background:linear-gradient(90deg,var(--cp),var(--pa)); width:100%;
+  transform-origin:left; transition:transform linear;}
+.toast{position:absolute; top:10px; left:10px; right:10px; z-index:7; border-radius:14px; padding:10px 14px;
+  font-size:.8rem; line-height:1.4; backdrop-filter:blur(6px); transform:translateY(-130%); transition:transform .3s ease;}
+.toast.show{transform:translateY(0);}
+.toast.good{background:rgba(68,217,138,.18); border:1px solid rgba(68,217,138,.5);}
+.toast.miss{background:rgba(255,90,122,.16); border:1px solid rgba(255,90,122,.45);}
+.toast b{display:block; margin-bottom:2px;}
+
+/* ---------- OVERLAYS ---------- */
+.overlay{position:absolute; inset:0; z-index:30; display:grid; place-items:center; padding:24px;
+  background:rgba(8,5,20,.88); backdrop-filter:blur(8px); overflow-y:auto;}
+.overlay[hidden]{display:none !important;}
+.card{width:min(760px,96%); border-radius:26px; padding:36px 32px 28px; text-align:center;
+  background:linear-gradient(160deg,rgba(29,22,72,.96),rgba(14,10,36,.98)); border:1px solid var(--line);
+  box-shadow:0 40px 90px -30px #000, inset 0 1px 0 rgba(255,255,255,.06); max-height:92vh; overflow-y:auto; position:relative;}
+.card .kicker{font-family:var(--font-m); font-size:.66rem; letter-spacing:3px; text-transform:uppercase; color:var(--gold);}
+.card h2{font-size:2.6rem; font-weight:700; margin:10px 0 4px; line-height:1;}
+.card h2 .g{background:linear-gradient(100deg,var(--pa),var(--ph),var(--ca),var(--cp)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+.card p{color:var(--muted); font-size:.95rem; line-height:1.55; margin:10px auto 0; max-width:520px;}
+.how{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:22px 0 6px; text-align:left;}
+.how .step{background:rgba(0,0,0,.26); border:1px solid var(--line); border-radius:14px; padding:14px;}
+.how .step .n{font-family:var(--font-m); color:var(--cp); font-size:.72rem;}
+.how .step .t{font-weight:700; font-size:.86rem; margin-top:4px; font-family:var(--font-d);}
+.how .step .d{font-size:.72rem; color:var(--muted); margin-top:3px; line-height:1.35;}
+.btn{font-family:var(--font-d); font-weight:700; font-size:1.05rem; cursor:pointer; color:#1a1030; border:none;
+  border-radius:999px; padding:14px 34px; margin-top:22px; transition:transform .12s, box-shadow .12s;
+  background:linear-gradient(100deg,var(--pa),var(--ph),var(--ca),var(--cp)); box-shadow:0 12px 30px -8px rgba(199,125,255,.55);}
+.btn:hover{transform:translateY(-2px); box-shadow:0 16px 36px -8px rgba(199,125,255,.65);}
+.final-stats{display:flex; justify-content:center; gap:26px; margin:18px 0 6px; flex-wrap:wrap;}
+.final-stats .fs label{font-family:var(--font-m); font-size:.6rem; letter-spacing:1.5px; color:var(--faint); text-transform:uppercase; display:block;}
+.final-stats .fs b{font-family:var(--font-m); font-size:1.8rem;}
+.leaderboard{margin-top:22px; text-align:left; background:rgba(0,0,0,.26); border:1px solid var(--line); border-radius:13px; padding:14px 16px;}
+.leaderboard .lb-title{font-family:var(--font-m); font-size:.66rem; letter-spacing:2px; text-transform:uppercase; color:var(--gold); margin-bottom:8px;}
+.lb-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; max-height:180px; overflow-y:auto;}
+.lb-list li{display:flex; align-items:center; gap:10px; font-size:.82rem; padding:4px 2px;}
+.lb-list li .lb-rank{font-family:var(--font-m); color:var(--faint); width:1.4em; flex:none;}
+.lb-list li .lb-name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.lb-list li .lb-score{font-family:var(--font-m); font-weight:700; color:var(--cp);}
+.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--muted); font-size:.78rem;}
+
+@media(max-width:860px){
+  body{overflow:auto;}
+  .how{grid-template-columns:1fr;}
+  .brand h1{font-size:1rem;}
+  .stats{gap:14px;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="brand">
+      <div class="badge">🫧</div>
+      <div>
+        <h1>Coverage Pop</h1>
+        <small>Bubble Defense · LAVA Games</small>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat" id="score"><label>Score</label><b>0</b></div>
+      <div class="stat" id="level"><label>Level</label><b>1</b></div>
+      <div class="stat" id="left"><label>Bubbles Left</label><b>0</b></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="menuBtn">🏠 Main Menu</button>
+      <button class="icon-btn" id="pauseBtn">⏸ Pause</button>
+      <button class="icon-btn" id="muteBtn">🔊</button>
+    </div>
+  </header>
+
+  <div class="legend">
+    <div class="chip pa"><span class="dot"></span>Personal Auto</div>
+    <div class="chip ph"><span class="dot"></span>Personal Home</div>
+    <div class="chip ca"><span class="dot"></span>Commercial Auto</div>
+    <div class="chip cp"><span class="dot"></span>Commercial Property</div>
+  </div>
+
+  <div class="stage-wrap">
+    <main class="stage" id="stage">
+      <div class="aim-hint" id="aimHint">Move mouse (or ←/→) to aim · click / Space to fire</div>
+      <div class="scenario" id="scenario">
+        <div class="sc-label">📋 Claim Scenario — which coverage?</div>
+        <div class="sc-text" id="scenarioText"></div>
+        <div class="sc-bar"><i id="scenarioBar"></i></div>
+      </div>
+      <div class="toast" id="toast"><b id="toastTitle"></b><span id="toastBody"></span></div>
+      <div class="danger-line" id="dangerLine"><span>🚨 Policy Limit</span></div>
+      <div class="cannon-zone">
+        <div class="cannon" id="cannon"></div>
+        <div class="next-preview" id="nextPreview">NEXT <span class="bubble" id="nextBubble"></span></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- START -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="kicker">Virtual Assistant Training Sim</div>
+      <h2>COVERAGE <span class="g">POP</span></h2>
+      <p>Bubbles are stacking up fast, each one color-coded to a real coverage category. Pop 3 or more of the same color to clear them — and when a claim scenario appears, pop the category it actually belongs to before the clock runs out.</p>
+      <div class="how">
+        <div class="step"><div class="n">01</div><div class="t">Aim &amp; shoot</div><div class="d">Move your mouse (or use ←/→) to aim the cannon, then click or press Space to fire.</div></div>
+        <div class="step"><div class="n">02</div><div class="t">Pop 3+ to clear</div><div class="d">Match 3 or more same-colored bubbles to pop them. Each color is one of the four coverage categories above.</div></div>
+        <div class="step"><div class="n">03</div><div class="t">Answer the scenario</div><div class="d">A real claim scenario appears up top. Pop the matching category before it reaches your Policy Limit line.</div></div>
+      </div>
+      <button class="btn" id="startBtn">Start Popping ▸</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard</div>
+        <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="overlay" id="overOverlay" hidden>
+    <div class="card">
+      <div class="kicker">Policy Limit Reached</div>
+      <h2><span class="g">Claims</span> Overflow</h2>
+      <div class="final-stats">
+        <div class="fs"><label>Final Score</label><b id="finalScore" style="color:var(--gold)">0</b></div>
+        <div class="fs"><label>Level Reached</label><b id="finalLevel" style="color:var(--cp)">1</b></div>
+        <div class="fs"><label>Scenarios Solved</label><b id="finalScenarios" style="color:var(--ph)">0</b></div>
+        <div class="fs"><label>High Score</label><b id="finalHigh" style="color:var(--pa)">0</b></div>
+      </div>
+      <p id="overMsg"></p>
+      <button class="btn" id="restartBtn">Pop Again ▸</button>
+      <div class="leaderboard">
+        <div class="lb-title">🏆 Leaderboard</div>
+        <ol class="lb-list" id="lbListOver"><li class="lb-empty">Loading…</li></ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   COVERAGE POP — a Puzzle-Bobble/Bubble-Shooter-style puzzle game
+   reskinned with real insurance categorization training. Pure DOM/CSS/JS
+   (same shell pattern as games/claim_shark.html and peril_defender.html)
+   — no canvas/WebGL/engine, no external assets. Bubble color is the only
+   per-bubble "content" (the legend bar maps color -> category); the
+   actual insurance teaching happens through the non-blocking scenario
+   banner, which names a real claim and asks the player to pop a bubble
+   of the category it belongs to.
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+
+// ---- Categories ----
+const CATS = ['pa','ph','ca','cp'];
+const CAT_LABEL = { pa:'Personal Auto', ph:'Personal Home', ca:'Commercial Auto', cp:'Commercial Property' };
+const CAT_ICON  = { pa:'🚗', ph:'🏠', ca:'🚚', cp:'🏢' };
+function randomCat(){ return CATS[Math.floor(Math.random()*CATS.length)]; }
+
+// ---- Scenario bank — 6 per category, real Personal/Commercial Auto &
+// Home claim shapes, matching the categorization style used across this
+// app's other insurance games (Claim Detective, Coverage Hunt). ----
+const SCENARIOS = [
+  { cat:'pa', text:"A client rear-ends another car on their way to the grocery store in their personal sedan.", why:"Everyday errands in a personally-owned car are personal auto exposure." },
+  { cat:'pa', text:"Hail dents a client's personally-owned pickup truck parked in their driveway overnight.", why:"Weather damage to a personal vehicle falls under personal auto's comprehensive coverage." },
+  { cat:'pa', text:"A client's teenage son borrows the family car and gets into a fender bender.", why:"A resident relative driving the household's own car is personal auto exposure." },
+  { cat:'pa', text:"A client's car is stolen from a mall parking lot while they're shopping.", why:"Theft of a personal vehicle is a comprehensive claim under personal auto." },
+  { cat:'pa', text:"A rock cracks a client's windshield on the highway during their regular commute in their own car.", why:"Commuting in a personally-owned (not for-hire) vehicle is still personal auto use." },
+  { cat:'pa', text:"A deer runs into the side of a client's car on a rural road at night.", why:"Animal collisions are a comprehensive peril under a personal auto policy." },
+  { cat:'ph', text:"A pipe bursts in a client's upstairs bathroom and floods the living room ceiling.", why:"Sudden water damage from household plumbing is a core homeowners peril." },
+  { cat:'ph', text:"A tree falls on a client's garage during a storm.", why:"Wind/storm damage to a dwelling and attached structures is homeowners coverage." },
+  { cat:'ph', text:"A guest slips on a client's icy front steps and breaks their wrist.", why:"Homeowners liability covers injuries to guests at a private residence." },
+  { cat:'ph', text:"A client's laptop is stolen from their house during a break-in.", why:"Theft of personal belongings inside the home is homeowners contents coverage." },
+  { cat:'ph', text:"A kitchen grease fire damages a client's cabinets and countertop.", why:"Fire damage to the dwelling itself is a core homeowners peril." },
+  { cat:'ph', text:"A visiting dog bites a neighbor in a client's backyard.", why:"Homeowners liability can cover injury claims tied to the insured's residence." },
+  { cat:'ca', text:"A company delivery van hits a parked car while making deliveries downtown.", why:"A vehicle used for business deliveries needs commercial auto, not personal auto." },
+  { cat:'ca', text:"An employee crashes the company sales rep's car during an out-of-town client visit.", why:"Vehicles a business owns or uses for work travel are commercial auto exposure." },
+  { cat:'ca', text:"A moving company's box truck is broken into overnight and tools are stolen.", why:"Theft from a business-owned vehicle is a commercial auto comprehensive claim." },
+  { cat:'ca', text:"A rideshare driver's car is damaged while actively transporting a paying passenger.", why:"Transporting passengers for a fee falls outside personal auto and needs commercial/rideshare coverage." },
+  { cat:'ca', text:"A landscaping company's equipment-loaded truck is rear-ended on the way to a job site.", why:"A vehicle hauling business equipment to job sites is commercial auto exposure." },
+  { cat:'ca', text:"A courier company's fleet vehicle slides on ice and hits a guardrail.", why:"Fleet vehicles used for a business are covered under commercial auto." },
+  { cat:'cp', text:"A fire breaks out in the back office of a retail store after hours.", why:"Fire damage to a business building and its contents is commercial property." },
+  { cat:'cp', text:"A customer slips on a wet floor inside a restaurant and is injured.", why:"Injuries to the public at a business location fall under commercial general liability." },
+  { cat:'cp', text:"A warehouse roof collapses under heavy snow, damaging stored inventory.", why:"Damage to a business building and the inventory inside it is commercial property." },
+  { cat:'cp', text:"A burst pipe floods a dentist's office, ruining equipment and furniture.", why:"Water damage to a business's building and contents is commercial property." },
+  { cat:'cp', text:"Vandals spray-paint and break windows at a small business storefront overnight.", why:"Vandalism damage to a commercial building is a commercial property peril." },
+  { cat:'cp', text:"A power surge during a storm fries the server equipment at a local accounting firm.", why:"Electrical-surge damage to business equipment is a commercial property claim." },
+];
+
+// ---- Grid metrics (recomputed on load/resize so the hex grid always
+// fits the stage's current width — see recomputeMetrics()) ----
+const COLS = 10;
+const TOP_MARGIN_Y = 16;
+const SHOOTER_ZONE = 96;
+const DANGER_Y_FRAC = 0.78; // fraction of (stage height - shooter zone) where the policy-limit line sits
+let BUBBLE_D = 44, R = 22, ROW_H = 38, MARGIN_X = 10;
+let stageW = 480, stageH = 640, dangerY = 440;
+
+function recomputeMetrics(){
+  stageW = stage.clientWidth || 480;
+  stageH = stage.clientHeight || 640;
+  BUBBLE_D = stageW / COLS;
+  R = BUBBLE_D / 2;
+  ROW_H = BUBBLE_D * 0.866;
+  MARGIN_X = 0;
+  dangerY = TOP_MARGIN_Y + (stageH - SHOOTER_ZONE - TOP_MARGIN_Y) * DANGER_Y_FRAC;
+  $('dangerLine').style.top = dangerY + 'px';
+}
+
+// ---- Row/grid data model ----
+// Each row carries its OWN offsetRight flag, set once at creation and
+// never recomputed from its array index — ceiling-drop unshifts new rows
+// onto the front, which would silently flip every existing row's
+// index-based parity (and therefore its on-screen x-position) if parity
+// were derived from the array index instead of stored per row.
+let rows = [];
+function colsCountFor(offsetRight){ return offsetRight ? COLS - 1 : COLS; }
+function makeRow(offsetRight){ return { offsetRight, cells: new Array(colsCountFor(offsetRight)).fill(null) }; }
+function cellX(r, c){ const row = rows[r]; return row.offsetRight ? (c * BUBBLE_D + BUBBLE_D) : (c * BUBBLE_D + R); }
+function cellY(r){ return TOP_MARGIN_Y + r * ROW_H + R; }
+function neighborCells(r, c){
+  const offsetRight = rows[r].offsetRight;
+  const deltas = offsetRight
+    ? [[0,-1],[0,1],[-1,0],[-1,1],[1,0],[1,1]]
+    : [[0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]];
+  return deltas.map(([dr,dc]) => ({ r:r+dr, c:c+dc }));
+}
+function inBounds(r,c){ return r>=0 && r<rows.length && c>=0 && c<colsCountFor(rows[r].offsetRight); }
+function cellAt(r,c){ return inBounds(r,c) ? rows[r].cells[c] : undefined; }
+
+function buildInitialRows(n){
+  rows = [];
+  for(let i=0;i<n;i++){
+    const row = makeRow(i % 2 === 1);
+    for(let c=0;c<row.cells.length;c++) row.cells[c] = randomCat();
+    rows.push(row);
+  }
+}
+
+// ---- Game state ----
+let score = 0, level = 1, scenariosSolved = 0, best = 0;
+let running = false, paused = false;
+let aimDeg = -90;
+let currentCat = randomCat(), nextCat = randomCat();
+let projectile = null; // {x,y,dx,dy,cat,el}
+let shotsSinceDrop = 0;
+const SHOTS_PER_DROP = 8;
+let activeScenario = null; // {cat,text,why,deadline}
+let scenarioTimer = null;
+let muted = false;
+
+function bubbleEl(cat, size){
+  const el = document.createElement('div');
+  el.className = 'bubble ' + cat;
+  el.style.width = size + 'px'; el.style.height = size + 'px';
+  el.textContent = CAT_ICON[cat];
+  return el;
+}
+
+function render(){
+  // Clear and redraw every settled bubble — grid sizes are small (<=130
+  // cells) so a full redraw per render() call (itself only called after
+  // state changes, not every animation frame) is simpler and cheap
+  // compared to hand-diffing DOM nodes against the grid.
+  stage.querySelectorAll('.bubble[data-grid]').forEach(el => el.remove());
+  for(let r=0;r<rows.length;r++){
+    const row = rows[r];
+    for(let c=0;c<row.cells.length;c++){
+      const cat = row.cells[c];
+      if(!cat) continue;
+      const el = bubbleEl(cat, BUBBLE_D - 3);
+      el.dataset.grid = r+','+c;
+      el.style.left = (cellX(r,c) - R) + 'px';
+      el.style.top = (cellY(r) - R) + 'px';
+      stage.insertBefore(el, $('dangerLine'));
+    }
+  }
+  $('left').querySelector('b').textContent = countBubbles();
+  $('score').querySelector('b').textContent = score;
+  $('level').querySelector('b').textContent = level;
+  const nb = $('nextBubble'); nb.className = 'bubble ' + nextCat; nb.textContent = CAT_ICON[nextCat];
+}
+
+function countBubbles(){
+  let n=0; for(const row of rows) for(const c of row.cells) if(c) n++;
+  return n;
+}
+function lowestOccupiedRowIndex(){
+  for(let r=rows.length-1;r>=0;r--) if(rows[r].cells.some(c=>c!==null)) return r;
+  return -1;
+}
+
+// ---- Flood fill (same-category cluster, then ceiling connectivity) ----
+function floodSameColor(r,c,cat,visited){
+  const stack=[{r,c}]; const group=[];
+  while(stack.length){
+    const cur = stack.pop();
+    const key = cur.r+','+cur.c;
+    if(visited.has(key)) continue;
+    if(cellAt(cur.r,cur.c) !== cat) continue;
+    visited.add(key); group.push(cur);
+    for(const n of neighborCells(cur.r,cur.c)) if(!visited.has(n.r+','+n.c)) stack.push(n);
+  }
+  return group;
+}
+function connectedToCeiling(){
+  const visited = new Set(); const stack=[];
+  if(rows.length){ const r0 = rows[0]; for(let c=0;c<r0.cells.length;c++) if(r0.cells[c]) stack.push({r:0,c}); }
+  while(stack.length){
+    const cur = stack.pop(); const key=cur.r+','+cur.c;
+    if(visited.has(key)) continue;
+    if(!cellAt(cur.r,cur.c)) continue;
+    visited.add(key);
+    for(const n of neighborCells(cur.r,cur.c)) if(!visited.has(n.r+','+n.c)) stack.push(n);
+  }
+  return visited;
+}
+
+function popGroup(group, awardScenario){
+  group.forEach(({r,c}) => {
+    const el = stage.querySelector('[data-grid="'+r+','+c+'"]');
+    if(el){ el.classList.add('pop'); setTimeout(()=>el.remove(), 300); }
+    rows[r].cells[c] = null;
+  });
+  const gained = 15 * group.length + Math.max(0, group.length-3) * 8;
+  score += gained;
+  floatText(cellX(group[0].r, group[0].c), cellY(group[0].r), '+'+gained, 'var(--gold)');
+  beep(660, .07, 'triangle', .05);
+  dropFloating();
+  render();
+  if(awardScenario) checkScenarioMatch(group);
+  if(countBubbles() === 0) clearBoardBonus();
+}
+
+function dropFloating(){
+  const connected = connectedToCeiling();
+  let dropped = 0;
+  for(let r=0;r<rows.length;r++){
+    for(let c=0;c<rows[r].cells.length;c++){
+      if(rows[r].cells[c] && !connected.has(r+','+c)){
+        const el = stage.querySelector('[data-grid="'+r+','+c+'"]');
+        if(el){ el.classList.add('falling'); setTimeout(()=>el.remove(), 520); }
+        rows[r].cells[c] = null; dropped++;
+      }
+    }
+  }
+  if(dropped){ score += dropped * 10; beep(880, .05, 'sine', .04); }
+}
+
+function clearBoardBonus(){
+  score += 150; level++;
+  floatText(stageW/2, stageH/2, 'BOARD CLEARED! +150', 'var(--good)');
+  buildInitialRows(5 + Math.min(level,4));
+  render();
+}
+
+function floatText(x,y,text,color){
+  const f = document.createElement('div');
+  f.className = 'float'; f.textContent = text; f.style.color = color;
+  f.style.left = x+'px'; f.style.top = y+'px'; f.style.transform='translate(-50%,-50%)';
+  stage.appendChild(f);
+  setTimeout(()=>f.remove(), 820);
+}
+
+// ---- Scenario banner ----
+function nextScenario(){
+  if(!running || paused) return;
+  const s = SCENARIOS[Math.floor(Math.random()*SCENARIOS.length)];
+  activeScenario = { ...s, deadline: Date.now() + 18000 };
+  $('scenarioText').textContent = s.text;
+  $('scenario').classList.add('show');
+  $('toast').classList.remove('show');
+  const bar = $('scenarioBar');
+  bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
+  requestAnimationFrame(()=>{ bar.style.transition = 'transform 18s linear'; bar.style.transform = 'scaleX(0)'; });
+  clearTimeout(scenarioTimer);
+  scenarioTimer = setTimeout(()=> scenarioTimeout(), 18000);
+}
+function scenarioTimeout(){
+  if(!activeScenario) return;
+  const s = activeScenario; activeScenario = null;
+  $('scenario').classList.remove('show');
+  showToast('miss', "⏱ Time's up — that one's " + CAT_LABEL[s.cat] + '.', s.why);
+  clearTimeout(scenarioTimer);
+  scenarioTimer = setTimeout(nextScenario, 4500);
+}
+function checkScenarioMatch(group){
+  if(!activeScenario) return;
+  const poppedCat = group._cat || null;
+  if(poppedCat === activeScenario.cat){
+    const s = activeScenario; activeScenario = null;
+    scenariosSolved++; score += 100;
+    $('scenario').classList.remove('show');
+    clearTimeout(scenarioTimer);
+    showToast('good', '✅ Correct — ' + CAT_LABEL[s.cat] + '! +100', s.why);
+    beep(990,.12,'triangle',.06);
+    scenarioTimer = setTimeout(nextScenario, 4500);
+  }
+}
+function showToast(kind, title, body){
+  const t = $('toast'); t.className = 'toast show ' + kind;
+  $('toastTitle').textContent = title; $('toastBody').textContent = body;
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=> t.classList.remove('show'), 4200);
+}
+
+// ---- Ceiling drop ----
+let shotsSinceDropTotal = 0;
+function checkDanger(){
+  const lowest = lowestOccupiedRowIndex();
+  if(lowest>=0 && cellY(lowest) + R >= dangerY) gameOver();
+}
+function dropCeiling(){
+  const offsetRight = rows.length ? !rows[0].offsetRight : false;
+  const row = makeRow(offsetRight);
+  for(let c=0;c<row.cells.length;c++) row.cells[c] = randomCat();
+  rows.unshift(row);
+  level = Math.max(level, Math.floor(shotsSinceDropTotal/SHOTS_PER_DROP)+1);
+  render();
+  checkDanger();
+}
+// A fully-packed row0 (true at the start of every game, and again any
+// time the player clears everything below without touching row0) has no
+// empty same-row/below neighbor for a new bubble to snap to, and
+// neighborCells() never returns a "row -1" candidate. Classic bubble-
+// shooter behavior — and the only way the very first shot of a game ever
+// has somewhere to land — is to open a fresh, empty row0 above it (old
+// row0 becomes row1; each row stores its own offsetRight flag, so
+// shifting indices never corrupts existing rows' x-positions) and place
+// the shot there instead.
+function insertRowAbove(){
+  const offsetRight = rows.length ? !rows[0].offsetRight : false;
+  rows.unshift(makeRow(offsetRight));
+  checkDanger();
+}
+
+// ---- Firing / projectile ----
+function computeAimFromPoint(mx,my){
+  const shooterX = stageW/2, shooterY = stageH - SHOOTER_ZONE + 40;
+  let dx = mx - shooterX, dy = my - shooterY;
+  if(dy > -40) dy = -40;
+  let deg = Math.atan2(dy,dx) * 180/Math.PI;
+  if(deg < -170) deg = -170; if(deg > -10) deg = -10;
+  return deg;
+}
+function setAim(deg){
+  aimDeg = deg;
+  $('cannon').style.transform = 'translateX(-50%) rotate(' + (deg+90) + 'deg)';
+}
+function fire(){
+  if(!running || paused || projectile) return;
+  const shooterX = stageW/2, shooterY = stageH - SHOOTER_ZONE + 40;
+  const rad = aimDeg * Math.PI/180;
+  const speed = 9 + level*0.3;
+  const el = document.createElement('div');
+  el.className = 'projectile bubble ' + currentCat;
+  el.style.width = (BUBBLE_D-4)+'px'; el.style.height=(BUBBLE_D-4)+'px';
+  el.textContent = CAT_ICON[currentCat];
+  stage.insertBefore(el, $('dangerLine'));
+  projectile = { x:shooterX, y:shooterY, dx:Math.cos(rad)*speed, dy:Math.sin(rad)*speed, cat:currentCat, el };
+  currentCat = nextCat; nextCat = randomCat();
+  beep(440,.06,'square',.05);
+  shotsSinceDrop++; shotsSinceDropTotal++;
+  if(shotsSinceDrop >= SHOTS_PER_DROP){ shotsSinceDrop = 0; dropCeiling(); }
+}
+
+function nearestEmptyNeighbor(hitR, hitC, x, y){
+  let best=null, bestDist=Infinity;
+  for(const n of neighborCells(hitR,hitC)){
+    if(!inBounds(n.r,n.c)) continue;
+    if(cellAt(n.r,n.c)) continue;
+    const nx = cellX(n.r,n.c), ny = cellY(n.r);
+    const d = (nx-x)*(nx-x) + (ny-y)*(ny-y);
+    if(d<bestDist){ bestDist=d; best=n; }
+  }
+  return best;
+}
+// Unlike nearestEmptyNeighbor (which only ever looks at the 6 hex
+// neighbors of a specific collided bubble), this is the fallback used for
+// a top-wall hit or a jammed collision — it must skip occupied cells
+// itself, or a fully-packed target row would silently swallow the shot
+// (settleProjectile would reject the occupied cell and the projectile
+// would fly off the top of the stage with no visible effect).
+function nearestEmptyInRow(targetRow, x){
+  const row = rows[targetRow]; if(!row) return null;
+  let bestC=null, bestD=Infinity;
+  for(let c=0;c<row.cells.length;c++){
+    if(row.cells[c]) continue;
+    const d = Math.abs(cellX(targetRow,c)-x);
+    if(d<bestD){ bestD=d; bestC=c; }
+  }
+  return bestC===null ? null : { r: targetRow, c: bestC };
+}
+function nearestEmptySpot(x, startRow){
+  for(let r=Math.max(0,startRow); r<rows.length; r++){
+    const t = nearestEmptyInRow(r, x);
+    if(t) return t;
+  }
+  for(let r=Math.min(rows.length-1,startRow-1); r>=0; r--){
+    const t = nearestEmptyInRow(r, x);
+    if(t) return t;
+  }
+  return null;
+}
+
+function settleProjectile(target, cat){
+  if(!inBounds(target.r,target.c)) return false;
+  if(cellAt(target.r,target.c)) return false;
+  rows[target.r].cells[target.c] = cat;
+  const visited = new Set();
+  const group = floodSameColor(target.r, target.c, cat, visited);
+  group._cat = cat;
+  if(group.length >= 3) popGroup(group, true);
+  else render();
+  return true;
+}
+
+function updateProjectile(){
+  if(!projectile) return;
+  const p = projectile;
+  p.x += p.dx; p.y += p.dy;
+  if(p.x - R <= 0){ p.x = R; p.dx = -p.dx; }
+  if(p.x + R >= stageW){ p.x = stageW - R; p.dx = -p.dx; }
+  p.el.style.left = (p.x-R)+'px'; p.el.style.top = (p.y-R)+'px';
+
+  let settled = false;
+  if(p.y - R <= TOP_MARGIN_Y){
+    if(!rows.length) rows.push(makeRow(false));
+    const target = nearestEmptySpot(p.x, 0);
+    if(target) settled = settleProjectile(target, p.cat);
+  } else {
+    outer:
+    for(let r=0;r<rows.length;r++){
+      for(let c=0;c<rows[r].cells.length;c++){
+        if(!rows[r].cells[c]) continue;
+        const bx = cellX(r,c), by = cellY(r);
+        const dist2 = (bx-p.x)*(bx-p.x) + (by-p.y)*(by-p.y);
+        if(dist2 < (BUBBLE_D*0.92)*(BUBBLE_D*0.92)){
+          let target = nearestEmptyNeighbor(r,c,p.x,p.y);
+          if(!target && r===0){ insertRowAbove(); target = nearestEmptyInRow(0, p.x); }
+          if(!target) target = nearestEmptySpot(p.x, Math.max(0,r-1));
+          if(target) settled = settleProjectile(target, p.cat);
+          break outer;
+        }
+      }
+    }
+  }
+  if(!settled && p.y <= TOP_MARGIN_Y + 2){
+    const target = nearestEmptySpot(p.x, 0);
+    if(target) settled = settleProjectile(target, p.cat);
+  }
+  // Safety net only — insertRowAbove() means a fully-packed row0 always
+  // gets a fresh empty row to land in, so this should be unreachable in
+  // practice; it exists purely so a projectile can never get stuck flying
+  // forever instead of just disappearing on some unanticipated edge case.
+  if(settled){ p.el.remove(); projectile = null; }
+  else if(p.y < -40){ p.el.remove(); projectile = null; }
+}
+
+// ---- Main loop ----
+let rafId = null;
+function tick(){
+  if(running && !paused) updateProjectile();
+  rafId = requestAnimationFrame(tick);
+}
+
+// ---- Audio (tiny Web Audio beeps, muteable — same lightweight pattern
+// as this app's other arcade games; no external library). ----
+let actx = null;
+function beep(freq, dur, type, vol){
+  if(muted) return;
+  try{
+    if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type||'sine'; o.frequency.value = freq;
+    g.gain.value = vol||.05;
+    o.connect(g); g.connect(actx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + (dur||.1));
+    o.stop(actx.currentTime + (dur||.1) + .02);
+  }catch(e){}
+}
+
+// ---- Lifecycle ----
+function startGame(){
+  $('startOverlay').hidden = true; $('overOverlay').hidden = true;
+  score = 0; level = 1; scenariosSolved = 0; shotsSinceDrop = 0; shotsSinceDropTotal = 0;
+  paused = false; activeScenario = null; clearTimeout(scenarioTimer);
+  $('scenario').classList.remove('show'); $('toast').classList.remove('show');
+  if(projectile){ projectile.el.remove(); projectile = null; }
+  currentCat = randomCat(); nextCat = randomCat();
+  recomputeMetrics();
+  buildInitialRows(5);
+  running = true;
+  setAim(-90);
+  render();
+  clearTimeout(scenarioTimer);
+  scenarioTimer = setTimeout(nextScenario, 2500);
+}
+function gameOver(){
+  running = false;
+  clearTimeout(scenarioTimer);
+  stage.classList.add('flash-bad'); setTimeout(()=>stage.classList.remove('flash-bad'), 350);
+  beep(180,.3,'sawtooth',.07);
+  best = Math.max(best, score);
+  $('finalScore').textContent = score;
+  $('finalLevel').textContent = level;
+  $('finalScenarios').textContent = scenariosSolved;
+  $('finalHigh').textContent = best;
+  $('overMsg').textContent = scenariosSolved
+    ? ('You correctly matched ' + scenariosSolved + ' claim' + (scenariosSolved===1?'':'s') + ' to its coverage category.')
+    : 'No scenarios matched this run — give the legend above a look and try again.';
+  $('overOverlay').hidden = false;
+  saveHighScore(score);
+}
+
+// ---- Input ----
+stage.addEventListener('mousemove', (e) => {
+  const rect = stage.getBoundingClientRect();
+  setAim(computeAimFromPoint(e.clientX-rect.left, e.clientY-rect.top));
+});
+stage.addEventListener('click', fire);
+stage.addEventListener('touchstart', (e) => {
+  const t = e.touches[0]; const rect = stage.getBoundingClientRect();
+  setAim(computeAimFromPoint(t.clientX-rect.left, t.clientY-rect.top));
+  fire();
+}, { passive:true });
+window.addEventListener('keydown', (e) => {
+  if(!running) return;
+  if(e.key === 'ArrowLeft'){ e.preventDefault(); setAim(Math.max(-170, aimDeg-5)); }
+  else if(e.key === 'ArrowRight'){ e.preventDefault(); setAim(Math.min(-10, aimDeg+5)); }
+  else if(e.key === ' '){ e.preventDefault(); fire(); }
+});
+
+$('pauseBtn').addEventListener('click', () => {
+  if(!running) return;
+  paused = !paused;
+  $('pauseBtn').textContent = paused ? '▶ Resume' : '⏸ Pause';
+});
+$('muteBtn').addEventListener('click', () => {
+  muted = !muted; $('muteBtn').textContent = muted ? '🔇' : '🔊';
+});
+$('menuBtn').addEventListener('click', () => {
+  running = false; clearTimeout(scenarioTimer);
+  $('overOverlay').hidden = true;
+  $('startOverlay').hidden = false;
+  requestLeaderboard();
+});
+$('startBtn').addEventListener('click', startGame);
+$('restartBtn').addEventListener('click', startGame);
+window.addEventListener('resize', () => { recomputeMetrics(); if(running) render(); });
+
+/* ============================================================
+   Leaderboard bridge — copied verbatim from the pattern every leaderboard
+   game in this app uses (see games/peril_defender.html / claim_shark.html).
+   ============================================================ */
+var GAME_SLUG = 'coverage-pop';
+function saveHighScore(s){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(s)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null);
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+function renderLeaderboard(entries){
+  const lists = [$('lbListStart'), $('lbListOver')];
+  let html;
+  if(entries === null) html = '<li class="lb-empty">Loading…</li>';
+  else if(entries === undefined) html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>';
+  else if(!entries.length) html = '<li class="lb-empty">No scores yet — be the first!</li>';
+  else html = entries.map((e,i) => '<li><span class="lb-rank">#'+(i+1)+'</span><span class="lb-name">'+escHtml(e.player_name||'Anonymous')+'</span><span class="lb-score">'+e.score+'</span></li>').join('');
+  lists.forEach(l => { if(l) l.innerHTML = html; });
+}
+window.addEventListener('message', (e) => {
+  if(e.origin !== window.location.origin) return;
+  const data = e.data;
+  if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+  clearTimeout(requestLeaderboard._t);
+  renderLeaderboard(data.entries || []);
+});
+function escHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+// ---- Init ----
+recomputeMetrics();
+buildInitialRows(5);
+render();
+requestLeaderboard();
+rafId = requestAnimationFrame(tick);
+</script>
+</body>
+</html>
