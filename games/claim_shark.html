@@ -179,6 +179,24 @@ h1,h2,h3{font-family:var(--font-d); margin:0; letter-spacing:-.5px;}
 }
 #startOverlay .card::before{content:none;} /* drop the shared shark-tooth edge — doesn't suit a borderless hero */
 .menu-bubbles{position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none;}
+/* The shared .bubble/rise animation only travels 560px, tuned for the
+   much shorter game stage — on this full-height overlay that meant every
+   bubble died out before climbing past the lower third, and against the
+   much darker ocean backdrop here its default fill read as invisible.
+   Brighter fill/glow plus a dedicated keyframe that rises a full viewport
+   height (vh, not px, so it reaches the top on any screen size) fixes
+   both at once. */
+.menu-bubbles .bubble{
+  background:radial-gradient(circle at 30% 30%, rgba(255,255,255,.75), rgba(255,255,255,.08));
+  border-color:rgba(255,255,255,.4); box-shadow:0 0 16px rgba(255,255,255,.18), inset 0 0 8px rgba(255,255,255,.2);
+  animation-name:menuRise; animation-timing-function:ease-in;
+}
+@keyframes menuRise{
+  0%{transform:translateY(0) translateX(0); opacity:0;}
+  8%{opacity:1;}
+  85%{opacity:.85;}
+  100%{transform:translateY(-115vh) translateX(var(--drift,24px)); opacity:0;}
+}
 #startOverlay .kicker{color:var(--subtitle); font-size:.8rem; letter-spacing:4px;}
 #startOverlay h2{font-size:clamp(2.3rem,6vw,4.2rem); letter-spacing:.5px; margin:12px 0 18px; animation:menuFloat 6s ease-in-out infinite;}
 @keyframes menuFloat{0%,100%{transform:translateY(0);}50%{transform:translateY(-9px);}}
@@ -426,13 +444,14 @@ function spawnBubbles(){
 // main menu card (its own container, #menuBubbles — purely cosmetic).
 function spawnMenuBubbles(){
   const host=$('menuBubbles'); if(!host) return;
-  for(let i=0;i<20;i++){
+  for(let i=0;i<25;i++){
     const b=document.createElement('div'); b.className='bubble';
-    const size=5+Math.random()*18;
+    const size=8+Math.random()*24;
     b.style.width=size+'px'; b.style.height=size+'px';
     b.style.left=Math.random()*100+'%';
-    b.style.animationDuration=(6+Math.random()*8)+'s';
-    b.style.animationDelay=(Math.random()*10)+'s';
+    b.style.animationDuration=(9+Math.random()*10)+'s';
+    b.style.animationDelay=(Math.random()*12)+'s';
+    b.style.setProperty('--drift', ((Math.random()-.5)*60)+'px');
     host.appendChild(b);
   }
 }
