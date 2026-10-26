@@ -2254,7 +2254,10 @@
     'peril-defender': { label: 'Peril Defender', file: 'peril_defender.html' },
     'risk-quest': { label: 'Risk Quest', file: 'risk_quest.html' },
     'agency-sim': { label: 'Agency Simulator', file: 'agency_sim.html' },
-    'sunnyside-farm': { label: 'LAVA Farm', file: 'sunnyside_farm.html' },
+    // Unity WebGL build (games/LAVA Farm/), replacing the old vanilla-canvas
+    // version at games/sunnyside_farm.html — kept on disk, unreferenced, as
+    // a rollback if the Unity build needs to be backed out.
+    'sunnyside-farm': { label: 'LAVA Farm', file: 'LAVA Farm/index.html' },
     'claim-shark': { label: 'Claim Shark', file: 'claim_shark.html' },
     'coverage-hunt': { label: 'Coverage Hunt', file: 'coverage_hunt.html' },
     'premium-empire': { label: 'Premium Empire', file: 'premium_empire.html' },
@@ -2276,7 +2279,11 @@
   let currentLoadedGameSlug = null;
   function loadGame(slug){
     const game = GAMES[slug]; if(!game) return;
-    const src = 'games/' + encodeURIComponent(game.file);
+    // Encode each path segment separately so a multi-file game served from
+    // its own subfolder (e.g. a Unity WebGL build's "LAVA Farm/index.html")
+    // keeps its real '/' separators — encoding the whole string at once
+    // would turn that slash into %2F and break the path.
+    const src = 'games/' + game.file.split('/').map(encodeURIComponent).join('/');
     const frame = $('gamePortalFrame');
     const isRevisit = currentLoadedGameSlug === slug;
     frame.src = src;
