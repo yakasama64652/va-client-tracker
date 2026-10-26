@@ -57,16 +57,6 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 .btn.ghost{background:none;color:var(--accent);border:1px solid var(--border);box-shadow:none}
 .btn.ghost:hover{background:var(--surface-2)}
 .btn .material-symbols-outlined{font-size:18px}
-.leaderboard{width:100%;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
-.lb-title{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;letter-spacing:.4px;text-transform:uppercase;color:var(--text-soft);margin-bottom:10px}
-.lb-title .material-symbols-outlined{font-size:15px;color:var(--amber)}
-.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:130px;overflow-y:auto}
-.lb-list li{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 2px;border-bottom:1px solid var(--border)}
-.lb-list li:last-child{border-bottom:0}
-.lb-list li .lb-rank{color:var(--text-soft);width:1.4em;flex:none;font-weight:500}
-.lb-list li .lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
-.lb-list li .lb-score{font-weight:700;color:var(--accent-dark)}
-.lb-list li.lb-empty,.lb-list li.lb-note{color:var(--text-soft);font-size:12px}
 .results-list{text-align:left;max-width:520px;margin:0 auto 20px;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
 .results-list .ri{display:flex;gap:9px;align-items:flex-start;font-size:13px;padding:9px 11px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border)}
 .results-list .ri.pass{border-color:var(--good);background:#e6f4ea}
@@ -187,25 +177,6 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
 <body>
 
 <div id="shell">
-  <div class="panel" id="startOverlay">
-    <div class="panel-badge"><span class="material-symbols-outlined">calendar_month</span></div>
-    <p class="kicker">Productivity Tool Simulator</p>
-    <h2>Calendar Training</h2>
-    <p class="sub">A realistic, fully-interactive replica of a signed-in Google Calendar week view. Work through ten real VA scheduling tasks — spotting a double-booking, responding to invites, rescheduling, and keeping the calendar organized.</p>
-    <div class="lesson-grid">
-      <div class="li"><span class="n material-symbols-outlined">event_busy</span>Spotting &amp; resolving double-bookings</div>
-      <div class="li"><span class="n material-symbols-outlined">how_to_reg</span>Responding to meeting invites</div>
-      <div class="li"><span class="n material-symbols-outlined">edit_calendar</span>Creating &amp; rescheduling events</div>
-      <div class="li"><span class="n material-symbols-outlined">notifications</span>Reminders &amp; event color-coding</div>
-      <div class="li"><span class="n material-symbols-outlined">visibility_off</span>Managing multiple calendars</div>
-    </div>
-    <button type="button" class="btn" id="startBtn"><span class="material-symbols-outlined">play_arrow</span>Start Training</button>
-    <div class="leaderboard">
-      <div class="lb-title"><span class="material-symbols-outlined filled">emoji_events</span>Leaderboard — Best Training Score</div>
-      <ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol>
-    </div>
-  </div>
-
   <div class="overlay" id="resultsOverlay">
     <div class="panel">
       <div class="panel-badge"><span class="material-symbols-outlined">fact_check</span></div>
@@ -215,10 +186,6 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
       <div class="win-score-label">Points Earned</div>
       <div class="results-list" id="resultsList"></div>
       <button type="button" class="btn" id="trainAgainBtn"><span class="material-symbols-outlined">replay</span>Train Again</button>
-      <div class="leaderboard">
-        <div class="lb-title"><span class="material-symbols-outlined filled">emoji_events</span>Leaderboard — Best Training Score</div>
-        <ol class="lb-list" id="lbListResults"><li class="lb-empty">Loading…</li></ol>
-      </div>
     </div>
   </div>
 </div>
@@ -252,8 +219,8 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
         <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/10)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
         <div class="obj-list" id="objList"></div>
         <div class="obj-foot">
-          <button type="button" class="obj-menu" id="objMenuBtn">Main Menu</button>
-          <button type="button" class="obj-finish" id="objFinishBtn">Finish &amp; Submit</button>
+          <button type="button" class="obj-menu" id="objMenuBtn">Restart Training</button>
+          <button type="button" class="obj-finish" id="objFinishBtn">Finish Training</button>
         </div>
       </div>
     </div>
@@ -638,7 +605,9 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
     $('objPanel').classList.toggle('collapsed', objCollapsed);
     $('objChevron').textContent = objCollapsed ? 'expand_less' : 'expand_more';
   };
-  $('objMenuBtn').onclick = function(){ returnToMenu(); };
+  // No menu to return to — "Restart Training" just resets the session
+  // and jumps straight back into the app, same place the sim boots into.
+  $('objMenuBtn').onclick = function(){ startGame(); };
   $('objFinishBtn').onclick = function(){ finishSession(); };
   $('createBtn').onclick = function(){ openCreateEvent(0, 9); };
 
@@ -648,25 +617,15 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
     window.__gc_opened_ev1 = false;
     populateSelects();
     $('shell').style.display = 'none';
-    $('startOverlay').style.display = 'none';
     $('calApp').classList.add('show');
     $('objPanel').classList.add('show');
     render();
-  }
-  function returnToMenu(){
-    $('calApp').classList.remove('show');
-    $('objPanel').classList.remove('show');
-    $('eventModal').classList.remove('open');
-    $('resultsOverlay').classList.remove('open');
-    $('shell').style.display = '';
-    $('startOverlay').style.display = '';
   }
   var lastScore = 0;
   function finishSession(){
     var statuses = objectiveStatus();
     var score = statuses.reduce(function(sum,s){ return sum + (s.pass ? s.o.points : 0); }, 0);
     lastScore = score;
-    saveHighScore(score);
     $('resultsScore').textContent = score;
     $('resultsList').innerHTML = statuses.map(function(s){
       return '<div class="ri '+(s.pass?'pass':'fail')+'"><span class="ic material-symbols-outlined filled">'+(s.pass?'check_circle':'cancel')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
@@ -676,42 +635,13 @@ body{margin:0;min-height:100%;font-family:'Roboto',Arial,sans-serif;color:var(--
     $('eventModal').classList.remove('open');
     $('shell').style.display = '';
     $('resultsOverlay').classList.add('open');
-    requestLeaderboard();
   }
-  $('startBtn').onclick = startGame;
   $('trainAgainBtn').onclick = function(){ $('resultsOverlay').classList.remove('open'); startGame(); };
 
-  /* ===================== Leaderboard bridge (copied verbatim per
-     CLAUDE.md) ===================== */
-  var GAME_SLUG = 'gcal-sim';
-  function saveHighScore(s){
-    try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(s)) }, window.location.origin); }catch(e){}
-  }
-  function requestLeaderboard(){
-    renderLeaderboard(null);
-    try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
-    clearTimeout(requestLeaderboard._t);
-    requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
-  }
-  function renderLeaderboard(entries){
-    var lists = [$('lbListStart'), $('lbListResults')];
-    var html;
-    if (entries === null){ html = '<li class="lb-empty">Loading…</li>'; }
-    else if (entries === undefined){ html = '<li class="lb-note">Leaderboard only loads inside VA Dashboard.</li>'; }
-    else if (!entries.length){ html = '<li class="lb-empty">No scores yet — be the first!</li>'; }
-    else { html = entries.map(function(e,i){ return '<li><span class="lb-rank">'+(i+1)+'.</span><span class="lb-name">'+escHtml(e.name)+'</span><span class="lb-score">'+Math.round(e.score)+'</span></li>'; }).join(''); }
-    lists.forEach(function(el){ if (el) el.innerHTML = html; });
-  }
-  window.addEventListener('message', function(e){
-    if (e.origin !== window.location.origin) return;
-    var data = e.data;
-    if (!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
-    clearTimeout(requestLeaderboard._t);
-    renderLeaderboard(data.entries || []);
-  });
-
-  resetState();
-  requestLeaderboard();
+  // No leaderboard — this simulator is free-use practice, not a scored
+  // game (see CLAUDE.md's Productivity Tool Simulators section), so it
+  // boots straight into the app instead of a Start Training menu.
+  startGame();
 })();
 </script>
 </body>
