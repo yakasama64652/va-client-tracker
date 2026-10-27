@@ -858,6 +858,7 @@
   .music-search-row input{flex:1;min-width:0;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:20px;padding:8px 12px;color:var(--snow);font-size:12.5px;font-family:var(--body)}
   .music-search-row input:focus{outline:none;border-color:var(--magma)}
   .music-search-row .icon-btn{flex:none}
+  .music-link-row{margin-top:6px}
   .music-results{max-height:220px;overflow-y:auto;margin-top:10px;display:flex;flex-direction:column;gap:2px}
   .music-result-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:8px;cursor:pointer;transition:background .12s}
   .music-result-row:hover{background:var(--glass)}
@@ -2445,6 +2446,10 @@
         <div class="music-search-row">
           <input type="text" id="musicSearchInput" placeholder="Search for a song…" autocomplete="off">
           <button type="button" class="icon-btn" id="musicSearchBtn" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></button>
+        </div>
+        <div class="music-search-row music-link-row">
+          <input type="text" id="musicLinkInput" placeholder="Or paste a YouTube link…" autocomplete="off">
+          <button type="button" class="icon-btn" id="musicLinkBtn" title="Add link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.49-1.49"/></svg></button>
         </div>
         <div id="musicResults" class="music-results"></div>
         <div id="musicPlayerBar" class="music-player-bar" style="display:none"></div>
@@ -10339,6 +10344,38 @@ async function musicSearch(){
 }
 document.getElementById('musicSearchBtn').onclick=musicSearch;
 document.getElementById('musicSearchInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); musicSearch(); } });
+// Alternative to keyword search — paste an exact YouTube link (watch/
+// youtu.be/shorts) and play it straight away, no searching involved.
+// Resolved via /api/youtube-search's url-mode (see that file), which uses
+// YouTube's free oEmbed endpoint rather than the quota-metered Data API
+// search, since this already knows the exact video.
+async function musicAddLink(){
+  const input=document.getElementById('musicLinkInput'); const box=document.getElementById('musicResults');
+  if(!input || !box) return;
+  const url=input.value.trim();
+  if(!url) return;
+  if(musicSearchBusy) return;
+  musicSearchBusy=true;
+  box.innerHTML='<div class="music-loading">Loading…</div>';
+  let credentialHash=''; try{ credentialHash=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
+  try{
+    const r=await fetch('/api/youtube-search', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ credentialHash, url }) });
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok || !data.ok || !data.track){
+      box.innerHTML=`<div class="music-error">${esc((data&&data.error)||'Could not add that link — try again.')}</div>`;
+      return;
+    }
+    musicResults=[data.track];
+    input.value='';
+    musicPlayTrack(data.track, musicResults.slice(), 0);
+  }catch(e){
+    box.innerHTML='<div class="music-error">Could not reach YouTube right now.</div>';
+  }finally{
+    musicSearchBusy=false;
+  }
+}
+document.getElementById('musicLinkBtn').onclick=musicAddLink;
+document.getElementById('musicLinkInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); musicAddLink(); } });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawer(); removeConfirm(); closeSidebar(); toggleFiltersPanel(false); const ov=document.getElementById('scOverlay'); if(ov&&ov.classList.contains('open')) closeScorecard(); const vpo=document.getElementById('vaProfileOverlay'); if(vpo&&vpo.classList.contains('open')) closeVaProfile(); const rm=document.getElementById('repModal'); if(rm&&rm.classList.contains('open')) closeRepDetail(); const ue=document.getElementById('ulEmbedModal'); if(ue&&ue.classList.contains('open')) closeUlEmbed(); const im=document.getElementById('internalMemberOverlay'); if(im&&im.classList.contains('open')) closeInternalMemberDrawer(); } });
 document.addEventListener('click',e=>{ if(_confirmEl && !_confirmEl.contains(e.target)) removeConfirm(); }, true);
 document.getElementById('bellFab').onclick=openSidebar;
