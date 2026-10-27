@@ -648,6 +648,11 @@
   .mini-browser-open svg{width:14px;height:14px;stroke:currentColor}
   .mini-browser-body{position:relative;height:720px}
   .mini-browser-body iframe{width:100%;height:100%;border:0;display:block;background:var(--dash-bg)}
+  /* Unity WebGL builds (LAVA Farm, Policy Pop) scale their UI to a 16:9
+     reference canvas — matching the portal box to that aspect ratio (instead
+     of the fixed 720px height every other game uses) keeps their menus/HUD
+     from overflowing the visible area. See loadGame()'s unity-build toggle. */
+  #gamePortalPanel.unity-build .mini-browser-body{height:auto;aspect-ratio:16/9;max-height:720px}
   .mini-browser-blocked{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:40px;background:var(--dash-surface)}
   /* Every mini-browser panel (SOP, each game, Progressive, EZLynx) now
      reads as a native part of the dashboard instead of a
@@ -663,7 +668,7 @@
   .mini-browser-clean .mini-browser-open{background:var(--dash-surface);border:1px solid var(--dash-border);box-shadow:0 4px 14px -6px var(--dash-shadow)}
   .mini-browser-blocked svg{width:30px;height:30px;stroke:var(--xt-accent)}
   .mini-browser-blocked p{margin:0;font-size:13px;color:var(--dash-muted);max-width:320px}
-  @media (max-width:980px){ .mini-browser-body{height:540px} }
+  @media (max-width:980px){ .mini-browser-body{height:540px} #gamePortalPanel.unity-build .mini-browser-body{height:auto;max-height:540px} }
   .dash .signout-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;background:none;border:1px solid var(--dash-border);color:var(--dash-muted);font-family:var(--body);font-size:12.5px;font-weight:600;padding:10px 0;border-radius:10px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .dash .signout-btn svg{width:16px;height:16px;stroke:currentColor;flex:none}
   .dash .signout-btn:hover{color:var(--dash-text);border-color:#cfc9da;background:var(--dash-bg)}
@@ -2294,6 +2299,14 @@
     const isRevisit = currentLoadedGameSlug === slug;
     frame.src = src;
     frame.title = game.label;
+    // A Unity WebGL export lives in its own subfolder (file has a '/') and
+    // its UI scales itself to a 1920x1080 (16:9) reference canvas — the
+    // other, flat-file games draw at their own native resolution and don't
+    // care about the iframe's aspect ratio. Forcing the portal to 16:9 only
+    // for Unity builds keeps every other game's existing fixed-height box
+    // unchanged while fixing Unity's oversized/overflowing UI, which was
+    // caused by the box being squarer (~1.1:1) than Unity assumed.
+    $('gamePortalPanel').classList.toggle('unity-build', game.file.includes('/'));
     $('gamePortalUrl').textContent = src;
     $('gamePortalOpen').href = src;
     currentLoadedGameSlug = slug;
