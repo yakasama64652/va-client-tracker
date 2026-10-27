@@ -205,6 +205,17 @@
    postMessage relay — the Budget tab is native dashboard content, not an
    embedded game).
 
+   POST body `{ action: 'logClientError', message, stack?, page?, url?, line?,
+   col?, email? }`: VADashboard.html's window.onerror/unhandledrejection
+   handlers report here (see logClientError() above, va_client_error_log
+   table) so bugs are visible without a VA noticing and reporting them.
+   Deliberately NOT gated on verifyVaToken — the pre-login code-entry
+   screen has no token yet and is exactly the kind of place a bug would
+   otherwise go unseen. `email` is whatever the client already has locally,
+   unverified — fine for a diagnostic log, never used to authorize
+   anything. No in-app viewer yet; read rows directly in the Supabase
+   table editor.
+
    POST body `{ action: 'chatConversations', token }` / `{ action:
    'chatHistory', token, withEmail }` / `{ action: 'chatSend', token,
    toEmail, body }` / `{ action: 'chatMarkRead', token, withEmail }` /
@@ -1224,6 +1235,33 @@ async function saveBudgetState(serviceKey, email, state) {
   }
 }
 
+// Write-only client-side error log (VADashboard.html's window.onerror/
+// unhandledrejection handlers) — gives Andy real bug visibility without a
+// VA having to notice and report something broke. No va-token check on the
+// logClientError action itself (see its branch below): the most valuable
+// errors to catch are ones on the pre-login code-entry screen, before any
+// token exists. `email` is whatever the client already knows locally
+// (unverified) — fine for a diagnostic log, never used to authorize
+// anything. RLS-locked to service-role only, same posture as every other
+// va_* table — view rows directly in the Supabase table editor for now,
+// no in-app viewer built for v1.
+async function logClientError(serviceKey, entry) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_client_error_log`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal'
+    },
+    body: JSON.stringify([entry])
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    throw new Error(text || 'Could not log the error.');
+  }
+}
+
 // Floating Messenger-style chat widget — one va_messages row per message,
 // RLS-locked to service-role only (same posture as every other VA-scoped
 // table above). `pair_key` is the two participants' emails, lowercased and
@@ -1805,6 +1843,32 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA budgetSave failed', e);
       res.status(500).json({ ok: false, error: 'Could not save your budget right now.' });
+    }
+    return;
+  }
+
+  // See logClientError() above. Deliberately not gated on verifyVaToken —
+  // the pre-login code-entry screen has no token yet, and it's exactly the
+  // kind of place a bug would otherwise go unnoticed.
+  if (body.action === 'logClientError') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false }); return; }
+    if (!body.message || typeof body.message !== 'string') { res.status(400).json({ ok: false }); return; }
+    try {
+      await logClientError(serviceKey, {
+        message: String(body.message).slice(0, 500),
+        stack: typeof body.stack === 'string' ? body.stack.slice(0, 4000) : null,
+        page: typeof body.page === 'string' ? body.page.slice(0, 200) : null,
+        url: typeof body.url === 'string' ? body.url.slice(0, 500) : null,
+        line: Number.isFinite(body.line) ? body.line : null,
+        col: Number.isFinite(body.col) ? body.col : null,
+        user_email: typeof body.email === 'string' ? body.email.slice(0, 200) : null,
+        user_agent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'].slice(0, 300) : null
+      });
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('VA logClientError failed', e);
+      res.status(500).json({ ok: false });
     }
     return;
   }

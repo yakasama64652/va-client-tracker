@@ -1167,6 +1167,47 @@
   let currentNickname = '';
   let currentVaIsAdmin = false;
   function $(id){ return document.getElementById(id); }
+  // Client-side bug visibility: every uncaught error/rejection on this page
+  // (including ones that happen before login, e.g. on the code-entry
+  // screen) gets logged to Supabase via logClientError, so a bug reaches
+  // Andy without a VA having to notice and report it first. Capped at 20
+  // reports and de-duped by message per page load so a repeating error
+  // (e.g. inside setInterval) can't flood the log or the network.
+  (function setupClientErrorReporting(){
+    let sent = 0;
+    const seen = new Set();
+    function report(message, stack, url, line, col){
+      if(sent >= 20) return;
+      const key = String(message || '').slice(0, 200);
+      if(seen.has(key)) return;
+      seen.add(key);
+      sent++;
+      try{
+        fetch('/api/va-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'logClientError',
+            message: String(message || '').slice(0, 500),
+            stack: String(stack || '').slice(0, 4000),
+            page: 'VADashboard.html',
+            url: String(url || location.href).slice(0, 500),
+            line: Number.isFinite(line) ? line : null,
+            col: Number.isFinite(col) ? col : null,
+            email: currentVaEmail || null
+          })
+        }).catch(() => {});
+      }catch(e){}
+    }
+    window.addEventListener('error', (e) => {
+      report(e.message, e.error && e.error.stack, e.filename, e.lineno, e.colno);
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const reason = e.reason;
+      const message = reason && reason.message ? reason.message : String(reason);
+      report('Unhandled promise rejection: ' + message, reason && reason.stack, location.href);
+    });
+  })();
   // Mirrors the same checks done server-side (api/_session.js's
   // vaStillActive()/internalStillActive(), api/va-session.js's
   // checkVaEligibility()) — an external VA tagged one of these in Main
