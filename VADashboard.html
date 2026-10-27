@@ -673,6 +673,9 @@
   .dash .signout-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;background:none;border:1px solid var(--dash-border);color:var(--dash-muted);font-family:var(--body);font-size:12.5px;font-weight:600;padding:10px 0;border-radius:10px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .dash .signout-btn svg{width:16px;height:16px;stroke:currentColor;flex:none}
   .dash .signout-btn:hover{color:var(--dash-text);border-color:#cfc9da;background:var(--dash-bg)}
+  .quote-card{margin-top:10px;padding:12px 14px;border:1px solid var(--dash-border);border-radius:10px;background:var(--dash-surface)}
+  .quote-text{margin:0 0 6px;font-size:12px;line-height:1.5;color:var(--dash-text);font-style:italic}
+  .quote-author{margin:0;font-size:11px;color:var(--dash-muted);text-align:right}
   /* Light/dark toggle — scoped to html[data-theme], not a system-wide
      setting, so flipping it never touches the login screen's own fixed
      dark animated background (a brand choice, not a theme). */
@@ -686,6 +689,7 @@
     .dash-sidebar{position:sticky;top:0;z-index:5;flex-direction:row;align-items:center;border-radius:14px;padding:10px 12px;gap:10px;overflow-x:auto}
     .dash-brand{display:none}
     .sidebar-profile{display:none}
+    .quote-card{display:none}
     .dash-nav{flex-direction:row;gap:4px}
     .dash-nav-item span{display:none}
     .dash-nav-item{padding:9px}
@@ -855,6 +859,16 @@
       <span id="themeToggleLabel">Dark mode</span>
     </button>
     <button type="button" class="signout-btn" id="signOutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Sign out</span></button>
+    <!-- Inspirational quote of the day — api-ninjas.com's Quotes API,
+         proxied server-side (see api/va-session.js's 'inspirationalQuote'
+         action) so API_NINJAS_KEY never reaches the browser, even though
+         that API itself supports CORS for direct browser calls. Stays
+         hidden if the fetch fails for any reason (down, rate-limited, key
+         not configured yet) rather than showing an empty/broken card. -->
+    <div class="quote-card" id="quoteCard" style="display:none">
+      <p class="quote-text" id="quoteText"></p>
+      <p class="quote-author" id="quoteAuthor"></p>
+    </div>
   </aside>
 
   <main class="dash-main">
@@ -1824,6 +1838,23 @@
         $('notifList').innerHTML = notifications.length ? notifications.map(notifItemHTML).join('') : '<div class="notif-empty">No notifications yet.</div>';
       }
     }catch(e){ console.error('VA notifications fetch failed', e); }
+  }
+  // Inspirational quote card, below the Sign out button — see this file's
+  // quote-card markup and api/va-session.js's 'inspirationalQuote' action.
+  // Fails silently (card just stays hidden) for any reason: no token yet,
+  // network error, API_NINJAS_KEY not configured, or the free tier
+  // momentarily rate-limited — this is a decorative widget, not something
+  // worth showing an error state for.
+  async function loadInspirationalQuote(token){
+    if(!token) return;
+    try{
+      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'inspirationalQuote', token }) });
+      const data = await r.json().catch(() => ({}));
+      if(!data || !data.ok || !data.quote || !data.quote.text) return;
+      $('quoteText').textContent = '“' + data.quote.text + '”';
+      $('quoteAuthor').textContent = '— ' + (data.quote.author || 'Unknown');
+      $('quoteCard').style.display = '';
+    }catch(e){ console.error('VA inspirational quote fetch failed', e); }
   }
   $('notifBellBtn').onclick = async (e) => {
     e.stopPropagation();
@@ -3288,6 +3319,7 @@
     loadHomeFeed(token);
     loadNotifications();
     loadEventPosters();
+    loadInspirationalQuote(token);
     if(!token) return;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });
