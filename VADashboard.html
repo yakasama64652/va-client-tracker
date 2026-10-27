@@ -673,7 +673,7 @@
   .dash .signout-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;background:none;border:1px solid var(--dash-border);color:var(--dash-muted);font-family:var(--body);font-size:12.5px;font-weight:600;padding:10px 0;border-radius:10px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .dash .signout-btn svg{width:16px;height:16px;stroke:currentColor;flex:none}
   .dash .signout-btn:hover{color:var(--dash-text);border-color:#cfc9da;background:var(--dash-bg)}
-  .quote-card{margin-top:10px;padding:12px 14px;border:1px solid var(--dash-border);border-radius:10px;background:var(--dash-surface)}
+  .quote-card{margin-top:10px;padding:12px 14px;border:1px solid var(--dash-border);border-radius:10px;background:var(--dash-surface);opacity:0;transition:opacity .4s ease}
   .quote-text{margin:0 0 6px;font-size:12px;line-height:1.5;color:var(--dash-text);font-style:italic}
   .quote-author{margin:0;font-size:11px;color:var(--dash-muted);text-align:right}
   /* Light/dark toggle — scoped to html[data-theme], not a system-wide
@@ -1841,20 +1841,35 @@
   }
   // Inspirational quote card, below the Sign out button — see this file's
   // quote-card markup and api/va-session.js's 'inspirationalQuote' action.
-  // Fails silently (card just stays hidden) for any reason: no token yet,
-  // network error, API_NINJAS_KEY not configured, or the free tier
-  // momentarily rate-limited — this is a decorative widget, not something
-  // worth showing an error state for.
-  async function loadInspirationalQuote(token){
+  // Refreshes itself on a timer (see showDashboard()) with a fade
+  // out/in rather than a hard swap. A failed fetch fails silently: on
+  // the very first load the card just stays hidden; on a later refresh
+  // it fades back in showing whatever quote it already had, rather than
+  // blanking a working card over a transient error (rate limit, blip).
+  let quoteRefreshTimer = null;
+  const QUOTE_REFRESH_MS = 5 * 60 * 1000; // 5 minutes — ambient, not a ticker
+  async function loadInspirationalQuote(token, isRefresh){
     if(!token) return;
+    const card = $('quoteCard');
+    const wasVisible = card.style.display !== 'none';
+    if(wasVisible) card.style.opacity = '0';
+    if(isRefresh) await new Promise(r => setTimeout(r, 400)); // let the fade-out finish before swapping the text underneath it
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'inspirationalQuote', token }) });
       const data = await r.json().catch(() => ({}));
-      if(!data || !data.ok || !data.quote || !data.quote.text) return;
+      if(!data || !data.ok || !data.quote || !data.quote.text){
+        if(wasVisible) card.style.opacity = '1'; // fade the existing quote back in rather than leaving it blanked
+        return;
+      }
       $('quoteText').textContent = '“' + data.quote.text + '”';
       $('quoteAuthor').textContent = '— ' + (data.quote.author || 'Unknown');
-      $('quoteCard').style.display = '';
-    }catch(e){ console.error('VA inspirational quote fetch failed', e); }
+      card.style.display = '';
+      void card.offsetWidth; // force a reflow so the opacity:0 -> 1 transition below actually animates on first show
+      card.style.opacity = '1';
+    }catch(e){
+      console.error('VA inspirational quote fetch failed', e);
+      if(wasVisible) card.style.opacity = '1';
+    }
   }
   $('notifBellBtn').onclick = async (e) => {
     e.stopPropagation();
@@ -3320,6 +3335,8 @@
     loadNotifications();
     loadEventPosters();
     loadInspirationalQuote(token);
+    clearInterval(quoteRefreshTimer);
+    quoteRefreshTimer = token ? setInterval(() => loadInspirationalQuote(currentVaToken, true), QUOTE_REFRESH_MS) : null;
     if(!token) return;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });
@@ -3450,6 +3467,9 @@
     setMode('login');
     currentVaIsAdmin = false;
     resetEventPosters();
+    clearInterval(quoteRefreshTimer);
+    quoteRefreshTimer = null;
+    const quoteCard = $('quoteCard'); quoteCard.style.display = 'none'; quoteCard.style.opacity = '0';
   };
 
   // Shared by authInit() (every page load) and the pending screen's
