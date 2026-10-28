@@ -2448,7 +2448,7 @@
           <button type="button" class="icon-btn" id="musicSearchBtn" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></button>
         </div>
         <div class="music-search-row music-link-row">
-          <input type="text" id="musicLinkInput" placeholder="Or paste a YouTube link…" autocomplete="off">
+          <input type="text" id="musicLinkInput" placeholder="Or paste a YouTube link/playlist…" autocomplete="off">
           <button type="button" class="icon-btn" id="musicLinkBtn" title="Add link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.49-1.49"/></svg></button>
         </div>
         <div id="musicResults" class="music-results"></div>
@@ -10344,11 +10344,14 @@ async function musicSearch(){
 }
 document.getElementById('musicSearchBtn').onclick=musicSearch;
 document.getElementById('musicSearchInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); musicSearch(); } });
-// Alternative to keyword search — paste an exact YouTube link (watch/
-// youtu.be/shorts) and play it straight away, no searching involved.
-// Resolved via /api/youtube-search's url-mode (see that file), which uses
-// YouTube's free oEmbed endpoint rather than the quota-metered Data API
-// search, since this already knows the exact video.
+// Alternative to keyword search — paste an exact YouTube video link
+// (watch/youtu.be/shorts) and it plays straight away, or a playlist link
+// (plain .../playlist?list=..., or a .../watch?v=...&list=... link to one
+// video inside a playlist) and the whole playlist loads into the results
+// list and starts playing from its first track. Resolved via
+// /api/youtube-search's url-mode (see that file) — a plain video link uses
+// YouTube's free oEmbed endpoint (no quota cost); a playlist link uses the
+// quota-metered Data API's playlistItems.list, first 50 songs only.
 async function musicAddLink(){
   const input=document.getElementById('musicLinkInput'); const box=document.getElementById('musicResults');
   if(!input || !box) return;
@@ -10361,13 +10364,13 @@ async function musicAddLink(){
   try{
     const r=await fetch('/api/youtube-search', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ credentialHash, url }) });
     const data=await r.json().catch(()=>({}));
-    if(!r.ok || !data.ok || !data.track){
+    if(!r.ok || !data.ok || (!data.track && !data.results)){
       box.innerHTML=`<div class="music-error">${esc((data&&data.error)||'Could not add that link — try again.')}</div>`;
       return;
     }
-    musicResults=[data.track];
+    musicResults = data.results || [data.track];
     input.value='';
-    musicPlayTrack(data.track, musicResults.slice(), 0);
+    musicPlayTrack(musicResults[0], musicResults.slice(), 0);
   }catch(e){
     box.innerHTML='<div class="music-error">Could not reach YouTube right now.</div>';
   }finally{

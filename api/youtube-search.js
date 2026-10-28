@@ -17,12 +17,16 @@
    perfect, so this is a bias, not a hard filter.
 
    POST body `{ credentialHash, url }` (in place of `q`): resolves a
-   pasted YouTube link (watch/youtu.be/shorts, with or without extra query
-   params) to the same `{videoId,title,channel,thumbnail}` shape a search
-   result has, via YouTube's public oEmbed endpoint — no YOUTUBE_API_KEY,
-   no quota cost, since this already knows the exact video and isn't
-   searching for anything. Returns one `track` rather than a `results`
-   array. */
+   pasted YouTube link. A link with a `list=` playlist id (a pure
+   .../playlist?list=... link, or a .../watch?v=...&list=... link to one
+   video inside a playlist — either way treated as "load the playlist")
+   returns `{ok:true, results}` — same shape search returns, via
+   playlistItems.list, first 50 items only (no pagination; a sidebar
+   widget has no reason to page through a 200-song playlist) and skipping
+   deleted/private entries. A plain video link (watch/youtu.be/shorts, no
+   `list=`) returns `{ok:true, track}` (singular) via YouTube's public
+   oEmbed endpoint instead — no YOUTUBE_API_KEY, no quota cost, since this
+   already knows the exact video and isn't searching for anything. */
 const { verifyToken, verifyVaToken } = require('./_session');
 
 // Covers youtube.com/watch?v=, m./music. subdomains, youtu.be/, and
@@ -30,6 +34,10 @@ const { verifyToken, verifyVaToken } = require('./_session');
 // ignoring whatever else (playlist, timestamp, …) trails after it.
 function extractVideoId(url) {
   const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+function extractPlaylistId(url) {
+  const m = String(url || '').match(/[?&]list=([A-Za-z0-9_-]+)/);
   return m ? m[1] : null;
 }
 
@@ -44,6 +52,38 @@ module.exports = async function handler(req, res) {
   if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }
 
   if (typeof url === 'string' && url.trim()) {
+    const playlistId = extractPlaylistId(url);
+    if (playlistId) {
+      const apiKey = process.env.YOUTUBE_API_KEY;
+      if (!apiKey) { res.status(500).json({ ok: false, error: 'YOUTUBE_API_KEY is not configured yet on the server.' }); return; }
+      try {
+        const params = new URLSearchParams({ part: 'snippet', playlistId, maxResults: '50', key: apiKey });
+        const r = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?${params.toString()}`);
+        const data = await r.json();
+        if (!r.ok) {
+          res.status(200).json({ ok: false, error: (data.error && data.error.message) || "Couldn't load that playlist." });
+          return;
+        }
+        const results = (data.items || [])
+          .filter(it => it.snippet && it.snippet.resourceId && it.snippet.resourceId.videoId
+            && it.snippet.title !== 'Private video' && it.snippet.title !== 'Deleted video')
+          .map(it => ({
+            videoId: it.snippet.resourceId.videoId,
+            title: it.snippet.title,
+            // videoOwnerChannelTitle (the video's own uploader) when present —
+            // snippet.channelTitle here is the PLAYLIST's owner, not the video's.
+            channel: it.snippet.videoOwnerChannelTitle || it.snippet.channelTitle || '',
+            thumbnail: (it.snippet.thumbnails && (it.snippet.thumbnails.medium || it.snippet.thumbnails.default) || {}).url || ''
+          }));
+        if (!results.length) { res.status(200).json({ ok: false, error: "That playlist is empty or isn't public." }); return; }
+        res.status(200).json({ ok: true, results });
+      } catch (e) {
+        console.error('youtube-search resolvePlaylist failed', e);
+        res.status(200).json({ ok: false, error: 'Could not reach YouTube right now.' });
+      }
+      return;
+    }
+
     const videoId = extractVideoId(url);
     if (!videoId) { res.status(400).json({ ok: false, error: "That doesn't look like a YouTube link." }); return; }
     try {
