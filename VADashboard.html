@@ -832,7 +832,7 @@
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-claim-shark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16c3-4 7-6 10-6s7 2 10 6c-3 1-6 1.5-10 1.5S5 17 2 16Z"/><path d="M12 10V5l4 2.5z"/><circle cx="8" cy="15" r="1"/></svg><span>Claim Shark</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-coverage-hunt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6M11 8v6"/></svg><span>Coverage Hunt</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-premium-empire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6h6v6"/><rect x="7" y="12" width="2" height="2"/><rect x="15" y="12" width="2" height="2"/></svg><span>Premium Empire</span></button>
-        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-coverage-climb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 20V4M18 20V4M6 8h4M6 14h4M14 18l4-4-4-4"/></svg><span>Coverage Climb</span></button>
+        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-policy-worm-adventures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19c4-1 6-5 4-8-1.5-2.5.5-5 3-4 3 1 2 4.5-1 5"/><circle cx="6" cy="18" r="1.4" fill="currentColor" stroke="none"/><path d="M17 5l2 2M19 5l-2 2"/></svg><span>LAVAworm</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-policy-pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="6" cy="7" r="2"/><circle cx="18" cy="8" r="2.4"/><circle cx="17" cy="17" r="2.2"/></svg><span>Policy Pop</span></button>
       </div>
       <button type="button" class="dash-nav-item dash-nav-toggle" id="simsToggleBtn"><img src="icons/simulator.png" alt="" class="dash-nav-icon dash-nav-icon-lg"><span>LAVA Simulators</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -2390,17 +2390,23 @@
     // Unity WebGL build (games/LAVA Farm/), replacing the old vanilla-canvas
     // version at games/sunnyside_farm.html — kept on disk, unreferenced, as
     // a rollback if the Unity build needs to be backed out.
-    'sunnyside-farm': { label: 'LAVA Farm', file: 'LAVA Farm/index.html' },
+    // unity16x9: true — see loadGame()'s unity-build toggle comment.
+    'sunnyside-farm': { label: 'LAVA Farm', file: 'LAVA Farm/index.html', unity16x9: true },
     'claim-shark': { label: 'Claim Shark', file: 'claim_shark.html' },
     'coverage-hunt': { label: 'Coverage Hunt', file: 'coverage_hunt.html' },
     'premium-empire': { label: 'Premium Empire', file: 'premium_empire.html' },
-    // Replaces the old Claim Detective slot — claim_detective.html is kept
-    // on disk, unreferenced, as a rollback if needed.
-    'coverage-climb': { label: 'Coverage Climb', file: 'coverage_climb.html' },
     // Replaces the old Coverage Pop slot — coverage_pop.html removed from
     // disk; Policy Pop is a Unity WebGL build whose compiled bridge code
     // bakes in the slug 'policy-pop', so this key must match it exactly.
-    'policy-pop': { label: 'Policy Pop', file: 'Policy Pop/index.html' },
+    'policy-pop': { label: 'Policy Pop', file: 'Policy Pop/index.html', unity16x9: true },
+    // Replaces the old Coverage Climb slot — coverage_climb.html removed
+    // from disk. LAVAworm ("Policy Worm Adventures" internally — a
+    // Bookworm Adventures-style word battler) is a Unity WebGL build whose
+    // LeaderboardBridge.cs hardcodes GameId = "policy-worm-adventures", so
+    // this key must match it exactly. Its canvas is a fixed 960x600 (not
+    // scaled to a 16:9 reference like the other two Unity builds), so no
+    // unity16x9 flag here — the default fixed-height portal box is correct.
+    'policy-worm-adventures': { label: 'LAVAworm', file: 'LAVAworm/index.html' },
     'gmail-sim': { label: 'Gmail Training', file: 'gmail_sim.html' },
     'outlook-sim': { label: 'Outlook Training', file: 'outlook_sim.html' },
     'gcal-sim': { label: 'Calendar Training', file: 'gcal_sim.html' },
@@ -2426,14 +2432,15 @@
     const isRevisit = currentLoadedGameSlug === slug;
     frame.src = src;
     frame.title = game.label;
-    // A Unity WebGL export lives in its own subfolder (file has a '/') and
-    // its UI scales itself to a 1920x1080 (16:9) reference canvas — the
-    // other, flat-file games draw at their own native resolution and don't
-    // care about the iframe's aspect ratio. Forcing the portal to 16:9 only
-    // for Unity builds keeps every other game's existing fixed-height box
-    // unchanged while fixing Unity's oversized/overflowing UI, which was
-    // caused by the box being squarer (~1.1:1) than Unity assumed.
-    $('gamePortalPanel').classList.toggle('unity-build', game.file.includes('/'));
+    // Not every Unity WebGL build scales the same way: LAVA Farm/Policy Pop
+    // scale their UI to a 1920x1080 (16:9) reference canvas, so forcing the
+    // portal to 16:9 fixes their oversized/overflowing UI (see unity16x9's
+    // other comment, below). LAVAworm's canvas is pinned to a fixed
+    // 960x600 CSS size instead and doesn't scale at all, so forcing 16:9
+    // would do nothing useful for it — hence this being an explicit
+    // per-game flag on GAMES rather than inferred from the file path (every
+    // Unity build lives in its own subfolder, flag or not).
+    $('gamePortalPanel').classList.toggle('unity-build', !!game.unity16x9);
     $('gamePortalUrl').textContent = src;
     $('gamePortalOpen').href = src;
     currentLoadedGameSlug = slug;
