@@ -43,8 +43,17 @@
     --dash-text:#F6EFFF; --dash-muted:#B9A8D9; --dash-shadow:rgba(147,51,180,.4);
     --xt-accent:#FF6FA0; --xt-accent-2:#C9A6FF; --xt-accent-deep:#5A3A9E; --xt-accent-rgb:255,111,160;
   }
+  /* background-attachment:fixed pins this to the viewport instead of the
+     scrollable body box — the body is as tall as the whole feed, so
+     without "fixed" this 220%-tall gradient had to tile down the page,
+     and every tile seam showed as a hard line where the warm peach
+     bottom stop met the next tile's dark top stop (the "moving black
+     background" bug). Fixed + no-repeat means it's always exactly one
+     viewport-sized slice of sky, however long the page scrolls. */
   html[data-theme="dreamcore"] body.dashboard-mode{
-    background:linear-gradient(180deg,#140B2B 0%,#2E1F55 20%,#5B3C85 42%,#A5629A 62%,#E79B9A 80%,#F6C79E 100%);
+    background-image:linear-gradient(180deg,#140B2B 0%,#2E1F55 20%,#5B3C85 42%,#A5629A 62%,#E79B9A 80%,#F6C79E 100%);
+    background-repeat:no-repeat;
+    background-attachment:fixed;
     background-size:100% 220%;
     animation:dreamSkyDrift 30s ease-in-out infinite;
   }
@@ -55,10 +64,14 @@
      re-enabled behind the dashboard grid at z-index:-1 so it shows
      through the gaps without ever sitting on top of in-flow content; a
      soft grain layer gives the whole shell a slightly-faded, dreamy
-     photo texture; and the big surface cards get frosted glass (blur +
-     a translucent pink-tinted border) with a neon glow halo instead of
-     a hard line, plus softer, rounder corners — "borders" become glow,
-     not edges. */
+     photo texture; and the big surface cards get frosted glass with a
+     slow-shimmering pink/lavender/peach gradient ring in place of a
+     flat line border (the two-layer background-clip trick: a solid
+     fill clipped to padding-box sits over a gradient clipped to
+     border-box, so only the border band itself shows the gradient),
+     plus a soft multi-hue glow halo and rounder corners — a "cloud"
+     edge, not a hard one. The sidebar also gets a small blurred puff
+     cluster peeking over its top-left corner as a literal cloud touch. */
   html[data-theme="dreamcore"] body.dashboard-mode .stars{
     display:block; z-index:-1; animation:dreamTwinkle 5s ease-in-out infinite alternate;
   }
@@ -84,11 +97,28 @@
   html[data-theme="dreamcore"] .music-panel,
   html[data-theme="dreamcore"] .search-panel,
   html[data-theme="dreamcore"] .chat-search-results{
-    background:rgba(44,32,80,.62);
+    background-image:linear-gradient(rgba(44,32,80,.65),rgba(44,32,80,.65)), linear-gradient(120deg,#ffb3dd,#c9a6ff,#ffd9a6,#ffb3dd);
+    background-origin:border-box;
+    background-clip:padding-box, border-box;
+    -webkit-background-clip:padding-box, border-box;
+    background-repeat:no-repeat;
+    background-size:auto, 240% 240%;
+    animation:dreamBorderShimmer 10s ease-in-out infinite;
     backdrop-filter:blur(16px) saturate(150%);
     -webkit-backdrop-filter:blur(16px) saturate(150%);
-    border-color:rgba(255,182,217,.3);
-    box-shadow:0 14px 34px -16px rgba(8,4,20,.6), 0 0 38px -10px rgba(255,111,160,.4);
+    border:1.5px solid transparent;
+    box-shadow:0 14px 34px -16px rgba(8,4,20,.55), 0 0 30px -8px rgba(255,158,203,.45), 0 0 54px -14px rgba(201,166,255,.3);
+  }
+  @keyframes dreamBorderShimmer{0%,100%{background-position:0 0, 0% 50%}50%{background-position:0 0, 100% 50%}}
+  html[data-theme="dreamcore"] .dash-sidebar::before{
+    content:'';
+    position:absolute; top:-14px; left:22px; width:110px; height:30px;
+    background:
+      radial-gradient(circle at 22% 70%, rgba(255,255,255,.6), transparent 60%),
+      radial-gradient(circle at 52% 28%, rgba(255,200,230,.55), transparent 65%),
+      radial-gradient(circle at 80% 65%, rgba(255,255,255,.5), transparent 60%);
+    filter:blur(6px);
+    pointer-events:none;
   }
   html[data-theme="dreamcore"] .dash-sidebar,
   html[data-theme="dreamcore"] .rail-card,
