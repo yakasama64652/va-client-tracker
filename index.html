@@ -6415,8 +6415,25 @@ function buildFilters(){
   if(tab==='notes'){
     const wsel=document.createElement('select'); wsel.className='filter';
     const weeks=distinctWeeks();
-    wsel.innerHTML=`<option value="">Week: All</option>`+
-      weeks.map(w=>`<option value="${esc(w.key)}"${filters.__week===w.key?' selected':''}>${esc(w.label)}</option>`).join('');
+    // Weeks are grouped into <optgroup> by the month of their Monday (week
+    // start) so the long flat list reads as organized sections instead of
+    // one giant scroll — same single select, same value/onchange, no change
+    // in filtering behavior, just a visual month header every few weeks.
+    const MONTH_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    let html=`<option value="">Week: All</option>`;
+    let curGroup=null;
+    weeks.forEach(w=>{
+      const ym=w.key.slice(0,7);
+      if(ym!==curGroup){
+        if(curGroup!==null) html+=`</optgroup>`;
+        const [y,m]=ym.split('-');
+        html+=`<optgroup label="${MONTH_NAMES[parseInt(m,10)-1]} ${y}">`;
+        curGroup=ym;
+      }
+      html+=`<option value="${esc(w.key)}"${filters.__week===w.key?' selected':''}>${esc(w.label)}</option>`;
+    });
+    if(curGroup!==null) html+=`</optgroup>`;
+    wsel.innerHTML=html;
     wsel.onchange=()=>{ filters.__week=wsel.value; notesPage=1; renderStats(); render(); };
     box.appendChild(wsel);
   }
