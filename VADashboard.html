@@ -49,6 +49,67 @@
     animation:dreamSkyDrift 30s ease-in-out infinite;
   }
   @keyframes dreamSkyDrift{0%,100%{background-position:0 0%}50%{background-position:0 100%}}
+  /* Dreamcore atmosphere, beyond the color swap above: the same
+     twinkling .stars layer the login screen already paints (normally
+     hidden post-login, see body.dashboard-mode .stars below) is
+     re-enabled behind the dashboard grid at z-index:-1 so it shows
+     through the gaps without ever sitting on top of in-flow content; a
+     soft grain layer gives the whole shell a slightly-faded, dreamy
+     photo texture; and the big surface cards get frosted glass (blur +
+     a translucent pink-tinted border) with a neon glow halo instead of
+     a hard line, plus softer, rounder corners — "borders" become glow,
+     not edges. */
+  html[data-theme="dreamcore"] body.dashboard-mode .stars{
+    display:block; z-index:-1; animation:dreamTwinkle 5s ease-in-out infinite alternate;
+  }
+  @keyframes dreamTwinkle{0%{opacity:.45}100%{opacity:.95}}
+  html[data-theme="dreamcore"] body.dashboard-mode::after{
+    content:''; position:fixed; inset:0; z-index:9999; pointer-events:none;
+    opacity:.05; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+  html[data-theme="dreamcore"]{scrollbar-color:var(--xt-accent) transparent}
+  html[data-theme="dreamcore"] ::-webkit-scrollbar{width:10px;height:10px}
+  html[data-theme="dreamcore"] ::-webkit-scrollbar-track{background:transparent}
+  html[data-theme="dreamcore"] ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--xt-accent),var(--xt-accent-deep));border-radius:999px}
+  html[data-theme="dreamcore"] .dash-sidebar,
+  html[data-theme="dreamcore"] .rail-card,
+  html[data-theme="dreamcore"] .feed-post,
+  html[data-theme="dreamcore"] .profile-card,
+  html[data-theme="dreamcore"] .status-composer,
+  html[data-theme="dreamcore"] .coming-soon,
+  html[data-theme="dreamcore"] .view-profile-head,
+  html[data-theme="dreamcore"] .mini-browser,
+  html[data-theme="dreamcore"] .notif-panel,
+  html[data-theme="dreamcore"] .music-panel,
+  html[data-theme="dreamcore"] .search-panel,
+  html[data-theme="dreamcore"] .chat-search-results{
+    background:rgba(44,32,80,.62);
+    backdrop-filter:blur(16px) saturate(150%);
+    -webkit-backdrop-filter:blur(16px) saturate(150%);
+    border-color:rgba(255,182,217,.3);
+    box-shadow:0 14px 34px -16px rgba(8,4,20,.6), 0 0 38px -10px rgba(255,111,160,.4);
+  }
+  html[data-theme="dreamcore"] .dash-sidebar,
+  html[data-theme="dreamcore"] .rail-card,
+  html[data-theme="dreamcore"] .feed-post,
+  html[data-theme="dreamcore"] .profile-card,
+  html[data-theme="dreamcore"] .status-composer,
+  html[data-theme="dreamcore"] .coming-soon,
+  html[data-theme="dreamcore"] .view-profile-head,
+  html[data-theme="dreamcore"] .mini-browser{
+    border-radius:22px;
+  }
+  html[data-theme="dreamcore"] .dash-nav-item.active,
+  html[data-theme="dreamcore"] .status-post-btn,
+  html[data-theme="dreamcore"] .nickname-save-btn,
+  html[data-theme="dreamcore"] .budget-tab-btn.active,
+  html[data-theme="dreamcore"] .chat-send-btn,
+  html[data-theme="dreamcore"] .sidebar-profile-avatar,
+  html[data-theme="dreamcore"] .profile-avatar,
+  html[data-theme="dreamcore"] .status-avatar{
+    box-shadow:0 0 22px -4px rgba(255,111,160,.65);
+  }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;height:100%}
   /* "Molten Aurora — Ember Rose": the same slow diagonal drift, now deep
