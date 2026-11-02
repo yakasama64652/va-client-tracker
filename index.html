@@ -775,6 +775,27 @@
   .filters-clear-btn{margin-top:12px;width:100%}
   @media (max-width:900px){ .filters-panel-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width:560px){ .filters-panel-grid{grid-template-columns:1fr} .filters-panel{left:auto;right:0} }
+  /* Client Notes/Records' Week filter: a custom dropdown (not a native
+     <select>) because native <optgroup> headers can't collapse and render
+     with poor, browser-default contrast. Months are collapsed by default;
+     clicking one expands to reveal its weeks — see buildFilters()/
+     renderWeekFilterPanel() in the notes-tab branch. */
+  .week-filter{position:relative;width:100%}
+  .week-filter-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13px;padding:10px 12px;cursor:pointer;text-align:left}
+  .week-filter-trigger .week-filter-chevron{width:13px;height:13px;flex:none;transition:transform .15s;color:var(--ash-dim)}
+  .week-filter-trigger.open .week-filter-chevron{transform:rotate(180deg)}
+  .week-filter-panel{position:absolute;top:calc(100% + 6px);left:0;z-index:50;min-width:260px;max-height:360px;overflow-y:auto;background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);padding:6px}
+  .week-filter-week-opt{display:block;width:100%;text-align:left;background:none;border:0;color:var(--ash);font-family:var(--body);font-size:12.5px;padding:7px 10px;border-radius:8px;cursor:pointer}
+  .week-filter-week-opt:hover{background:var(--basalt-3);color:var(--snow)}
+  .week-filter-week-opt.active{background:var(--ember);color:#fff;font-weight:600}
+  .week-filter-all{font-weight:700;color:var(--snow);margin-bottom:2px}
+  .week-filter-month{border-top:1px solid var(--fissure-soft)}
+  .week-filter-month:first-of-type{border-top:none}
+  .week-filter-month-head{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;color:var(--snow);font-family:var(--body);font-size:12.5px;font-weight:700;padding:9px 10px;cursor:pointer;border-radius:8px}
+  .week-filter-month-head:hover{background:var(--basalt-3)}
+  .week-filter-month-chevron{width:12px;height:12px;flex:none;color:var(--ash-dim);transition:transform .12s}
+  .week-filter-month-count{margin-left:auto;color:var(--ash-dim);font-weight:400;font-size:11px}
+  .week-filter-weeks{padding:2px 0 6px 19px}
   .search{position:relative;flex:1 1 260px;min-width:200px}
   .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ash-dim)}
   .search input{width:100%;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13.5px;padding:10px 32px 10px 36px;}
@@ -6410,32 +6431,86 @@ function distinctWeeks(){
   (store.notes||[]).forEach(r=>{ const w=weekInfo(r.date); if(w) m.set(w.key,w.label); });
   return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([key,label])=>({key,label}));
 }
+const WEEK_FILTER_MONTH_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let weekFilterOpen=false;
+let weekFilterExpandedMonths=new Set();
+function weekFilterMonthGroups(){
+  const groups=[]; let cur=null;
+  distinctWeeks().forEach(w=>{
+    const ym=w.key.slice(0,7);
+    if(!cur || cur.ym!==ym){
+      const [y,m]=ym.split('-');
+      cur={ym, label:WEEK_FILTER_MONTH_NAMES[parseInt(m,10)-1]+' '+y, weeks:[]};
+      groups.push(cur);
+    }
+    cur.weeks.push(w);
+  });
+  return groups;
+}
+function closeWeekFilter(){
+  weekFilterOpen=false;
+  const panel=document.getElementById('weekFilterPanel'); if(panel) panel.style.display='none';
+  const trig=document.getElementById('weekFilterTrigger'); if(trig) trig.classList.remove('open');
+}
+function renderWeekFilterTriggerLabel(){
+  const label=document.getElementById('weekFilterTriggerLabel'); if(!label) return;
+  if(!filters.__week){ label.textContent='Week: All'; return; }
+  for(const g of weekFilterMonthGroups()){
+    const w=g.weeks.find(w=>w.key===filters.__week);
+    if(w){ label.textContent=w.label; return; }
+  }
+  label.textContent='Week: All';
+}
+function renderWeekFilterPanel(){
+  const panel=document.getElementById('weekFilterPanel'); if(!panel) return;
+  if(filters.__week) weekFilterExpandedMonths.add(filters.__week.slice(0,7));
+  panel.innerHTML=`<button type="button" class="week-filter-week-opt week-filter-all${!filters.__week?' active':''}" data-week-pick="">Week: All</button>`+
+    weekFilterMonthGroups().map(g=>{
+      const expanded=weekFilterExpandedMonths.has(g.ym);
+      return `<div class="week-filter-month">
+        <button type="button" class="week-filter-month-head" data-week-month-toggle="${g.ym}">
+          <svg class="week-filter-month-chevron" style="transform:rotate(${expanded?90:0}deg)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
+          <span>${esc(g.label)}</span>
+          <span class="week-filter-month-count">${g.weeks.length}</span>
+        </button>
+        ${expanded?`<div class="week-filter-weeks">${g.weeks.map(w=>`<button type="button" class="week-filter-week-opt${filters.__week===w.key?' active':''}" data-week-pick="${esc(w.key)}">${esc(w.label)}</button>`).join('')}</div>`:''}
+      </div>`;
+    }).join('');
+  panel.querySelectorAll('[data-week-month-toggle]').forEach(btn=>{
+    btn.onclick=(e)=>{ e.stopPropagation(); const ym=btn.dataset.weekMonthToggle; if(weekFilterExpandedMonths.has(ym)) weekFilterExpandedMonths.delete(ym); else weekFilterExpandedMonths.add(ym); renderWeekFilterPanel(); };
+  });
+  panel.querySelectorAll('[data-week-pick]').forEach(btn=>{
+    btn.onclick=(e)=>{ e.stopPropagation(); filters.__week=btn.dataset.weekPick||''; notesPage=1; closeWeekFilter(); renderWeekFilterTriggerLabel(); renderStats(); render(); };
+  });
+}
+if(!window.__weekFilterOutsideWired){
+  window.__weekFilterOutsideWired=true;
+  document.addEventListener('click', (e)=>{
+    const wrap=document.getElementById('weekFilterWrap');
+    if(wrap && weekFilterOpen && !wrap.contains(e.target)) closeWeekFilter();
+  });
+}
 function buildFilters(){
   const box=$('#filters'); box.innerHTML='';
   if(tab==='notes'){
-    const wsel=document.createElement('select'); wsel.className='filter';
-    const weeks=distinctWeeks();
-    // Weeks are grouped into <optgroup> by the month of their Monday (week
-    // start) so the long flat list reads as organized sections instead of
-    // one giant scroll — same single select, same value/onchange, no change
-    // in filtering behavior, just a visual month header every few weeks.
-    const MONTH_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
-    let html=`<option value="">Week: All</option>`;
-    let curGroup=null;
-    weeks.forEach(w=>{
-      const ym=w.key.slice(0,7);
-      if(ym!==curGroup){
-        if(curGroup!==null) html+=`</optgroup>`;
-        const [y,m]=ym.split('-');
-        html+=`<optgroup label="${MONTH_NAMES[parseInt(m,10)-1]} ${y}">`;
-        curGroup=ym;
-      }
-      html+=`<option value="${esc(w.key)}"${filters.__week===w.key?' selected':''}>${esc(w.label)}</option>`;
-    });
-    if(curGroup!==null) html+=`</optgroup>`;
-    wsel.innerHTML=html;
-    wsel.onchange=()=>{ filters.__week=wsel.value; notesPage=1; renderStats(); render(); };
-    box.appendChild(wsel);
+    // Custom dropdown, not a native <select>, specifically so months can
+    // collapse/expand on click — native <optgroup> headers can't collapse
+    // and render with poor, browser-default-gray contrast (see CSS comment
+    // above .week-filter). Same filters.__week value/semantics as before.
+    const wrap=document.createElement('div'); wrap.className='week-filter'; wrap.id='weekFilterWrap';
+    wrap.innerHTML=`<button type="button" class="week-filter-trigger" id="weekFilterTrigger">
+        <span id="weekFilterTriggerLabel">Week: All</span>
+        <svg class="week-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="week-filter-panel" id="weekFilterPanel" style="display:none"></div>`;
+    box.appendChild(wrap);
+    document.getElementById('weekFilterTrigger').onclick=(e)=>{
+      e.stopPropagation();
+      weekFilterOpen=!weekFilterOpen;
+      if(weekFilterOpen){ renderWeekFilterPanel(); document.getElementById('weekFilterPanel').style.display='block'; document.getElementById('weekFilterTrigger').classList.add('open'); }
+      else closeWeekFilter();
+    };
+    renderWeekFilterTriggerLabel();
   }
   SCHEMA[tab].filters.forEach(key=>{
     const sel=document.createElement('select'); sel.className='filter';
