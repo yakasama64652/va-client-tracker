@@ -28,50 +28,52 @@
     --dash-bg:#15131C; --dash-surface:#1F1C28; --dash-surface-2:#272330; --dash-border:#332E40;
     --dash-text:#F4F2FB; --dash-muted:#A8A3BD; --dash-shadow:rgba(0,0,0,.45);
   }
-  /* "Dreamcore" — dusk gas-station aesthetic (ref: pink/violet sky, warm
-     neon glow, soft moonlit clouds). Reuses the same --dash- and
-     --xt-accent custom-property names as light/dark above, so every
-     component that already themes off those variables (buttons, avatars,
-     badges, nav active state, card shadows) re-colors for free with no
-     per-component changes. The literal rgba(201,48,74,X) accent tints
-     that predate --xt-accent-rgb (a few hover/badge backgrounds) are
-     swapped to rgba(var(--xt-accent-rgb),X) below so they follow this
-     theme too; the login screen's own fixed dark/red background is
+  /* "Dreamcore" v2 — a "cosmic liminal" nebula design, redone from a
+     reference glass-UI mockup Andy supplied (replacing the earlier dusk
+     gas-station look). Reuses the same --dash- and --xt-accent custom-
+     property names as light/dark above, so every component that already
+     themes off those variables (buttons, avatars, badges, nav active
+     state, card shadows) re-colors for free with no per-component
+     changes; --xt-accent is now the pink half of the mockup's pink-to-
+     violet CTA gradient (Post button, save buttons, avatars, tags), with
+     a few bespoke overrides below for the elements the mockup gives a
+     different hue (nav active state and info pills get cyan, "Following"
+     gets lavender) — the login screen's own fixed dark background is
      untouched either way, same as light/dark. */
   html[data-theme="dreamcore"]{
-    --dash-bg:#241A3D; --dash-surface:#2C2050; --dash-surface-2:#372a5e; --dash-border:rgba(255,179,217,.22);
-    --dash-text:#F6EFFF; --dash-muted:#B9A8D9; --dash-shadow:rgba(147,51,180,.4);
-    --xt-accent:#FF6FA0; --xt-accent-2:#C9A6FF; --xt-accent-deep:#5A3A9E; --xt-accent-rgb:255,111,160;
+    --dash-bg:#0A0716; --dash-surface:#161126; --dash-surface-2:#1E1638; --dash-border:rgba(168,140,255,.2);
+    --dash-text:#F1F5F9; --dash-muted:#94A3B8; --dash-shadow:rgba(99,43,204,.3);
+    --xt-accent:#F472B6; --xt-accent-2:#C4B5FD; --xt-accent-deep:#8B5CF6; --xt-accent-rgb:244,114,182;
   }
-  /* background-attachment:fixed pins this to the viewport instead of the
-     scrollable body box — the body is as tall as the whole feed, so
-     without "fixed" this 220%-tall gradient had to tile down the page,
-     and every tile seam showed as a hard line where the warm peach
-     bottom stop met the next tile's dark top stop (the "moving black
-     background" bug). Fixed + no-repeat means it's always exactly one
-     viewport-sized slice of sky, however long the page scrolls. */
+  /* The nebula backdrop: a dark vertical base gradient plus a few large,
+     very-soft-edged radial "glow" layers standing in for the mockup's
+     blurred glow blobs (a real blur would need extra elements; a wide,
+     gradual radial falloff reads the same at this scale). Pinned to the
+     viewport (fixed + no-repeat) rather than the scrollable body box —
+     a still-unfixed earlier version of this background had to tile down
+     a tall page and showed a hard seam at every tile boundary; fixed
+     sidesteps that entirely since it's always one viewport-sized paint. */
   html[data-theme="dreamcore"] body.dashboard-mode{
-    background-image:linear-gradient(180deg,#140B2B 0%,#2E1F55 20%,#5B3C85 42%,#A5629A 62%,#E79B9A 80%,#F6C79E 100%);
+    background-image:
+      radial-gradient(circle at 12% 15%, rgba(30,22,56,.65), transparent 38%),
+      radial-gradient(circle at 92% 78%, rgba(103,232,249,.14), transparent 42%),
+      radial-gradient(circle at 48% 48%, rgba(196,181,253,.12), transparent 38%),
+      radial-gradient(circle at 12% 102%, rgba(244,114,182,.12), transparent 40%),
+      linear-gradient(180deg,#0A0716 0%,#1E1638 55%,#13243A 100%);
     background-repeat:no-repeat;
     background-attachment:fixed;
-    background-size:100% 220%;
-    animation:dreamSkyDrift 30s ease-in-out infinite;
+    background-size:100% 100%;
   }
-  @keyframes dreamSkyDrift{0%,100%{background-position:0 0%}50%{background-position:0 100%}}
-  /* Dreamcore atmosphere, beyond the color swap above: the same
-     twinkling .stars layer the login screen already paints (normally
-     hidden post-login, see body.dashboard-mode .stars below) is
-     re-enabled behind the dashboard grid at z-index:-1 so it shows
-     through the gaps without ever sitting on top of in-flow content; a
-     soft grain layer gives the whole shell a slightly-faded, dreamy
-     photo texture; and the big surface cards get frosted glass with a
-     slow-shimmering pink/lavender/peach gradient ring in place of a
-     flat line border (the two-layer background-clip trick: a solid
-     fill clipped to padding-box sits over a gradient clipped to
-     border-box, so only the border band itself shows the gradient),
-     plus a soft multi-hue glow halo and rounder corners — a "cloud"
-     edge, not a hard one. The sidebar also gets a small blurred puff
-     cluster peeking over its top-left corner as a literal cloud touch. */
+  /* The same twinkling .stars layer the login screen already paints
+     (normally hidden post-login, see body.dashboard-mode .stars below)
+     is re-enabled behind the dashboard grid at z-index:-1 so it shows
+     through the gaps without ever sitting on top of in-flow content —
+     fits a "cosmic" nebula even better than it fit the old dusk sky. A
+     soft grain layer adds a faint, slightly-faded photo texture. The big
+     surface cards become frosted glass panels (dark fill, blur, a thin
+     lavender-tinted border, a violet elevation shadow plus a soft inset
+     highlight) with rounder corners — the actual panel style from the
+     reference mockup, not a bespoke border effect. */
   html[data-theme="dreamcore"] body.dashboard-mode .stars{
     display:block; z-index:-1; animation:dreamTwinkle 5s ease-in-out infinite alternate;
   }
@@ -93,52 +95,100 @@
   html[data-theme="dreamcore"] .coming-soon,
   html[data-theme="dreamcore"] .view-profile-head,
   html[data-theme="dreamcore"] .mini-browser,
+  html[data-theme="dreamcore"] .quote-card,
   html[data-theme="dreamcore"] .notif-panel,
   html[data-theme="dreamcore"] .music-panel,
   html[data-theme="dreamcore"] .search-panel,
   html[data-theme="dreamcore"] .chat-search-results{
-    background-image:linear-gradient(rgba(44,32,80,.65),rgba(44,32,80,.65)), linear-gradient(120deg,#ffb3dd,#c9a6ff,#ffd9a6,#ffb3dd);
-    background-origin:border-box;
-    background-clip:padding-box, border-box;
-    -webkit-background-clip:padding-box, border-box;
-    background-repeat:no-repeat;
-    background-size:auto, 240% 240%;
-    animation:dreamBorderShimmer 10s ease-in-out infinite;
-    backdrop-filter:blur(16px) saturate(150%);
-    -webkit-backdrop-filter:blur(16px) saturate(150%);
-    border:1.5px solid transparent;
-    box-shadow:0 14px 34px -16px rgba(8,4,20,.55), 0 0 30px -8px rgba(255,158,203,.45), 0 0 54px -14px rgba(201,166,255,.3);
+    background-color:rgba(22,17,38,.65);
+    backdrop-filter:blur(20px) saturate(140%);
+    -webkit-backdrop-filter:blur(20px) saturate(140%);
+    border:1px solid rgba(168,140,255,.2);
+    border-radius:24px;
+    box-shadow:0 10px 35px -5px rgba(99,43,204,.3), inset 0 1px 2px rgba(255,255,255,.08);
   }
-  @keyframes dreamBorderShimmer{0%,100%{background-position:0 0, 0% 50%}50%{background-position:0 0, 100% 50%}}
-  html[data-theme="dreamcore"] .dash-sidebar::before{
-    content:'';
-    position:absolute; top:-14px; left:22px; width:110px; height:30px;
-    background:
-      radial-gradient(circle at 22% 70%, rgba(255,255,255,.6), transparent 60%),
-      radial-gradient(circle at 52% 28%, rgba(255,200,230,.55), transparent 65%),
-      radial-gradient(circle at 80% 65%, rgba(255,255,255,.5), transparent 60%);
-    filter:blur(6px);
-    pointer-events:none;
+  /* A faint concentric-ring motif (the mockup's "DreamcoreRipple" SVG,
+     redone as a plain CSS gradient so it needs no extra asset) peeking
+     from behind the sidebar's nav list — very low opacity, purely
+     decorative, never competing with the nav labels sitting on top. */
+  html[data-theme="dreamcore"] .dash-sidebar{
+    background-image:
+      repeating-radial-gradient(circle at 15% 25%, rgba(196,181,253,.12) 0 1px, transparent 1px 22px),
+      linear-gradient(rgba(22,17,38,.65),rgba(22,17,38,.65));
   }
-  html[data-theme="dreamcore"] .dash-sidebar,
-  html[data-theme="dreamcore"] .rail-card,
-  html[data-theme="dreamcore"] .feed-post,
-  html[data-theme="dreamcore"] .profile-card,
-  html[data-theme="dreamcore"] .status-composer,
-  html[data-theme="dreamcore"] .coming-soon,
-  html[data-theme="dreamcore"] .view-profile-head,
-  html[data-theme="dreamcore"] .mini-browser{
-    border-radius:22px;
+  /* Primary gradient buttons/avatars/tags already re-color via --xt-
+     accent above; these are the handful the mockup gives a different
+     hue: nav active state and info pills read cyan, avatars get a
+     lavender glow ring, and "Following" reads lavender instead of pink
+     (an already-followed state, not a call to action). */
+  html[data-theme="dreamcore"] .dash-nav-item{border-radius:999px;border-left:0}
+  html[data-theme="dreamcore"] .dash-nav-item:hover{background:rgba(196,181,253,.08);color:#C4B5FD;border-left-color:transparent}
+  html[data-theme="dreamcore"] .dash-nav-item.active{
+    background:linear-gradient(90deg,#2A1B4E,#1E1638);
+    color:#F1F5F9;
+    border:1px solid rgba(103,232,249,.4);
+    box-shadow:0 0 15px rgba(103,232,249,.25), inset 0 1px 2px rgba(255,255,255,.1);
   }
-  html[data-theme="dreamcore"] .dash-nav-item.active,
-  html[data-theme="dreamcore"] .status-post-btn,
-  html[data-theme="dreamcore"] .nickname-save-btn,
-  html[data-theme="dreamcore"] .budget-tab-btn.active,
-  html[data-theme="dreamcore"] .chat-send-btn,
+  html[data-theme="dreamcore"] .dash-nav-item.active svg{stroke:#67E8F9}
+  html[data-theme="dreamcore"] .dash-nav-item.active::after{content:'\2726';margin-left:auto;color:#C4B5FD;font-size:11px}
   html[data-theme="dreamcore"] .sidebar-profile-avatar,
-  html[data-theme="dreamcore"] .profile-avatar,
-  html[data-theme="dreamcore"] .status-avatar{
-    box-shadow:0 0 22px -4px rgba(255,111,160,.65);
+  html[data-theme="dreamcore"] .profile-avatar{
+    box-shadow:0 0 18px rgba(196,181,253,.5);
+    border:2px solid rgba(196,181,253,.7);
+  }
+  html[data-theme="dreamcore"] .follow-btn.following{
+    background:rgba(42,27,78,.6);
+    border-color:rgba(196,181,253,.35);
+    color:#C4B5FD;
+  }
+  html[data-theme="dreamcore"] .rail-row span:last-child:not(.rail-pill){
+    color:#67E8F9;
+    background:rgba(42,27,78,.6);
+    border:1px solid rgba(103,232,249,.2);
+    padding:3px 10px;
+    border-radius:999px;
+    font-weight:700;
+    font-size:11px;
+    max-width:150px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  html[data-theme="dreamcore"] .rail-pill{
+    background:rgba(110,231,183,.15);
+    color:#6EE7B7;
+    box-shadow:0 0 8px rgba(110,231,183,.3);
+  }
+  html[data-theme="dreamcore"] .event-poster-stage{background:linear-gradient(135deg,#1E1638,#0A0716)}
+  html[data-theme="dreamcore"] .event-poster-stage::before{
+    content:''; position:absolute; top:10px; right:10px; width:26px; height:26px; border-radius:50%;
+    background:#F1F5F9; box-shadow:0 0 15px #F1F5F9; opacity:.9; pointer-events:none;
+  }
+  /* The "now playing" pill, detached from its usual spot beside the
+     music bell (which stays put, top-right, as the search entry point)
+     and pinned as its own floating dock above the chat FAB — same
+     element/IDs/handlers, CSS position + skin only, per Andy's ask to
+     "put it below the page" in this theme. Unchanged in light/dark. */
+  html[data-theme="dreamcore"] .music-now-playing{
+    position:fixed; left:50%; bottom:92px; transform:translateX(-50%); z-index:140;
+    max-width:92vw;
+    padding:8px 18px 8px 10px; gap:12px;
+    background-color:rgba(22,17,38,.72);
+    backdrop-filter:blur(20px) saturate(140%);
+    -webkit-backdrop-filter:blur(20px) saturate(140%);
+    border:1px solid rgba(168,140,255,.25);
+    box-shadow:0 15px 40px -10px rgba(0,0,0,.6), 0 0 30px -8px rgba(103,232,249,.25);
+  }
+  html[data-theme="dreamcore"] .music-viz i{border-color:#67E8F9}
+  html[data-theme="dreamcore"] .music-now-title{color:#F1F5F9;font-weight:700}
+  html[data-theme="dreamcore"] .music-now-controls{gap:2px;border-left:1px solid rgba(168,140,255,.2);padding-left:8px;margin-left:2px}
+  html[data-theme="dreamcore"] .music-now-controls button{width:30px;height:30px;border-radius:50%;color:#94A3B8}
+  html[data-theme="dreamcore"] .music-now-controls button:hover{background:rgba(196,181,253,.15);color:#C4B5FD}
+  html[data-theme="dreamcore"] #musicPlayPauseBtn{
+    background:rgba(196,181,253,.2);
+    border:1px solid rgba(196,181,253,.4);
+    color:#C4B5FD;
+    box-shadow:0 0 12px rgba(196,181,253,.3);
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;height:100%}
@@ -317,7 +367,7 @@
      .html's #topbarMusicWidget) appears beside it only once a track is
      loaded, and the search dropdown opens below the launcher. Re-mapped
      from index.html's --basalt/--snow/--magma tokens onto this
-     dashboard's own --dash-*/--xt-accent/--green tokens. */
+     dashboard's own --dash-, --xt-accent and --green tokens. */
   .music-widget{position:fixed;top:20px;right:24px;z-index:140;display:flex;align-items:center;gap:8px}
   .music-now-playing{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;border-radius:20px;background:var(--dash-surface);border:1px solid var(--dash-border);box-shadow:0 10px 30px -16px var(--dash-shadow)}
   .music-viz{width:16px;height:14px;flex:none;position:relative;overflow:hidden}
@@ -1584,6 +1634,11 @@
     if(!THEME_ORDER.includes(theme)) theme = 'light';
     document.documentElement.setAttribute('data-theme', theme);
     const label = $('themeToggleLabel'); if(label) label.textContent = THEME_NEXT_LABEL[theme];
+    // Dreamcore-only flavor copy on the composer placeholder — reverts to
+    // the normal placeholder on every other theme, so this is purely a
+    // cosmetic touch, not a content change persisted anywhere.
+    const statusInput = $('statusInput');
+    if(statusInput) statusInput.placeholder = theme === 'dreamcore' ? "What's on your mind in this dream? ✦" : "What's on your mind?";
     try{ localStorage.setItem(THEME_KEY, theme); }catch(e){}
   }
   function initTheme(){
