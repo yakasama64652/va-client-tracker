@@ -8285,6 +8285,29 @@ function scGetTasks(){
   if(otherChk && otherChk.checked && otherTxt && otherTxt.value.trim()) tasks.push(otherTxt.value.trim());
   return tasks;
 }
+/* Carries "What tasks is the VA working on" forward from this VA's most
+   recent PRIOR scorecard of the SAME type (weekly history only feeds
+   weekly, monthly only feeds monthly) onto a brand-new, blank scorecard
+   — so a task checked once stays checked on every later check-in until
+   someone unchecks it. Only called from openScorecard() (a new form);
+   openScorecardEdit() shows that saved record's own tasks already baked
+   into formDetails, not this history lookup. */
+function scPrefillTasksFromHistory(vaId, type){
+  const prev=(store.scorecards||[]).filter(r=>r.vaId===vaId && r.type===type).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+  if(!prev || !Array.isArray(prev.tasks) || !prev.tasks.length) return;
+  const scope=document.getElementById('scBody'); if(!scope) return;
+  const boxes=[...scope.querySelectorAll('input[name="scTasks"]')];
+  let otherVal='';
+  prev.tasks.forEach(t=>{
+    const box=boxes.find(b=>b.value===t);
+    if(box) box.checked=true; else if(!otherVal) otherVal=t;
+  });
+  if(otherVal){
+    const otherChk=document.getElementById('scTaskOtherCheck'), otherTxt=document.getElementById('scTaskOtherText');
+    if(otherChk) otherChk.checked=true;
+    if(otherTxt) otherTxt.value=otherVal;
+  }
+}
 /* Walks the rendered form (in DOM order, grouped under whichever
    <h3 class="sc-section-title"> precedes them) and records every field's
    label + answer, so a submitted scorecard can later be reprinted looking
@@ -8355,6 +8378,7 @@ function openScorecard(type, vaId, agencyId){
   const sub=document.getElementById('scSub'), title=document.getElementById('scTitle'), body=document.getElementById('scBody');
   if(type==='weekly'){ sub.textContent='Weekly Check-in'; title.textContent='VA Score Card (First 6-Week)'; body.innerHTML=scWeeklyFormHTML(va, agency); }
   else { sub.textContent='Monthly Check-in'; title.textContent='VA Score Card (Monthly)'; body.innerHTML=scMonthlyFormHTML(va, agency); scPopulatePrevious(); }
+  scPrefillTasksFromHistory(vaId, type);
   body.querySelectorAll('input,select,textarea').forEach(el=>{ el.addEventListener('change', scCalculate); });
   const submitBtn=document.getElementById('scSubmitBtn'); if(submitBtn) submitBtn.onclick=scSubmit;
   const saveBtn=document.getElementById('scSaveBtn'); if(saveBtn) saveBtn.onclick=scCalculate;
