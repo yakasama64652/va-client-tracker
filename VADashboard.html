@@ -99,6 +99,7 @@
   html[data-theme="dreamcore"] .notif-panel,
   html[data-theme="dreamcore"] .music-panel,
   html[data-theme="dreamcore"] .search-panel,
+  html[data-theme="dreamcore"] .lyrics-modal,
   html[data-theme="dreamcore"] .chat-search-results{
     background-color:rgba(22,17,38,.65);
     backdrop-filter:blur(20px) saturate(140%);
@@ -774,6 +775,17 @@
   .follows-modal-close:hover{color:var(--dash-text);background:var(--dash-bg)}
   .follows-modal-close svg{width:14px;height:14px;stroke:currentColor}
   .follows-modal-body{overflow-y:auto}
+  .lyrics-modal-overlay{position:fixed;inset:0;background:rgba(15,10,20,.55);display:none;align-items:center;justify-content:center;z-index:200;padding:20px}
+  .lyrics-modal-overlay.open{display:flex}
+  .lyrics-modal{width:100%;max-width:440px;max-height:74vh;display:flex;flex-direction:column;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;box-shadow:0 30px 70px -20px rgba(0,0,0,.5);overflow:hidden}
+  .lyrics-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--dash-border);flex:none}
+  .lyrics-modal-head h3{margin:0;font-family:var(--display);font-size:14px;color:var(--dash-text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lyrics-modal-close{flex:none;background:none;border:0;width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--dash-muted);cursor:pointer}
+  .lyrics-modal-close:hover{color:var(--dash-text);background:var(--dash-bg)}
+  .lyrics-modal-close svg{width:14px;height:14px;stroke:currentColor}
+  .lyrics-modal-body{overflow-y:auto;padding:18px 20px;font-size:13.5px;line-height:1.7;color:var(--dash-text);white-space:pre-line}
+  .lyrics-modal-empty,.lyrics-modal-loading,.lyrics-modal-error{padding:30px 16px;text-align:center;font-size:13px;color:var(--dash-muted)}
+  .lyrics-modal-error{color:var(--red)}
   .profile-own-posts{width:100%;margin-top:16px}
   .profile-own-posts-label{font-family:var(--mono);font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dash-muted);margin:0 0 10px 2px}
   /* A general Profile setting, not admin-only — any signed-in account
@@ -1289,6 +1301,7 @@
       <button type="button" id="musicPlayPauseBtn" title="Play/Pause" aria-label="Play/Pause"></button>
       <button type="button" id="musicNextBtn" title="Next track" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
       <button type="button" id="musicStopBtn" title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12"/></svg></button>
+      <button type="button" id="musicLyricsBtn" title="Lyrics" aria-label="Lyrics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
     </div>
   </div>
   <button type="button" class="music-bell-btn" id="musicBellBtn" title="Music" aria-label="Music">
@@ -1340,6 +1353,22 @@
       </button>
     </div>
     <div class="follows-modal-body" id="followsModalBody"></div>
+  </div>
+</div>
+<!-- Lyrics popup for the music widget's current track — looked up
+     client-side straight from lyrics.ovh (free, keyless, CORS-open: no
+     backend proxy needed) by guessing "Artist - Title" out of the
+     YouTube video's own title, since that's all the search gives us.
+     See musicGuessArtistTitle()/openLyrics() below. -->
+<div class="lyrics-modal-overlay" id="lyricsModalOverlay">
+  <div class="lyrics-modal">
+    <div class="lyrics-modal-head">
+      <h3 id="lyricsModalTitle">Lyrics</h3>
+      <button type="button" class="lyrics-modal-close" id="lyricsModalClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="lyrics-modal-body" id="lyricsModalBody"></div>
   </div>
 </div>
 
@@ -2216,7 +2245,50 @@
     const prev = $('musicPrevBtn'); if(prev){ prev.disabled = musicQueueIndex <= 0; prev.onclick = musicPrev; }
     const next = $('musicNextBtn'); if(next){ next.disabled = musicQueueIndex < 0 || musicQueueIndex >= musicQueue.length - 1; next.onclick = musicNext; }
     const stop = $('musicStopBtn'); if(stop) stop.onclick = musicStop;
+    const lyricsBtn = $('musicLyricsBtn'); if(lyricsBtn) lyricsBtn.onclick = openLyrics;
   }
+  // Lyrics popup — looked up straight from lyrics.ovh in the browser
+  // (free, keyless, confirmed CORS-open: curl -I shows
+  // "Access-Control-Allow-Origin: *", so no backend proxy is needed).
+  // YouTube video titles aren't structured "Artist - Title" metadata —
+  // especially for lofi/background tracks, which often have no real
+  // lyrics at all — so this is a best-effort guess with a graceful
+  // "not found" state, not a reliable match every time.
+  function musicGuessArtistTitle(track){
+    let t = (track.title || '').trim();
+    t = t.replace(/[\(\[][^)\]]*\b(official|video|audio|lyrics?|visualizer|remaster\w*|hd|4k|mv)\b[^)\]]*[\)\]]/gi, '');
+    t = t.replace(/\s+/g, ' ').trim();
+    const m = t.match(/^(.+?)\s[-–—]\s(.+)$/);
+    if(m) return { artist: m[1].trim(), title: m[2].trim() };
+    return { artist: (track.channel || '').trim(), title: t };
+  }
+  async function openLyrics(){
+    if(!musicCurrentTrack) return;
+    const overlay = $('lyricsModalOverlay'), titleEl = $('lyricsModalTitle'), body = $('lyricsModalBody');
+    if(!overlay || !body) return;
+    titleEl.textContent = musicCurrentTrack.title;
+    overlay.classList.add('open');
+    const { artist, title } = musicGuessArtistTitle(musicCurrentTrack);
+    if(!artist || !title){
+      body.innerHTML = '<div class="lyrics-modal-empty">Couldn’t tell the artist and song apart from this video’s title.</div>';
+      return;
+    }
+    body.innerHTML = '<div class="lyrics-modal-loading">Looking for lyrics…</div>';
+    try{
+      const r = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`);
+      const data = await r.json().catch(() => ({}));
+      if(!r.ok || !data.lyrics){
+        body.innerHTML = `<div class="lyrics-modal-empty">No lyrics found for "${escHtml(title)}" by ${escHtml(artist)}.</div>`;
+        return;
+      }
+      body.textContent = data.lyrics.trim();
+    }catch(e){
+      console.error('Lyrics lookup failed', e);
+      body.innerHTML = '<div class="lyrics-modal-error">Could not reach the lyrics service right now.</div>';
+    }
+  }
+  $('lyricsModalClose').onclick = () => $('lyricsModalOverlay').classList.remove('open');
+  $('lyricsModalOverlay').addEventListener('click', (e) => { if(e.target === $('lyricsModalOverlay')) $('lyricsModalOverlay').classList.remove('open'); });
   function renderMusicResults(){
     const box = $('musicResults'); if(!box) return;
     if(!musicResults.length){ box.innerHTML = '<div class="music-empty">Search for a song to play it here.</div>'; return; }
