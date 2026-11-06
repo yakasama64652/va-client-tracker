@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LinkedIn Training</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet">
+<style>
+/* ===================== Provenance ===================== 2026-11-06
+   Fifth Productivity Tool Simulator (see CLAUDE.md), after Gmail,
+   Outlook, Calendar, and Teams Training — a realistic DOM/CSS clone of
+   a signed-in professional networking site, not a Canvas pixel-art
+   scene. Icons are Material Symbols, same reasoning as every other
+   sim here: no reliable CDN-hosted brand icon font exists for the real
+   app, and Material Symbols is a free, reliable stand-in already used
+   everywhere else in this project. Font stack leads with the system
+   UI stack (-apple-system/Segoe UI/Roboto) so it renders in the real
+   OS typeface rather than downloading a brand-specific web font.
+   Structurally distinct from every other simulator here: a social
+   feed with post/like/comment/repost, a connections network with
+   invitations and suggestions, 1:1 messaging, a job board with search
+   and an Easy Apply flow, and a fully editable profile (headline,
+   about, skills, experience, education) are all real features of the
+   site being modeled, with no equivalent in Gmail/Outlook/Calendar/
+   Teams Training. No real logo, wordmark, or brand color scheme
+   lifted pixel-for-pixel is used anywhere in the UI chrome — the
+   top-left mark is a plain generic icon plus the words "LinkedIn
+   Training", the same kind of substitution Gmail Training made for
+   its own wordmark. This sim has no start screen and no leaderboard,
+   matching the real, current behavior of all four sibling sims (not
+   the aspirational "leaderboard bridge" line in CLAUDE.md's prose,
+   confirmed against the actual code and reconfirmed with Andy) — it
+   boots straight into the app, and "Finish Training" just shows a
+   local points summary. ===== */
+.material-symbols-outlined{ font-family:'Material Symbols Outlined'; font-weight:normal; font-style:normal; font-size:20px; line-height:1; letter-spacing:normal; text-transform:none; display:inline-block; white-space:nowrap; word-wrap:normal; direction:ltr; -webkit-font-smoothing:antialiased; font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; vertical-align:middle; }
+.material-symbols-outlined.filled{ font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
+:root{
+  --li-blue:#0a66c2; --li-blue-dark:#004182; --li-blue-tint:#e9f3ff;
+  --surface:#fff; --surface-2:#f4f2ee; --text:#191919; --text-soft:#666666;
+  --border:#d9d9d9; --accent:#0a66c2; --accent-dark:#004182; --amber:#f5a623; --warn:#c0392b; --good:#057642;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;min-height:100%;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--surface-2)}
+
+/* ---------- start / results overlay shell ---------- */
+#shell{width:100%;max-width:640px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;align-items:center;min-height:100%;justify-content:center}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:36px 36px 28px;text-align:center;box-shadow:0 1px 2px rgba(25,25,25,.08),0 4px 20px rgba(25,25,25,.08);width:100%}
+.panel .kicker{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:500;letter-spacing:.6px;text-transform:uppercase;color:var(--text-soft);margin:0 0 14px}
+.panel-badge{width:48px;height:48px;border-radius:50%;background:var(--li-blue-tint);color:var(--accent-dark);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.panel-badge .material-symbols-outlined{font-size:26px}
+.panel h2{font-size:23px;margin:0 0 10px;font-weight:700;color:var(--text);letter-spacing:-.2px}
+.panel .sub{font-size:14px;color:var(--text-soft);line-height:1.6;margin:0 auto 22px;max-width:480px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:inherit;font-weight:600;font-size:14px;background:var(--accent);color:#fff;border:0;border-radius:24px;padding:11px 24px;cursor:pointer;box-shadow:0 1px 2px rgba(25,25,25,.3);margin-bottom:20px}
+.btn:hover{background:var(--accent-dark)}
+.btn .material-symbols-outlined{font-size:18px}
+.results-list{text-align:left;max-width:520px;margin:0 auto 20px;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+.results-list .ri{display:flex;gap:9px;align-items:flex-start;font-size:13px;padding:9px 11px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border)}
+.results-list .ri.pass{border-color:var(--good);background:#e4f3eb}
+.results-list .ri.fail{background:#fdf0f1;border-color:var(--warn)}
+.results-list .ri .ic{flex:none;display:flex}
+.results-list .ri.pass .ic{color:var(--good)}
+.results-list .ri.fail .ic{color:var(--warn)}
+.win-score{font-size:38px;font-weight:700;color:var(--text);margin:4px 0 4px;letter-spacing:-.5px}
+.win-score-label{font-size:12px;color:var(--text-soft);text-transform:uppercase;letter-spacing:.5px;margin-bottom:18px}
+.overlay{position:fixed;inset:0;background:rgba(25,25,25,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:70}
+.overlay.open{display:flex}
+
+/* ---------- objectives panel ---------- */
+.obj-panel{display:none;margin-top:auto;width:100%;flex-shrink:0;max-height:55%;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 1px 3px rgba(25,25,25,.15);z-index:5;flex-direction:column;overflow:hidden;font-family:inherit}
+.obj-panel.show{display:flex}
+.obj-head{flex:none;display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;background:var(--surface-2);border-bottom:1px solid var(--border);color:var(--text-soft)}
+.obj-head b{font-size:12.5px;flex:1;color:var(--text);font-weight:600}
+.obj-list{flex:1;overflow-y:auto;padding:8px 14px;display:flex;flex-direction:column;gap:7px}
+.obj-panel.collapsed .obj-list,.obj-panel.collapsed .obj-foot{display:none}
+.obj-item{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.4;color:var(--text-soft)}
+.obj-item .mk{flex:none;display:flex;margin-top:1px}
+.obj-item .mk .material-symbols-outlined{font-size:16px}
+.obj-item.done{color:var(--text)}
+.obj-item.done .mk{color:var(--good)}
+.obj-foot{flex:none;display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
+.obj-foot button{flex:1;font-family:inherit;font-size:12px;font-weight:600;padding:9px 6px;border-radius:16px;cursor:pointer}
+.obj-finish{background:var(--accent);color:#fff;border:0}
+.obj-finish:hover{background:var(--accent-dark)}
+.obj-menu{background:none;border:1px solid var(--border);color:var(--text-soft)}
+.obj-menu:hover{background:var(--surface-2)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#1b1b1b;color:#fff;font-size:13px;padding:12px 18px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:60;max-width:80%;text-align:center}
+.toast.show{opacity:1}
+
+/* ---------- the LinkedIn-like app itself ---------- */
+#linkedinApp{display:none;height:100vh;width:100%;flex-direction:column;background:var(--surface-2);font-size:14px;overflow:hidden}
+#linkedinApp.show{display:flex}
+.li-empty{margin:20px auto;color:var(--text-soft);font-size:13px;text-align:center;padding:30px}
+.li-avatar{flex:none;width:44px;height:44px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+
+/* topbar */
+.li-topbar{flex:none;height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border);position:relative;z-index:30}
+.li-logo{flex:none;display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:var(--li-blue)}
+.li-logo-ic{width:32px;height:32px;border-radius:6px;background:var(--li-blue);color:#fff;display:flex;align-items:center;justify-content:center}
+.li-search-wrap{position:relative;flex:none;width:260px}
+.li-search{display:flex;align-items:center;gap:8px;background:var(--surface-2);border-radius:4px;padding:0 10px;height:34px}
+.li-search input{flex:1;border:0;background:none;outline:0;font-size:13.5px;color:var(--text);font-family:inherit}
+.li-search .material-symbols-outlined{font-size:18px;color:var(--text-soft)}
+.li-search-results{position:absolute;top:38px;left:0;width:100%;background:#fff;border:1px solid var(--border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.15);max-height:360px;overflow-y:auto;display:none;z-index:40}
+.li-search-results.open{display:block}
+.li-search-result{display:flex;gap:10px;align-items:center;padding:8px 12px;cursor:pointer}
+.li-search-result:hover{background:var(--surface-2)}
+.li-search-empty{padding:16px;text-align:center;font-size:12.5px;color:var(--text-soft)}
+.li-topbar-spacer{flex:1}
+.li-topnav{display:flex;align-items:stretch;height:100%}
+.li-nav-item{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 14px;cursor:pointer;color:var(--text-soft);font-size:10.5px;border-bottom:2px solid transparent}
+.li-nav-item .material-symbols-outlined{font-size:22px}
+.li-nav-item.active{color:var(--text);border-bottom-color:var(--text)}
+.li-nav-item:hover{color:var(--text)}
+.li-badge{position:absolute;top:2px;right:4px;background:var(--warn);color:#fff;font-size:9px;font-weight:700;min-width:15px;height:15px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 3px}
+.li-me{gap:0}
+.li-avatar-sm{width:24px;height:24px;border-radius:50%;background:var(--li-blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+.li-me-pop{position:absolute;top:52px;right:0;background:#fff;border:1px solid var(--border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:10px;width:220px;font-size:12.5px;color:var(--text);display:none;z-index:40;text-align:left}
+.li-me-pop.open{display:block}
+.li-me-pop .who{padding:4px 8px 10px;border-bottom:1px solid var(--border);margin-bottom:6px;color:var(--text-soft);font-size:11.5px}
+.li-me-pop-item{padding:8px;border-radius:4px;cursor:pointer}
+.li-me-pop-item:hover{background:var(--surface-2)}
+
+/* body layout */
+.li-body{flex:1;display:flex;min-height:0}
+.li-left-rail{flex:none;width:225px;display:flex;flex-direction:column;gap:12px;padding:14px 10px;overflow-y:auto;min-height:0}
+.li-profile-mini{background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden;cursor:pointer}
+.li-profile-mini .cover{height:36px;background:linear-gradient(135deg,var(--li-blue),var(--li-blue-dark))}
+.li-profile-mini .body{padding:0 12px 12px;margin-top:-20px}
+.li-profile-mini .avatar{width:56px;height:56px;border-radius:50%;border:2px solid #fff;background:var(--li-blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;margin-bottom:8px}
+.li-profile-mini .nm{font-weight:600;font-size:13.5px;color:var(--text)}
+.li-profile-mini .hd{font-size:11px;color:var(--text-soft);margin:2px 0 8px;line-height:1.4}
+.li-profile-mini .stat{display:flex;justify-content:space-between;font-size:11px;padding:6px 0;border-top:1px solid var(--border);color:var(--text-soft)}
+.li-profile-mini .stat b{color:var(--text)}
+.li-main{flex:1;overflow-y:auto;padding:16px;min-width:0}
+.li-right-rail{flex:none;width:260px;padding:14px 10px;overflow-y:auto}
+.li-right-rail.hide{display:none}
+
+/* shared cards / posts */
+.li-card{background:#fff;border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:12px}
+.li-composer{display:flex;gap:10px;align-items:center}
+.li-composer input{flex:1;border:1px solid var(--border);border-radius:30px;padding:10px 16px;font-size:14px;font-family:inherit;outline:0;background:var(--surface-2)}
+.li-composer input:focus{background:#fff;border-color:var(--li-blue)}
+.li-composer-foot{display:flex;justify-content:flex-end;margin-top:10px}
+.li-post-btn{background:var(--li-blue);color:#fff;border:0;border-radius:18px;padding:8px 20px;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit}
+.li-post-btn:hover{background:var(--li-blue-dark)}
+.li-post-btn:disabled{opacity:.5;cursor:default}
+.li-post{display:flex;gap:10px}
+.li-post-body{flex:1;min-width:0}
+.li-repost-tag{font-size:11.5px;color:var(--text-soft);display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.li-post-head .nm{font-weight:600;font-size:13.5px;color:var(--text)}
+.li-post-head .hd{font-size:11.5px;color:var(--text-soft);line-height:1.3}
+.li-post-head .tm{font-size:11px;color:var(--text-soft)}
+.li-post-text{font-size:13.5px;line-height:1.5;margin:8px 0;white-space:pre-wrap;color:var(--text)}
+.li-post-actions{display:flex;border-top:1px solid var(--border);padding-top:6px;margin-top:6px}
+.li-post-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:none;border:0;padding:8px 4px;border-radius:4px;cursor:pointer;color:var(--text-soft);font-size:12.5px;font-weight:600;font-family:inherit}
+.li-post-actions button:hover{background:var(--surface-2)}
+.li-post-actions button.liked{color:var(--li-blue)}
+.li-comments{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.li-comment{display:flex;gap:8px}
+.li-comment-text{background:var(--surface-2);border-radius:14px;padding:6px 12px;font-size:12.5px}
+.li-comment-text .nm{font-weight:600;margin-right:4px}
+.li-comment-input-row{display:flex;gap:8px;margin-top:8px}
+.li-comment-input-row input{flex:1;border:1px solid var(--border);border-radius:16px;padding:7px 14px;font-size:12.5px;outline:0;font-family:inherit}
+.li-comment-input-row button{flex:none;border:0;background:var(--li-blue);color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+/* My Network */
+.li-net-section{margin-bottom:24px}
+.li-net-section h3{font-size:16px;margin:0 0 10px}
+.li-net-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.li-net-card{background:#fff;border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center}
+.li-net-card .li-avatar{margin:0 auto 10px;width:64px;height:64px;font-size:20px}
+.li-net-card .nm{font-weight:600;font-size:13.5px}
+.li-net-card .hd{font-size:11.5px;color:var(--text-soft);margin:4px 0 12px;min-height:30px}
+.li-net-card button{width:100%;padding:7px;border-radius:16px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.li-net-card .connect-btn{background:none;border:1.5px solid var(--li-blue);color:var(--li-blue)}
+.li-net-card .connect-btn.sent{border-color:var(--border);color:var(--text-soft);cursor:default}
+.li-net-card .accept-btn{background:var(--li-blue);color:#fff;border:0;margin-bottom:6px}
+.li-net-card .ignore-btn{background:none;border:1px solid var(--border);color:var(--text)}
+.li-conn-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:8px}
+.li-conn-row .info{flex:1;min-width:0}
+.li-conn-row .info .nm{font-weight:600;font-size:13px}
+.li-conn-row .info .hd{font-size:11.5px;color:var(--text-soft)}
+.li-conn-row button{flex:none;padding:7px 16px;border-radius:16px;border:1px solid var(--li-blue);background:none;color:var(--li-blue);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+
+/* Jobs */
+.li-jobs-layout{display:flex;gap:16px;height:100%}
+.li-jobs-list{flex:none;width:340px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.li-jobs-search{display:flex;gap:8px;margin-bottom:4px}
+.li-jobs-search input{flex:1;border:1px solid var(--border);border-radius:4px;padding:8px 10px;font-size:13px;outline:0;font-family:inherit}
+.li-job-card{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px;cursor:pointer;display:flex;gap:10px}
+.li-job-card.active{border-color:var(--li-blue);box-shadow:0 0 0 1px var(--li-blue)}
+.li-job-logo{flex:none;width:44px;height:44px;border-radius:6px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.li-job-card .ttl{font-weight:600;font-size:13px;color:var(--li-blue)}
+.li-job-card .co{font-size:12px;color:var(--text)}
+.li-job-card .loc{font-size:11px;color:var(--text-soft)}
+.li-job-card .meta{font-size:10.5px;color:var(--text-soft);margin-top:4px}
+.li-job-card .applied-tag{color:var(--good);font-weight:600}
+.li-jobs-detail{flex:1;background:#fff;border:1px solid var(--border);border-radius:8px;padding:24px;overflow-y:auto}
+.li-jobs-detail h2{margin:0 0 4px;font-size:20px}
+.li-jobs-detail .co-line{font-size:14px;color:var(--text);margin-bottom:2px}
+.li-jobs-detail .meta-line{font-size:12.5px;color:var(--text-soft);margin-bottom:16px}
+.li-jobs-detail .desc{font-size:13.5px;line-height:1.6;white-space:pre-wrap;margin-bottom:20px}
+
+/* Messaging */
+.li-msg-layout{display:flex;height:100%;background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.li-msg-list{flex:none;width:280px;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.li-msg-list-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.li-new-msg-btn{background:none;border:0;cursor:pointer;color:var(--text-soft);display:flex;align-items:center}
+.li-new-msg-btn:hover{color:var(--li-blue)}
+.li-msg-row{display:flex;gap:10px;padding:10px 14px;cursor:pointer}
+.li-msg-row:hover{background:var(--surface-2)}
+.li-msg-row.active{background:var(--li-blue-tint)}
+.li-msg-row .nm{font-weight:600;font-size:13px}
+.li-msg-row .pv{font-size:11.5px;color:var(--text-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-msg-thread{flex:1;display:flex;flex-direction:column;min-width:0}
+.li-msg-thread-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;font-weight:600}
+.li-msg-thread-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.li-msg-bubble{max-width:70%}
+.li-msg-bubble.me{align-self:flex-end}
+.li-msg-bubble .b{background:var(--surface-2);border-radius:14px;padding:8px 12px;font-size:13px}
+.li-msg-bubble.me .b{background:var(--li-blue-tint)}
+.li-msg-bubble .tm{font-size:10px;color:var(--text-soft);margin-top:2px}
+.li-msg-compose{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
+.li-msg-compose input{flex:1;border:1px solid var(--border);border-radius:20px;padding:8px 14px;font-size:13px;outline:0;font-family:inherit}
+.li-msg-compose button{flex:none;border:0;background:var(--li-blue);color:#fff;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.li-newmsg-to{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.li-newmsg-to label{font-size:12.5px;color:var(--text-soft)}
+.li-newmsg-to select{flex:1;border:1px solid var(--border);border-radius:4px;padding:6px 8px;font-size:13px;font-family:inherit;background:#fff;color:var(--text)}
+
+/* Notifications */
+.li-notif-row{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+.li-notif-row:last-child{border-bottom:0}
+.li-notif-row.unread{background:var(--li-blue-tint)}
+.li-notif-icon{flex:none;width:36px;height:36px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--li-blue)}
+.li-notif-text{flex:1;font-size:13px}
+.li-notif-time{font-size:11px;color:var(--text-soft)}
+
+/* Profile */
+.li-profile-cover{height:80px;border-radius:8px 8px 0 0;background:linear-gradient(135deg,var(--li-blue),var(--li-blue-dark))}
+.li-profile-head{background:#fff;border:1px solid var(--border);border-top:0;border-radius:0 0 8px 8px;padding:0 20px 16px;margin-bottom:16px;position:relative}
+.li-profile-head .avatar{width:96px;height:96px;border-radius:50%;border:4px solid #fff;background:var(--li-blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;margin-top:-48px}
+.li-profile-head h2{margin:10px 0 2px;font-size:22px}
+.li-profile-head .hd{font-size:14px;color:var(--text)}
+.li-profile-head .loc{font-size:12.5px;color:var(--text-soft);margin-top:4px}
+.li-profile-edit-btn{position:absolute;top:16px;right:16px;padding:7px 16px;border-radius:16px;border:1.5px solid var(--li-blue);background:none;color:var(--li-blue);font-weight:600;font-size:12.5px;cursor:pointer;font-family:inherit}
+.li-profile-section{background:#fff;border:1px solid var(--border);border-radius:8px;padding:18px 20px;margin-bottom:16px}
+.li-profile-section h3{margin:0 0 12px;font-size:16px}
+.li-edit-field{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:13.5px;font-family:inherit;outline:0;margin-bottom:10px;color:var(--text)}
+.li-edit-field:focus{border-color:var(--li-blue)}
+textarea.li-edit-field{resize:vertical;min-height:70px}
+.li-skill-chip{display:inline-flex;align-items:center;gap:6px;background:var(--li-blue-tint);color:var(--li-blue-dark);border-radius:16px;padding:6px 12px;font-size:12.5px;font-weight:600;margin:0 6px 6px 0}
+.li-skill-chip .x{cursor:pointer;font-size:12px;line-height:1}
+.li-skill-add-row{display:flex;gap:8px;margin-top:4px}
+.li-skill-add-row input{margin-bottom:0}
+.li-exp-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.li-exp-item:last-child{border-bottom:0}
+.li-exp-item .co-ic{flex:none;width:40px;height:40px;border-radius:6px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--text-soft)}
+.li-exp-item .body{flex:1;min-width:0}
+.li-exp-item .ttl{font-weight:600;font-size:13.5px}
+.li-exp-item .co{font-size:12.5px;color:var(--text)}
+.li-exp-item .dt{font-size:11.5px;color:var(--text-soft)}
+.li-exp-remove{flex:none;background:none;border:0;cursor:pointer;color:var(--text-soft);height:24px}
+.li-add-mini-form{background:var(--surface-2);border-radius:8px;padding:12px;margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.li-add-mini-form input{margin-bottom:0}
+
+@media (max-width:900px){
+  .li-right-rail{display:none !important}
+  .li-left-rail{width:170px}
+  .obj-panel{position:fixed;left:8px;right:8px;bottom:8px;width:auto;max-height:50vh;margin-top:0;z-index:45;box-shadow:0 2px 6px rgba(25,25,25,.15),0 8px 24px rgba(25,25,25,.15)}
+  .li-jobs-layout{flex-direction:column}
+  .li-jobs-list{width:100%;max-height:220px}
+  .li-nav-item span:not(.material-symbols-outlined){display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="shell">
+  <div class="overlay" id="resultsOverlay">
+    <div class="panel" style="max-width:560px">
+      <div class="panel-badge"><span class="material-symbols-outlined">fact_check</span></div>
+      <p class="kicker">Session Results</p>
+      <h2>Training Summary</h2>
+      <div class="win-score" id="resultsScore">0</div>
+      <div class="win-score-label">Points Earned</div>
+      <div class="results-list" id="resultsList"></div>
+      <button type="button" class="btn" id="trainAgainBtn"><span class="material-symbols-outlined">replay</span>Train Again</button>
+    </div>
+  </div>
+</div>
+
+<div id="linkedinApp">
+  <div class="li-topbar">
+    <div class="li-logo"><span class="li-logo-ic"><span class="material-symbols-outlined" style="font-size:18px">work</span></span>LinkedIn Training</div>
+    <div class="li-search-wrap">
+      <div class="li-search"><span class="material-symbols-outlined">search</span><input type="text" id="searchInput" placeholder="Search" autocomplete="off"></div>
+      <div class="li-search-results" id="searchResults"></div>
+    </div>
+    <div class="li-topbar-spacer"></div>
+    <div class="li-topnav">
+      <div class="li-nav-item active" data-view="home"><span class="material-symbols-outlined filled">home</span><span>Home</span></div>
+      <div class="li-nav-item" data-view="network"><span class="material-symbols-outlined">group</span><span>My Network</span></div>
+      <div class="li-nav-item" data-view="jobs"><span class="material-symbols-outlined">work</span><span>Jobs</span></div>
+      <div class="li-nav-item" data-view="messaging"><span class="material-symbols-outlined">chat_bubble</span><span>Messaging</span></div>
+      <div class="li-nav-item" data-view="notifications"><span class="material-symbols-outlined">notifications</span><span>Notifications</span><span class="li-badge" id="notifBadge" style="display:none">0</span></div>
+      <div class="li-nav-item li-me" id="meBtn">
+        <div class="li-avatar-sm" id="meAvatarSm">VA</div><span>Me <span class="material-symbols-outlined" style="font-size:14px">arrow_drop_down</span></span>
+        <div class="li-me-pop" id="mePop">
+          <div class="who"><b style="color:var(--text)">VA Trainee</b><br>va.trainee@lavaautomation.com<br>Training simulator — no real LinkedIn account is affected.</div>
+          <div class="li-me-pop-item" id="mePopProfile">View Profile</div>
+          <div class="li-me-pop-item" id="mePopSignout">Sign Out</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="li-body">
+    <div class="li-left-rail">
+      <div class="li-profile-mini" id="leftRailProfile">
+        <div class="cover"></div>
+        <div class="body" id="leftRailProfileBody"></div>
+      </div>
+      <div class="obj-panel" id="objPanel">
+        <div class="obj-head" id="objHead"><span class="material-symbols-outlined" style="font-size:16px">checklist</span><b id="objHeadText">Training Objectives (0/12)</b><span class="material-symbols-outlined" id="objChevron" style="font-size:18px">expand_more</span></div>
+        <div class="obj-list" id="objList"></div>
+        <div class="obj-foot">
+          <button type="button" class="obj-menu" id="objMenuBtn">Restart Training</button>
+          <button type="button" class="obj-finish" id="objFinishBtn">Finish Training</button>
+        </div>
+      </div>
+    </div>
+    <div class="li-main" id="mainPane"></div>
+    <div class="li-right-rail" id="rightRail"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  var ME = { name:'VA Trainee', initials:'VA', avatarColor:'#0a66c2', location:'Cebu City, Philippines' };
+  var NEWS_ITEMS = [
+    { title:'Remote insurance roles are on the rise', meta:'3d ago • 1,204 readers' },
+    { title:'5 tips for a standout VA profile', meta:'1w ago • 842 readers' },
+    { title:'How agencies are using automation in 2026', meta:'2w ago • 3,011 readers' }
+  ];
+
+  function seedPosts(){
+    return [
+      { id:'p1', author:'Monica Reyes', headline:'Agency Owner at Summit Insurance Group', avatar:'M', color:'#c0392b', time:'2h', text:"Proud of our VA team for crushing Q3 — client satisfaction is up 20%!", liked:false, likeCount:14, comments:[{author:'Diego Ramirez', from:'them', text:'Well deserved!', time:'1h'}] },
+      { id:'p2', author:'Diego Ramirez', headline:'Account Manager | Personal & Commercial Lines', avatar:'D', color:'#16a085', time:'5h', text:'Reminder: open enrollment season is coming up. Start reaching out to clients about policy reviews now before the rush.', liked:false, likeCount:6, comments:[] },
+      { id:'p3', author:'Ellen Wu', headline:'Recruiting VAs for Insurance Agencies', avatar:'E', color:'#8e44ad', time:'1d', text:"We're hiring! Looking for a detail-oriented VA experienced in COI processing. Comment or send a message if interested.", liked:false, likeCount:22, comments:[{author:'Harriet Oduya', from:'them', text:'Sent you a message!', time:'20h'}] },
+      { id:'p4', author:'LAVA Automation', headline:'Empowering insurance agencies with trained VA talent', avatar:'L', color:'#0a66c2', time:'2d', text:'New training module alert: our VAs are leveling up their LinkedIn skills this week.', liked:false, likeCount:31, comments:[] },
+      { id:'p5', author:'Harriet Oduya', headline:'Client Services Specialist', avatar:'H', color:'#d35400', time:'3d', text:'Does anyone have tips for explaining deductibles to first-time policyholders? Looking for simple analogies that click.', liked:false, likeCount:4, comments:[] }
+    ];
+  }
+  function seedInvitations(){
+    return [
+      { id:'i1', name:'Alicia Monroe', headline:'Team Leader at LAVA Automation', avatar:'A', color:'#e67e22' },
+      { id:'i2', name:'Karla Jimenez', headline:'Insurance Agency Owner', avatar:'K', color:'#2980b9' }
+    ];
+  }
+  function seedSuggestions(){
+    return [
+      { id:'s1', name:'Owen Faulkner', headline:'Producer at Faulkner Insurance', avatar:'O', color:'#7f8c8d', sent:false },
+      { id:'s2', name:'Bianca Cruz', headline:'VA Mentor', avatar:'B', color:'#9b59b6', sent:false },
+      { id:'s3', name:'Niccole Park', headline:'Insurance Recruiter', avatar:'N', color:'#27ae60', sent:false }
+    ];
+  }
+  function seedConnections(){
+    return [
+      { id:'c1', name:'Monica Reyes', headline:'Agency Owner at Summit Insurance Group', avatar:'M', color:'#c0392b' }
+    ];
+  }
+  function seedConversations(){
+    return [
+      { id:'cv1', name:'Monica Reyes', avatar:'M', color:'#c0392b', messages:[ { from:'them', text:"Hey! Thanks for connecting. Let me know if you ever need an extra set of hands reviewing client files.", time:'1d' } ] }
+    ];
+  }
+  function seedJobs(){
+    return [
+      { id:'j1', title:'Virtual Assistant — Insurance Operations', company:'Summit Insurance Group', location:'Remote', logoColor:'#c0392b', posted:'2d ago', applicants:34, applied:false, description:"Support a growing independent agency with quoting, COI processing, and client communication. 2+ years of insurance VA experience preferred. Fully remote, flexible hours." },
+      { id:'j2', title:'Insurance Account Manager', company:'Faulkner Insurance', location:'Cebu City, Philippines', logoColor:'#7f8c8d', posted:'1w ago', applicants:51, applied:false, description:'Manage a book of personal and commercial lines clients, handle renewals, and coordinate with carriers on behalf of policyholders.' },
+      { id:'j3', title:'Client Services Specialist (Remote)', company:'Horizon Underwriters', location:'Remote', logoColor:'#2980b9', posted:'3d ago', applicants:12, applied:false, description:'Front-line support for policyholders — answering coverage questions, processing endorsements, and escalating claims issues.' },
+      { id:'j4', title:'Policy Processing VA', company:'LAVA Automation Partners', location:'Remote', logoColor:'#0a66c2', posted:'5h ago', applicants:8, applied:false, description:'Entry-level opportunity processing new business submissions and policy changes for multiple partner agencies.' }
+    ];
+  }
+  function seedNotifications(){
+    return [
+      { id:'n1', text:'Monica Reyes liked your comment.', time:'2h', read:false, icon:'thumb_up' },
+      { id:'n2', text:"Ellen Wu posted: “We're hiring!…”", time:'1d', read:false, icon:'feed' },
+      { id:'n3', text:'Karla Jimenez wants to connect.', time:'1d', read:false, icon:'person_add' },
+      { id:'n4', text:'Your profile was viewed 5 times this week.', time:'3d', read:true, icon:'visibility' }
+    ];
+  }
+  function seedSkills(){ return ['Customer Service', 'Data Entry', 'Policy Servicing']; }
+  function seedExperience(){
+    return [
+      { id:'e1', title:'Virtual Assistant', company:'Summit Insurance Group', dates:'2024 – Present' },
+      { id:'e2', title:'Customer Support Representative', company:'BrightDesk BPO', dates:'2022 – 2024' }
+    ];
+  }
+  function seedEducation(){
+    return [
+      { id:'ed1', school:'University of Cebu', degree:'Bachelor of Science in Business Administration', dates:'2018 – 2022' }
+    ];
+  }
+
+  var posts, invitations, suggestions, connections, conversations, jobs, notifications;
+  var meHeadline, meAbout, meSkills, meExperience, meEducation;
+  var currentView, activeConversationId, activeJobId, composingNewMsg, profileEditing;
+  var jobQuery, invitationAccepted, searchUsed, jobsFiltered, notificationsOpened, profileEdited;
+  var nextSeq;
+
+  function resetState(){
+    posts = seedPosts();
+    invitations = seedInvitations();
+    suggestions = seedSuggestions();
+    connections = seedConnections();
+    conversations = seedConversations();
+    jobs = seedJobs();
+    notifications = seedNotifications();
+    meHeadline = 'Virtual Assistant | Insurance Operations Support';
+    meAbout = 'Detail-oriented virtual assistant supporting independent insurance agencies with quoting, policy servicing, and client communication. Always looking to learn new tools and grow my skill set.';
+    meSkills = seedSkills();
+    meExperience = seedExperience();
+    meEducation = seedEducation();
+    currentView = 'home';
+    activeConversationId = null;
+    activeJobId = null;
+    composingNewMsg = false;
+    profileEditing = false;
+    jobQuery = '';
+    invitationAccepted = false;
+    searchUsed = false;
+    jobsFiltered = false;
+    notificationsOpened = false;
+    profileEdited = false;
+    nextSeq = 1;
+  }
+
+  function postById(id){ return posts.filter(function(p){ return p.id===id; })[0]; }
+  function conversationById(id){ return conversations.filter(function(c){ return c.id===id; })[0]; }
+  function jobById(id){ return jobs.filter(function(j){ return j.id===id; })[0]; }
+  function removeById(arr, id){ for (var i=0;i<arr.length;i++){ if (arr[i].id===id) return arr.splice(i,1)[0]; } return null; }
+  function openOrCreateConversation(c){
+    var conv = conversations.filter(function(x){ return x.name===c.name; })[0];
+    if (!conv){ conv = { id:'cv'+(nextSeq++), name:c.name, avatar:c.avatar, color:c.color, messages:[] }; conversations.push(conv); }
+    activeConversationId = conv.id;
+    return conv;
+  }
+
+  // ---------- objectives ----------
+  var OBJECTIVES = [
+    { id:'o1', points:10, text:'Share an update of your own on the Home feed.',
+      check: function(){ return posts.some(function(p){ return p.id.indexOf('np')===0; }); } },
+    { id:'o2', points:10, text:'Like a post in your feed.',
+      check: function(){ return posts.some(function(p){ return p.liked; }); } },
+    { id:'o3', points:10, text:"Comment on one of your connections' posts.",
+      check: function(){ return posts.some(function(p){ return p.comments.some(function(c){ return c.from==='me'; }); }); } },
+    { id:'o4', points:10, text:'Repost something from your feed to share it with your own network.',
+      check: function(){ return posts.some(function(p){ return !!p.repostOf; }); } },
+    { id:'o5', points:10, text:'Accept a connection invitation in My Network.',
+      check: function(){ return invitationAccepted; } },
+    { id:'o6', points:10, text:'Send a new connection request to someone in "People you may know."',
+      check: function(){ return suggestions.some(function(s){ return s.sent; }); } },
+    { id:'o7', points:10, text:'Send a message to one of your connections.',
+      check: function(){ return conversations.some(function(c){ return c.messages.some(function(m){ return m.from==='me'; }); }); } },
+    { id:'o8', points:10, text:'Use the search bar to look someone up.',
+      check: function(){ return searchUsed; } },
+    { id:'o9', points:10, text:'Search or filter the Jobs list for a role.',
+      check: function(){ return jobsFiltered; } },
+    { id:'o10', points:10, text:'Easy Apply to a job posting.',
+      check: function(){ return jobs.some(function(j){ return j.applied; }); } },
+    { id:'o11', points:10, text:'Edit your profile — update your headline, about section, or skills.',
+      check: function(){ return profileEdited; } },
+    { id:'o12', points:10, text:'Check your Notifications.',
+      check: function(){ return notificationsOpened; } }
+  ];
+  function objectiveStatus(){ return OBJECTIVES.map(function(o){ return { o:o, pass: !!o.check() }; }); }
+
+  // ---------- toast ----------
+  var toastTimer = null;
+  function showToast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+  }
+
+  // ---------- render dispatch ----------
+  function render(){
+    renderTopNav();
+    renderLeftRail();
+    renderMain();
+    renderRightRail();
+    renderObjectives(); // last: reflects any state this render's other steps just set
+  }
+  function renderTopNav(){
+    Array.prototype.forEach.call(document.querySelectorAll('.li-nav-item[data-view]'), function(el){
+      el.classList.toggle('active', el.getAttribute('data-view')===currentView);
+    });
+    var unread = notifications.filter(function(n){ return !n.read; }).length;
+    var badge = $('notifBadge');
+    if (unread){ badge.style.display='flex'; badge.textContent = unread; } else { badge.style.display='none'; }
+  }
+  function renderLeftRail(){
+    $('leftRailProfileBody').innerHTML =
+      '<div class="avatar">'+ME.initials+'</div>'+
+      '<div class="nm">'+escHtml(ME.name)+'</div>'+
+      '<div class="hd">'+escHtml(meHeadline)+'</div>'+
+      '<div class="stat"><span>Connections</span><b>'+connections.length+'</b></div>'+
+      '<div class="stat"><span>Who viewed your profile</span><b>12</b></div>';
+    $('leftRailProfile').onclick = function(){ currentView='profile'; render(); };
+  }
+  function renderRightRail(){
+    var el = $('rightRail');
+    if (currentView!=='home'){ el.classList.add('hide'); return; }
+    el.classList.remove('hide');
+    el.innerHTML = '<div class="li-card"><h3 style="font-size:15px;margin:0 0 10px">LinkedIn News</h3>'+
+      NEWS_ITEMS.map(function(n){ return '<div style="margin-bottom:10px"><div style="font-size:12.5px;font-weight:600">'+escHtml(n.title)+'</div><div style="font-size:11px;color:var(--text-soft)">'+escHtml(n.meta)+'</div></div>'; }).join('')+
+      '</div>';
+  }
+  function renderMain(){
+    var pane = $('mainPane');
+    if (currentView==='home') renderHome(pane);
+    else if (currentView==='network') renderNetwork(pane);
+    else if (currentView==='jobs') renderJobs(pane);
+    else if (currentView==='messaging') renderMessaging(pane);
+    else if (currentView==='notifications') renderNotifications(pane);
+    else if (currentView==='profile') renderProfile(pane);
+  }
+
+  // ---------- Home feed ----------
+  function renderHome(pane){
+    pane.innerHTML =
+      '<div class="li-card"><div class="li-composer"><div class="li-avatar" style="background:'+ME.avatarColor+'">'+ME.initials+'</div><input type="text" id="composerInput" placeholder="Start a post, try writing about a client win or an industry tip"></div>'+
+      '<div class="li-composer-foot"><button type="button" class="li-post-btn" id="composerPostBtn">Post</button></div></div>'+
+      posts.map(postHtml).join('');
+    $('composerInput').addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); submitPost(); } });
+    $('composerPostBtn').onclick = submitPost;
+    wirePostHandlers();
+  }
+  function submitPost(){
+    var input = $('composerInput');
+    var txt = input.value.trim();
+    if (!txt){ showToast('Write something before posting.'); return; }
+    posts.unshift({ id:'np'+(nextSeq++), author:ME.name, headline:meHeadline, avatar:ME.initials, color:ME.avatarColor, time:'Just now', text:txt, liked:false, likeCount:0, comments:[] });
+    showToast('Posted to your feed.');
+    render();
+  }
+  function postHtml(p){
+    var repostTag = p.repostOf ? '<div class="li-repost-tag"><span class="material-symbols-outlined" style="font-size:15px">repeat</span>You reposted this</div>' : '';
+    return '<div class="li-card li-post">'+
+      '<div class="li-avatar" style="background:'+p.color+'">'+escHtml(p.avatar)+'</div>'+
+      '<div class="li-post-body">'+
+        repostTag+
+        '<div class="li-post-head"><div class="nm">'+escHtml(p.author)+'</div><div class="hd">'+escHtml(p.headline||'')+'</div><div class="tm">'+escHtml(p.time)+'</div></div>'+
+        '<div class="li-post-text">'+escHtml(p.text)+'</div>'+
+        '<div class="li-post-actions">'+
+          '<button type="button" class="li-like-btn'+(p.liked?' liked':'')+'" data-id="'+p.id+'"><span class="material-symbols-outlined'+(p.liked?' filled':'')+'" style="font-size:17px">thumb_up</span>Like'+(p.likeCount?' ('+p.likeCount+')':'')+'</button>'+
+          '<button type="button" class="li-comment-toggle-btn" data-id="'+p.id+'"><span class="material-symbols-outlined" style="font-size:17px">chat_bubble</span>Comment'+(p.comments.length?' ('+p.comments.length+')':'')+'</button>'+
+          '<button type="button" class="li-repost-btn'+(p.repostedByMe?' liked':'')+'" data-id="'+p.id+'"'+(p.repostedByMe?' disabled':'')+'><span class="material-symbols-outlined" style="font-size:17px">repeat</span>'+(p.repostedByMe?'Reposted':'Repost')+'</button>'+
+        '</div>'+
+        (p.comments.length?('<div class="li-comments">'+p.comments.map(function(c){
+          return '<div class="li-comment"><div class="li-avatar" style="width:28px;height:28px;font-size:11px;background:'+(c.from==='me'?ME.avatarColor:'#999')+'">'+(c.from==='me'?ME.initials:c.author.charAt(0))+'</div><div class="li-comment-text"><span class="nm">'+escHtml(c.author)+'</span>'+escHtml(c.text)+'</div></div>';
+        }).join('')+'</div>'):'')+
+        '<div class="li-comment-input-row" data-id="'+p.id+'" style="display:none"><input type="text" placeholder="Add a comment…"><button type="button"><span class="material-symbols-outlined" style="font-size:16px">send</span></button></div>'+
+      '</div></div>';
+  }
+  function wirePostHandlers(){
+    Array.prototype.forEach.call(document.querySelectorAll('.li-like-btn'), function(el){
+      el.onclick = function(){ var p = postById(el.getAttribute('data-id')); p.liked = !p.liked; p.likeCount += p.liked?1:-1; render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.li-comment-toggle-btn'), function(el){
+      el.onclick = function(){
+        var row = document.querySelector('.li-comment-input-row[data-id="'+el.getAttribute('data-id')+'"]');
+        row.style.display = row.style.display==='none' ? 'flex' : 'none';
+        if (row.style.display==='flex') row.querySelector('input').focus();
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.li-comment-input-row'), function(row){
+      var pid = row.getAttribute('data-id');
+      var input = row.querySelector('input'), btn = row.querySelector('button');
+      function send(){
+        var txt = input.value.trim(); if (!txt) return;
+        postById(pid).comments.push({ author:'You', from:'me', text:txt, time:'Just now' });
+        render();
+      }
+      btn.onclick = send;
+      input.addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); send(); } });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.li-repost-btn'), function(el){
+      el.onclick = function(){
+        var p = postById(el.getAttribute('data-id'));
+        if (p.repostedByMe) return;
+        p.repostedByMe = true;
+        posts.unshift({ id:'rp'+(nextSeq++), author:ME.name, headline:meHeadline, avatar:ME.initials, color:ME.avatarColor, time:'Just now', text:p.text, liked:false, likeCount:0, comments:[], repostOf:p.id });
+        showToast('Reposted to your network.');
+        render();
+      };
+    });
+  }
+
+  // ---------- My Network ----------
+  function renderNetwork(pane){
+    pane.innerHTML =
+      '<div class="li-net-section"><h3>Invitations ('+invitations.length+')</h3>'+
+        (invitations.length ? ('<div class="li-net-grid">'+invitations.map(function(p){
+          return '<div class="li-net-card"><div class="li-avatar" style="background:'+p.color+'">'+p.avatar+'</div><div class="nm">'+escHtml(p.name)+'</div><div class="hd">'+escHtml(p.headline)+'</div><button type="button" class="accept-btn" data-accept="'+p.id+'">Accept</button><button type="button" class="ignore-btn" data-ignore="'+p.id+'">Ignore</button></div>';
+        }).join('')+'</div>') : '<div class="li-empty">No pending invitations.</div>')+
+      '</div>'+
+      '<div class="li-net-section"><h3>People you may know</h3><div class="li-net-grid">'+
+        suggestions.map(function(p){
+          return '<div class="li-net-card"><div class="li-avatar" style="background:'+p.color+'">'+p.avatar+'</div><div class="nm">'+escHtml(p.name)+'</div><div class="hd">'+escHtml(p.headline)+'</div><button type="button" class="connect-btn'+(p.sent?' sent':'')+'" data-connect="'+p.id+'"'+(p.sent?' disabled':'')+'>'+(p.sent?'Pending':'Connect')+'</button></div>';
+        }).join('')+
+      '</div></div>'+
+      '<div class="li-net-section"><h3>Your connections ('+connections.length+')</h3>'+
+        (connections.length ? connections.map(function(c){
+          return '<div class="li-conn-row"><div class="li-avatar" style="background:'+c.color+'">'+c.avatar+'</div><div class="info"><div class="nm">'+escHtml(c.name)+'</div><div class="hd">'+escHtml(c.headline)+'</div></div><button type="button" data-message="'+c.id+'">Message</button></div>';
+        }).join('') : '<div class="li-empty">No connections yet.</div>')+
+      '</div>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-accept]'), function(el){
+      el.onclick = function(){
+        var inv = removeById(invitations, el.getAttribute('data-accept'));
+        if (inv){ connections.push({ id:inv.id, name:inv.name, headline:inv.headline, avatar:inv.avatar, color:inv.color }); invitationAccepted = true; showToast('You are now connected with '+inv.name+'.'); render(); }
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ignore]'), function(el){
+      el.onclick = function(){ removeById(invitations, el.getAttribute('data-ignore')); render(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-connect]'), function(el){
+      el.onclick = function(){
+        var s = suggestions.filter(function(x){ return x.id===el.getAttribute('data-connect'); })[0];
+        if (s && !s.sent){ s.sent = true; showToast('Invitation sent to '+s.name+'.'); render(); }
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-message]'), function(el){
+      el.onclick = function(){
+        var c = connections.filter(function(x){ return x.id===el.getAttribute('data-message'); })[0];
+        if (c){ openOrCreateConversation(c); currentView='messaging'; render(); }
+      };
+    });
+  }
+
+  // ---------- Jobs ----------
+  function renderJobs(pane){
+    var filtered = jobs.filter(function(j){
+      if (!jobQuery.trim()) return true;
+      return (j.title+' '+j.company+' '+j.location).toLowerCase().indexOf(jobQuery.toLowerCase())>=0;
+    });
+    if (!activeJobId || !filtered.some(function(j){ return j.id===activeJobId; })) activeJobId = filtered.length ? filtered[0].id : null;
+    var detail = activeJobId ? jobById(activeJobId) : null;
+    pane.innerHTML =
+      '<div class="li-jobs-layout">'+
+        '<div class="li-jobs-list">'+
+          '<div class="li-jobs-search"><input type="text" id="jobSearchInput" placeholder="Search by title, company, or location" value="'+escHtml(jobQuery)+'"><button type="button" class="li-post-btn" id="jobSearchBtn" style="flex:none">Search</button></div>'+
+          (filtered.length ? filtered.map(function(j){
+            return '<div class="li-job-card'+(j.id===activeJobId?' active':'')+'" data-job="'+j.id+'">'+
+              '<div class="li-job-logo" style="background:'+j.logoColor+'"><span class="material-symbols-outlined">business</span></div>'+
+              '<div style="min-width:0;flex:1"><div class="ttl">'+escHtml(j.title)+'</div><div class="co">'+escHtml(j.company)+'</div><div class="loc">'+escHtml(j.location)+'</div><div class="meta">'+escHtml(j.posted)+' • '+j.applicants+' applicants'+(j.applied?' <span class="applied-tag">• Applied</span>':'')+'</div></div>'+
+            '</div>';
+          }).join('') : '<div class="li-empty">No jobs match your search.</div>')+
+        '</div>'+
+        '<div class="li-jobs-detail">'+(detail ? jobDetailHtml(detail) : '<div class="li-empty">Select a job to view details.</div>')+'</div>'+
+      '</div>';
+    function runJobSearch(){ jobQuery = $('jobSearchInput').value; if (jobQuery.trim()) jobsFiltered = true; activeJobId = null; render(); }
+    $('jobSearchInput').addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); runJobSearch(); } });
+    $('jobSearchBtn').onclick = runJobSearch;
+    Array.prototype.forEach.call(document.querySelectorAll('.li-job-card'), function(el){ el.onclick = function(){ activeJobId = el.getAttribute('data-job'); render(); }; });
+    var applyBtn = $('easyApplyBtn');
+    if (applyBtn) applyBtn.onclick = function(){ var j = jobById(activeJobId); if (j && !j.applied){ j.applied = true; showToast('Applied to '+j.title+' at '+j.company+'.'); render(); } };
+  }
+  function jobDetailHtml(j){
+    return '<h2>'+escHtml(j.title)+'</h2>'+
+      '<div class="co-line">'+escHtml(j.company)+'</div>'+
+      '<div class="meta-line">'+escHtml(j.location)+' • '+escHtml(j.posted)+' • '+j.applicants+' applicants</div>'+
+      (j.applied ? '<button type="button" class="li-post-btn" disabled style="margin-bottom:16px">Applied ✓</button>' : '<button type="button" class="li-post-btn" id="easyApplyBtn" style="margin-bottom:16px">Easy Apply</button>')+
+      '<div class="desc">'+escHtml(j.description)+'</div>';
+  }
+
+  // ---------- Messaging ----------
+  function renderMessaging(pane){
+    if ((!activeConversationId || !conversationById(activeConversationId)) && conversations.length) activeConversationId = conversations[0].id;
+    var conv = activeConversationId ? conversationById(activeConversationId) : null;
+    pane.innerHTML =
+      '<div class="li-msg-layout">'+
+        '<div class="li-msg-list">'+
+          '<div class="li-msg-list-head"><b>Messaging</b><button type="button" class="li-new-msg-btn" id="newMsgBtn"><span class="material-symbols-outlined">edit_square</span></button></div>'+
+          (conversations.length ? conversations.map(function(c){
+            var last = c.messages[c.messages.length-1];
+            return '<div class="li-msg-row'+(c.id===activeConversationId && !composingNewMsg?' active':'')+'" data-conv="'+c.id+'"><div class="li-avatar" style="width:40px;height:40px;background:'+c.color+'">'+c.avatar+'</div><div style="min-width:0;flex:1"><div class="nm">'+escHtml(c.name)+'</div><div class="pv">'+escHtml(last?last.text:'Say hello!')+'</div></div></div>';
+          }).join('') : '<div class="li-empty" style="padding:20px">No conversations yet — connect with someone first.</div>')+
+        '</div>'+
+        '<div class="li-msg-thread" id="msgThread">'+(composingNewMsg ? newMsgComposeHtml() : (conv ? threadHtml(conv) : '<div class="li-empty">Select a conversation.</div>'))+'</div>'+
+      '</div>';
+    Array.prototype.forEach.call(document.querySelectorAll('.li-msg-row'), function(el){ el.onclick = function(){ activeConversationId = el.getAttribute('data-conv'); composingNewMsg=false; render(); }; });
+    $('newMsgBtn').onclick = function(){ composingNewMsg = true; render(); };
+    wireThreadHandlers();
+  }
+  function threadHtml(c){
+    return '<div class="li-msg-thread-head"><div class="li-avatar" style="width:32px;height:32px;background:'+c.color+'">'+c.avatar+'</div>'+escHtml(c.name)+'</div>'+
+      '<div class="li-msg-thread-body">'+(c.messages.length ? c.messages.map(function(m){
+        return '<div class="li-msg-bubble'+(m.from==='me'?' me':'')+'"><div class="b">'+escHtml(m.text)+'</div><div class="tm">'+escHtml(m.time)+'</div></div>';
+      }).join('') : '<div class="li-empty">Say hello to start the conversation.</div>')+'</div>'+
+      '<div class="li-msg-compose"><input type="text" id="msgInput" placeholder="Write a message…"><button type="button" id="msgSendBtn"><span class="material-symbols-outlined" style="font-size:16px">send</span></button></div>';
+  }
+  function newMsgComposeHtml(){
+    return '<div class="li-msg-thread-head">New message</div>'+
+      '<div class="li-newmsg-to"><label>To:</label><select id="newMsgTo"><option value="">Select a connection…</option>'+
+        connections.map(function(c){ return '<option value="'+c.id+'">'+escHtml(c.name)+'</option>'; }).join('')+
+      '</select></div>'+
+      '<div class="li-msg-thread-body"><div class="li-empty">Say hello to start the conversation.</div></div>'+
+      '<div class="li-msg-compose"><input type="text" id="newMsgInput" placeholder="Write a message…"><button type="button" id="newMsgSendBtn"><span class="material-symbols-outlined" style="font-size:16px">send</span></button></div>';
+  }
+  function wireThreadHandlers(){
+    var sendBtn = $('msgSendBtn');
+    if (sendBtn){
+      var input = $('msgInput');
+      function send(){ var txt = input.value.trim(); if (!txt) return; conversationById(activeConversationId).messages.push({ from:'me', text:txt, time:'Just now' }); render(); }
+      sendBtn.onclick = send;
+      input.addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); send(); } });
+    }
+    var newSendBtn = $('newMsgSendBtn');
+    if (newSendBtn){
+      newSendBtn.onclick = function(){
+        var to = $('newMsgTo').value;
+        var txt = $('newMsgInput').value.trim();
+        if (!to){ showToast('Choose a connection to message first.'); return; }
+        if (!txt){ showToast('Write a message first.'); return; }
+        var c = connections.filter(function(x){ return x.id===to; })[0];
+        var conv = openOrCreateConversation(c);
+        conv.messages.push({ from:'me', text:txt, time:'Just now' });
+        composingNewMsg = false;
+        showToast('Message sent to '+c.name+'.');
+        render();
+      };
+    }
+  }
+
+  // ---------- Notifications ----------
+  function renderNotifications(pane){
+    notificationsOpened = true;
+    pane.innerHTML = '<div class="li-card" style="padding:0;overflow:hidden">'+
+      notifications.map(function(n){
+        return '<div class="li-notif-row'+(!n.read?' unread':'')+'" data-notif="'+n.id+'"><div class="li-notif-icon"><span class="material-symbols-outlined">'+n.icon+'</span></div><div class="li-notif-text">'+escHtml(n.text)+'</div><div class="li-notif-time">'+escHtml(n.time)+'</div></div>';
+      }).join('')+
+    '</div>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-notif]'), function(el){
+      el.onclick = function(){ var n = notifications.filter(function(x){ return x.id===el.getAttribute('data-notif'); })[0]; if (n){ n.read=true; render(); } };
+    });
+  }
+
+  // ---------- Profile ----------
+  function renderProfile(pane){
+    pane.innerHTML =
+      '<div class="li-profile-cover"></div>'+
+      '<div class="li-profile-head">'+
+        '<button type="button" class="li-profile-edit-btn" id="editToggleBtn">'+(profileEditing?'Done editing':'Edit profile')+'</button>'+
+        '<div class="avatar">'+ME.initials+'</div>'+
+        (profileEditing ?
+          '<input type="text" class="li-edit-field" id="headlineInput" value="'+escHtml(meHeadline)+'" style="font-size:15px;font-weight:600;margin-top:10px;max-width:420px">'
+          : ('<h2>'+escHtml(ME.name)+'</h2><div class="hd">'+escHtml(meHeadline)+'</div>'))+
+        '<div class="loc">'+escHtml(ME.location)+'</div>'+
+      '</div>'+
+      '<div class="li-profile-section"><h3>About</h3>'+
+        (profileEditing ? ('<textarea class="li-edit-field" id="aboutInput">'+escHtml(meAbout)+'</textarea>') : ('<p style="font-size:13.5px;line-height:1.6;margin:0;color:var(--text)">'+escHtml(meAbout)+'</p>'))+
+      '</div>'+
+      '<div class="li-profile-section"><h3>Skills</h3><div id="skillsWrap">'+skillsHtml()+'</div>'+
+        (profileEditing ? '<div class="li-skill-add-row"><input type="text" class="li-edit-field" id="newSkillInput" placeholder="Add a skill"><button type="button" class="li-post-btn" id="addSkillBtn">Add</button></div>' : '')+
+      '</div>'+
+      '<div class="li-profile-section"><h3>Experience</h3><div id="expWrap">'+meExperience.map(expItemHtml).join('')+'</div>'+
+        (profileEditing ? addExpFormHtml() : '')+
+      '</div>'+
+      '<div class="li-profile-section"><h3>Education</h3><div id="eduWrap">'+meEducation.map(eduItemHtml).join('')+'</div>'+
+        (profileEditing ? addEduFormHtml() : '')+
+      '</div>';
+
+    $('editToggleBtn').onclick = function(){ profileEditing = !profileEditing; render(); };
+    if (profileEditing){
+      $('headlineInput').addEventListener('input', function(e){ meHeadline = e.target.value; profileEdited = true; renderObjectives(); });
+      $('aboutInput').addEventListener('input', function(e){ meAbout = e.target.value; profileEdited = true; renderObjectives(); });
+      $('addSkillBtn').onclick = function(){
+        var v = $('newSkillInput').value.trim();
+        if (!v) return;
+        meSkills.push(v); profileEdited = true;
+        render();
+      };
+      Array.prototype.forEach.call(document.querySelectorAll('.li-skill-chip .x'), function(el){
+        el.onclick = function(){ var idx = +el.getAttribute('data-idx'); meSkills.splice(idx,1); profileEdited = true; render(); };
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-exp]'), function(el){
+        el.onclick = function(){ removeById(meExperience, el.getAttribute('data-exp')); profileEdited = true; render(); };
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-edu]'), function(el){
+        el.onclick = function(){ removeById(meEducation, el.getAttribute('data-edu')); profileEdited = true; render(); };
+      });
+      var addExpBtn = $('addExpBtn');
+      if (addExpBtn) addExpBtn.onclick = function(){
+        var t = $('newExpTitle').value.trim(), co = $('newExpCompany').value.trim(), d = $('newExpDates').value.trim();
+        if (!t || !co){ showToast('Add a title and company first.'); return; }
+        meExperience.unshift({ id:'exp'+(nextSeq++), title:t, company:co, dates:d||'Present' });
+        profileEdited = true;
+        render();
+      };
+      var addEduBtn = $('addEduBtn');
+      if (addEduBtn) addEduBtn.onclick = function(){
+        var s = $('newEduSchool').value.trim(), deg = $('newEduDegree').value.trim(), d = $('newEduDates').value.trim();
+        if (!s){ showToast('Add a school name first.'); return; }
+        meEducation.unshift({ id:'edu'+(nextSeq++), school:s, degree:deg, dates:d||'' });
+        profileEdited = true;
+        render();
+      };
+    }
+  }
+  function skillsHtml(){
+    return meSkills.map(function(s,i){
+      return '<span class="li-skill-chip">'+escHtml(s)+(profileEditing?('<span class="x" data-idx="'+i+'">✕</span>'):'')+'</span>';
+    }).join('');
+  }
+  function expItemHtml(e){
+    return '<div class="li-exp-item"><div class="co-ic"><span class="material-symbols-outlined">business_center</span></div><div class="body"><div class="ttl">'+escHtml(e.title)+'</div><div class="co">'+escHtml(e.company)+'</div><div class="dt">'+escHtml(e.dates)+'</div></div>'+(profileEditing?('<button type="button" class="li-exp-remove" data-exp="'+e.id+'"><span class="material-symbols-outlined">close</span></button>'):'')+'</div>';
+  }
+  function eduItemHtml(e){
+    return '<div class="li-exp-item"><div class="co-ic"><span class="material-symbols-outlined">school</span></div><div class="body"><div class="ttl">'+escHtml(e.school)+'</div><div class="co">'+escHtml(e.degree)+'</div><div class="dt">'+escHtml(e.dates)+'</div></div>'+(profileEditing?('<button type="button" class="li-exp-remove" data-edu="'+e.id+'"><span class="material-symbols-outlined">close</span></button>'):'')+'</div>';
+  }
+  function addExpFormHtml(){
+    return '<div class="li-add-mini-form"><input type="text" class="li-edit-field" id="newExpTitle" placeholder="Title"><input type="text" class="li-edit-field" id="newExpCompany" placeholder="Company"><input type="text" class="li-edit-field" id="newExpDates" placeholder="Dates (e.g. 2023 - Present)"><button type="button" class="li-post-btn" id="addExpBtn">Add experience</button></div>';
+  }
+  function addEduFormHtml(){
+    return '<div class="li-add-mini-form"><input type="text" class="li-edit-field" id="newEduSchool" placeholder="School"><input type="text" class="li-edit-field" id="newEduDegree" placeholder="Degree"><input type="text" class="li-edit-field" id="newEduDates" placeholder="Dates"><button type="button" class="li-post-btn" id="addEduBtn">Add education</button></div>';
+  }
+
+  // ---------- search ----------
+  function peopleIndex(){
+    var list = [];
+    invitations.forEach(function(p){ list.push({ bucket:'invitation', data:p }); });
+    suggestions.forEach(function(p){ list.push({ bucket:'suggestion', data:p }); });
+    connections.forEach(function(p){ list.push({ bucket:'connection', data:p }); });
+    return list;
+  }
+  function doSearch(q){
+    q = q.trim().toLowerCase();
+    var box = $('searchResults');
+    if (!q){ box.classList.remove('open'); box.innerHTML=''; return; }
+    var people = peopleIndex().filter(function(e){ return e.data.name.toLowerCase().indexOf(q)>=0 || (e.data.headline||'').toLowerCase().indexOf(q)>=0; });
+    var jobMatches = jobs.filter(function(j){ return (j.title+' '+j.company+' '+j.location).toLowerCase().indexOf(q)>=0; });
+    if (people.length || jobMatches.length){ if (!searchUsed){ searchUsed = true; renderObjectives(); } }
+    var html = '';
+    if (people.length){
+      html += people.slice(0,5).map(function(e){
+        var p = e.data;
+        return '<div class="li-search-result" data-person="'+p.id+'" data-bucket="'+e.bucket+'"><div class="li-avatar" style="width:32px;height:32px;font-size:12px;background:'+p.color+'">'+p.avatar+'</div><div style="min-width:0"><div style="font-weight:600;font-size:12.5px">'+escHtml(p.name)+'</div><div style="font-size:11px;color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(p.headline)+'</div></div></div>';
+      }).join('');
+    }
+    if (jobMatches.length){
+      html += jobMatches.slice(0,4).map(function(j){
+        return '<div class="li-search-result" data-job="'+j.id+'"><div class="li-job-logo" style="width:32px;height:32px;font-size:12px;background:'+j.logoColor+'"><span class="material-symbols-outlined" style="font-size:16px">work</span></div><div style="min-width:0"><div style="font-weight:600;font-size:12.5px">'+escHtml(j.title)+'</div><div style="font-size:11px;color:var(--text-soft)">'+escHtml(j.company)+'</div></div></div>';
+      }).join('');
+    }
+    box.innerHTML = html || ('<div class="li-search-empty">No results for "'+escHtml(q)+'"</div>');
+    box.classList.add('open');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-person]'), function(el){
+      el.onclick = function(){
+        var id = el.getAttribute('data-person'), bucket = el.getAttribute('data-bucket');
+        $('searchInput').value=''; box.classList.remove('open');
+        if (bucket==='connection'){
+          var c = connections.filter(function(x){ return x.id===id; })[0];
+          openOrCreateConversation(c);
+          currentView='messaging'; render();
+        } else {
+          currentView='network'; render();
+          showToast("Opening full profiles isn't part of this training exercise — try connecting from My Network.");
+        }
+      };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-job]'), function(el){
+      el.onclick = function(){
+        var id = el.getAttribute('data-job');
+        $('searchInput').value=''; box.classList.remove('open');
+        currentView='jobs'; activeJobId=id; render();
+      };
+    });
+  }
+  $('searchInput').addEventListener('input', function(e){ doSearch(e.target.value); });
+  $('searchInput').addEventListener('click', function(e){ e.stopPropagation(); });
+
+  // ---------- top nav / me menu ----------
+  Array.prototype.forEach.call(document.querySelectorAll('.li-nav-item[data-view]'), function(el){
+    el.onclick = function(ev){ ev.stopPropagation(); currentView = el.getAttribute('data-view'); composingNewMsg=false; render(); };
+  });
+  $('meBtn').onclick = function(ev){ ev.stopPropagation(); $('mePop').classList.toggle('open'); };
+  $('mePopProfile').onclick = function(ev){ ev.stopPropagation(); $('mePop').classList.remove('open'); currentView='profile'; render(); };
+  $('mePopSignout').onclick = function(ev){ ev.stopPropagation(); $('mePop').classList.remove('open'); showToast("Signing out isn't part of this training exercise."); };
+  document.addEventListener('click', function(){
+    $('mePop').classList.remove('open');
+    var sr = $('searchResults'); if (sr) sr.classList.remove('open');
+  });
+
+  // ---------- objectives panel ----------
+  var objCollapsed = false;
+  function renderObjectives(){
+    var statuses = objectiveStatus();
+    var done = statuses.filter(function(s){ return s.pass; }).length;
+    $('objHeadText').textContent = 'Training Objectives ('+done+'/'+OBJECTIVES.length+')';
+    $('objList').innerHTML = statuses.map(function(s){
+      return '<div class="obj-item'+(s.pass?' done':'')+'"><span class="mk material-symbols-outlined'+(s.pass?' filled':'')+'">'+(s.pass?'check_circle':'radio_button_unchecked')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+  }
+  $('objHead').onclick = function(){
+    objCollapsed = !objCollapsed;
+    $('objPanel').classList.toggle('collapsed', objCollapsed);
+    $('objChevron').textContent = objCollapsed ? 'expand_less' : 'expand_more';
+  };
+  $('objMenuBtn').onclick = function(){ startGame(); };
+  $('objFinishBtn').onclick = function(){ finishSession(); };
+
+  // ---------- session lifecycle ----------
+  function startGame(){
+    resetState();
+    $('shell').style.display = 'none';
+    $('linkedinApp').classList.add('show');
+    $('objPanel').classList.add('show');
+    render();
+  }
+  function finishSession(){
+    var statuses = objectiveStatus();
+    var score = statuses.reduce(function(sum,s){ return sum + (s.pass ? s.o.points : 0); }, 0);
+    $('resultsScore').textContent = score;
+    $('resultsList').innerHTML = statuses.map(function(s){
+      return '<div class="ri '+(s.pass?'pass':'fail')+'"><span class="ic material-symbols-outlined filled">'+(s.pass?'check_circle':'cancel')+'</span><span>'+escHtml(s.o.text)+'</span></div>';
+    }).join('');
+    $('linkedinApp').classList.remove('show');
+    $('objPanel').classList.remove('show');
+    $('shell').style.display = '';
+    $('resultsOverlay').classList.add('open');
+  }
+  $('trainAgainBtn').onclick = function(){ $('resultsOverlay').classList.remove('open'); startGame(); };
+
+  // No leaderboard — this simulator is free-use practice, not a scored
+  // game (see CLAUDE.md's Productivity Tool Simulators section), so it
+  // boots straight into the app instead of a Start Training menu.
+  startGame();
+})();
+</script>
+</body>
+</html>
