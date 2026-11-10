@@ -23,20 +23,10 @@
        either way, since that's a fixed brand choice, not a theme. */
     --dash-bg:#F2F1F6; --dash-surface:#FFFFFF; --dash-surface-2:#ECEAF2; --dash-border:#E4E1EC;
     --dash-text:#17131F; --dash-muted:#6E6980; --dash-shadow:rgba(23,19,31,.12);
-    /* Glassmorphism tokens for the frosted-panel treatment near the end
-       of this stylesheet — kept separate from --dash-surface/-border
-       above so inputs, chips and pills (which still use those) stay
-       solid and legible; only the big outer panels go translucent. */
-    --dash-glass-surface:rgba(255,255,255,.55); --dash-glass-border:rgba(255,255,255,.65);
-    --dash-glass-shadow:0 8px 32px -8px rgba(23,19,31,.18), inset 0 1px 1px rgba(255,255,255,.8);
-    --dash-neon:#0B8AA8; --dash-neon-rgb:11,138,168;
   }
   html[data-theme="dark"]{
     --dash-bg:#15131C; --dash-surface:#1F1C28; --dash-surface-2:#272330; --dash-border:#332E40;
     --dash-text:#F4F2FB; --dash-muted:#A8A3BD; --dash-shadow:rgba(0,0,0,.45);
-    --dash-glass-surface:rgba(36,32,48,.55); --dash-glass-border:rgba(255,255,255,.09);
-    --dash-glass-shadow:0 8px 32px -8px rgba(0,0,0,.55), inset 0 1px 1px rgba(255,255,255,.06);
-    --dash-neon:#22D3EE; --dash-neon-rgb:34,211,238;
   }
   /* "Dreamcore" v2 — a "cosmic liminal" nebula design, redone from a
      reference glass-UI mockup Andy supplied (replacing the earlier dusk
@@ -233,21 +223,7 @@
      the signed-in homepage below (.dash) supplies its own light,
      static, social-dashboard-style background and its own brand/sign-out
      in the sidebar instead. */
-  body.dashboard-mode{
-    /* Soft color wash behind the glass panels below — without this the
-       frosted blur would just blur flat var(--dash-bg) into itself and
-       look like a plain solid panel. background-attachment:fixed avoids
-       the tiling-seam bug the Dreamcore nebula background hit earlier
-       (see its own body.dashboard-mode rule above). Dreamcore overrides
-       this wholesale via its own more-specific selector, so it's
-       untouched by this change. */
-    background:
-      radial-gradient(900px 560px at 12% -8%, rgba(var(--xt-accent-rgb),.10), transparent 60%),
-      radial-gradient(820px 520px at 100% 4%, rgba(70,130,230,.09), transparent 58%),
-      var(--dash-bg);
-    background-attachment:fixed;background-repeat:no-repeat;
-    animation:none;padding:0;align-items:stretch;justify-content:flex-start
-  }
+  body.dashboard-mode{background:var(--dash-bg);animation:none;padding:0;align-items:stretch;justify-content:flex-start}
   body.dashboard-mode .stars{display:none}
   body.dashboard-mode .topbar{display:none}
   .stars{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.8;background-repeat:no-repeat;
@@ -929,76 +905,6 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (max-width:480px){ .topbar{padding:18px 18px} .card-inner{padding:18px 16px 20px} }
   @media (prefers-reduced-motion:reduce){ .hero,.dash,body{animation:none} .spinner{animation:spin 1.4s linear infinite} }
-  /* Futuristic HUD glass for the Light/Dark themes: frosted translucent
-     panels over the grid + glow backdrop on body.dashboard-mode, with a
-     cyan "neon" line color for edges, corner brackets, headings and the
-     active nav state (LAVA red stays on primary buttons/avatars). Every
-     rule is scoped to html:not([data-theme="dreamcore"]) so Dreamcore's
-     own look is untouched, and that scope also out-specifies each
-     component's earlier solid var(--dash-surface) rule. */
-  html:not([data-theme="dreamcore"]) body.dashboard-mode{
-    background:
-      linear-gradient(rgba(var(--dash-neon-rgb),.05) 1px, transparent 1px) 0 0/44px 44px,
-      linear-gradient(90deg, rgba(var(--dash-neon-rgb),.05) 1px, transparent 1px) 0 0/44px 44px,
-      radial-gradient(900px 560px at 12% -8%, rgba(var(--xt-accent-rgb),.12), transparent 60%),
-      radial-gradient(820px 520px at 100% 4%, rgba(var(--dash-neon-rgb),.12), transparent 58%),
-      radial-gradient(700px 500px at 50% 110%, rgba(var(--dash-neon-rgb),.07), transparent 60%),
-      var(--dash-bg);
-    background-attachment:fixed;
-  }
-  html:not([data-theme="dreamcore"]) :is(.dash-sidebar,.rail-card,.feed-post,.profile-card,.status-composer,
-  .coming-soon,.view-profile-head,.mini-browser,.quote-card,.notif-panel,
-  .music-panel,.lyrics-modal,.search-panel,.chat-search-results,.music-now-playing){
-    background-color:var(--dash-glass-surface);
-    border-color:rgba(var(--dash-neon-rgb),.22);
-    border-radius:10px;
-    box-shadow:var(--dash-glass-shadow), inset 0 1px 0 rgba(var(--dash-neon-rgb),.28);
-    backdrop-filter:blur(20px) saturate(160%);
-    -webkit-backdrop-filter:blur(20px) saturate(160%);
-  }
-  /* HUD corner brackets, drawn as background layers (not ::before/::after,
-     which several of these cards already use for their own content). */
-  html:not([data-theme="dreamcore"]) :is(.dash-sidebar,.rail-card,.feed-post,.profile-card,.status-composer,.coming-soon,.view-profile-head){
-    --hud:rgba(var(--dash-neon-rgb),.75);
-    background-image:
-      linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),
-      linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),
-      linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud)),
-      linear-gradient(var(--hud),var(--hud)),linear-gradient(var(--hud),var(--hud));
-    background-repeat:no-repeat;
-    background-size:12px 2px,2px 12px,12px 2px,2px 12px,12px 2px,2px 12px,12px 2px,2px 12px;
-    background-position:
-      left 5px top 5px,left 5px top 5px,
-      right 5px top 5px,right 5px top 5px,
-      left 5px bottom 5px,left 5px bottom 5px,
-      right 5px bottom 5px,right 5px bottom 5px;
-    transition:border-color .2s,box-shadow .2s;
-  }
-  html:not([data-theme="dreamcore"]) :is(.rail-card,.feed-post):hover{
-    border-color:rgba(var(--dash-neon-rgb),.5);
-    box-shadow:var(--dash-glass-shadow), inset 0 1px 0 rgba(var(--dash-neon-rgb),.4), 0 0 24px -6px rgba(var(--dash-neon-rgb),.35);
-  }
-  html:not([data-theme="dreamcore"]) .rail-card h3{
-    font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;
-    color:var(--dash-neon);display:flex;align-items:center;gap:8px;
-  }
-  html:not([data-theme="dreamcore"]) .rail-card h3::before{
-    content:'';width:6px;height:6px;flex:none;background:var(--dash-neon);
-    box-shadow:0 0 8px rgba(var(--dash-neon-rgb),.9);
-  }
-  html:not([data-theme="dreamcore"]) .rail-row span:last-child{font-family:var(--mono);font-weight:500}
-  html:not([data-theme="dreamcore"]) .dash-nav-item{border-radius:6px}
-  html:not([data-theme="dreamcore"]) .dash-nav-item:hover{background:rgba(var(--dash-neon-rgb),.07);border-left-color:rgba(var(--dash-neon-rgb),.6)}
-  html:not([data-theme="dreamcore"]) .dash-nav-item.active{
-    background:linear-gradient(90deg,rgba(var(--dash-neon-rgb),.2),rgba(var(--dash-neon-rgb),.03));
-    color:var(--dash-neon);border-left-color:var(--dash-neon);
-    box-shadow:inset 0 0 0 1px rgba(var(--dash-neon-rgb),.25), 0 0 18px -6px rgba(var(--dash-neon-rgb),.6);
-  }
-  html:not([data-theme="dreamcore"]) .dash-nav-item.active span{text-shadow:0 0 10px rgba(var(--dash-neon-rgb),.45)}
-  html:not([data-theme="dreamcore"]) .status-input:focus{outline-color:var(--dash-neon)}
-  html:not([data-theme="dreamcore"]) .dash .signout-btn,
-  html:not([data-theme="dreamcore"]) .theme-toggle-btn{border-radius:6px}
-  html:not([data-theme="dreamcore"]){scrollbar-color:rgba(var(--dash-neon-rgb),.45) transparent}
 </style>
 <!-- Floating messenger only — client-side Realtime Broadcast subscribe,
      never a direct table read/write (see api/va-session.js's chat*
