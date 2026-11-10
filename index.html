@@ -899,7 +899,8 @@
   @keyframes musicPulse{0%,100%{opacity:1}50%{opacity:.35}}
   .music-player-controls{display:flex;gap:4px;flex:none}
   .music-player-controls .icon-btn{width:26px;height:26px}
-  .topbar-music{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:20px;background:var(--basalt-2);border:1px solid var(--glass-border);flex:none}
+  .topbar-music{display:flex;flex-direction:column;gap:5px;padding:6px 12px;border-radius:14px;background:var(--basalt-2);border:1px solid var(--glass-border);flex:none;min-width:230px}
+  .topbar-music-row1{display:flex;align-items:center;gap:8px}
   /* "Pop Burst" — three small bubbles rise and pop (flash + expand) near
      the top rather than just fading; idle (not .playing) they sit still
      at their resting frame instead of freezing mid-animation. */
@@ -923,6 +924,20 @@
   .topbar-music-controls .icon-btn svg{width:13px;height:13px}
   .topbar-music-controls .icon-btn:disabled{opacity:.3;cursor:default}
   .topbar-music-controls .icon-btn:disabled:hover{background:none;color:var(--ash-dim)}
+  /* Scrub bar + skip-10s row, shown under the existing transport row —
+     drives ytPlayer.seekTo()/getCurrentTime()/getDuration() directly
+     rather than a full re-render on every tick (see musicProgressTimer),
+     so dragging the handle stays smooth. */
+  .topbar-music-progress{display:flex;align-items:center;gap:6px}
+  .topbar-music-time{font-size:9.5px;color:var(--ash-dim);font-variant-numeric:tabular-nums;flex:none;min-width:24px}
+  .topbar-music-time.dur{text-align:right}
+  .topbar-music-seek{flex:1;-webkit-appearance:none;appearance:none;height:3px;border-radius:2px;background:var(--glass-border);outline:0;cursor:pointer;min-width:0}
+  .topbar-music-seek:disabled{cursor:default;opacity:.5}
+  .topbar-music-seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:11px;height:11px;border-radius:50%;background:var(--magma);cursor:pointer;margin-top:-4px}
+  .topbar-music-seek::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--magma);border:0;cursor:pointer}
+  .topbar-music-seek::-moz-range-track{height:3px;border-radius:2px;background:var(--glass-border)}
+  .topbar-music-skip-btn{width:20px;height:20px;padding:3px;flex:none}
+  .topbar-music-skip-btn svg{width:12px;height:12px}
   .music-result-row.playing{background:var(--glass)}
   .music-result-row.playing .music-result-title{color:var(--magma)}
   .lb-card-title{font-size:13px;font-weight:600;color:var(--snow);margin-bottom:14px}
@@ -2552,13 +2567,22 @@
         <button class="lb-icon-btn danger" id="resetBtn" title="Restore original spreadsheet data">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg></button>
         <div class="topbar-music" id="topbarMusicWidget" style="display:none">
-          <div class="topbar-music-viz" id="topbarMusicViz"><i></i><i></i><i></i></div>
-          <span class="topbar-music-title" id="topbarMusicTitle"></span>
-          <div class="topbar-music-controls">
-            <button type="button" class="icon-btn" id="topbarMusicPrevBtn" title="Previous track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 20L9 12l10-8v16z"/><path d="M5 19V5"/></svg></button>
-            <button type="button" class="icon-btn" id="topbarMusicPlayPauseBtn" title="Play/Pause"></button>
-            <button type="button" class="icon-btn" id="topbarMusicNextBtn" title="Next track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></svg></button>
-            <button type="button" class="icon-btn" id="topbarMusicStopBtn" title="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+          <div class="topbar-music-row1">
+            <div class="topbar-music-viz" id="topbarMusicViz"><i></i><i></i><i></i></div>
+            <span class="topbar-music-title" id="topbarMusicTitle"></span>
+            <div class="topbar-music-controls">
+              <button type="button" class="icon-btn" id="topbarMusicPrevBtn" title="Previous track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 20L9 12l10-8v16z"/><path d="M5 19V5"/></svg></button>
+              <button type="button" class="icon-btn" id="topbarMusicPlayPauseBtn" title="Play/Pause"></button>
+              <button type="button" class="icon-btn" id="topbarMusicNextBtn" title="Next track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></svg></button>
+              <button type="button" class="icon-btn" id="topbarMusicStopBtn" title="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+            </div>
+          </div>
+          <div class="topbar-music-progress">
+            <button type="button" class="icon-btn topbar-music-skip-btn" id="topbarMusicBackBtn" title="Back 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/></svg></button>
+            <span class="topbar-music-time" id="topbarMusicCurTime">0:00</span>
+            <input type="range" class="topbar-music-seek" id="topbarMusicSeek" min="0" max="0" value="0" step="1" disabled>
+            <span class="topbar-music-time dur" id="topbarMusicDurTime">0:00</span>
+            <button type="button" class="icon-btn topbar-music-skip-btn" id="topbarMusicFwdBtn" title="Forward 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 7l5 5-5 5"/><path d="M6 7l5 5-5 5"/></svg></button>
           </div>
         </div>
         <div class="lb-avatar" id="lbAvatar" title="Signed in">LA</div>
@@ -10419,7 +10443,56 @@ function renderTopbarMusicWidget(){
   const prev=document.getElementById('topbarMusicPrevBtn'); if(prev){ prev.disabled=musicQueueIndex<=0; prev.onclick=musicPrev; }
   const next=document.getElementById('topbarMusicNextBtn'); if(next){ next.disabled=musicQueueIndex<0||musicQueueIndex>=musicQueue.length-1; next.onclick=musicNext; }
   const stop=document.getElementById('topbarMusicStopBtn'); if(stop) stop.onclick=musicStop;
+  const back=document.getElementById('topbarMusicBackBtn'); if(back) back.onclick=()=>musicSeekBy(-10);
+  const fwd=document.getElementById('topbarMusicFwdBtn'); if(fwd) fwd.onclick=()=>musicSeekBy(10);
+  const seek=document.getElementById('topbarMusicSeek');
+  if(seek){
+    seek.oninput=()=>{ musicSeekDragging=true; const cur=document.getElementById('topbarMusicCurTime'); if(cur) cur.textContent=fmtMusicTime(+seek.value); };
+    seek.onchange=()=>{ if(ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(+seek.value, true); musicSeekDragging=false; };
+  }
+  updateMusicProgressUI();
 }
+// Scrubbing/forward-back: drives the real YouTube IFrame player's own
+// seekTo()/getCurrentTime()/getDuration() (it's the actual YouTube
+// player, these aren't simulated) rather than re-rendering the whole
+// widget on every tick — musicProgressTimer only ever touches the time
+// labels and the range input's value/max directly, so dragging the
+// handle stays smooth and isn't fought by a full render mid-drag
+// (guarded by musicSeekDragging).
+let musicSeekDragging=false;
+function fmtMusicTime(s){
+  s=Math.max(0, Math.floor(s||0));
+  const m=Math.floor(s/60), sec=s%60;
+  return m+':'+String(sec).padStart(2,'0');
+}
+function musicSeekBy(delta){
+  if(!ytPlayer || !musicCurrentTrack || !ytPlayer.getCurrentTime) return;
+  const cur=ytPlayer.getCurrentTime();
+  const dur=ytPlayer.getDuration?ytPlayer.getDuration():0;
+  let target=cur+delta;
+  if(target<0) target=0;
+  if(dur && target>dur) target=dur;
+  ytPlayer.seekTo(target, true);
+  updateMusicProgressUI(target, dur);
+}
+function updateMusicProgressUI(curOverride, durOverride){
+  const seek=document.getElementById('topbarMusicSeek');
+  const curEl=document.getElementById('topbarMusicCurTime');
+  const durEl=document.getElementById('topbarMusicDurTime');
+  if(!seek && !curEl && !durEl) return;
+  let cur=curOverride, dur=durOverride;
+  if(cur==null || dur==null){
+    if(!ytPlayer || !musicCurrentTrack || !ytPlayer.getCurrentTime){ cur=0; dur=0; }
+    else{ cur=ytPlayer.getCurrentTime(); dur=ytPlayer.getDuration?ytPlayer.getDuration():0; }
+  }
+  if(seek){
+    seek.disabled=!dur;
+    if(!musicSeekDragging){ seek.max=Math.max(1, Math.floor(dur||0)); seek.value=Math.floor(cur||0); }
+  }
+  if(curEl) curEl.textContent=fmtMusicTime(cur);
+  if(durEl) durEl.textContent=fmtMusicTime(dur);
+}
+setInterval(()=>{ if(musicCurrentTrack && !musicSeekDragging) updateMusicProgressUI(); }, 500);
 function renderMusicResults(){
   const box=document.getElementById('musicResults'); if(!box) return;
   if(!musicResults.length){ box.innerHTML='<div class="music-empty">No results.</div>'; return; }

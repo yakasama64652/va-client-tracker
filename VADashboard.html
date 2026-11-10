@@ -173,18 +173,25 @@
   html[data-theme="dreamcore"] .music-now-playing{
     position:fixed; left:50%; bottom:92px; transform:translateX(-50%); z-index:140;
     max-width:92vw;
-    padding:8px 18px 8px 10px; gap:12px;
+    padding:8px 18px 8px 10px;
     background-color:rgba(22,17,38,.72);
     backdrop-filter:blur(20px) saturate(140%);
     -webkit-backdrop-filter:blur(20px) saturate(140%);
     border:1px solid rgba(168,140,255,.25);
     box-shadow:0 15px 40px -10px rgba(0,0,0,.6), 0 0 30px -8px rgba(103,232,249,.25);
   }
+  html[data-theme="dreamcore"] .music-now-row1{gap:12px}
   html[data-theme="dreamcore"] .music-viz i{border-color:#67E8F9}
   html[data-theme="dreamcore"] .music-now-title{color:#F1F5F9;font-weight:700}
   html[data-theme="dreamcore"] .music-now-controls{gap:2px;border-left:1px solid rgba(168,140,255,.2);padding-left:8px;margin-left:2px}
   html[data-theme="dreamcore"] .music-now-controls button{width:30px;height:30px;border-radius:50%;color:#94A3B8}
   html[data-theme="dreamcore"] .music-now-controls button:hover{background:rgba(196,181,253,.15);color:#C4B5FD}
+  html[data-theme="dreamcore"] .music-now-time{color:#94A3B8}
+  html[data-theme="dreamcore"] .music-now-seek{background:rgba(168,140,255,.25)}
+  html[data-theme="dreamcore"] .music-now-seek::-webkit-slider-thumb{background:#67E8F9}
+  html[data-theme="dreamcore"] .music-now-seek::-moz-range-thumb{background:#67E8F9}
+  html[data-theme="dreamcore"] .music-now-skip-btn{color:#94A3B8}
+  html[data-theme="dreamcore"] .music-now-skip-btn:hover{background:rgba(196,181,253,.15);color:#C4B5FD}
   html[data-theme="dreamcore"] #musicPlayPauseBtn{
     background:rgba(196,181,253,.2);
     border:1px solid rgba(196,181,253,.4);
@@ -370,7 +377,8 @@
      from index.html's --basalt/--snow/--magma tokens onto this
      dashboard's own --dash-, --xt-accent and --green tokens. */
   .music-widget{position:fixed;top:20px;right:24px;z-index:140;display:flex;align-items:center;gap:8px}
-  .music-now-playing{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;border-radius:20px;background:var(--dash-surface);border:1px solid var(--dash-border);box-shadow:0 10px 30px -16px var(--dash-shadow)}
+  .music-now-playing{display:flex;flex-direction:column;gap:5px;padding:7px 12px 7px 10px;border-radius:14px;background:var(--dash-surface);border:1px solid var(--dash-border);box-shadow:0 10px 30px -16px var(--dash-shadow);min-width:230px}
+  .music-now-row1{display:flex;align-items:center;gap:8px}
   .music-viz{width:16px;height:14px;flex:none;position:relative;overflow:hidden}
   .music-viz i{position:absolute;bottom:0;border-radius:50%;border:1px solid var(--xt-accent);opacity:.9}
   .music-viz i:nth-child(1){left:2px;width:4px;height:4px}
@@ -392,6 +400,21 @@
   .music-now-controls button:disabled{opacity:.3;cursor:default}
   .music-now-controls button:disabled:hover{background:none;color:var(--dash-muted)}
   .music-now-controls svg{width:13px;height:13px;stroke:currentColor}
+  /* Scrub bar + skip-10s row — drives ytPlayer.seekTo()/getCurrentTime()/
+     getDuration() directly (see musicSeekBy()/updateMusicProgressUI()
+     below), not a full re-render on every tick, so dragging the handle
+     stays smooth. */
+  .music-now-progress{display:flex;align-items:center;gap:6px}
+  .music-now-time{font-size:9.5px;color:var(--dash-muted);font-variant-numeric:tabular-nums;flex:none;min-width:24px}
+  .music-now-time.dur{text-align:right}
+  .music-now-seek{flex:1;-webkit-appearance:none;appearance:none;height:3px;border-radius:2px;background:var(--dash-border);outline:0;cursor:pointer;min-width:0}
+  .music-now-seek:disabled{cursor:default;opacity:.5}
+  .music-now-seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:11px;height:11px;border-radius:50%;background:var(--xt-accent);cursor:pointer;margin-top:-4px}
+  .music-now-seek::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--xt-accent);border:0;cursor:pointer}
+  .music-now-seek::-moz-range-track{height:3px;border-radius:2px;background:var(--dash-border)}
+  .music-now-skip-btn{flex:none;width:20px;height:20px;padding:3px;border-radius:7px;background:none;border:0;display:flex;align-items:center;justify-content:center;color:var(--dash-muted);cursor:pointer;transition:color .15s,background .15s}
+  .music-now-skip-btn:hover{color:var(--dash-text);background:var(--dash-bg)}
+  .music-now-skip-btn svg{width:12px;height:12px;stroke:currentColor}
   .music-bell-btn{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--dash-surface);border:1px solid var(--dash-border);color:var(--dash-muted);cursor:pointer;box-shadow:0 10px 30px -16px var(--dash-shadow);transition:color .15s,border-color .15s}
   .music-bell-btn:hover{color:var(--dash-text);border-color:var(--xt-accent)}
   .music-bell-btn svg{width:17px;height:17px;stroke:currentColor}
@@ -1295,14 +1318,23 @@
      results/playback logic lives in the script block below. -->
 <div class="music-widget" id="musicWidget">
   <div class="music-now-playing" id="musicNowPlaying" style="display:none">
-    <div class="music-viz" id="musicViz"><i></i><i></i><i></i></div>
-    <span class="music-now-title" id="musicNowTitle"></span>
-    <div class="music-now-controls">
-      <button type="button" id="musicPrevBtn" title="Previous track" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 20L9 12l10-8v16z"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
-      <button type="button" id="musicPlayPauseBtn" title="Play/Pause" aria-label="Play/Pause"></button>
-      <button type="button" id="musicNextBtn" title="Next track" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
-      <button type="button" id="musicStopBtn" title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12"/></svg></button>
-      <button type="button" id="musicLyricsBtn" title="Lyrics" aria-label="Lyrics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
+    <div class="music-now-row1">
+      <div class="music-viz" id="musicViz"><i></i><i></i><i></i></div>
+      <span class="music-now-title" id="musicNowTitle"></span>
+      <div class="music-now-controls">
+        <button type="button" id="musicPrevBtn" title="Previous track" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 20L9 12l10-8v16z"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
+        <button type="button" id="musicPlayPauseBtn" title="Play/Pause" aria-label="Play/Pause"></button>
+        <button type="button" id="musicNextBtn" title="Next track" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
+        <button type="button" id="musicStopBtn" title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12"/></svg></button>
+        <button type="button" id="musicLyricsBtn" title="Lyrics" aria-label="Lyrics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
+      </div>
+    </div>
+    <div class="music-now-progress">
+      <button type="button" class="music-now-skip-btn" id="musicBackBtn" title="Back 10 seconds" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/></svg></button>
+      <span class="music-now-time" id="musicCurTime">0:00</span>
+      <input type="range" class="music-now-seek" id="musicSeek" min="0" max="0" value="0" step="1" disabled>
+      <span class="music-now-time dur" id="musicDurTime">0:00</span>
+      <button type="button" class="music-now-skip-btn" id="musicFwdBtn" title="Forward 10 seconds" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 7l5 5-5 5"/><path d="M6 7l5 5-5 5"/></svg></button>
     </div>
   </div>
   <button type="button" class="music-bell-btn" id="musicBellBtn" title="Music" aria-label="Music">
@@ -2247,7 +2279,52 @@
     const next = $('musicNextBtn'); if(next){ next.disabled = musicQueueIndex < 0 || musicQueueIndex >= musicQueue.length - 1; next.onclick = musicNext; }
     const stop = $('musicStopBtn'); if(stop) stop.onclick = musicStop;
     const lyricsBtn = $('musicLyricsBtn'); if(lyricsBtn) lyricsBtn.onclick = openLyrics;
+    const back = $('musicBackBtn'); if(back) back.onclick = () => musicSeekBy(-10);
+    const fwd = $('musicFwdBtn'); if(fwd) fwd.onclick = () => musicSeekBy(10);
+    const seek = $('musicSeek');
+    if(seek){
+      seek.oninput = () => { musicSeekDragging = true; const cur = $('musicCurTime'); if(cur) cur.textContent = fmtMusicTime(+seek.value); };
+      seek.onchange = () => { if(ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(+seek.value, true); musicSeekDragging = false; };
+    }
+    updateMusicProgressUI();
   }
+  // Scrubbing/forward-back: drives the real YouTube IFrame player's own
+  // seekTo()/getCurrentTime()/getDuration() rather than re-rendering the
+  // whole widget on every tick — musicProgressTimer only ever touches
+  // the time labels and the range input's value/max directly, so
+  // dragging the handle stays smooth (guarded by musicSeekDragging).
+  let musicSeekDragging = false;
+  function fmtMusicTime(s){
+    s = Math.max(0, Math.floor(s||0));
+    const m = Math.floor(s/60), sec = s%60;
+    return m+':'+String(sec).padStart(2,'0');
+  }
+  function musicSeekBy(delta){
+    if(!ytPlayer || !musicCurrentTrack || !ytPlayer.getCurrentTime) return;
+    const cur = ytPlayer.getCurrentTime();
+    const dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+    let target = cur + delta;
+    if(target < 0) target = 0;
+    if(dur && target > dur) target = dur;
+    ytPlayer.seekTo(target, true);
+    updateMusicProgressUI(target, dur);
+  }
+  function updateMusicProgressUI(curOverride, durOverride){
+    const seek = $('musicSeek'), curEl = $('musicCurTime'), durEl = $('musicDurTime');
+    if(!seek && !curEl && !durEl) return;
+    let cur = curOverride, dur = durOverride;
+    if(cur == null || dur == null){
+      if(!ytPlayer || !musicCurrentTrack || !ytPlayer.getCurrentTime){ cur = 0; dur = 0; }
+      else { cur = ytPlayer.getCurrentTime(); dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0; }
+    }
+    if(seek){
+      seek.disabled = !dur;
+      if(!musicSeekDragging){ seek.max = Math.max(1, Math.floor(dur||0)); seek.value = Math.floor(cur||0); }
+    }
+    if(curEl) curEl.textContent = fmtMusicTime(cur);
+    if(durEl) durEl.textContent = fmtMusicTime(dur);
+  }
+  setInterval(() => { if(musicCurrentTrack && !musicSeekDragging) updateMusicProgressUI(); }, 500);
   // Lyrics popup — looked up straight from lyrics.ovh in the browser
   // (free, keyless, confirmed CORS-open: curl -I shows
   // "Access-Control-Allow-Origin: *", so no backend proxy is needed).
