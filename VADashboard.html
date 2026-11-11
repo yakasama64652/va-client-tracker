@@ -981,18 +981,31 @@
   @media (max-width:980px){
     .dash{grid-template-columns:1fr;max-width:560px;margin:0 auto;padding:16px}
     .dash-rail{display:none}
-    .dash-sidebar{position:sticky;top:0;z-index:5;flex-direction:row;align-items:center;border-radius:14px;padding:10px 12px;gap:10px;overflow-x:auto}
-    .dash-brand{display:none}
-    .sidebar-profile{display:none}
-    .quote-card{display:none}
-    .dash-nav{flex-direction:row;gap:4px}
-    .dash-nav-item span{display:none}
-    .dash-nav-item{padding:9px}
-    .dash-nav-toggle .dash-nav-chevron{display:none}
-    .dash-nav-subgroup.open{flex-direction:row}
-    .dash-nav-item.dash-nav-sub{padding-left:9px}
-    .dash .signout-btn{margin-left:auto;margin-top:0;width:auto;padding:9px 14px;flex:none}
-    .dash .signout-btn span{display:none}
+    /* Phones/tablets: the sidebar becomes a fixed bottom tab bar (Home,
+       My Scorecard, Learning Hub, Profile, More). "More" opens the full
+       sidebar as a bottom sheet — same markup, no duplicated nav. */
+    .dash{padding:64px 16px calc(96px + env(safe-area-inset-bottom))}
+    .dash-sidebar{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:130;flex-direction:row;align-items:stretch;gap:0;border-radius:20px 20px 0 0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-bottom:0;box-shadow:0 -12px 32px -20px var(--dash-shadow)}
+    .dash-sidebar > :not(.dash-nav){display:none}
+    .dash-nav{flex-direction:row;gap:2px;width:100%}
+    .dash-nav > :not(.tab-primary):not(.nav-molten){display:none}
+    .dash-nav > .tab-primary{display:flex;flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:8px 2px;font-size:10.5px;text-align:center}
+    .dash-nav > .tab-primary span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .dash-nav > .tab-primary svg{width:20px;height:20px}
+    .dash-nav > .tab-primary span[data-short]{font-size:0}
+    .dash-nav > .tab-primary span[data-short]::after{content:attr(data-short);font-size:10.5px}
+    .dash-sidebar.more-open .dash-nav > .tab-primary span[data-short]{font-size:inherit}
+    .dash-sidebar.more-open .dash-nav > .tab-primary span[data-short]::after{content:none}
+    .dash-sidebar.more-open{flex-direction:column;align-items:stretch;gap:14px;max-height:84vh;overflow-y:auto;padding:18px 14px calc(18px + env(safe-area-inset-bottom))}
+    .dash-sidebar.more-open > .dash-top-row{display:flex}
+    .dash-sidebar.more-open > .signout-btn{display:flex;width:100%;margin:0}
+    .dash-sidebar.more-open .dash-nav{flex-direction:column}
+    .dash-sidebar.more-open .dash-nav > :not(.nav-molten):not(.dash-nav-subgroup){display:flex}
+    .dash-sidebar.more-open .dash-nav > .dash-nav-subgroup.open{display:flex;flex-direction:column}
+    .dash-sidebar.more-open .dash-nav > .tab-primary{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;font-size:14px;text-align:left}
+    .dash-sidebar.more-open .dash-nav > .tab-primary svg{width:19px;height:19px}
+    body.dashboard-mode .chat-fab{bottom:calc(84px + env(safe-area-inset-bottom))}
+    .chat-panel{bottom:calc(150px + env(safe-area-inset-bottom))}
   }
   .loading-state{display:none;flex-direction:column;align-items:center;gap:14px;padding:40px 0}
   .loading-state.show{display:flex}
@@ -1042,6 +1055,75 @@
   html:not([data-theme="dreamcore"]) body.dashboard-mode :is(button,input,textarea,select,a,[tabindex]):focus-visible{outline:2px solid var(--ember);outline-offset:2px}
   html:not([data-theme="dreamcore"]) .feed-heart-btn.active{color:var(--xt-accent)}
   @media (prefers-reduced-motion:reduce){ .nav-molten{transition:opacity .2s} }
+  /* ===== Structure pass (Today strip, slimmer nav, rail, phone tabs) ===== */
+  /* Games and simulators are reached through the Learning Hub only; their
+     old sidebar groups stay in the DOM (GAMES wiring, hub labels/icons)
+     but are never shown. */
+  .dash-nav .nav-retired{display:none!important}
+  .dash-nav > .nav-more-btn{display:none}
+  .more-backdrop{display:none}
+  @media (max-width:980px){
+    .dash-nav > .nav-more-btn{display:flex}
+    /* The entrance animation leaves a transform on .dash, which would make it the containing block for the fixed tab bar/backdrop. */
+    .dash{animation:none}
+    body.more-sheet-open .chat-fab,body.more-sheet-open .music-widget{display:none}
+    body.more-sheet-open .more-backdrop{display:block;position:fixed;inset:0;z-index:125;background:rgba(10,8,14,.45)}
+  }
+  .nav-soon{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--dash-surface-2);color:var(--dash-muted)}
+  .dash-nav-item.active .nav-soon{background:rgba(255,255,255,.22);color:#fff}
+  .nav-more-btn.has-active{color:var(--xt-accent)}
+  /* Home: a personal "today" strip above the composer, and a readable
+     measure (~640px) for the feed column. */
+  .today-strip{order:-2;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;margin:0;padding:18px 8px 18px 22px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px}
+  .today-greet{min-width:0;padding-right:12px}
+  .today-greet h2{font-family:var(--display);font-size:22px;line-height:1.2;margin:0;color:var(--dash-text);letter-spacing:-.015em;text-wrap:balance}
+  .today-greet p{margin:5px 0 0;font-size:13px;color:var(--dash-muted);line-height:1.5}
+  .today-slot{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:6px 18px;background:none;border:0;border-left:1px solid var(--dash-border);border-radius:0;text-align:left;cursor:pointer;color:var(--dash-text);font-family:var(--body)}
+  .today-slot-label{font-size:11.5px;color:var(--dash-muted)}
+  .today-slot-val{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;white-space:nowrap;transition:color .15s}
+  .today-slot:hover .today-slot-val{color:var(--xt-accent)}
+  .today-muted{font-weight:500;color:var(--dash-muted)}
+  .dash-main.home-view > :is(#todayStrip,#statusComposer,#feedPanel){width:100%;max-width:640px;margin-left:auto;margin-right:auto;box-sizing:border-box}
+  @media (max-width:640px){
+    .today-strip{grid-template-columns:1fr 1fr;padding:16px 16px 8px}
+    .today-greet{grid-column:1/-1;padding:0 0 12px}
+    .today-slot{padding:12px 0;border-left:0;border-top:1px solid var(--dash-border)}
+    .today-slot + .today-slot{padding-left:14px;border-left:1px solid var(--dash-border)}
+    .today-slot-val{white-space:normal}
+  }
+  .learn-crumb{display:flex;align-items:center;gap:8px;margin:0 0 12px 4px;font-size:13px;color:var(--dash-muted)}
+  .learn-crumb button{background:none;border:0;padding:2px 0;font:600 13px var(--body);color:var(--xt-accent);cursor:pointer}
+  .learn-crumb button:hover{text-decoration:underline}
+  .learn-crumb #learnCrumbName{color:var(--dash-text);font-weight:600}
+  /* Event posters: no 380px empty box. Hidden for VAs when there are
+     none; admins get a one-line prompt plus the add button instead. */
+  .event-poster-empty-note{display:none}
+  #eventPosterCard.is-empty .event-poster-stage,#eventPosterCard.is-empty .event-poster-dots,#eventPosterCard.is-empty .event-poster-caption{display:none}
+  #eventPosterCard.is-empty .event-poster-empty-note{display:block;margin:0 0 10px}
+  html:not([data-theme="dreamcore"]) .dash-rail > .rail-card[hidden] + .rail-card{border-top:0;padding-top:4px}
+  /* World Clock: your own time first, then client time with an
+     office-hours dot. */
+  .clock-you{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+  .clock-you-icon{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dash-surface-2);color:var(--dash-muted)}
+  .clock-you-icon[data-day="true"]{background:rgba(245,176,40,.16);color:#C77D0A}
+  .clock-you-icon[data-day="false"]{background:rgba(99,102,241,.14);color:#5B5FD6}
+  html[data-theme="dark"] .clock-you-icon[data-day="true"]{color:#F5B940}
+  html[data-theme="dark"] .clock-you-icon[data-day="false"]{color:#A5A8FF}
+  .clock-you-icon svg{width:18px;height:18px}
+  .clock-you-time{font-family:var(--display);font-size:22px;font-weight:700;line-height:1.1;color:var(--dash-text);font-variant-numeric:tabular-nums}
+  .clock-you-label{font-size:12px;color:var(--dash-muted);margin-top:2px}
+  .rail-card p.clock-sub{margin:0 0 2px;font-size:12px;font-weight:600;color:var(--dash-text)}
+  .clock-row b{font-weight:700;font-variant-numeric:tabular-nums}
+  .clock-row > span:last-child{display:flex;align-items:center;gap:7px}
+  .clock-dot{display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--dash-muted);box-sizing:border-box;flex:none;opacity:.6}
+  .clock-row.is-open .clock-dot,.clock-dot.is-on{background:#1E9A5B;border-color:#1E9A5B;opacity:1}
+  .rail-card p.clock-key{display:flex;align-items:center;gap:7px;margin:8px 0 0;font-size:11.5px}
+  /* Profile: a real banner, and labels in the dashboard's own type. */
+  html:not([data-theme="dreamcore"]) .profile-cover{height:150px;border-bottom:1px solid var(--dash-border);background:#fff}
+  html[data-theme="dark"] .profile-cover{background:#000}
+  html[data-theme="dark"] .profile-cover-video{filter:invert(1) hue-rotate(180deg) brightness(.92)}
+  html:not([data-theme="dreamcore"]) .profile-own-posts-label{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:-.01em;text-transform:none;color:var(--dash-text);margin:22px 0 12px 4px}
+  html:not([data-theme="dreamcore"]) .profile-chip-label{font-family:var(--body);font-size:11px;letter-spacing:0;text-transform:none}
 </style>
 <!-- Floating messenger only — client-side Realtime Broadcast subscribe,
      never a direct table read/write (see api/va-session.js's chat*
@@ -1155,13 +1237,13 @@
     </button>
     <nav class="dash-nav">
       <span class="nav-molten" id="navMolten" aria-hidden="true"></span>
-      <button type="button" class="dash-nav-item active" data-nav="home"><img src="icons/home.png" alt="" class="dash-nav-icon"><span>Home</span></button>
-      <button type="button" class="dash-nav-item" data-nav="profile"><img src="icons/profile.png" alt="" class="dash-nav-icon"><span>Profile</span></button>
-      <button type="button" class="dash-nav-item" data-nav="my-scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 15v2M12 12v5M15 9v8"/></svg><span>My Scorecard</span></button>
-      <button type="button" class="dash-nav-item" data-nav="schedule"><img src="icons/calendar.png" alt="" class="dash-nav-icon"><span>Schedule</span></button>
-      <button type="button" class="dash-nav-item" data-nav="learning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 9v6"/></svg><span>Learning Hub</span></button>
-      <button type="button" class="dash-nav-item dash-nav-toggle" id="gamesToggleBtn"><img src="icons/games.png" alt="" class="dash-nav-icon dash-nav-icon-lg"><span>Insurance Games</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="dash-nav-subgroup" id="gamesSubgroup">
+      <button type="button" class="dash-nav-item tab-primary active" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg><span>Home</span></button>
+      <button type="button" class="dash-nav-item tab-primary" data-nav="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Profile</span></button>
+      <button type="button" class="dash-nav-item tab-primary" data-nav="my-scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 15v2M12 12v5M15 9v8"/></svg><span data-short="Scorecard">My Scorecard</span></button>
+      <button type="button" class="dash-nav-item" data-nav="schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg><span>Schedule</span><em class="nav-soon">Soon</em></button>
+      <button type="button" class="dash-nav-item tab-primary" data-nav="learning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 9v6"/></svg><span data-short="Learning">Learning Hub</span></button>
+      <button type="button" class="dash-nav-item dash-nav-toggle nav-retired" id="gamesToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13.5" r="1" fill="currentColor" stroke="none"/></svg><span>Insurance Games</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="dash-nav-subgroup nav-retired" id="gamesSubgroup">
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-fraud-buster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Fraud Buster</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-insurance-crossword"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Insurance Crossword</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-insurance-hangman"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21h8M8 21V3M8 3h9v8h-6"/><circle cx="12.5" cy="13.5" r="1.8"/><path d="M12.5 15.3v3.2M11 17h3"/></svg><span>Insurance Hangman</span></button>
@@ -1175,8 +1257,8 @@
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-policy-pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="6" cy="7" r="2"/><circle cx="18" cy="8" r="2.4"/><circle cx="17" cy="17" r="2.2"/></svg><span>Policy Pop</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-policy-tycoon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M3 16h18M8 3v18M16 3v18"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg><span>Policy Tycoon</span></button>
       </div>
-      <button type="button" class="dash-nav-item dash-nav-toggle" id="simsToggleBtn"><img src="icons/simulator.png" alt="" class="dash-nav-icon dash-nav-icon-lg"><span>LAVA Simulators</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="dash-nav-subgroup" id="simsSubgroup">
+      <button type="button" class="dash-nav-item dash-nav-toggle nav-retired" id="simsToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>LAVA Simulators</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="dash-nav-subgroup nav-retired" id="simsSubgroup">
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sim-progressive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4V8z"/></svg><span>Progressive</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sim-ezlynx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a5 5 0 007.07 0l2-2a5 5 0 00-7.07-7.07l-1 1"/><path d="M14 10a5 5 0 00-7.07 0l-2 2a5 5 0 007.07 7.07l1-1"/></svg><span>EZLynx</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sim-applied-epic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 4v5"/></svg><span>Applied Epic</span></button>
@@ -1186,13 +1268,14 @@
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-teams-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M14.5 14.3c2.6.4 4.5 2.4 4.5 5.7"/></svg><span>Teams Training</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-linkedin-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 11v5M8 8v.01M12 16v-3a2 2 0 0 1 4 0v3M12 13v3"/></svg><span>LinkedIn Training</span></button>
       </div>
-      <button type="button" class="dash-nav-item dash-nav-toggle" id="sopToggleBtn"><img src="icons/SOP.png" alt="" class="dash-nav-icon"><span>SOP</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button type="button" class="dash-nav-item dash-nav-toggle" id="sopToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>SOP</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="dash-nav-subgroup" id="sopSubgroup">
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span>Submit an SOP</span></button>
-        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submitted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>SOP submitted</span></button>
+        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submitted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>SOP submitted</span><em class="nav-soon">Soon</em></button>
       </div>
-      <button type="button" class="dash-nav-item" data-nav="pto"><img src="icons/PTO 2.png" alt="" class="dash-nav-icon"><span>PTO</span></button>
+      <button type="button" class="dash-nav-item" data-nav="pto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 019 9H3a9 9 0 019-9z"/><path d="M12 12v7a2 2 0 01-4 0"/></svg><span>PTO</span><em class="nav-soon">Soon</em></button>
       <button type="button" class="dash-nav-item" data-nav="budgeting"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.3" fill="currentColor" stroke="none"/></svg><span>Budget</span></button>
+      <button type="button" class="dash-nav-item tab-primary nav-more-btn" id="navMoreBtn" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/></svg><span id="navMoreLabel">More</span></button>
     </nav>
     <button type="button" class="signout-btn theme-toggle-btn" id="themeToggleBtn">
       <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
@@ -1214,6 +1297,23 @@
   </aside>
 
   <main class="dash-main">
+    <section class="today-strip" id="todayStrip" aria-label="Your day" style="display:none">
+      <div class="today-greet">
+        <h2 id="todayGreeting">Welcome back</h2>
+        <p id="todayDate"></p>
+      </div>
+      <button type="button" class="today-slot" data-today-go="my-scorecard">
+        <span class="today-slot-label" id="todayScoreLabel">Latest score</span>
+        <span class="today-slot-val" id="todayScoreVal">…</span>
+      </button>
+      <button type="button" class="today-slot" id="todayNext" data-today-go="learning">
+        <span class="today-slot-label" id="todayNextLabel">Up next in training</span>
+        <span class="today-slot-val" id="todayNextVal">…</span>
+      </button>
+    </section>
+    <nav class="learn-crumb" id="learnCrumb" aria-label="Breadcrumb" style="display:none">
+      <button type="button" data-today-go="learning">Learning Hub</button><span aria-hidden="true">/</span><span id="learnCrumbName"></span>
+    </nav>
     <div class="feed-wrap" id="feedPanel">
       <div id="feedPostsDynamic"></div>
     </div>
@@ -1285,7 +1385,7 @@
       </div>
     </div>
     <div class="profile-own-posts" id="profileOwnPosts" style="display:none">
-      <p class="profile-own-posts-label">Your posts</p>
+      <h3 class="profile-own-posts-label">Your posts</h3>
       <div class="feed-wrap" id="profileOwnPostsList"></div>
     </div>
     <div id="viewedProfilePanel" style="display:none"></div>
@@ -1388,8 +1488,9 @@
   </main>
 
   <aside class="dash-rail">
-    <div class="rail-card">
+    <div class="rail-card" id="eventPosterCard">
       <h3>Event Posters</h3>
+      <p class="event-poster-empty-note">No event posters yet. Add one and every VA sees it here.</p>
       <div class="event-poster-stage" id="eventPosterStage">
         <div class="event-poster-empty" id="eventPosterEmpty">No event posters yet.</div>
         <img id="eventPosterImgA" class="event-poster-slide" alt="" style="display:none">
@@ -1409,12 +1510,18 @@
       <button type="button" class="event-poster-add-btn" id="eventPosterAddBtn" style="display:none">+ Add event poster</button>
       <input type="file" id="eventPosterInput" accept="image/*" style="display:none">
     </div>
-    <div class="rail-card">
+    <div class="rail-card clock-card">
       <h3>World Clock</h3>
-      <div class="rail-row"><span>Eastern</span><span id="clockET">—</span></div>
-      <div class="rail-row"><span>Pacific</span><span id="clockPT">—</span></div>
-      <div class="rail-row"><span>Mountain</span><span id="clockMT">—</span></div>
-      <div class="rail-row"><span>Philippines</span><span id="clockPH">—</span></div>
+      <div class="clock-you">
+        <span class="clock-you-icon" id="clockYouIcon" aria-hidden="true"></span>
+        <div><div class="clock-you-time" id="clockPH">—</div><div class="clock-you-label">Your time in Manila</div></div>
+      </div>
+      <p class="clock-sub">Client time</p>
+      <div class="rail-row clock-row"><span>Eastern</span><span><i class="clock-dot"></i><b id="clockET">—</b></span></div>
+      <div class="rail-row clock-row"><span>Central</span><span><i class="clock-dot"></i><b id="clockCT">—</b></span></div>
+      <div class="rail-row clock-row"><span>Mountain</span><span><i class="clock-dot"></i><b id="clockMT">—</b></span></div>
+      <div class="rail-row clock-row"><span>Pacific</span><span><i class="clock-dot"></i><b id="clockPT">—</b></span></div>
+      <p class="clock-key"><i class="clock-dot is-on"></i>Office hours (9 to 5, weekdays)</p>
     </div>
     <div class="rail-card">
       <h3>Account</h3>
@@ -1434,6 +1541,7 @@
      always read/written through api/va-session.js's chat* actions
      (verifyVaToken), same zero-client-trust posture as the rest of this
      dashboard. -->
+<div class="more-backdrop" id="moreBackdrop"></div>
 <button type="button" class="chat-fab" id="chatFab" title="Messages" aria-label="Messages">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>
   <span class="chat-fab-badge" id="chatFabBadge" style="display:none">0</span>
@@ -1658,6 +1766,11 @@
     const dots = $('eventPosterDots');
     const caption = $('eventPosterCaption');
     $('eventPosterAddBtn').style.display = currentVaIsAdmin ? 'block' : 'none';
+    const posterCard = $('eventPosterCard');
+    if(posterCard){
+      posterCard.classList.toggle('is-empty', !eventPosters.length);
+      posterCard.hidden = !eventPosters.length && !currentVaIsAdmin;
+    }
     const poster = eventPosters[eventPosterIndex];
     caption.textContent = (poster && poster.caption) || '';
     const multi = eventPosters.length > 1;
@@ -1817,24 +1930,43 @@
   // IANA zone names (rather than hardcoded "EST"/"PST"/"MST" labels) so
   // the displayed abbreviation automatically flips to EDT/PDT/MDT during
   // daylight saving instead of silently going stale for half the year.
+  // The VA's own Manila time leads (with a day/night cue — PH shifts often
+  // run overnight), then the four US zones clients sit in, each with a dot
+  // that fills during that zone's office hours (9-5, weekdays).
   const WORLD_CLOCK_ZONES = [
     { id:'clockET', zone:'America/New_York' },
-    { id:'clockPT', zone:'America/Los_Angeles' },
+    { id:'clockCT', zone:'America/Chicago' },
     { id:'clockMT', zone:'America/Denver' },
-    // Fixed UTC+8 year-round (no DST), and browsers' Intl short name for
-    // this zone renders as "GMT+8" rather than the familiar "PHT" — so
-    // this one label is hardcoded instead of Intl-derived like the others.
-    { id:'clockPH', zone:'Asia/Manila', label:'PHT' },
+    { id:'clockPT', zone:'America/Los_Angeles' },
   ];
+  const CLOCK_SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const CLOCK_MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></svg>';
+  function zoneClock(zone, now){
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour:'numeric', minute:'2-digit', hour12:true, weekday:'short', timeZoneName:'short' }).formatToParts(now);
+    const get = t => (parts.find(p => p.type === t) || {}).value || '';
+    const h24 = Number(new Intl.DateTimeFormat('en-US', { timeZone: zone, hour:'numeric', hourCycle:'h23' }).format(now)) % 24;
+    return { time: get('hour') + ':' + get('minute') + ' ' + get('dayPeriod'), tz: get('timeZoneName'), weekday: get('weekday'), h24 };
+  }
+  let _clockMinute = -1;
   function updateWorldClock(){
     const now = new Date();
-    WORLD_CLOCK_ZONES.forEach(({ id, zone, label }) => {
+    const ph = zoneClock('Asia/Manila', now);
+    if($('clockPH')) $('clockPH').textContent = ph.time;
+    const icon = $('clockYouIcon');
+    if(icon){
+      const day = ph.h24 >= 6 && ph.h24 < 18;
+      if(icon.dataset.day !== String(day)){ icon.dataset.day = String(day); icon.innerHTML = day ? CLOCK_SUN_SVG : CLOCK_MOON_SVG; icon.title = day ? 'Daytime in Manila' : 'Nighttime in Manila'; }
+    }
+    WORLD_CLOCK_ZONES.forEach(({ id, zone }) => {
       const el = $(id);
       if(!el) return;
-      const time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour:'numeric', minute:'2-digit', hour12:true }).format(now);
-      const tzName = label || new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName:'short' }).formatToParts(now).find(p => p.type === 'timeZoneName').value;
-      el.textContent = `${time} ${tzName}`;
+      const c = zoneClock(zone, now);
+      el.textContent = c.time + ' ' + c.tz;
+      const open = c.weekday !== 'Sat' && c.weekday !== 'Sun' && c.h24 >= 9 && c.h24 < 17;
+      const row = el.closest('.clock-row');
+      if(row){ row.classList.toggle('is-open', open); row.title = open ? 'Office hours there now' : 'Outside office hours there'; }
     });
+    if(now.getMinutes() !== _clockMinute){ _clockMinute = now.getMinutes(); renderTodayStrip(); }
   }
   updateWorldClock();
   setInterval(updateWorldClock, 1000);
@@ -3153,16 +3285,65 @@
   $('learningBody').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-learning-key]');
     if(!btn || btn.disabled) return;
-    const key = btn.dataset.learningKey;
-    const sub = document.querySelector('.dash-nav-item[data-nav="' + key + '"]');
-    const group = sub && sub.closest('.dash-nav-subgroup');
-    if(group && !group.classList.contains('open')){
-      group.classList.add('open');
-      const toggle = group.previousElementSibling;
-      if(toggle && toggle.classList.contains('dash-nav-toggle')) toggle.classList.add('open');
-    }
-    setActiveNav(key);
+    setActiveNav(btn.dataset.learningKey);
   });
+
+  // ===== Home "today" strip =====
+  // Greeting + Manila/New York time, latest scorecard, and the next
+  // Learning Hub item. todayReady is a var (hoisted, no TDZ) because the
+  // World Clock ticker calls renderTodayStrip() before this block runs.
+  var todayReady = false;
+  let todayDataRequested = false, todayScoreFailed = false;
+  function learningNextKey(){
+    const visited = learningVisited();
+    const all = LEARNING_SECTIONS.flatMap(sec => sec.items).filter(it => !it[2]);
+    const done = key => { const slug = key.indexOf('game-') === 0 ? key.slice(5) : null; return (slug && myGameScores[slug] != null) || visited.has(key); };
+    const next = all.find(it => !done(it[0]));
+    return next ? next[0] : null;
+  }
+  function ensureTodayData(){
+    if(todayDataRequested || !currentVaToken) return;
+    todayDataRequested = true;
+    const call = action => fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action, token: currentVaToken }) }).then(r => r.json()).catch(() => ({}));
+    call('myScorecards').then(d => {
+      if(d && d.ok && Array.isArray(d.scorecards)){ if(myScorecards === null) myScorecards = d.scorecards; }
+      else todayScoreFailed = true;
+      renderTodayStrip();
+    });
+    call('myGameScores').then(d => { if(d && d.ok && d.scores){ myGameScores = d.scores; renderTodayStrip(); } });
+  }
+  function renderTodayStrip(){
+    if(!todayReady) return;
+    const now = new Date();
+    const h = zoneClock('Asia/Manila', now).h24;
+    const raw = ($('sidebarProfileName').textContent || '').trim();
+    const first = (!raw || raw === '—' || raw === 'Welcome' || raw.indexOf('@') > -1) ? '' : raw.split(/\s+/)[0];
+    $('todayGreeting').textContent = 'Good ' + (h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening') + (first ? ', ' + first : '');
+    const date = new Intl.DateTimeFormat('en-US', { timeZone:'Asia/Manila', weekday:'long', month:'long', day:'numeric' }).format(now);
+    $('todayDate').textContent = date + '. It\'s ' + zoneClock('Asia/Manila', now).time + ' in Manila and ' + zoneClock('America/New_York', now).time + ' in New York.';
+    const label = $('todayScoreLabel'), val = $('todayScoreVal');
+    if(myScorecards === null){
+      label.textContent = 'Latest score';
+      val.innerHTML = todayScoreFailed ? '<span class="today-muted">Open your scorecard</span>' : '<span class="today-muted">Loading…</span>';
+    } else {
+      const sorted = myScorecards.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const latest = sorted.find(r => r.type === 'weekly') || sorted[0];
+      if(!latest){ label.textContent = 'Latest score'; val.innerHTML = '<span class="today-muted">No check-ins yet</span>'; }
+      else {
+        label.textContent = 'Latest ' + (latest.type === 'monthly' ? 'monthly' : 'weekly') + ' score';
+        val.innerHTML = latest.totalPct == null ? '—' : escHtml(String(latest.totalPct)) + '% ' + scBandHTML(latest.totalPct);
+      }
+    }
+    const nextKey = learningNextKey();
+    $('todayNext').dataset.todayGo = nextKey || 'learning';
+    $('todayNextLabel').textContent = nextKey ? 'Up next in training' : 'Training';
+    $('todayNextVal').textContent = nextKey ? learningItemLabel(nextKey) : 'All started, go for a best score';
+  }
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-today-go]');
+    if(go) setActiveNav(go.dataset.todayGo);
+  });
+  todayReady = true;
 
   const COMING_SOON_COPY = {
     schedule: ['Schedule', 'Your schedule and upcoming sessions will show up here.'],
@@ -3817,6 +3998,13 @@
   function setActiveNav(key){
     currentNavKey = key;
     document.querySelectorAll('.dash-nav-item').forEach(b=>b.classList.toggle('active', b.dataset.nav===key));
+    // Games and simulators live under the Learning Hub, so it stays lit
+    // while one is open.
+    const inLearning = key.indexOf('game-')===0 || key.indexOf('sim-')===0;
+    if(inLearning){ const l = document.querySelector('.dash-nav-item[data-nav="learning"]'); if(l) l.classList.add('active'); }
+    const moreBtn = $('navMoreBtn');
+    if(moreBtn) moreBtn.classList.toggle('has-active', !inLearning && ['home','profile','my-scorecard','learning'].indexOf(key) === -1);
+    closeMoreSheet();
     const isHome = key==='home';
     const isProfile = key==='profile';
     const isSopSubmit = key==='sop-submit';
@@ -3827,6 +4015,11 @@
     const isProgressive = key==='sim-progressive';
     const isEzlynx = key==='sim-ezlynx';
     $('feedPanel').style.display = isHome ? '' : 'none';
+    $('todayStrip').style.display = isHome ? '' : 'none';
+    document.querySelector('.dash-main').classList.toggle('home-view', isHome);
+    if(isHome){ ensureTodayData(); renderTodayStrip(); }
+    $('learnCrumb').style.display = inLearning ? '' : 'none';
+    if(inLearning) $('learnCrumbName').textContent = learningItemLabel(key);
     $('profileCard').style.display = isProfile ? '' : 'none';
     // Shown on Home too (not just Profile) so a VA can post straight from
     // the main feed — same composer/handler either way, just made visible
@@ -3892,7 +4085,21 @@
   }
   window.addEventListener('resize', positionMolten);
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(positionMolten);
-  document.querySelectorAll('.dash-nav-item:not(.dash-nav-toggle)').forEach(b => b.onclick = () => setActiveNav(b.dataset.nav));
+  document.querySelectorAll('.dash-nav-item:not(.dash-nav-toggle):not(.nav-more-btn)').forEach(b => b.onclick = () => setActiveNav(b.dataset.nav));
+  // Phone-only "More" tab: opens the full sidebar as a bottom sheet.
+  function setMoreSheet(open){
+    const sb = document.querySelector('.dash-sidebar');
+    if(!sb) return;
+    sb.classList.toggle('more-open', open);
+    document.body.classList.toggle('more-sheet-open', open);
+    $('navMoreBtn').setAttribute('aria-expanded', String(open));
+    $('navMoreLabel').textContent = open ? 'Close' : 'More';
+    requestAnimationFrame(positionMolten);
+  }
+  function closeMoreSheet(){ const sb = document.querySelector('.dash-sidebar'); if(sb && sb.classList.contains('more-open')) setMoreSheet(false); }
+  $('navMoreBtn').onclick = () => setMoreSheet(!document.querySelector('.dash-sidebar').classList.contains('more-open'));
+  $('moreBackdrop').onclick = closeMoreSheet;
+  document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeMoreSheet(); });
   // The sidebar's own compact profile shortcut jumps straight to Profile
   // — same idea as clicking your own name/photo in Facebook's sidebar.
   $('sidebarProfileBtn').onclick = () => setActiveNav('profile');
