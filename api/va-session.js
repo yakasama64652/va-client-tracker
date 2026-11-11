@@ -1123,6 +1123,132 @@ async function markNotificationsRead(serviceKey, email) {
   });
 }
 
+// Post comments (va_post_comments — see scripts/sql/va_post_comments.sql,
+// run once in Supabase's SQL editor). Flat, one level deep, oldest first.
+// commentsEnabled:false means the table doesn't exist yet, so the client
+// hides the comment button instead of erroring until the SQL is run.
+async function fetchCommentCounts(serviceKey, postIds) {
+  const counts = {};
+  for (const id of postIds) counts[id] = 0;
+  if (!postIds.length) return { enabled: true, counts };
+  const idList = postIds.map(id => `"${id}"`).join(',');
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_post_comments?post_id=in.(${idList})&select=post_id`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return { enabled: false, counts };
+  const rows = await r.json();
+  for (const row of rows) if (row.post_id in counts) counts[row.post_id]++;
+  return { enabled: true, counts };
+}
+// Same visibility rules as the Home feed (filterHomePosts) and a profile's
+// post list (viewProfile's canSeeAll), so comments can't be read or added
+// on a post this viewer isn't allowed to see.
+async function canViewPost(serviceKey, email, postId) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_home_posts?id=eq.${encodeURIComponent(postId)}&select=author_email,author_is_admin,body&limit=1`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  const post = Array.isArray(rows) && rows[0];
+  if (!post) return null;
+  const author = String(post.author_email || '').toLowerCase();
+  if (post.author_is_admin || author === email.toLowerCase()) return post;
+  const [viewerIsAdmin, viewerIsInternal, following, authorIsInternal] = await Promise.all([
+    isVaDashboardAdmin(email),
+    isInternalTeamMember(serviceKey, email),
+    fetchFollowing(serviceKey, email),
+    author.endsWith(INTERNAL_DOMAIN) ? isInternalTeamMember(serviceKey, author) : Promise.resolve(false)
+  ]);
+  return (viewerIsAdmin || viewerIsInternal || authorIsInternal || following.has(author)) ? post : null;
+}
+function mapComment(row) {
+  return {
+    id: row.id, postId: row.post_id, authorEmail: row.author_email, authorName: row.author_name,
+    authorPhoto: row.author_photo || null, body: row.body, createdAt: row.created_at
+  };
+}
+async function fetchPostComments(serviceKey, postId) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_post_comments?post_id=eq.${encodeURIComponent(postId)}&select=*&order=created_at.asc&limit=200`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) throw new Error('Comments are unavailable right now.');
+  return (await r.json()).map(mapComment);
+}
+async function addPostComment(serviceKey, email, post, postId, text) {
+  const profile = email.endsWith(INTERNAL_DOMAIN) ? await findInternalProfile(serviceKey, email) : await findVaBasicProfile(serviceKey, email);
+  const authorName = (profile && (profile.nickname || profile.name)) || email;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_post_comments`, {
+    method: 'POST',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify([{ id: crypto.randomUUID(), post_id: postId, author_email: email, author_name: authorName, author_photo: (profile && profile.photoUrl) || null, body: text }])
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !Array.isArray(data) || !data.length) throw new Error('Could not post that comment right now.');
+  if (String(post.author_email || '').toLowerCase() !== email.toLowerCase() && EMAIL_RE.test(String(post.author_email || ''))) {
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/va_notifications`, {
+        method: 'POST',
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify([{ type: 'comment', recipient_email: post.author_email, actor_email: email, actor_name: authorName, post_id: postId, post_body_snippet: text.slice(0, 80) }])
+      });
+    } catch (e) {
+      console.error('VA comment notification failed', e);
+    }
+  }
+  return mapComment(data[0]);
+}
+// Own comments only, except a VA Dashboard admin can remove anyone's.
+async function deletePostComment(serviceKey, email, commentId) {
+  const isAdmin = await isVaDashboardAdmin(email);
+  const ownerFilter = isAdmin ? '' : `&author_email=eq.${encodeURIComponent(email)}`;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_post_comments?id=eq.${encodeURIComponent(commentId)}${ownerFilter}`, {
+    method: 'DELETE',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=representation' }
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !Array.isArray(data) || !data.length) throw new Error('That comment no longer exists, or isn’t yours to delete.');
+}
+
+// The signed-in VA's own scorecards (written by index.html's scSubmit()),
+// summary fields only. formDetails, the Account Manager's full form
+// answers and notes, is deliberately never sent to the VA.
+async function fetchMyScorecards(serviceKey, email) {
+  const vr = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?email=ilike.${encodeURIComponent(email)}&select=id`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!vr.ok) return [];
+  const vaIds = (await vr.json()).map(v => v.id).filter(Boolean);
+  if (!vaIds.length) return [];
+  const idList = vaIds.map(id => `"${id}"`).join(',');
+  const sr = await fetch(`${SUPABASE_URL}/rest/v1/scorecards?vaId=in.(${idList})&select=*&order=ts.desc&limit=100`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!sr.ok) return [];
+  const rows = await sr.json();
+  const agencyIds = [...new Set(rows.map(r => r.agencyId).filter(Boolean))];
+  const agencyNames = {};
+  if (agencyIds.length) {
+    const ar = await fetch(`${SUPABASE_URL}/rest/v1/agency_accountability?id=in.(${agencyIds.map(id => `"${id}"`).join(',')})&select=id,agency`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    });
+    if (ar.ok) for (const a of await ar.json()) agencyNames[a.id] = a.agency || '';
+  }
+  return rows.map(r => ({
+    id: r.id, type: r.type, date: r.date, ts: r.ts,
+    totalPct: r.totalPct, totalScore: r.totalScore, trending: r.trending || '',
+    tasks: Array.isArray(r.tasks) ? r.tasks : [], agencyName: agencyNames[r.agencyId] || ''
+  }));
+}
+async function fetchMyGameScores(serviceKey, email) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/va_game_scores?player_email=eq.${encodeURIComponent(email)}&select=game,score`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+  });
+  if (!r.ok) return {};
+  const scores = {};
+  for (const row of await r.json()) scores[row.game] = row.score;
+  return scores;
+}
+
 // Insurance Games leaderboard — must match VADashboard.html's own GAMES
 // object keys exactly, since that's the slug each game reports itself
 // as over postMessage.
@@ -1550,11 +1676,13 @@ module.exports = async function handler(req, res) {
         : await fetchInternalTeamEmailSet(serviceKey, rawRows.map(r => String(r.author_email || '').toLowerCase()));
       const rows = filterHomePosts(rawRows, email, following, internalTeamEmails, viewerIsInternal);
       const pollPostIds = rows.filter(r => Array.isArray(r.poll_options) && r.poll_options.length).map(r => r.id);
-      const [reactions, tallies] = await Promise.all([
+      const [reactions, tallies, comments] = await Promise.all([
         fetchReactionsSummary(serviceKey, rows.map(r => r.id), email),
-        fetchPollTallies(serviceKey, pollPostIds, email)
+        fetchPollTallies(serviceKey, pollPostIds, email),
+        fetchCommentCounts(serviceKey, rows.map(r => r.id))
       ]);
       const posts = rows.map(r => ({
+        commentCount: comments.counts[r.id] || 0,
         id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
         authorIsAdmin: !!r.author_is_admin,
         authorFollowing: following.has(String(r.author_email || '').toLowerCase()),
@@ -1564,7 +1692,7 @@ module.exports = async function handler(req, res) {
           ? { options: r.poll_options, ...(tallies[r.id] || { counts: {}, total: 0, myVote: null }) }
           : null
       }));
-      res.status(200).json({ ok: true, posts });
+      res.status(200).json({ ok: true, posts, commentsEnabled: comments.enabled });
     } catch (e) {
       console.error('VA home feed fetch failed', e);
       res.status(500).json({ ok: false, error: 'Could not load the feed right now.' });
@@ -1634,6 +1762,9 @@ module.exports = async function handler(req, res) {
     if (!postId) { res.status(400).json({ ok: false, error: 'Missing post.' }); return; }
     try {
       await deleteHomePost(serviceKey, email, postId);
+      await fetch(`${SUPABASE_URL}/rest/v1/va_post_comments?post_id=eq.${encodeURIComponent(postId)}`, {
+        method: 'DELETE', headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+      }).catch(() => {});
       res.status(200).json({ ok: true });
     } catch (e) {
       console.error('VA deletePost failed', e);
@@ -1655,6 +1786,61 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA reactPost failed', e);
       res.status(500).json({ ok: false, error: 'Could not react to that post right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'postComments' || body.action === 'addComment') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const postId = String(body.postId || '');
+    if (!postId) { res.status(400).json({ ok: false, error: 'Missing post.' }); return; }
+    const text = String(body.body || '').trim().slice(0, 1000);
+    if (body.action === 'addComment' && !text) { res.status(400).json({ ok: false, error: 'Write something first.' }); return; }
+    try {
+      const post = await canViewPost(serviceKey, email, postId);
+      if (!post) { res.status(200).json({ ok: false, error: 'That post is no longer available.' }); return; }
+      if (body.action === 'postComments') {
+        res.status(200).json({ ok: true, comments: await fetchPostComments(serviceKey, postId) });
+      } else {
+        res.status(200).json({ ok: true, comment: await addPostComment(serviceKey, email, post, postId, text) });
+      }
+    } catch (e) {
+      console.error('VA ' + body.action + ' failed', e);
+      res.status(500).json({ ok: false, error: e.message || 'Comments are unavailable right now.' });
+    }
+    return;
+  }
+
+  if (body.action === 'deleteComment') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    const commentId = String(body.commentId || '');
+    if (!commentId) { res.status(400).json({ ok: false, error: 'Missing comment.' }); return; }
+    try {
+      await deletePostComment(serviceKey, email, commentId);
+      res.status(200).json({ ok: true });
+    } catch (e) {
+      res.status(200).json({ ok: false, error: e.message });
+    }
+    return;
+  }
+
+  if (body.action === 'myScorecards' || body.action === 'myGameScores') {
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+    if (!serviceKey) { res.status(500).json({ ok: false, error: 'Server is not configured yet.' }); return; }
+    const email = await verifyVaToken(body.token);
+    if (!email) { res.status(200).json({ ok: false }); return; }
+    try {
+      if (body.action === 'myScorecards') res.status(200).json({ ok: true, scorecards: await fetchMyScorecards(serviceKey, email) });
+      else res.status(200).json({ ok: true, scores: await fetchMyGameScores(serviceKey, email) });
+    } catch (e) {
+      console.error('VA ' + body.action + ' failed', e);
+      res.status(500).json({ ok: false, error: 'Could not load that right now.' });
     }
     return;
   }
@@ -2176,11 +2362,13 @@ module.exports = async function handler(req, res) {
       const canSeeAll = isSelf || viewerIsAdmin || viewerIsInternal || targetIsInternal || (isFollowing && followsYou);
       const visiblePosts = rawPosts.filter(p => canSeeAll || p.author_is_admin);
       const pollPostIds = visiblePosts.filter(p => Array.isArray(p.poll_options) && p.poll_options.length).map(p => p.id);
-      const [reactions, tallies] = await Promise.all([
+      const [reactions, tallies, comments] = await Promise.all([
         fetchReactionsSummary(serviceKey, visiblePosts.map(p => p.id), email),
-        fetchPollTallies(serviceKey, pollPostIds, email)
+        fetchPollTallies(serviceKey, pollPostIds, email),
+        fetchCommentCounts(serviceKey, visiblePosts.map(p => p.id))
       ]);
       const posts = visiblePosts.map(r => ({
+        commentCount: comments.counts[r.id] || 0,
         id: r.id, authorEmail: r.author_email, authorName: r.author_name, authorPhoto: r.author_photo,
         authorIsAdmin: !!r.author_is_admin, authorFollowing: isFollowing,
         body: r.body, feeling: r.feeling || null, photo: r.photo || null, createdAt: r.created_at, updatedAt: r.updated_at,
@@ -2194,7 +2382,7 @@ module.exports = async function handler(req, res) {
         followers, following: targetFollowing.size,
         isFollowing, followsYou,
         morePostsHidden: !canSeeAll && visiblePosts.length < rawPosts.length,
-        posts
+        posts, commentsEnabled: comments.enabled
       });
     } catch (e) {
       console.error('VA viewProfile failed', e);
