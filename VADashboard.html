@@ -7,7 +7,7 @@
 <link rel="icon" href="LAVA Icon (2).png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Geologica:wght,SHRP@300..800,0..100&display=swap" rel="stylesheet">
 <style>
   :root{
     --display:'Space Grotesk',sans-serif; --body:'Inter',sans-serif; --mono:'JetBrains Mono',monospace;
@@ -21,12 +21,14 @@
        html[data-theme="dark"] below for the light/dark toggle — the
        login screen itself keeps its own dark animated background
        either way, since that's a fixed brand choice, not a theme. */
-    --dash-bg:#F2F1F6; --dash-surface:#FFFFFF; --dash-surface-2:#ECEAF2; --dash-border:#E4E1EC;
-    --dash-text:#17131F; --dash-muted:#6E6980; --dash-shadow:rgba(23,19,31,.12);
+    --dash-bg:#F3F4F7; --dash-surface:#FFFFFF; --dash-surface-2:#ECEDF2; --dash-border:#E4E3EB;
+    --dash-text:#16141C; --dash-muted:#6B6878; --dash-shadow:rgba(22,20,28,.10);
+    --ember:#FF6A3D; --ember-rgb:255,106,61;
   }
   html[data-theme="dark"]{
-    --dash-bg:#15131C; --dash-surface:#1F1C28; --dash-surface-2:#272330; --dash-border:#332E40;
-    --dash-text:#F4F2FB; --dash-muted:#A8A3BD; --dash-shadow:rgba(0,0,0,.45);
+    --dash-bg:#101016; --dash-surface:#191920; --dash-surface-2:#22222B; --dash-border:#272731;
+    --dash-text:#F1F0F6; --dash-muted:#9C99AC; --dash-shadow:rgba(0,0,0,.5);
+    --ember:#FF7A4F; --ember-rgb:255,122,79;
   }
   /* "Dreamcore" v2 — a "cosmic liminal" nebula design, redone from a
      reference glass-UI mockup Andy supplied (replacing the earlier dusk
@@ -998,6 +1000,48 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (max-width:480px){ .topbar{padding:18px 18px} .card-inner{padding:18px 16px 20px} }
   @media (prefers-reduced-motion:reduce){ .hero,.dash,body{animation:none} .spinner{animation:spin 1.4s linear infinite} }
+  /* "Molten" — the Light/Dark dashboard look. One bold element (the
+     glowing red-to-ember nav indicator that slides to the active page),
+     everything else quiet: Geologica throughout, hairline surfaces,
+     boxless right-rail widgets, ember focus/press feedback. Scoped to
+     html:not([data-theme="dreamcore"]) so Dreamcore keeps its own look,
+     and to body.dashboard-mode so the login screen keeps its fonts. */
+  html:not([data-theme="dreamcore"]) body.dashboard-mode{
+    --display:'Geologica','Segoe UI',sans-serif; --body:'Geologica','Segoe UI',sans-serif;
+    font-family:var(--body);
+  }
+  html:not([data-theme="dreamcore"]) body.dashboard-mode :is(h1,h2,h3,.feed-post-author,.dash-nav-item span,.lh-card-name,.sc-tile-val,.profile-card h2){
+    font-variation-settings:"SHRP" 60;letter-spacing:-.01em;
+  }
+  html:not([data-theme="dreamcore"]) .dash-sidebar{border-radius:22px;padding:20px 14px;box-shadow:0 24px 48px -32px var(--dash-shadow)}
+  .dash-nav{position:relative}
+  .nav-molten{position:absolute;left:0;top:0;width:0;height:0;border-radius:12px;pointer-events:none;z-index:0;opacity:0;
+    background:linear-gradient(120deg,var(--xt-accent) 0%,var(--xt-accent) 35%,var(--ember) 100%);
+    box-shadow:0 10px 24px -10px rgba(var(--ember-rgb),.75), inset 0 1px 0 rgba(255,255,255,.25);
+    transition:transform .38s cubic-bezier(.3,.85,.25,1),width .38s cubic-bezier(.3,.85,.25,1),height .38s cubic-bezier(.3,.85,.25,1),opacity .2s}
+  .nav-molten.ready{opacity:1}
+  html[data-theme="dreamcore"] .nav-molten{display:none}
+  html:not([data-theme="dreamcore"]) .dash-nav-item{position:relative;z-index:1;border-left:0;border-radius:12px;transition:background .18s,color .18s}
+  html:not([data-theme="dreamcore"]) .dash-nav-item:hover{background:var(--dash-surface-2);transform:none}
+  html:not([data-theme="dreamcore"]) .dash-nav-item.active,
+  html:not([data-theme="dreamcore"]) .dash-nav-item.active:hover{background:transparent;color:#fff}
+  html:not([data-theme="dreamcore"]) .dash-nav.no-molten .dash-nav-item.active{background:linear-gradient(120deg,var(--xt-accent),var(--ember))}
+  html:not([data-theme="dreamcore"]) .feed-post{box-shadow:none;border-radius:16px;transition:border-color .2s}
+  html:not([data-theme="dreamcore"]) .feed-post:hover{border-color:rgba(var(--xt-accent-rgb),.28)}
+  html:not([data-theme="dreamcore"]) .feed-post + .feed-post{margin-top:12px}
+  html:not([data-theme="dreamcore"]) :is(.profile-card,.coming-soon,.view-profile-head,.mini-browser){box-shadow:0 24px 48px -36px var(--dash-shadow);border-radius:20px}
+  html:not([data-theme="dreamcore"]) .status-composer{box-shadow:none;transition:border-color .2s,box-shadow .2s}
+  html:not([data-theme="dreamcore"]) .status-composer:focus-within{border-color:rgba(var(--ember-rgb),.55);box-shadow:0 0 0 4px rgba(var(--ember-rgb),.12)}
+  html:not([data-theme="dreamcore"]) .status-input:focus{outline:none}
+  html:not([data-theme="dreamcore"]) .dash-rail{gap:0}
+  html:not([data-theme="dreamcore"]) .dash-rail > .rail-card{background:transparent;border:0;border-top:1px solid var(--dash-border);border-radius:0;box-shadow:none;padding:20px 6px}
+  html:not([data-theme="dreamcore"]) .dash-rail > .rail-card:first-child{border-top:0;padding-top:4px}
+  html:not([data-theme="dreamcore"]) :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.btn-primary,.hub-tab-btn.active,.budget-tab-btn.active){background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember))}
+  html:not([data-theme="dreamcore"]) :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.budget-tab-btn,.lh-card,.signout-btn,.theme-toggle-btn,.dash-nav-item){transition-property:transform,background,color,border-color,box-shadow,opacity}
+  html:not([data-theme="dreamcore"]) :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.budget-tab-btn,.signout-btn,.theme-toggle-btn,.dash-nav-item):active{transform:scale(.97)}
+  html:not([data-theme="dreamcore"]) body.dashboard-mode :is(button,input,textarea,select,a,[tabindex]):focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+  html:not([data-theme="dreamcore"]) .feed-heart-btn.active{color:var(--xt-accent)}
+  @media (prefers-reduced-motion:reduce){ .nav-molten{transition:opacity .2s} }
 </style>
 <!-- Floating messenger only — client-side Realtime Broadcast subscribe,
      never a direct table read/write (see api/va-session.js's chat*
@@ -1110,6 +1154,7 @@
       </div>
     </button>
     <nav class="dash-nav">
+      <span class="nav-molten" id="navMolten" aria-hidden="true"></span>
       <button type="button" class="dash-nav-item active" data-nav="home"><img src="icons/home.png" alt="" class="dash-nav-icon"><span>Home</span></button>
       <button type="button" class="dash-nav-item" data-nav="profile"><img src="icons/profile.png" alt="" class="dash-nav-icon"><span>Profile</span></button>
       <button type="button" class="dash-nav-item" data-nav="my-scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 15v2M12 12v5M15 9v8"/></svg><span>My Scorecard</span></button>
@@ -3824,12 +3869,29 @@
     if(gameSlug) loadGame(gameSlug);
     if(isProgressive) ensureProgressiveEmbeddable();
     if(isEzlynx) ensureEzlynxEmbeddable();
+    positionMolten();
     if(!isNative){
       const copy = COMING_SOON_COPY[key] || ['Coming soon', 'This section isn\'t built yet.'];
       $('comingSoonTitle').textContent = copy[0] + ' is coming soon';
       $('comingSoonText').textContent = copy[1];
     }
   }
+  // Molten nav indicator: one absolutely-positioned pill inside .dash-nav,
+  // moved onto whichever item is active. When the active item is hidden
+  // (its sub-group collapsed) the pill fades out instead of pointing at
+  // nothing; works for the vertical sidebar and the mobile row alike.
+  function positionMolten(){
+    const pill = $('navMolten');
+    if(!pill) return;
+    const active = document.querySelector('.dash-nav .dash-nav-item.active');
+    if(!active || active.offsetParent === null){ pill.classList.remove('ready'); return; }
+    pill.style.width = active.offsetWidth + 'px';
+    pill.style.height = active.offsetHeight + 'px';
+    pill.style.transform = 'translate(' + active.offsetLeft + 'px,' + active.offsetTop + 'px)';
+    pill.classList.add('ready');
+  }
+  window.addEventListener('resize', positionMolten);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(positionMolten);
   document.querySelectorAll('.dash-nav-item:not(.dash-nav-toggle)').forEach(b => b.onclick = () => setActiveNav(b.dataset.nav));
   // The sidebar's own compact profile shortcut jumps straight to Profile
   // — same idea as clicking your own name/photo in Facebook's sidebar.
@@ -3840,14 +3902,17 @@
   $('sopToggleBtn').onclick = () => {
     const isOpen = $('sopSubgroup').classList.toggle('open');
     $('sopToggleBtn').classList.toggle('open', isOpen);
+    positionMolten();
   };
   $('gamesToggleBtn').onclick = () => {
     const isOpen = $('gamesSubgroup').classList.toggle('open');
     $('gamesToggleBtn').classList.toggle('open', isOpen);
+    positionMolten();
   };
   $('simsToggleBtn').onclick = () => {
     const isOpen = $('simsSubgroup').classList.toggle('open');
     $('simsToggleBtn').classList.toggle('open', isOpen);
+    positionMolten();
   };
 
   // Posting is open to any signed-in VA (createPost no longer gates on
@@ -4099,6 +4164,7 @@
     $('loadingState').classList.remove('show');
     document.body.classList.add('dashboard-mode');
     $('dashView').classList.add('show');
+    requestAnimationFrame(positionMolten);
     // "Home" being the active sidebar item on a fresh load/refresh is
     // otherwise just the nav button's own hardcoded HTML class — nothing
     // actually ran setActiveNav()'s own side effects (the wide-layout
