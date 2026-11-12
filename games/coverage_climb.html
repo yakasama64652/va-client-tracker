@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coverage Climb</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Coverage Climb — an original insurance quiz-show game: answer 12
+   escalating questions to climb an agency career ladder (Intern to Agency
+   Owner), with two safe rungs and three one-use lifelines. Same genre as
+   TV quiz shows, but its own name, look and lifelines on purpose — no
+   show's branding, music, ladder values or lifeline names are copied.
+   Plain DOM, not Canvas (same as insurance_hangman.html): a quiz is text
+   and buttons, not a pixel-art scene. Look: a dark "night shift at the
+   agency" stage with brass rungs, mint for correct, coral for wrong.
+   Four answers (not this repo's usual three) because "Narrow it down"
+   removes two wrong answers, which needs four to leave a real choice. */
+:root{
+  --ink:#12161C; --stage:#181E26; --tile:#212935; --tile-2:#2A3442; --line:rgba(226,232,240,.12);
+  --text:#EEF1F5; --muted:#9AA5B4; --brass:#E2B04A; --brass-deep:#B9862A;
+  --mint:#3DD9A6; --coral:#FF6F61; --sky:#6EB6FF;
+  --font-d:'Bricolage Grotesque',system-ui,sans-serif; --font-b:'Figtree',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:var(--font-b);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;
+  background:radial-gradient(90% 70% at 50% 0%,#24303F 0%,var(--ink) 70%)}
+button{font-family:inherit}
+button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.app{width:100%;max-width:1040px;display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:16px}
+.main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hud h1{font-family:var(--font-d);font-weight:800;font-size:1.45rem;margin:0;letter-spacing:-.01em}
+.hud h1 span{color:var(--brass)}
+.hud-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.ghost-btn{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 12px;font-size:.8rem;font-weight:600;cursor:pointer}
+.ghost-btn:hover:not(:disabled){border-color:var(--brass);color:var(--brass)}
+.ghost-btn:disabled{opacity:.4;cursor:not-allowed}
+
+.q-card{background:var(--stage);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.q-meta{display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:.78rem;color:var(--muted)}
+.cat{padding:3px 10px;border-radius:999px;font-weight:700;font-size:.72rem;border:1px solid currentColor}
+.q-text{font-family:var(--font-d);font-weight:600;font-size:1.22rem;line-height:1.4;margin:0;text-wrap:pretty;max-width:62ch}
+
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ans{display:flex;align-items:center;gap:12px;text-align:left;min-height:64px;padding:12px 14px;border-radius:12px;background:var(--tile);border:1.5px solid var(--line);color:var(--text);font-size:.95rem;line-height:1.35;cursor:pointer;transition:background .15s,border-color .15s,opacity .2s}
+.ans:hover:not(:disabled){background:var(--tile-2);border-color:rgba(226,176,74,.5)}
+.ans .key{flex:none;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;background:rgba(255,255,255,.07);color:var(--brass)}
+.ans.selected{border-color:var(--brass);background:rgba(226,176,74,.14)}
+.ans.correct{border-color:var(--mint);background:rgba(61,217,166,.16)}
+.ans.correct .key{background:var(--mint);color:#06281D}
+.ans.wrong{border-color:var(--coral);background:rgba(255,111,97,.15)}
+.ans.wrong .key{background:var(--coral);color:#33100C}
+.ans.removed{opacity:.18;pointer-events:none}
+.ans:disabled{cursor:default}
+.ans .poll{margin-left:auto;font-weight:700;font-size:.8rem;color:var(--sky)}
+
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.life{display:flex;align-items:center;gap:7px;background:var(--tile);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:8px 13px;font-size:.8rem;font-weight:600;cursor:pointer}
+.life svg{width:15px;height:15px;stroke:var(--sky)}
+.life:hover:not(:disabled){border-color:var(--sky)}
+.life:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.spacer{flex:1}
+.lock-btn{background:linear-gradient(110deg,var(--brass),#F2CB74);color:#2B1F05;border:0;border-radius:10px;padding:11px 20px;font-weight:800;font-size:.9rem;cursor:pointer}
+.lock-btn:disabled{opacity:.35;cursor:not-allowed}
+
+/* Fixed-height feedback block (idle placeholder, never covers the stage) */
+.feedback{min-height:104px;background:var(--stage);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;gap:14px;align-items:center}
+.feedback .fb-body{flex:1;min-width:0;font-size:.9rem;line-height:1.5;color:var(--muted)}
+.feedback .fb-body b{color:var(--text)}
+.feedback.good{border-color:rgba(61,217,166,.5)}
+.feedback.bad{border-color:rgba(255,111,97,.5)}
+.fb-title{font-family:var(--font-d);font-weight:800;font-size:1.05rem;margin:0 0 3px}
+.good .fb-title{color:var(--mint)} .bad .fb-title{color:var(--coral)} .tip .fb-title{color:var(--sky)}
+
+/* Career ladder */
+.ladder{background:var(--stage);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column-reverse;gap:3px;align-self:start}
+.rung{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;font-size:.78rem;color:var(--muted)}
+.rung .n{width:18px;text-align:right;font-weight:700;opacity:.7}
+.rung .title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rung .pts{font-weight:700;font-variant-numeric:tabular-nums}
+.rung.safe{color:var(--text)}
+.rung.safe .title::after{content:" · safe";color:var(--brass);font-weight:700}
+.rung.done{color:var(--mint)}
+.rung.current{background:linear-gradient(110deg,var(--brass),#F2CB74);color:#2B1F05}
+.rung.current .n{opacity:1}
+
+/* Overlays */
+.overlay{position:fixed;inset:0;background:rgba(8,10,14,.86);display:none;align-items:center;justify-content:center;padding:18px;z-index:50;backdrop-filter:blur(4px)}
+.overlay.show{display:flex}
+.panel{width:100%;max-width:560px;max-height:calc(100vh - 36px);overflow:auto;background:var(--stage);border:1px solid var(--line);border-radius:18px;padding:26px}
+.kicker{font-size:.78rem;font-weight:700;color:var(--brass);margin:0 0 6px}
+.panel h2{font-family:var(--font-d);font-weight:800;font-size:2rem;margin:0 0 8px;letter-spacing:-.015em}
+.panel p{color:var(--muted);line-height:1.6;margin:0 0 14px;font-size:.92rem}
+.lesson-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}
+.lesson-grid div{background:var(--tile);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:.82rem}
+.lesson-grid b{display:block;font-size:.85rem;margin-bottom:2px}
+.lesson-grid span{color:var(--muted)}
+.rules{margin:0 0 18px;padding-left:18px;color:var(--muted);font-size:.86rem;line-height:1.7}
+.big-btn{width:100%;background:linear-gradient(110deg,var(--brass),#F2CB74);color:#2B1F05;border:0;border-radius:12px;padding:14px;font-weight:800;font-size:1rem;cursor:pointer}
+.win-score{font-family:var(--font-d);font-weight:800;font-size:2.6rem;color:var(--brass);margin:4px 0 2px}
+.leaderboard{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:16px}
+.lb-title{font-size:.8rem;font-weight:700;color:var(--brass);margin-bottom:8px}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;font-size:.84rem}
+.lb-list li{display:flex;gap:8px}
+.lb-rank{color:var(--muted);width:1.6em;flex:none}
+.lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-score{color:var(--mint);font-weight:700}
+.lb-empty,.lb-note{color:var(--muted)}
+
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}
+  .ladder{order:-1;flex-direction:row;overflow-x:auto;padding:8px}
+  .rung{flex:none;padding:5px 8px}
+  .rung .title,.rung.safe .title::after{display:none}
+  .answers{grid-template-columns:1fr}
+  .lesson-grid{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="main">
+    <div class="hud">
+      <h1>Coverage <span>Climb</span></h1>
+      <div class="hud-right">
+        <button type="button" class="ghost-btn" id="walkBtn">Walk away</button>
+        <button type="button" class="ghost-btn" id="menuBtn">Menu</button>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div class="q-meta"><span class="cat" id="qCat">Category</span><span id="qNum">Question 1 of 12</span></div>
+      <p class="q-text" id="qText">Press Start to begin.</p>
+    </div>
+
+    <div class="answers" id="answers"></div>
+
+    <div class="controls">
+      <button type="button" class="life" id="lifeNarrow" title="Removes two wrong answers"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Narrow it down</button>
+      <button type="button" class="life" id="lifeUw" title="A senior underwriter tells you what they'd pick"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Ask an underwriter</button>
+      <button type="button" class="life" id="lifePoll" title="See how the agency team would answer"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 20V12M12 20V6M18 20v-9"/></svg>Poll the team</button>
+      <span class="spacer"></span>
+      <button type="button" class="lock-btn" id="lockBtn" disabled>Lock it in</button>
+    </div>
+
+    <div class="feedback" id="feedback">
+      <div class="fb-body" id="fbBody">Pick an answer, then lock it in. You can change your pick until you do.</div>
+      <button type="button" class="lock-btn" id="nextBtn" style="display:none">Next question</button>
+    </div>
+  </div>
+
+  <div class="ladder" id="ladder" aria-label="Career ladder"></div>
+</div>
+
+<div class="overlay show" id="startOverlay">
+  <div class="panel">
+    <p class="kicker">Insurance Games</p>
+    <h2>Coverage Climb</h2>
+    <p>Answer 12 insurance questions in a row to climb from Intern to Agency Owner. Every answer comes with the reason it's right, so even a wrong one teaches you something.</p>
+    <div class="lesson-grid">
+      <div><b>Personal Auto</b><span>Liability, collision, comprehensive, UM, gap</span></div>
+      <div><b>Personal Home</b><span>HO forms, coverages A to D, flood and water backup</span></div>
+      <div><b>Commercial Auto</b><span>Business auto, HNOA, cargo, garagekeepers</span></div>
+      <div><b>Commercial Property</b><span>Property, GL, business income, coinsurance</span></div>
+    </div>
+    <ul class="rules">
+      <li>Questions get harder as you climb.</li>
+      <li>Reach <b>Licensed Agent</b> (rung 4) or <b>Underwriter</b> (rung 8) and those points are safe, even if you miss later.</li>
+      <li>Three lifelines, one use each. You can walk away with your points at any time.</li>
+    </ul>
+    <button type="button" class="big-btn" id="startBtn">Start climbing</button>
+    <div class="leaderboard"><div class="lb-title">Best Points Banked</div><ol class="lb-list" id="lbListStart"><li class="lb-empty">Loading…</li></ol></div>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="panel">
+    <p class="kicker" id="endKicker">Run over</p>
+    <h2 id="endTitle">Nice climb</h2>
+    <div class="win-score" id="endScore">0</div>
+    <p id="endText"></p>
+    <button type="button" class="big-btn" id="againBtn">Climb again</button>
+    <div class="leaderboard"><div class="lb-title">Best Points Banked</div><ol class="lb-list" id="lbListEnd"><li class="lb-empty">Loading…</li></ol></div>
+  </div>
+</div>
+
+<script>
+// ---- Career ladder: 12 rungs, safe at 4 and 8 ----
+const LADDER = [
+  { title:'Intern', pts:100 },
+  { title:'Customer Service Rep', pts:200 },
+  { title:'Account Rep', pts:400 },
+  { title:'Licensed Agent', pts:750, safe:true },
+  { title:'Personal Lines Producer', pts:1200 },
+  { title:'Commercial Lines Producer', pts:2000 },
+  { title:'Senior Account Manager', pts:3500 },
+  { title:'Underwriter', pts:5000, safe:true },
+  { title:'Senior Underwriter', pts:8000 },
+  { title:'Agency Manager', pts:12500 },
+  { title:'Agency Principal', pts:18000 },
+  { title:'Agency Owner', pts:25000 }
+];
+const CAT_COLORS = { 'Personal Auto':'#F2CB74', 'Personal Home':'#6EB6FF', 'Commercial Auto':'#FF8E7F', 'Commercial Property':'#3DD9A6', 'General':'#C9B6FF' };
+
+// ---- Question bank. t = tier (1 rungs 1-4, 2 rungs 5-8, 3 rungs 9-12).
+// a[0] is always the correct answer; answers are shuffled at display time.
+// Each "why" states the actual coverage reasoning, not just "correct".
+const Q = [
+  // Tier 1
+  {t:1,c:'Personal Auto',q:'A driver backs into a pole in a parking lot. Which coverage pays to fix their own car?',a:['Collision','Comprehensive','Liability','Medical payments'],w:'Collision covers damage to your own vehicle from hitting another vehicle or an object, like a pole.'},
+  {t:1,c:'Personal Auto',q:'A tree branch falls on a parked car during a storm. Which coverage usually pays?',a:['Comprehensive','Collision','Liability','Uninsured motorist'],w:'Comprehensive (other than collision) covers falling objects, storms, fire, theft and vandalism.'},
+  {t:1,c:'Personal Auto',q:'What does auto liability coverage pay for?',a:['Injuries and damage you cause to other people','Repairs to your own car','Your car if it is stolen','A rental car while yours is repaired'],w:'Liability protects other people from harm you cause. Damage to your own car falls under collision or comprehensive.'},
+  {t:1,c:'Personal Auto',q:'A driver is hit by someone with no insurance at all. Which coverage on their own policy pays for their injuries?',a:['Uninsured motorist','Collision','Comprehensive','Rental reimbursement'],w:'Uninsured motorist coverage steps in for the at-fault driver who has no liability insurance.'},
+  {t:1,c:'General',q:'What is a deductible?',a:['The amount the insured pays before the insurer pays the rest','The monthly price of the policy','The most the policy will ever pay','A discount for a clean driving record'],w:'The deductible is the insured\'s share of a covered loss. The policy price is the premium, and the most it pays is the limit.'},
+  {t:1,c:'General',q:'What is a premium?',a:['The price paid to keep the policy in force','The amount paid out on a claim','The insured\'s share of each loss','The agent\'s commission'],w:'Premium is what the customer pays for coverage, usually monthly, every six months, or yearly.'},
+  {t:1,c:'General',q:'What is the declarations page of a policy?',a:['The summary of who is insured, coverages, limits and premium','The list of every exclusion','The form used to report a claim','The cancellation notice'],w:'The "dec page" summarizes the named insured, policy period, coverages, limits, deductibles and premium. It\'s the first thing to check.'},
+  {t:1,c:'Personal Home',q:'A pipe suddenly bursts and soaks the living room. Is the water damage usually covered by a standard homeowners policy?',a:['Yes, sudden and accidental water damage is generally covered','No, water damage is never covered','Only with a separate flood policy','Only if the pipe was outside the house'],w:'Sudden, accidental discharge from plumbing is a covered loss on a standard HO policy. Slow, long-term leaks are not.'},
+  {t:1,c:'Personal Home',q:'A river overflows and floods a home. What covers the damage?',a:['A separate flood insurance policy','The standard homeowners policy','Loss of use coverage','The homeowner\'s auto policy'],w:'Flood is excluded from standard homeowners policies. It needs its own policy, such as one through the NFIP or a private flood carrier.'},
+  {t:1,c:'Personal Home',q:'After a covered fire, a family stays in a hotel while the house is repaired. Which homeowners coverage pays for it?',a:['Loss of use (Coverage D)','Dwelling (Coverage A)','Other structures (Coverage B)','Personal liability (Coverage E)'],w:'Loss of use pays the additional living expenses, like a hotel and meals, while the home can\'t be lived in.'},
+  {t:1,c:'Personal Home',q:'A fire damages a homeowner\'s detached garage. Which part of the policy covers it?',a:['Other structures (Coverage B)','Dwelling (Coverage A)','Personal property (Coverage C)','Medical payments (Coverage F)'],w:'Structures not attached to the house, like a detached garage, shed or fence, fall under Coverage B.'},
+  {t:1,c:'Personal Home',q:'A tenant\'s laptop is stolen from their apartment. Which policy covers it?',a:['The tenant\'s renters policy','The landlord\'s policy','The building\'s dwelling coverage','Nothing covers theft'],w:'A landlord\'s policy covers the building, not the tenant\'s belongings. Tenants need their own renters (HO-4) policy.'},
+  {t:1,c:'Personal Home',q:'Which of these is generally NOT covered by a standard homeowners policy?',a:['An old roof wearing out over time','Fire damage to the kitchen','Theft of jewelry from the home','Wind damage from a storm'],w:'Wear and tear, deterioration and lack of maintenance are excluded. Insurance covers sudden, accidental losses.'},
+  {t:1,c:'Commercial Auto',q:'A bakery\'s company-owned delivery van rear-ends a car. Which policy should respond?',a:['The bakery\'s commercial auto policy','The driver\'s personal auto policy','The bakery\'s general liability policy','Workers compensation'],w:'Vehicles owned by a business belong on a commercial (business) auto policy. General liability excludes auto accidents.'},
+  {t:1,c:'Commercial Property',q:'A fire damages a store\'s building and the inventory inside. Which coverage is built for this?',a:['Commercial property','General liability','Commercial auto','Professional liability'],w:'Commercial property covers the business\'s own building, equipment and inventory (business personal property).'},
+  {t:1,c:'Commercial Property',q:'A customer slips on a wet floor in a shop and gets hurt. Which coverage typically responds?',a:['General liability','Commercial property','Workers compensation','Commercial auto'],w:'General liability covers bodily injury and property damage the business causes to customers and other third parties.'},
+  {t:1,c:'Commercial Property',q:'A shop employee is hurt lifting boxes at work. What pays their medical bills and lost wages?',a:['Workers compensation','General liability','Commercial property','The customer\'s homeowners policy'],w:'Workers comp covers employees hurt on the job. General liability covers injuries to people who aren\'t employees.'},
+  {t:1,c:'Commercial Property',q:'What is a Certificate of Insurance (COI) used for?',a:['Proving a business carries certain coverage','Filing a claim','Canceling a policy','Changing a deductible'],w:'A COI is proof of coverage, usually requested by clients, landlords or general contractors. It doesn\'t change the policy.'},
+
+  // Tier 2
+  {t:2,c:'Personal Auto',q:'What does a 25/50/25 auto liability limit mean?',a:['$25k injury per person, $50k injury per accident, $25k property damage','$25k collision, $50k comprehensive, $25k liability','Three separate $25k deductibles','$25k per car, $50k per household, $25k per driver'],w:'Split limits read as bodily injury per person / bodily injury per accident / property damage per accident, in thousands.'},
+  {t:2,c:'Personal Auto',q:'A financed car is totaled. The owner owes $22,000, but the car\'s actual cash value is $17,000. What pays the $5,000 difference?',a:['Gap coverage','Collision','Rental reimbursement','Medical payments'],w:'Collision pays the car\'s actual cash value. Gap coverage pays the remaining loan balance above that value.'},
+  {t:2,c:'Personal Auto',q:'Which change usually raises a household\'s auto premium the most?',a:['Adding a newly licensed 16-year-old driver','Completing a defensive driving course','Bundling home and auto','Installing an anti-theft device'],w:'Youthful operators are statistically the highest-risk drivers. The other three are common discounts.'},
+  {t:2,c:'Commercial Auto',q:'A rideshare driver is logged into the app, waiting for a request, and causes an accident. Why might their personal auto policy not pay?',a:['Personal policies usually exclude ride-for-hire use; a rideshare endorsement fills that gap','Personal policies never cover any accident','Because it counts as a hit-and-run','Because the passenger is responsible'],w:'Most personal auto policies exclude livery or ride-for-hire use. A rideshare endorsement covers the "app on, no passenger" period.'},
+  {t:2,c:'Personal Home',q:'What is the difference between replacement cost and actual cash value?',a:['Actual cash value subtracts depreciation; replacement cost does not','Replacement cost subtracts depreciation; actual cash value does not','They are the same thing','Actual cash value only applies to cars'],w:'ACV is roughly replacement cost minus depreciation, so an older item pays less. Replacement cost pays to replace it new.'},
+  {t:2,c:'Personal Home',q:'A slow leak under a sink went unnoticed for months and caused mold. How is this usually handled?',a:['Usually excluded as gradual damage or a maintenance issue','Always covered in full','Covered by a flood policy','Paid under loss of use'],w:'Policies cover sudden and accidental losses. Continuous or repeated seepage over time, and the mold from it, is typically excluded or tightly limited.'},
+  {t:2,c:'Personal Home',q:'A homeowner wants full coverage for a $15,000 engagement ring. What should the agent recommend?',a:['Schedule it on a personal articles floater or endorsement','Raise the dwelling limit','Add loss of use coverage','Nothing; it\'s already fully covered'],w:'Personal property coverage has low theft sublimits for jewelry (often $1,500). Scheduling the ring covers its full appraised value.'},
+  {t:2,c:'Personal Home',q:'Sewage backs up through a basement floor drain. Does a standard HO-3 cover it?',a:['Not without a water backup endorsement','Yes, always','Only a flood policy can ever cover it','Only if the homeowner also has renters insurance'],w:'Water backup through sewers and drains is excluded on a standard HO-3 and is added back with a water backup endorsement.'},
+  {t:2,c:'Personal Home',q:'On an HO-3, the dwelling (Coverage A) is insured on what basis?',a:['Open perils: everything is covered unless it\'s excluded','Named perils only','Flood only','Liability only'],w:'HO-3 covers the dwelling on an open-perils ("special form") basis. Personal property is named perils unless it\'s endorsed.'},
+  {t:2,c:'Personal Home',q:'A condo owner\'s interior walls and cabinets are water damaged. Which policy usually covers the unit\'s interior?',a:['Often the owner\'s HO-6, depending on what the HOA master policy covers','Always the HOA master policy, completely','The owner\'s renters policy','The owner\'s auto policy'],w:'The HO-6 covers the unit owner\'s interior and belongings. How much falls to it depends on whether the master policy is "bare walls" or "all-in".'},
+  {t:2,c:'Commercial Auto',q:'An employee drives their own car to the bank for the business and causes an accident. Which coverage protects the business?',a:['Hired and non-owned auto (HNOA)','Business property coverage','Workers compensation','Garagekeepers'],w:'Non-owned auto liability protects the business when employees use their own vehicles for company errands.'},
+  {t:2,c:'Commercial Auto',q:'A customer\'s car is damaged in a fire while it\'s at a repair shop. What protects the customer\'s car?',a:['Garagekeepers coverage','Hired auto coverage','Motor truck cargo','Business income'],w:'Garagekeepers covers customers\' vehicles while they\'re in the care, custody or control of an auto business.'},
+  {t:2,c:'Commercial Auto',q:'What does motor truck cargo coverage protect?',a:['The freight being hauled','The truck itself','The driver\'s injuries','The loading dock'],w:'Cargo coverage pays for loss or damage to goods in transit. The truck is covered by physical damage coverage.'},
+  {t:2,c:'Commercial Property',q:'A restaurant closes for three months after a covered fire. Which coverage replaces lost profits and pays ongoing costs like payroll?',a:['Business income','Equipment breakdown','General liability','Inland marine'],w:'Business income replaces lost net income and continuing expenses while operations are suspended by a covered loss.'},
+  {t:2,c:'Commercial Property',q:'A contractor\'s tools are stolen from a job site. Which coverage is built for this?',a:['Inland marine (contractor\'s equipment floater)','General liability','Commercial auto','Workers compensation'],w:'Inland marine covers property that moves, like tools and equipment. Building coverage is tied to a fixed location.'},
+  {t:2,c:'Commercial Property',q:'What is a BOP?',a:['A package of property and general liability for small businesses','An auto policy for fleets','Workers comp for small businesses','A surety bond'],w:'A Business Owners Policy bundles commercial property and general liability for eligible small businesses, often at a lower price.'},
+  {t:2,c:'Commercial Property',q:'A client\'s contract says they must be added to a contractor\'s GL policy. What are they added as?',a:['Additional insured','Named insured','Loss payee','Certificate holder only'],w:'An additional insured gets coverage under the contractor\'s policy for that work. A certificate holder only receives proof of coverage.'},
+  {t:2,c:'General',q:'What is subrogation?',a:['The insurer recovering what it paid from the at-fault party','Canceling a policy mid-term','Splitting a premium into installments','Adding a driver to a policy'],w:'After paying its own insured, the insurer "steps into their shoes" to recover the money from whoever caused the loss.'},
+
+  // Tier 3
+  {t:3,c:'Commercial Property',q:'A building worth $1,000,000 has an 80% coinsurance clause but is insured for only $600,000. A $100,000 loss happens. Ignoring the deductible, what does the insurer pay?',a:['$75,000','$100,000','$60,000','$80,000'],w:'Required limit is 80% x $1M = $800,000. Paid = $600k / $800k x $100k = $75,000. The insured carries the shortfall.'},
+  {t:3,c:'Personal Home',q:'On a standard HO-3, personal property (Coverage C) is covered on what basis by default?',a:['Named perils','Open perils','Agreed value','Flood only'],w:'HO-3 is open perils for the dwelling but named perils for belongings. An HO-5 or an endorsement makes contents open perils.'},
+  {t:3,c:'Personal Home',q:'What does ordinance or law coverage pay for?',a:['The extra cost to rebuild to current building codes','Legal fees in a lawsuit','Fines for code violations','Lost rental income'],w:'After a loss, codes may require upgrades, like wiring or sprinklers, that the old building didn\'t have. Ordinance or law pays for that.'},
+  {t:3,c:'Personal Home',q:'A home with a $300,000 dwelling limit has a 2% hurricane deductible. How much does the homeowner pay on a hurricane claim?',a:['$6,000','$2,000','$600','$3,000'],w:'Percentage deductibles apply to the Coverage A limit: 2% x $300,000 = $6,000, no matter how small the loss is.'},
+  {t:3,c:'Personal Home',q:'Which homeowners form is designed for a condo unit owner?',a:['HO-6','HO-3','HO-4','HO-8'],w:'HO-6 is the condo unit-owners form. HO-4 is for renters, HO-3 for houses, and HO-8 for older homes on a modified basis.'},
+  {t:3,c:'Personal Auto',q:'In a no-fault state, what pays an injured driver\'s medical bills first?',a:['Their own Personal Injury Protection (PIP)','The at-fault driver\'s liability','Their collision coverage','The other driver\'s health insurance'],w:'No-fault systems have each driver\'s own PIP pay first for their injuries, regardless of who caused the accident.'},
+  {t:3,c:'Personal Auto',q:'What does "stacking" uninsured motorist coverage mean?',a:['Combining UM limits across multiple vehicles on the policy','Adding more drivers to the policy','Removing the deductible','Paying the premium all at once'],w:'Where a state allows it, stacking multiplies the UM limit by the number of vehicles, e.g. $50k x 2 cars = $100k available.'},
+  {t:3,c:'Commercial Auto',q:'On a business auto policy, what does covered auto symbol 1 mean?',a:['Any auto','Owned autos only','Hired autos only','Non-owned autos only'],w:'Symbol 1 is the broadest liability symbol: any auto. Symbols 2, 8 and 9 are owned, hired and non-owned.'},
+  {t:3,c:'Commercial Auto',q:'What is bobtail coverage?',a:['Liability for a truck tractor driven without a trailer','Cargo coverage for refrigerated goods','Physical damage for borrowed trailers','Coverage for a tow truck\'s hook'],w:'Bobtail covers a tractor operating with no trailer attached, a gap a motor carrier\'s policy may not fill.'},
+  {t:3,c:'Commercial Auto',q:'What does the MCS-90 endorsement do?',a:['Guarantees payment to injured members of the public under federal rules, even if the policy otherwise wouldn\'t pay','Covers the cargo on board','Covers damage to the truck itself','Provides workers comp for drivers'],w:'MCS-90 is a federal financial-responsibility guarantee for motor carriers. The insurer pays the public, then can seek reimbursement from the carrier.'},
+  {t:3,c:'Commercial Property',q:'A contractor\'s finished deck collapses a year after the job and injures a guest. Which coverage responds?',a:['Products-completed operations, under general liability','Builders risk','Inland marine','Workers compensation'],w:'Completed operations covers injury or damage arising from work after it\'s finished. Builders risk only covers projects under construction.'},
+  {t:3,c:'Commercial Property',q:'A small accounting firm\'s client sues over a costly tax filing error. Which policy responds?',a:['Professional liability (E&O)','General liability','BOP property coverage','Cyber liability'],w:'Financial harm from a professional\'s mistake or advice is professional liability. GL covers bodily injury and property damage.'},
+  {t:3,c:'Commercial Property',q:'What does "claims-made" mean on an E&O policy?',a:['It covers claims first made during the policy period, subject to the retroactive date','It covers incidents during the policy period, no matter when they\'re reported','It only pays after the insured pays the claim first','It only covers claims made by employees'],w:'Claims-made coverage is triggered when the claim is made, not when the incident happened. The second answer describes an occurrence policy.'},
+  {t:3,c:'Commercial Property',q:'What does extra expense coverage pay for?',a:['Added costs to keep operating after a covered loss, like a temporary location','Lost profits while the business is closed','A higher building limit','Employee injuries'],w:'Extra expense pays the extra costs to avoid or shorten a shutdown. Lost profits fall under business income.'},
+  {t:3,c:'Commercial Property',q:'Which loss would equipment breakdown coverage respond to?',a:['A power surge burns out a restaurant\'s walk-in cooler compressor','The cooler is stolen','The cooler is ruined in a flood','An old compressor slowly wears out'],w:'Equipment breakdown covers sudden mechanical or electrical failure, like a power surge. Theft and flood are other perils, and wear and tear is excluded.'},
+  {t:3,c:'Commercial Property',q:'Under a standard commercial property policy, what happens if the building has been vacant more than 60 consecutive days?',a:['Some losses, like vandalism, aren\'t covered and others are reduced by 15%','Coverage doubles','Nothing changes','The policy is automatically canceled'],w:'The vacancy condition removes vandalism and glass breakage, among others, and reduces other covered losses by 15%.'},
+  {t:3,c:'General',q:'How does an umbrella policy differ from an excess liability policy?',a:['An umbrella can broaden coverage beyond the underlying policies; excess only follows them','They are identical','Excess covers property; umbrella covers liability','An umbrella is only for individuals'],w:'Both add limits. An umbrella can also "drop down" to cover some gaps in the underlying policies, while straight excess only follows their terms.'},
+  {t:3,c:'General',q:'What is an occurrence policy?',a:['It covers incidents during the policy period, no matter when the claim is reported','It covers claims reported during the period, subject to a retroactive date','It covers only one claim per year','It covers only incidents witnessed by the insured'],w:'Occurrence coverage is triggered by when the injury or damage happened, so a claim reported years later is still covered.'}
+];
+
+// ---- State ----
+const $ = id => document.getElementById(id);
+const KEYS = ['A','B','C','D'];
+let run = null; // { qs, level, picked, answered, used:{narrow,uw,poll}, opts, polled }
+
+function shuffle(arr){ const a = arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function buildRun(){
+  const pick = t => shuffle(Q.filter(q => q.t === t)).slice(0, 4);
+  return [...pick(1), ...pick(2), ...pick(3)];
+}
+function safePoints(level){ // points kept if the answer at this level (0-based) is wrong
+  let p = 0;
+  for(let i=0;i<level;i++) if(LADDER[i].safe) p = LADDER[i].pts;
+  return p;
+}
+function bankedPoints(level){ return level > 0 ? LADDER[level-1].pts : 0; }
+
+function startRun(){
+  run = { qs: buildRun(), level: 0, used: { narrow:false, uw:false, poll:false } };
+  $('startOverlay').classList.remove('show');
+  $('endOverlay').classList.remove('show');
+  showQuestion();
+}
+
+function showQuestion(){
+  const q = run.qs[run.level];
+  run.picked = null; run.answered = false; run.polled = null;
+  run.opts = shuffle(q.a.map((text, i) => ({ text, correct: i === 0, removed:false })));
+  $('qCat').textContent = q.c;
+  $('qCat').style.color = CAT_COLORS[q.c] || '#fff';
+  $('qNum').textContent = 'Question ' + (run.level+1) + ' of 12, for ' + LADDER[run.level].title;
+  $('qText').textContent = q.q;
+  setFeedback('', 'For ' + LADDER[run.level].pts.toLocaleString() + ' points. Pick an answer, then lock it in. You can change your pick until you do.');
+  $('nextBtn').style.display = 'none';
+  renderAnswers(); renderLadder(); renderControls();
+}
+
+function renderAnswers(){
+  $('answers').innerHTML = run.opts.map((o, i) => {
+    const cls = ['ans'];
+    if(o.removed) cls.push('removed');
+    if(run.picked === i && !run.answered) cls.push('selected');
+    if(run.answered && o.correct) cls.push('correct');
+    if(run.answered && run.picked === i && !o.correct) cls.push('wrong');
+    const poll = run.polled && !o.removed ? `<span class="poll">${run.polled[i]}%</span>` : '';
+    return `<button type="button" class="${cls.join(' ')}" data-i="${i}"${run.answered || o.removed ? ' disabled' : ''}><span class="key">${KEYS[i]}</span><span>${esc(o.text)}</span>${poll}</button>`;
+  }).join('');
+}
+function renderControls(){
+  const live = run && !run.answered;
+  $('lifeNarrow').disabled = !live || run.used.narrow;
+  $('lifeUw').disabled = !live || run.used.uw;
+  $('lifePoll').disabled = !live || run.used.poll;
+  $('lockBtn').disabled = !live || run.picked == null;
+  $('walkBtn').disabled = !live;
+  $('lockBtn').style.display = run && run.answered ? 'none' : '';
+}
+function renderLadder(){
+  const lvl = run ? run.level : -1;
+  $('ladder').innerHTML = LADDER.map((r, i) => {
+    const cls = ['rung'];
+    if(r.safe) cls.push('safe');
+    if(i < lvl || (run && run.answered && run.won && i === lvl)) cls.push('done');
+    if(i === lvl && !(run && run.answered)) cls.push('current');
+    return `<div class="${cls.join(' ')}"><span class="n">${i+1}</span><span class="title">${esc(r.title)}</span><span class="pts">${r.pts.toLocaleString()}</span></div>`;
+  }).join('');
+  const cur = $('ladder').querySelector('.current');
+  if(cur && cur.scrollIntoView && window.innerWidth <= 760) cur.scrollIntoView({ inline:'center', block:'nearest' });
+}
+function setFeedback(kind, html, title){
+  $('feedback').className = 'feedback' + (kind ? ' ' + kind : '');
+  $('fbBody').innerHTML = (title ? `<p class="fb-title">${title}</p>` : '') + html;
+}
+
+$('answers').addEventListener('click', (e) => {
+  const b = e.target.closest('.ans');
+  if(!b || !run || run.answered) return;
+  run.picked = Number(b.dataset.i);
+  renderAnswers(); renderControls();
+});
+document.addEventListener('keydown', (e) => {
+  if(!run || run.answered || $('startOverlay').classList.contains('show') || $('endOverlay').classList.contains('show')) return;
+  const k = KEYS.indexOf(e.key.toUpperCase());
+  if(k > -1 && !run.opts[k].removed){ run.picked = k; renderAnswers(); renderControls(); }
+  // preventDefault: otherwise Enter also "clicks" whatever button still has
+  // focus (often Next), skipping straight past the explanation.
+  if(e.key === 'Enter' && run.picked != null){ e.preventDefault(); lockIn(); $('nextBtn').focus(); }
+});
+
+function lockIn(){
+  if(!run || run.answered || run.picked == null) return;
+  const q = run.qs[run.level];
+  const right = run.opts[run.picked].correct;
+  run.answered = true; run.won = right;
+  renderAnswers(); renderControls(); renderLadder();
+  if(right){
+    const last = run.level === LADDER.length - 1;
+    setFeedback('good', esc(q.w), last ? 'Correct! You made Agency Owner.' : 'Correct! You\'re now ' + esc(LADDER[run.level].title) + '.');
+    $('nextBtn').textContent = last ? 'See results' : 'Next question';
+    $('nextBtn').style.display = '';
+  } else {
+    const correctText = run.opts.find(o => o.correct).text;
+    setFeedback('bad', '<b>Answer: ' + esc(correctText) + '.</b> ' + esc(q.w), 'Not quite');
+    $('nextBtn').textContent = 'See results';
+    $('nextBtn').style.display = '';
+  }
+}
+$('lockBtn').onclick = lockIn;
+$('nextBtn').onclick = () => {
+  if(!run) return;
+  if(!run.won){ endRun('miss'); return; }
+  if(run.level === LADDER.length - 1){ endRun('top'); return; }
+  run.level++;
+  showQuestion();
+};
+
+// ---- Lifelines ----
+$('lifeNarrow').onclick = () => {
+  if(!run || run.answered || run.used.narrow) return;
+  run.used.narrow = true;
+  const wrong = shuffle(run.opts.map((o, i) => i).filter(i => !run.opts[i].correct)).slice(0, 2);
+  wrong.forEach(i => { run.opts[i].removed = true; });
+  if(wrong.includes(run.picked)) run.picked = null;
+  if(run.polled) run.polled = null;
+  setFeedback('tip', 'Two wrong answers are gone. One of the two left is right.', 'Narrowed down');
+  renderAnswers(); renderControls();
+};
+$('lifeUw').onclick = () => {
+  if(!run || run.answered || run.used.uw) return;
+  run.used.uw = true;
+  const tier = run.qs[run.level].t;
+  const accuracy = tier === 1 ? .95 : tier === 2 ? .85 : .7;
+  const live = run.opts.map((o, i) => i).filter(i => !run.opts[i].removed);
+  const correctIdx = run.opts.findIndex(o => o.correct);
+  const guess = Math.random() < accuracy ? correctIdx : shuffle(live.filter(i => i !== correctIdx))[0];
+  const line = tier === 1 ? 'That one comes up every day. I\'m confident it\'s' : tier === 2 ? 'I\'ve written a lot of these. I\'d go with' : 'That\'s a tricky one. If I had to pick, I\'d say';
+  setFeedback('tip', esc(line) + ' <b>' + KEYS[guess] + ': ' + esc(run.opts[guess].text) + '</b>.', 'The underwriter says');
+  renderControls();
+};
+$('lifePoll').onclick = () => {
+  if(!run || run.answered || run.used.poll) return;
+  run.used.poll = true;
+  const tier = run.qs[run.level].t;
+  const live = run.opts.map((o, i) => i).filter(i => !run.opts[i].removed);
+  const correctIdx = run.opts.findIndex(o => o.correct);
+  const base = (tier === 1 ? 62 : tier === 2 ? 48 : 36) + Math.floor(Math.random() * 14);
+  const share = {}; let rest = 100 - (live.length === 1 ? 100 : base);
+  share[correctIdx] = live.length === 1 ? 100 : base;
+  const others = live.filter(i => i !== correctIdx);
+  others.forEach((i, n) => {
+    const v = n === others.length - 1 ? rest : Math.floor(Math.random() * (rest + 1) * .7);
+    share[i] = v; rest -= v;
+  });
+  run.polled = run.opts.map((o, i) => share[i] || 0);
+  setFeedback('tip', 'The percentages next to each answer show how your teammates voted. The team isn\'t always right.', 'Team poll');
+  renderAnswers(); renderControls();
+};
+
+$('walkBtn').onclick = () => { if(run && !run.answered) endRun('walk'); };
+
+// ---- End of run ----
+function endRun(reason){
+  const points = reason === 'top' ? LADDER[LADDER.length-1].pts : reason === 'walk' ? bankedPoints(run.level) : safePoints(run.level);
+  const reachedTitle = reason === 'top' ? 'Agency Owner' : run.level > 0 ? LADDER[run.level-1].title : 'Applicant';
+  saveHighScore(points);
+  $('endScore').textContent = points.toLocaleString() + ' points';
+  if(reason === 'top'){
+    $('endKicker').textContent = 'All 12 correct';
+    $('endTitle').textContent = 'Agency Owner';
+    $('endText').textContent = 'You answered every question, from the basics to coinsurance math. That\'s the top of the ladder.';
+  } else if(reason === 'walk'){
+    $('endKicker').textContent = 'You walked away';
+    $('endTitle').textContent = reachedTitle;
+    $('endText').textContent = 'You kept everything you\'d banked. Knowing when to stop is a skill too.';
+  } else {
+    $('endKicker').textContent = 'Run over';
+    $('endTitle').textContent = points ? 'Safe at ' + (points >= 5000 ? 'Underwriter' : 'Licensed Agent') : 'Back to the books';
+    $('endText').textContent = points
+      ? 'You missed one, but your safe rung kept your points. Climb again and aim for the next rung.'
+      : 'You missed one before the first safe rung. Every run has new questions, so give it another climb.';
+  }
+  run.answered = true;
+  renderControls();
+  requestLeaderboard();
+  $('endOverlay').classList.add('show');
+}
+$('againBtn').onclick = startRun;
+$('startBtn').onclick = startRun;
+$('menuBtn').onclick = () => {
+  // Bailing out to the menu is not a finished run, so no score is saved.
+  run = null;
+  $('qText').textContent = 'Press Start to begin.';
+  $('answers').innerHTML = '';
+  renderLadder();
+  $('endOverlay').classList.remove('show');
+  $('startOverlay').classList.add('show');
+  requestLeaderboard();
+};
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ---- Leaderboard bridge (VA Dashboard postMessage protocol) ----
+var GAME_SLUG = 'coverage-climb';
+function saveHighScore(score){
+  try{ window.parent.postMessage({ source:'lava-game', type:'gameOver', game:GAME_SLUG, score:Math.max(0,Math.round(score)) }, window.location.origin); }catch(e){}
+}
+function requestLeaderboard(){
+  renderLeaderboard(null);
+  try{ window.parent.postMessage({ source:'lava-game', type:'requestLeaderboard', game:GAME_SLUG }, window.location.origin); }catch(e){}
+  clearTimeout(requestLeaderboard._t);
+  requestLeaderboard._t = setTimeout(() => renderLeaderboard(undefined), 2500);
+}
+function renderLeaderboard(entries){
+  let html;
+  if(entries === null) html = '<li class="lb-empty">Loading…</li>';
+  else if(entries === undefined) html = '<li class="lb-note">The leaderboard only loads inside the VA Dashboard.</li>';
+  else if(!entries.length) html = '<li class="lb-empty">No scores yet. Be the first to bank points.</li>';
+  else html = entries.map((e, i) => `<li><span class="lb-rank">${i+1}.</span><span class="lb-name">${esc(e.name)}</span><span class="lb-score">${Number(e.score).toLocaleString()}</span></li>`).join('');
+  [$('lbListStart'), $('lbListEnd')].forEach(el => { if(el) el.innerHTML = html; });
+}
+window.addEventListener('message', (e) => {
+  if(e.origin !== window.location.origin) return;
+  const data = e.data;
+  if(!data || data.source !== 'lava-dashboard' || data.type !== 'leaderboard' || data.game !== GAME_SLUG) return;
+  clearTimeout(requestLeaderboard._t);
+  renderLeaderboard(data.entries || []);
+});
+
+renderLadder();
+requestLeaderboard();
+</script>
+</body>
+</html>
