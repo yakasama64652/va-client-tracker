@@ -2015,40 +2015,43 @@
   .rep-seg{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--fissure-soft);background:var(--basalt-2)}
   .rep-seg .sg{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#0b0c10;min-width:0;overflow:hidden;white-space:nowrap;transition:width .3s}
   .rep-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 22px;padding:14px 16px;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r)}
-  /* Reports > Office View — see renderOfficeView(). The scene itself keeps
-     its own fixed pixel-art palette in every theme (it's a picture of a
-     room, framed like one); only the chrome around it uses theme tokens. */
+  /* Reports > Office View — see renderOfficeView(). The isometric scene
+     keeps its own fixed palette in every theme (it's a picture of a room,
+     framed like one); only the chrome around it uses theme tokens. */
   .ofc-wrap{display:grid;gap:14px}
   .ofc-wrap:fullscreen{background:var(--basalt);padding:18px;overflow:auto;align-content:start}
-  .ofc-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .ofc-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .ofc-toolbar .btn{margin-left:auto}
   .ofc-live{display:inline-flex;align-items:center;gap:8px;font:600 12px/1 var(--body);color:var(--ash);letter-spacing:.02em}
-  .ofc-live i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(62,213,152,.6);animation:ofcPulse 2s infinite}
+  .ofc-live i{width:8px;height:8px;border-radius:50%;background:var(--green);animation:ofcPulse 2s infinite}
   @keyframes ofcPulse{0%{box-shadow:0 0 0 0 rgba(62,213,152,.55)}70%{box-shadow:0 0 0 8px rgba(62,213,152,0)}100%{box-shadow:0 0 0 0 rgba(62,213,152,0)}}
-  .ofc-stage{position:relative;aspect-ratio:16/9;width:100%;border-radius:14px;overflow:hidden;background:#3B4A63;border:3px solid #2A3446;box-shadow:var(--shadow);container-type:inline-size}
-  .ofc-wrap:fullscreen .ofc-stage{max-height:calc(100vh - 260px);width:auto;margin:0 auto}
+  .ofc-key{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--ash-dim)}
+  .ofc-key .ofc-pill{font-size:11px}
+  .ofc-key .ofc-pill.amber{margin-left:8px}
+  .ofc-stage{position:relative;aspect-ratio:16/10;width:100%;border-radius:14px;overflow:hidden;background:#151729;border:1px solid #2A3170;box-shadow:var(--shadow);container-type:inline-size}
+  .ofc-wrap:fullscreen .ofc-stage{max-height:calc(100vh - 240px);width:auto;margin:0 auto}
   .ofc-stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
-  .ofc-overlay{position:absolute;inset:0;font-family:var(--body);font-size:clamp(9px,1.35cqw,15px);pointer-events:none}
+  .ofc-overlay{position:absolute;inset:0;font-family:var(--body);font-size:clamp(9px,1.3cqw,15px);pointer-events:none}
   .ofc-overlay > *{position:absolute}
-  .ofc-board{transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.15em;color:#E9F2EC;text-align:center;line-height:1.1;width:26%}
-  .ofc-board span{font-size:.72em;opacity:.85;white-space:nowrap}
-  .ofc-board b{font:700 1.7em/1 var(--display);color:#FFE38A}
-  .ofc-row-lbl{transform:translate(0,-50%);font-size:.72em;font-weight:600;color:#3B2A18;background:rgba(255,248,232,.72);padding:.15em .5em;border-radius:4px}
-  .ofc-room{transform:translate(-50%,-100%);font-size:.7em;font-weight:600;color:#EEF1F7;background:rgba(30,34,48,.7);padding:.12em .5em;border-radius:4px;white-space:nowrap}
-  .ofc-tag{pointer-events:auto;transform:translate(-50%,0);display:flex;flex-direction:column;align-items:center;gap:.1em;padding:.2em .55em;border-radius:6px;border:1px solid rgba(0,0,0,.25);background:rgba(255,252,244,.94);color:#2B2013;font:inherit;cursor:pointer;white-space:nowrap;line-height:1.15}
+  .ofc-board{transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.1em;color:#E9F2EC;text-align:center;line-height:1.1;width:17%}
+  .ofc-board span{font-size:.66em;opacity:.85;white-space:nowrap}
+  .ofc-board b{font:700 1.6em/1 var(--display);color:#FFE38A}
+  .ofc-room{transform:translate(-50%,-50%);font-size:.68em;font-weight:600;color:#F3F0FF;background:rgba(21,23,41,.72);padding:.12em .5em;border-radius:4px;white-space:nowrap}
+  .ofc-tag{pointer-events:auto;transform:translate(-50%,0);display:flex;align-items:center;gap:.3em;padding:.15em .5em;border-radius:999px;border:1px solid rgba(0,0,0,.3);background:rgba(255,252,244,.95);color:#2B2013;font:inherit;cursor:pointer;white-space:nowrap;line-height:1.2}
   .ofc-tag:hover{background:#FFFFFF}
   .ofc-tag:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   .ofc-tag.sel{background:#FFE38A;border-color:#B8860B}
-  .ofc-name{font-weight:700;font-size:.85em}
-  .ofc-sub{font-size:.68em;color:#5A4A35}
-  .ofc-warn{color:#B42318;font-weight:700}
-  .ofc-bubble{transform:translate(-50%,-100%);max-width:34%;background:#FFFFFF;color:#1B1D27;border-radius:8px;padding:.35em .6em;font-size:.72em;line-height:1.25;box-shadow:0 2px 0 rgba(0,0,0,.25);display:flex;flex-wrap:wrap;gap:.1em .35em;align-items:baseline}
+  .ofc-name{font-weight:700;font-size:.8em}
+  .ofc-pill{font-style:normal;display:inline-block;min-width:1.5em;padding:0 .35em;border-radius:999px;background:#E5484D;color:#FFFFFF;font-size:.68em;font-weight:700;text-align:center;line-height:1.5}
+  .ofc-pill.amber{background:#F5A524;color:#2B2013}
+  .ofc-bubble{transform:translate(-50%,-100%);max-width:30%;background:#FFFFFF;color:#1B1D27;border-radius:8px;padding:.35em .6em;font-size:.72em;line-height:1.25;box-shadow:0 2px 0 rgba(0,0,0,.3);display:flex;flex-wrap:wrap;gap:.1em .35em;align-items:baseline;z-index:2}
   .ofc-bubble::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#FFFFFF}
   .ofc-bubble[hidden]{display:none}
   .ofc-bubble em{flex-basis:100%;font-style:normal;font-weight:700;font-size:.85em;color:#1A7F55}
   .ofc-bubble span{color:#5B6070}
   .ofc-bubble.ofc-warn{background:#FFF4E5;color:#7A3E00}
   .ofc-bubble.ofc-warn::after{border-top-color:#FFF4E5}
-  .ofc-bubble.ofc-live{box-shadow:0 0 0 2px #3ED598,0 2px 0 rgba(0,0,0,.25)}
+  .ofc-bubble.ofc-live{box-shadow:0 0 0 2px #3ED598,0 2px 0 rgba(0,0,0,.3)}
   .ofc-st{font-style:normal;font-weight:700;padding:0 .35em;border-radius:3px}
   .ofc-st-good{background:#D7F5E8;color:#14724B}
   .ofc-st-bad{background:#FDE2E0;color:#B42318}
@@ -2070,7 +2073,7 @@
   .ofc-kpis b{font:700 18px/1 var(--display);color:var(--snow)}
   .ofc-kpis span{font-size:11px;color:var(--ash-dim)}
   .ofc-kpis .warn b{color:var(--red)}
-  @media (max-width:760px){ .ofc-side{grid-template-columns:1fr} .ofc-overlay{font-size:clamp(7px,1.9cqw,11px)} .ofc-sub{display:none} }
+  @media (max-width:760px){ .ofc-side{grid-template-columns:1fr} .ofc-overlay{font-size:clamp(7px,1.9cqw,11px)} .ofc-room,.ofc-board span{display:none} }
   @media (prefers-reduced-motion:reduce){ .ofc-live i{animation:none} }
   .rep-filters-lbl{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ash-dim);font-weight:700;margin-right:2px}
   .rep-filters select.filter{min-width:132px}
@@ -12802,61 +12805,48 @@ function renderShowRateBody(){
     ${showRateTableHTML(stats, showRateCadenceFilter)}`;
 }
 /* ===================== Office View (Reports > Office View) =====================
-   A live, pixel-art "office" that acts out the team's real check-in data —
-   meant to be left open on a spare monitor. Nothing here is simulated: every
-   character, desk and number is read from the same live `store` the rest of
-   this page uses (kept current by subscribeRealtime()/onRemote()), so when
-   someone logs a Client Note anywhere, refreshUI() -> officeSync() sees the
-   new note id and that Account Manager walks to the room matching the note's
-   Channel (Zoom room / Phone booth / Mail desk).
-   - Top row: Account Managers (picklists.accountManager). A note belongs to
-     an AM by its own accountManager field, falling back to its agency's POC.
-     Paper stack on the desk = that AM's overdue VA check-ins (VA Next
-     Check-in Date before today, VA not Resigned/Terminated/AWOL, agency not
-     Cancelled); a blinking phone = check-ins due today.
-   - Bottom row: Team Leads (picklists.teamLeader, minus 'N/A'). A "!" over
-     the desk = VAs under that lead flagged Red Flag / VA Concern / Client
-     Concern.
-   - Wall board: this Mon–Fri week's show rate (Show ÷ (Show + No show)),
-     same math and week definition as the Show Rate Report.
-   - Between real events, people replay one of their own logged check-ins or
-     take a coffee break, so the room never looks frozen.
-   Art is drawn procedurally on a 320×180 canvas scaled up with pixelated
-   rendering (no image assets); text (name tags, speech bubbles, the board)
-   is HTML laid over the canvas so it stays crisp and readable. The
-   requestAnimationFrame loop stops itself as soon as the canvas leaves the
-   DOM (switching tabs re-renders #reportsView). */
-const OFFICE_W=320, OFFICE_H=180, OFFICE_AISLE=100, OFFICE_WALK_X=216, OFFICE_ROOM_X=242;
-const OFFICE_AM_DESK_Y=58, OFFICE_TL_DESK_Y=134;
-const OFFICE_ROOMS={
-  'Zoom':{x:268,y:88,face:'up',label:'Zoom room'},
-  'Phone Call':{x:268,y:128,face:'up',label:'Phone booth'},
-  'E-mail':{x:268,y:158,face:'down',label:'Mail desk'}
-};
-const OFFICE_COFFEE={x:OFFICE_WALK_X,y:48,face:'up'};
-function officeCoffeeSpot(){ return {x:OFFICE_WALK_X-8+Math.round(Math.random()*16), y:46+Math.round(Math.random()*12), face:'up'}; }
-const OFFICE_LOOKS={
-  skin:['#F2C9A0','#E0AC80','#C68A5E','#9C6640','#7A4B2E'],
-  hair:['#2B1B12','#5A3420','#8C5A2B','#C9A15A','#1E1E24','#7A2E2E'],
-  shirt:['#E5484D','#3E7BD6','#2F9E6E','#D9822B','#8E5BD0','#1F9FB5','#C2417F','#5E6AD2'],
-  pants:['#2B2F3A','#3B3F52','#4A3B2E','#24324A']
-};
+   A live, isometric pixel-art "office" of little robots acting out the
+   team's real check-in data, meant to be left open on a spare monitor.
+   Nothing is simulated: every bot, desk and number is read from the same
+   live `store` the rest of this page uses (kept current by
+   subscribeRealtime()/onRemote()). When someone logs a Client Note dated
+   today, refreshUI() -> officeSync() sees the new note id and that Account
+   Manager's bot walks to the room matching the note's Channel:
+     Zoom -> the blue Zoom room, Phone Call -> the glass phone booth,
+     E-mail -> the teal mail room (conveyor of envelopes).
+   - Wood-floored room: Account Manager desks (picklists.accountManager). A
+     note belongs to an AM by its own accountManager field, falling back to
+     its agency's POC. Paper stack on the desk = overdue VA check-ins (VA
+     Next Check-in Date before today, VA not Resigned/Terminated/AWOL,
+     agency not Cancelled); a blinking red phone = check-ins due today.
+   - Pink open floor: Team Lead desks (picklists.teamLeader minus 'N/A');
+     their tag counts VAs flagged Red Flag / VA Concern / Client Concern.
+   - Zoom-room wall board: this Mon–Fri week's show rate (Show ÷ (Show +
+     No show)), same math and week as the Show Rate Report.
+   - Between real events, bots replay one of their own logged check-ins,
+     get coffee, or sit in the lounge, so the room never looks frozen.
+   Art is drawn procedurally (no image assets) on a 400×250 canvas in a 2:1
+   isometric projection, scaled up with pixelated rendering. The room
+   shell is cached to an offscreen canvas once; furniture and bots are
+   depth-sorted every frame. Text (name tags, speech bubbles, the board) is
+   HTML laid over the canvas so it stays crisp. The requestAnimationFrame
+   loop stops itself once the canvas leaves the DOM. */
+const OFFICE_W=400, OFFICE_H=250, OFFICE_OX=176, OFFICE_OY=46;
 const OFFICE_ATTENTION_RETENTION=['Red Flag','VA Concern','Client Concern'];
 const OFFICE_GONE_RETENTION=['Resigned','Terminated','AWOL'];
-let office=null;
+const OFFICE_BOT_HEADS=['#9FD8FF','#EEF1F8','#C9B6FF','#A8F0C6','#FFC9A8','#FFE58F','#FFB3CF','#B6E3E0'];
+const OFFICE_BOT_ACCENTS=['#3ED598','#FF7A33','#5BA4FF','#FF5C8A','#FFC15E','#A06BFF'];
+const OFFICE_SKIN=['#F2C9A0','#E0AC80','#C68A5E','#9C6640','#7A4B2E'];
+let office=null, officeBgCache=null;
 function officeHash(s){ let h=0; for(let i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return Math.abs(h); }
 function officeLook(name){
   const h=officeHash(name||'?');
-  return {
-    skin:OFFICE_LOOKS.skin[h%OFFICE_LOOKS.skin.length],
-    hair:OFFICE_LOOKS.hair[(h>>3)%OFFICE_LOOKS.hair.length],
-    shirt:OFFICE_LOOKS.shirt[(h>>6)%OFFICE_LOOKS.shirt.length],
-    pants:OFFICE_LOOKS.pants[(h>>9)%OFFICE_LOOKS.pants.length],
-    longHair:((h>>12)%2)===1
-  };
+  return { head:OFFICE_BOT_HEADS[h%OFFICE_BOT_HEADS.length], accent:OFFICE_BOT_ACCENTS[(h>>4)%OFFICE_BOT_ACCENTS.length], blink:h%4000 };
 }
 function officeToday(){ const d=new Date(); d.setHours(0,0,0,0); return d; }
 function officeNoteId(n){ return n.id ? String(n.id) : [n.date,n.agency,n.va,n.checkinType,n.channel,n.status].join('|'); }
+function officeReducedMotion(){ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+/* ---------- data ---------- */
 function officeComputeData(){
   const today=officeToday(), todayMs=today.getTime();
   const weekKey=(weekInfo(today)||{}).key;
@@ -12883,9 +12873,7 @@ function officeComputeData(){
       if(dm.getTime()<todayMs) overdue.push(v); else if(dm.getTime()===todayMs) dueToday.push(v);
     });
     overdue.sort((a,b)=>parseAnyDate(a.nextCheckin)-parseAnyDate(b.nextCheckin));
-    return { name, vas, overdue, dueToday,
-      today:todayNotes.filter(n=>noteAm(n)===name),
-      week:weekNotes.filter(n=>noteAm(n)===name) };
+    return { name, vas, overdue, dueToday, today:todayNotes.filter(n=>noteAm(n)===name), week:weekNotes.filter(n=>noteAm(n)===name) };
   });
   const tls=tlNames.map(name=>{
     const vas=workingVas.filter(v=>(agById.get(v.agency_id).teamLeader||'').trim()===name);
@@ -12895,245 +12883,419 @@ function officeComputeData(){
   weekNotes.forEach(n=>{ const st=(n.status||'').trim(); if(st==='Show') show++; else if(st==='No show') noShow++; });
   return { ams, tls, todayNotes, weekNotes, noteAm, show, noShow, rate:(show+noShow)?Math.round(show/(show+noShow)*100):null, agById };
 }
-function officeDeskX(i,n){ const span=196, slot=span/Math.max(n,1); return Math.round(8+slot*i+(slot-30)/2); }
-function officeBuildPeople(data){
-  const prev=new Map((office.people||[]).map(p=>[p.key,p]));
-  const people=[];
-  const add=(role,name,i,n,deskY,stats)=>{
-    const key=role+':'+name;
-    const dx=officeDeskX(i,n);
-    const seat={x:dx+9,y:deskY+4};
-    let p=prev.get(key);
-    if(!p){
-      p={key,role,name,look:officeLook(name),x:seat.x,y:seat.y,face:'down',state:'desk',path:[],bubble:null,
-         nextIdle:performance.now()+4000+Math.random()*16000, queue:[]};
-    } else if(p.state==='desk'){ p.x=seat.x; p.y=seat.y; }
-    p.desk={x:dx,y:deskY}; p.seat=seat; p.stats=stats;
-    people.push(p);
-  };
-  data.ams.forEach((a,i)=>add('am',a.name,i,data.ams.length,OFFICE_AM_DESK_Y,a));
-  data.tls.forEach((t,i)=>add('tl',t.name,i,data.tls.length,OFFICE_TL_DESK_Y,t));
-  office.people=people;
+/* ---------- isometric drawing primitives ----------
+   Grid x runs down-right, grid y runs down-left, z is pixels up. */
+function oIso(gx,gy,gz){ return {x:OFFICE_OX+(gx-gy)*8, y:OFFICE_OY+(gx+gy)*4-(gz||0)}; }
+const _oShadeMemo={};
+function oShade(hex,f){
+  const k=hex+f; if(_oShadeMemo[k]) return _oShadeMemo[k];
+  const n=parseInt(hex.slice(1),16), t=f<0?0:255, a=Math.abs(f);
+  const ch=v=>Math.round(v+(t-v)*a);
+  return (_oShadeMemo[k]='rgb('+ch(n>>16)+','+ch((n>>8)&255)+','+ch(n&255)+')');
 }
-function officeReducedMotion(){ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
-function officeRoute(p, target){
-  const pts=[];
-  const exitX=p.desk.x-4;
-  if(Math.abs(p.x-p.seat.x)<1 && Math.abs(p.y-p.seat.y)<1){ pts.push({x:exitX,y:p.y}); pts.push({x:exitX,y:OFFICE_AISLE}); }
-  else if(p.x>=OFFICE_ROOM_X-1){ pts.push({x:OFFICE_ROOM_X,y:p.y}); pts.push({x:OFFICE_ROOM_X,y:OFFICE_AISLE}); }
-  else pts.push({x:p.x,y:OFFICE_AISLE});
-  if(target.x>=OFFICE_ROOM_X){ pts.push({x:OFFICE_ROOM_X,y:OFFICE_AISLE}); pts.push({x:OFFICE_ROOM_X,y:target.y}); }
-  else pts.push({x:target.x,y:OFFICE_AISLE});
-  pts.push({x:target.x,y:target.y});
-  return pts;
+function oPoly(c,pts,fill){ c.beginPath(); c.moveTo(pts[0].x,pts[0].y); for(let i=1;i<pts.length;i++) c.lineTo(pts[i].x,pts[i].y); c.closePath(); c.fillStyle=fill; c.fill(); }
+function oBoxC(c,gx,gy,w,d,z,h,top,left,right){
+  const A=oIso(gx,gy+d,z), B=oIso(gx+w,gy+d,z), C=oIso(gx+w,gy,z);
+  const At=oIso(gx,gy+d,z+h), Bt=oIso(gx+w,gy+d,z+h), Ct=oIso(gx+w,gy,z+h), Dt=oIso(gx,gy,z+h);
+  oPoly(c,[A,B,Bt,At],left); oPoly(c,[B,C,Ct,Bt],right); oPoly(c,[Dt,Ct,Bt,At],top);
 }
-function officeRouteHome(p){
-  const pts=[];
-  if(p.x>=OFFICE_ROOM_X-1){ pts.push({x:OFFICE_ROOM_X,y:p.y}); pts.push({x:OFFICE_ROOM_X,y:OFFICE_AISLE}); }
-  else pts.push({x:p.x,y:OFFICE_AISLE});
-  const exitX=p.desk.x-4;
-  pts.push({x:exitX,y:OFFICE_AISLE}); pts.push({x:exitX,y:p.seat.y}); pts.push({x:p.seat.x,y:p.seat.y});
-  return pts;
+function oBox(c,gx,gy,w,d,z,h,col,top){ oBoxC(c,gx,gy,w,d,z,h,top||col,oShade(col,-0.18),oShade(col,-0.34)); }
+function oGlass(c,gx,gy,w,d,z,h){
+  oBoxC(c,gx,gy,w,d,z,h,'rgba(190,240,255,.55)','rgba(120,210,240,.28)','rgba(90,180,220,.32)');
+  const a=oIso(gx,gy+d,z+h), b=oIso(gx+w,gy+d,z+h), e=oIso(gx+w,gy,z+h);
+  c.strokeStyle='rgba(225,250,255,.9)'; c.lineWidth=1; c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.lineTo(e.x,e.y); c.stroke();
 }
-function officeSay(p, html, tone, ms){ p.bubble={html, tone:tone||'', until:performance.now()+(ms||6500)}; }
-/* Send a person on a trip: walk to `target`, stay `stayMs`, walk home. */
-function officeTrip(p, target, stayMs, bubbleHtml, tone, urgent){
-  if(p.state!=='desk' && !urgent){ p.queue.push({target,stayMs,bubbleHtml,tone}); return; }
-  p.trip={target,stayMs,bubbleHtml,tone};
-  if(officeReducedMotion()){ p.x=target.x; p.y=target.y; officeArrive(p); return; }
-  p.path=officeRoute(p,target); p.state='walk';
+/* flat quads painted on a plane of constant gy (wallX) or constant gx (wallY) */
+function oWallX(c,gx0,gx1,z0,z1,col,gy){ gy=gy||0; oPoly(c,[oIso(gx0,gy,z0),oIso(gx1,gy,z0),oIso(gx1,gy,z1),oIso(gx0,gy,z1)],col); }
+function oWallY(c,gy0,gy1,z0,z1,col,gx){ gx=gx||0; oPoly(c,[oIso(gx,gy0,z0),oIso(gx,gy1,z0),oIso(gx,gy1,z1),oIso(gx,gy0,z1)],col); }
+function oFloorQuad(c,gx0,gy0,gx1,gy1,col){ oPoly(c,[oIso(gx0,gy0),oIso(gx1,gy0),oIso(gx1,gy1),oIso(gx0,gy1)],col); }
+function oPx(c,x,y,w,h,col){ c.fillStyle=col; c.fillRect(Math.round(x),Math.round(y),w,h); }
+function oGlow(x,y,r,rgb,a){ if(office) office.glows.push({x,y,r,rgb:rgb||'255,196,110',a:a||0.32}); }
+/* ---------- room shell (cached once) ---------- */
+function oFloorColor(gx,gy){
+  if(gy<7 && gx<14){ const w=['#C27434','#B86B2F','#C97C3A','#B26529','#BE7133']; return w[(gy*3+Math.floor((gx+(gy%2)*2)/3))%5]; }
+  if(gy<7) return (gx+gy)%2?'#3B62CC':'#3457BC';
+  if(gx<8 && gy>=9 && gy<15) return (gx+gy)%2?'#2DB9A8':'#28AA9A';
+  return (gx+gy)%2?'#EBA3BF':'#E091B1';
 }
-function officeArrive(p){
-  const now=performance.now();
-  if(p.state==='walk' || p.state==='desk'){
-    if(p.trip){
-      p.state='away'; p.face=p.trip.target.face||'up'; p.awayUntil=now+p.trip.stayMs;
-      if(p.trip.bubbleHtml) officeSay(p, p.trip.bubbleHtml, p.trip.tone, p.trip.stayMs+1200);
+function oShelfWithBooks(c,gx,w){
+  oBox(c,gx,0.05,w,0.75,0,30,'#6B3A1F','#8A4E28');
+  oWallX(c,gx+0.15,gx+w-0.15,2,28,'#3E200F',0.8);
+  const books=['#E5484D','#3E7BD6','#2F9E6E','#F5C842','#8E5BD0','#1F9FB5','#F08A3C','#EDEDEF'];
+  [2.5,10,17.5].forEach((z,row)=>{
+    oWallX(c,gx+0.15,gx+w-0.15,z-1,z,'#8A5229',0.8);
+    for(let u=gx+0.22,k=0;u<gx+w-0.3;u+=0.2,k++){
+      const hgt=5+((k*7+row*3+Math.round(gx))%3);
+      oWallX(c,u,u+0.15,z,z+hgt,books[(k*5+row*3+Math.round(gx*3))%books.length],0.8);
     }
-  }
-}
-function officeNoteBubble(n, live){
-  const ch=(n.channel||'').trim();
-  const st=(n.status||'').trim();
-  const head=live ? '<em>Just logged</em>' : '';
-  return head+'<b>'+esc(ch||'Check-in')+'</b> '+esc(n.agency||'')+(n.va?'<span>'+esc(n.va)+'</span>':'')+(st?'<i class="ofc-st ofc-st-'+(st==='Show'?'good':st==='No show'?'bad':'mid')+'">'+esc(st)+'</i>':'');
-}
-function officeNoteTarget(n){ return OFFICE_ROOMS[(n.channel||'').trim()] || OFFICE_ROOMS['Zoom']; }
-function officeIdle(p, now){
-  const s=p.stats||{};
-  const r=Math.random();
-  if(p.role==='am'){
-    const pool=(s.today&&s.today.length) ? s.today : (s.week||[]);
-    if(pool.length && r<0.65){
-      const n=pool[Math.floor(Math.random()*pool.length)];
-      officeTrip(p, officeNoteTarget(n), 6000+Math.random()*3000, officeNoteBubble(n,false));
-    } else if(r<0.85){
-      officeTrip(p, officeCoffeeSpot(), 4500, 'Coffee break');
-    } else if(s.overdue && s.overdue.length){
-      officeSay(p, esc(s.overdue.length)+' overdue check-in'+(s.overdue.length===1?'':'s')+' on my desk', 'warn', 5000);
-    }
-  } else {
-    const flagged=(s.flagged||[]).length;
-    const amPeople=office.people.filter(q=>q.role==='am');
-    if(flagged && r<0.5 && amPeople.length){
-      const am=amPeople[Math.floor(Math.random()*amPeople.length)];
-      officeTrip(p, {x:am.desk.x+15,y:am.desk.y+26,face:'up'}, 4500, 'Checking in on '+flagged+' flagged VA'+(flagged===1?'':'s'), 'warn');
-    } else if(r<0.75){
-      officeTrip(p, officeCoffeeSpot(), 4500, 'Coffee break');
-    }
-  }
-  p.nextIdle=now+18000+Math.random()*30000;
-}
-function officeStep(dt, now){
-  office.people.forEach(p=>{
-    if(p.state==='walk'){
-      let move=30*dt;
-      while(move>0 && p.path.length){
-        const t=p.path[0], dx=t.x-p.x, dy=t.y-p.y, dist=Math.hypot(dx,dy);
-        if(Math.abs(dx)>0.01) p.face=dx<0?'left':'right'; else p.face=dy<0?'up':'down';
-        if(dist<=move){ p.x=t.x; p.y=t.y; move-=dist; p.path.shift(); }
-        else { p.x+=dx/dist*move; p.y+=dy/dist*move; move=0; }
-      }
-      if(!p.path.length){
-        if(p.trip) officeArrive(p);
-        else { p.state='desk'; p.face='down'; p.x=p.seat.x; p.y=p.seat.y; }
-      }
-    } else if(p.state==='away' && now>=p.awayUntil){
-      p.trip=null;
-      if(officeReducedMotion()){ p.x=p.seat.x; p.y=p.seat.y; p.state='desk'; p.face='down'; }
-      else { p.path=officeRouteHome(p); p.state='walk'; }
-    } else if(p.state==='desk'){
-      if(p.queue.length){ const q=p.queue.shift(); officeTrip(p,q.target,q.stayMs,q.bubbleHtml,q.tone); }
-      else if(now>=p.nextIdle && !officeReducedMotion()) officeIdle(p, now);
-    }
-    if(p.bubble && now>p.bubble.until) p.bubble=null;
   });
-}
-/* ---------- drawing ---------- */
-function officeRect(c,x,y,w,h,col){ c.fillStyle=col; c.fillRect(Math.round(x),Math.round(y),w,h); }
-function officeDrawRoom(c, now, data){
-  // floor planks
-  for(let y=34;y<OFFICE_H;y+=6){
-    officeRect(c,0,y,236,6,((y/6)|0)%2?'#C59A62':'#CDA46C');
-    const off=((y/6)|0)%2?0:24;
-    for(let x=off;x<236;x+=48) officeRect(c,x,y,1,6,'#B4884F');
+  oWallX(c,gx+0.15,gx+w-0.15,24.5,25.5,'#8A5229',0.8);
+  // vines trailing off the top shelf
+  for(let u=gx+0.3;u<gx+w-0.2;u+=0.45){
+    const p=oIso(u,0.8,30), len=3+Math.round((u*10)%7);
+    for(let i=0;i<len;i++) oPx(c,p.x+(i%2),p.y+i,1,1,i%3?'#5FA83A':'#7BC043');
+    oPx(c,p.x-1,p.y-1,3,2,'#6CB33F');
   }
-  // carpet for the meeting column
-  officeRect(c,236,34,84,146,'#5B6478');
-  for(let y=36;y<OFFICE_H;y+=4) for(let x=238+((y/4)%2?2:0);x<OFFICE_W;x+=4) officeRect(c,x,y,1,1,'#646E84');
-  officeRect(c,235,34,2,58,'#3A4152'); officeRect(c,235,112,2,68,'#3A4152');
-  // back wall
-  officeRect(c,0,0,OFFICE_W,34,'#3B4A63');
-  officeRect(c,0,30,OFFICE_W,4,'#2A3446');
-  officeRect(c,0,0,OFFICE_W,2,'#2A3446');
-  // window, sky follows the viewer's clock
-  const hr=new Date().getHours();
-  const sky=hr>=7&&hr<17?'#8CC8F0':hr>=17&&hr<19?'#F2A65A':hr>=5&&hr<7?'#C9A0D8':'#1C2340';
-  officeRect(c,10,6,50,20,'#E8E2D4'); officeRect(c,12,8,46,16,sky);
-  officeRect(c,34,8,2,16,'#E8E2D4'); officeRect(c,12,15,46,2,'#E8E2D4');
-  if(hr>=19||hr<5){ [[16,10],[26,19],[44,11],[52,20]].forEach(([x,y])=>officeRect(c,x,y,1,1,'#FFF6C8')); officeRect(c,48,9,3,3,'#FFF6C8'); }
-  else { officeRect(c,16,11,8,3,'#FFFFFF'); officeRect(c,40,18,10,3,'#FFFFFF'); }
-  // wall board (text is the HTML overlay)
-  officeRect(c,96,4,92,25,'#6B4A2E'); officeRect(c,98,6,88,21,'#1F3B33');
-  // clock with real hands
-  const cx=203, cy=16, now2=new Date();
-  officeRect(c,cx-7,cy-7,15,15,'#E8E2D4'); officeRect(c,cx-6,cy-6,13,13,'#FBF8F0');
-  const ha=((now2.getHours()%12)+now2.getMinutes()/60)/12*Math.PI*2, ma=now2.getMinutes()/60*Math.PI*2;
-  for(let i=0;i<=3;i++) officeRect(c,cx+Math.sin(ha)*i,cy-Math.cos(ha)*i,1,1,'#2B2F3A');
-  for(let i=0;i<=5;i++) officeRect(c,cx+Math.sin(ma)*i,cy-Math.cos(ma)*i,1,1,'#C41B3D');
-  // coffee machine
-  officeRect(c,208,20,16,22,'#4A4F5C'); officeRect(c,210,22,12,6,'#2B2F3A'); officeRect(c,214,32,4,4,'#FFFFFF');
-  officeRect(c,219,23,2,2,(Math.floor(now/600)%2)?'#3ED598':'#2B2F3A');
-  // Zoom screen on the wall — shows faces while someone is in the room
-  officeRect(c,250,6,38,22,'#1E2230'); officeRect(c,252,8,34,18,'#2C3E5C');
-  const inZoom=office.people.some(p=>p.state==='away' && p.trip && p.trip.target===OFFICE_ROOMS['Zoom']);
-  if(inZoom){ [[254,10],[266,10],[278,10],[254,18],[266,18],[278,18]].forEach(([x,y],i)=>{ officeRect(c,x,y,10,7,'#3E5577'); officeRect(c,x+3,y+1,4,4,OFFICE_LOOKS.skin[i%5]); officeRect(c,x+2,y+5,6,2,OFFICE_LOOKS.shirt[i%8]); }); }
-  else { officeRect(c,264,14,10,6,'#3E5577'); }
-  // Zoom table
-  officeRect(c,252,62,32,14,'#7A4E2D'); officeRect(c,252,62,32,3,'#9A6638');
-  // phone booth
-  c.fillStyle='rgba(160,210,240,.25)'; c.fillRect(250,104,36,30);
-  officeRect(c,250,104,36,1,'#B9DCEF'); officeRect(c,250,104,1,30,'#B9DCEF'); officeRect(c,285,104,1,30,'#B9DCEF');
-  officeRect(c,264,106,8,6,'#2B2F3A');
-  // mail desk + printer
-  officeRect(c,252,160,32,12,'#7A4E2D'); officeRect(c,252,160,32,3,'#9A6638');
-  officeRect(c,256,157,8,4,'#F4F1E8'); officeRect(c,257,155,8,3,'#FFFFFF');
-  officeRect(c,272,152,12,9,'#D8DCE4'); officeRect(c,274,150,8,3,'#FFFFFF');
-  // plants
-  [[2,150],[226,150],[300,40]].forEach(([x,y])=>{ officeRect(c,x+2,y+10,8,8,'#9A5B3A'); officeRect(c,x,y+2,12,9,'#3F8F4F'); officeRect(c,x+3,y,6,4,'#4FA862'); });
 }
-function officeDrawDesk(c, p, now){
-  const {x,y}=p.desk, s=p.stats||{};
-  // desk
-  officeRect(c,x,y+3,30,10,'#7A4E2D'); officeRect(c,x,y,30,4,'#A0693A'); officeRect(c,x+1,y+12,3,3,'#5C3A20'); officeRect(c,x+26,y+12,3,3,'#5C3A20');
-  // monitor seen from the back, screen glow spilling over its edge
-  officeRect(c,x+18,y-7,11,8,'#2B2F3A'); officeRect(c,x+22,y+1,3,2,'#2B2F3A'); officeRect(c,x+18,y-7,11,1,'#5BA4FF');
+function officeBuildBg(){
+  const bg=document.createElement('canvas'); bg.width=OFFICE_W; bg.height=OFFICE_H;
+  const c=bg.getContext('2d');
+  c.fillStyle='#151729'; c.fillRect(0,0,OFFICE_W,OFFICE_H);
+  // diorama slab + floor tiles
+  oBoxC(c,0,0,27,21,-7,7,'#E091B1','#262B57','#1C2046');
+  for(let gy=0;gy<21;gy++) for(let gx=0;gx<27;gx++) oFloorQuad(c,gx,gy,gx+1,gy+1,oFloorColor(gx,gy));
+  // wood plank seams
+  for(let gy=0;gy<7;gy++) for(let gx=0;gx<14;gx+=3) oFloorQuad(c,gx+(gy%2?1.5:0),gy,gx+(gy%2?1.5:0)+0.06,gy+1,'#9A5523');
+  // back walls: caps first, then paint
+  oBoxC(c,-0.5,-0.5,27.5,0.5,0,37,'#2A3170','#202760','#1A2050');
+  oBoxC(c,-0.5,0,0.5,21,0,37,'#2A3170','#1A2050','#202760');
+  oWallX(c,0,14,0,34,'#7A3B2B'); oWallX(c,14,27,0,34,'#27357E');
+  oWallX(c,0,14,0,7,'#5E2A1E'); oWallX(c,14,27,0,7,'#1E2A66');
+  oWallY(c,0,7,0,34,'#69321F'); oWallY(c,7,9,0,34,'#3B2F66'); oWallY(c,9,15,0,34,'#1F6466'); oWallY(c,15,21,0,34,'#3B2F66');
+  oWallY(c,0,7,0,7,'#4F2418'); oWallY(c,7,9,0,7,'#2C2350'); oWallY(c,9,15,0,7,'#174B4D'); oWallY(c,15,21,0,7,'#2C2350');
+  // AM room: bookshelves + cork board of sticky notes
+  oShelfWithBooks(c,0.3,3.2); oShelfWithBooks(c,9.6,3.6);
+  oWallY(c,1,6,9,29,'#5A3A22'); oWallY(c,1.15,5.85,10.5,27.5,'#B9773C');
+  const notes=['#FFE58F','#FFB3CF','#A8F0C6','#9FD8FF'];
+  for(let gy=1.4,k=0;gy<5.4;gy+=0.85) for(let z=12;z<25;z+=5.5,k++) oWallY(c,gy,gy+0.55,z,z+4,notes[k%4]);
+  // Zoom room: show-rate board + video wall
+  oWallX(c,15,21,6,31,'#5A3A22'); oWallX(c,15.2,20.8,7.5,29.5,'#183B35');
+  oWallX(c,22,26.4,8,29,'#141826'); oWallX(c,22.2,26.2,9.5,27.5,'#1F2C4D');
+  // mail room: rack back panel; lower pink wall: poster + window
+  oWallY(c,9.3,14.7,0,28,'#5C6476');
+  oWallY(c,15.6,18.4,10,27,'#5A3A22'); oWallY(c,15.8,18.2,11.5,25.5,'#FFE58F'); oWallY(c,16.3,17.7,14,22,'#FF7AB6'); oWallY(c,16.7,17.3,16,20,'#5BA4FF');
+  oWallY(c,18.9,20.6,12,28,'#E8E2D4'); oWallY(c,19.05,20.45,13.5,26.5,'#2A3B6E');
+  [[19.4,15],[19.9,22],[20.2,17]].forEach(([gy,z])=>{ const p=oIso(0,gy,z); oPx(c,p.x,p.y,1,1,'#FFF6C8'); });
+  oWallY(c,18.1,18.6,14,20,'#2B2F3A');
+  // lounge rug
+  oFloorQuad(c,15,14.4,25.2,20.6,'#E6C84F'); oFloorQuad(c,15.3,14.7,24.9,20.3,'#2F8F9A');
+  oFloorQuad(c,15.6,15,24.6,20,'#34A0AC');
+  return bg;
+}
+/* ---------- static furniture (depth-sorted with the bots) ---------- */
+function officeBuildProps(){
+  const props=[];
+  const add=(d,draw)=>props.push({d,draw});
+  const box=(gx,gy,w,d,z,h,col,top)=>add(gx+w/2+gy+d/2,c=>oBox(c,gx,gy,w,d,z,h,col,top));
+  const wallRun=(x0,y0,x1,y1,col,top)=>{ // low partition split per unit so it sorts against bots
+    if(x0===x1){ for(let y=y0;y<y1-0.001;y+=1){ const h=Math.min(1,y1-y); box(x0-0.15,y,0.3,h,0,10,col,top); } }
+    else { for(let x=x0;x<x1-0.001;x+=1){ const w=Math.min(1,x1-x); box(x,y0-0.15,w,0.3,0,10,col,top); } }
+  };
+  const glassRun=(x0,x1,y)=>{ for(let x=x0;x<x1-0.001;x+=1){ const w=Math.min(1,x1-x); add(x+w/2+y,c=>oGlass(c,x,y-0.06,w,0.12,0,9)); } };
+  const plant=(gx,gy,big)=>add(gx+gy,c=>{
+    oBox(c,gx-0.3,gy-0.3,0.6,0.6,0,big?7:5,'#C9772E','#E08D3C');
+    const p=oIso(gx,gy,big?7:5), r=big?6:4;
+    c.fillStyle='#3E8F3A'; c.beginPath(); c.ellipse(p.x,p.y-r,r+1,r,0,0,Math.PI*2); c.fill();
+    c.fillStyle='#5FB548'; c.beginPath(); c.ellipse(p.x-2,p.y-r-2,r-1,r-2,0,0,Math.PI*2); c.fill();
+    c.fillStyle='#8FD65E'; oPx(c,p.x-3,p.y-r-4,2,1,'#8FD65E'); oPx(c,p.x+2,p.y-r-1,2,1,'#8FD65E');
+  });
+  const blob=(gx,gy,col)=>add(gx+gy,c=>{
+    const p=oIso(gx,gy);
+    c.fillStyle='rgba(20,10,40,.25)'; c.beginPath(); c.ellipse(p.x,p.y,8,3,0,0,Math.PI*2); c.fill();
+    c.fillStyle=oShade(col,-0.22); c.beginPath(); c.ellipse(p.x,p.y-3,7,4.5,0,0,Math.PI*2); c.fill();
+    c.fillStyle=col; c.beginPath(); c.ellipse(p.x-1,p.y-4,5.5,3.2,0,0,Math.PI*2); c.fill();
+    c.fillStyle=oShade(col,0.35); c.beginPath(); c.ellipse(p.x-2,p.y-5.5,2.5,1.2,0,0,Math.PI*2); c.fill();
+  });
+  // partitions
+  wallRun(14,0,14,7,'#2B3577','#3D4AA0');
+  glassRun(14,18.5,7); glassRun(21.5,27,7);
+  wallRun(0,9,8,9,'#1D4F5C','#2C7A86'); wallRun(8,9,8,11.2,'#1D4F5C','#2C7A86'); wallRun(8,12.8,8,15,'#1D4F5C','#2C7A86'); wallRun(0,15,8,15,'#1D4F5C','#2C7A86');
+  // Zoom room table + chairs
+  [18.2,20,21.8].forEach(x=>box(x-0.3,1.8,0.6,0.6,0,6,'#3B4270','#4A5288'));
+  box(17.5,2.6,5,1.8,0,7,'#8A4E24','#C98B4A');
+  add(17.5+2.5+2.6+0.95,c=>{ oPoly(c,[oIso(18.4,3,7),oIso(20.4,3,7),oIso(20.4,4,7),oIso(18.4,4,7)],'#F4E3B5'); oPoly(c,[oIso(18.9,3.3,7),oIso(19.6,3.3,7),oIso(19.6,3.7,7),oIso(18.9,3.7,7)],'#E5484D'); oPoly(c,[oIso(21,3.2,7),oIso(21.8,3.2,7),oIso(21.8,3.9,7),oIso(21,3.9,7)],'#FFFFFF'); });
+  // mail room: rack of parcels, conveyor of envelopes, floor boxes
+  add(0.55+12,c=>{
+    for(const z of [0,9,18]) oBox(c,0.1,9.4,0.9,5.2,z,1.5,'#7C8496','#9AA2B4');
+    for(const z of [0,9,18]) for(let gy=9.55,k=0;gy<14.4;gy+=0.85,k++){ if((k+z)%4===3) continue; oBox(c,0.2,gy,0.65,0.7,z+1.5,6,'#D9A043','#EDB95A'); }
+    for(const gy of [9.4,14.5]) oBox(c,0.1,gy,0.12,0.12,0,28,'#5C6476');
+  });
+  add(4.8+14.1,c=>{
+    oBox(c,2,13.7,5.6,0.8,0,6,'#4A5066','#2E3242');
+    const t=performance.now()/1000;
+    for(let k=0;k<4;k++){ const u=(t*0.7+k*1.4)%5.4; oBox(c,2.1+u,13.85,0.45,0.5,6,1.5,'#F4F6FB','#FFFFFF'); }
+  });
+  box(6.2,9.5,0.8,0.8,0,6,'#D9A043','#EDB95A'); box(6.4,9.7,0.6,0.6,6,5,'#C98E37','#E0A84A');
+  // phone booth (back glass + side glass with a door gap + front glass)
+  add(1.5+17.2,c=>oGlass(c,0,17.1,3.1,0.12,0,24));
+  add(3.06+17.6,c=>oGlass(c,3.0,17.2,0.12,0.8,0,24));
+  add(3.06+19.6,c=>oGlass(c,3.0,19.2,0.12,0.8,0,24));
+  add(1.55+20.0,c=>oGlass(c,0,19.92,3.12,0.12,0,24));
+  // coffee bar
+  box(5,17.4,5.6,0.9,0,11,'#8A4E24','#C98B4A');
+  add(5.9+17.8+0.01,c=>{
+    oBox(c,5.4,17.5,1.0,0.6,11,9,'#C9CED8','#E4E7EE'); oWallX(c,5.55,6.25,13,17,'#2B2F3A',18.1);
+    [7.3,7.8,8.3,9.6].forEach((x,i)=>oBox(c,x,17.7,0.3,0.3,11,3,i===3?'#E5484D':'#F4F6FB'));
+    oBox(c,8.8,17.6,0.4,0.4,11,6,'#2F9E6E'); oBox(c,9.2,17.6,0.3,0.3,11,7,'#8E5BD0');
+  });
+  [6,7.6,9.2].forEach(x=>box(x,18.8,0.5,0.5,0,6,'#7A4520','#E08D3C'));
+  // lounge: two sofas, coffee table with lamp, beanbags
+  const sofa=(gx,w)=>add(gx+w/2+15.5,c=>{
+    oBox(c,gx,15,w,1,0,5,'#B8662A','#D9843E'); oBox(c,gx,15,w,0.35,5,7,'#B8662A','#D9843E');
+    oBox(c,gx,15,0.3,1,5,4,'#A55A24','#C8763A'); oBox(c,gx+w-0.3,15,0.3,1,5,4,'#A55A24','#C8763A');
+    oBox(c,gx+w/2-0.4,15.35,0.8,0.25,5,5,'#2BB5C8','#4FD0E0');
+  });
+  sofa(16,3.2); sofa(21.2,2.6);
+  add(19.5+17.7,c=>{
+    oBox(c,18,17.2,3,1,0,6,'#7A4520','#B06A30');
+    oBox(c,18.4,17.4,0.7,0.5,6,1.5,'#E5484D'); oBox(c,18.45,17.45,0.6,0.4,7.5,1.5,'#F5C842');
+    const p=oIso(20.3,17.6,6); oPx(c,p.x,p.y-6,1,6,'#3A3F55'); oPx(c,p.x-2,p.y-9,5,3,'#FFD27A'); oGlow(p.x,p.y-7,18);
+  });
+  blob(15.6,18.7,'#F29A3A'); blob(24.6,17.7,'#F5C842'); blob(22.6,19.4,'#9B5DE5'); blob(17.9,19.8,'#3EC6E0');
+  // plants
+  plant(13.3,0.9,true); plant(26.3,0.9,true); plant(0.7,7.9,false); plant(26.3,8.6,false); plant(26.3,20.2,true); plant(12.2,20.3,false); plant(0.7,15.9,false);
+  return props;
+}
+/* ---------- desks + bots ---------- */
+function officeDrawDesk(c,p,now){
+  const dx=p.desk.x, dy=p.desk.y, s=p.stats||{};
+  oBox(c,dx,dy,1.6,0.8,0,9,'#7A4520','#A8642E');
+  const lp=oIso(dx+0.25,dy+0.3,9); oPx(c,lp.x,lp.y-6,1,6,'#3A3F55'); oPx(c,lp.x-2,lp.y-9,5,3,'#FFD27A'); oGlow(lp.x,lp.y-7,15);
+  oBox(c,dx+1.05,dy+0.1,0.42,0.25,9,8,'#2B2F3A');
+  const flick=Math.floor(now/900+officeHash(p.name))%7===0;
+  oWallX(c,dx+1.09,dx+1.43,10.5,16,flick?'#B8ECFF':'#7FD8FF',dy+0.36);
+  const sp=oIso(dx+1.26,dy+0.36,13); oGlow(sp.x,sp.y,10,'120,210,255',0.22);
   if(p.role==='am'){
     const n=Math.min((s.overdue||[]).length,6);
-    for(let i=0;i<n;i++) officeRect(c,x+2+(i%2),y+1-i*2,8,2,i%2?'#F4F1E8':'#FFFFFF');
-    if((s.dueToday||[]).length){ const ring=Math.floor(now/250)%4<2; officeRect(c,x+11,y,5,3,ring?'#F04438':'#2B2F3A'); if(ring) officeRect(c,x+12,y-2,3,1,'#F04438'); }
+    for(let i=0;i<n;i++) oBox(c,dx+0.5,dy+0.22,0.42,0.36,9+i*1.4,1.2,i%2?'#E9E4D6':'#FFFFFF');
+    if((s.dueToday||[]).length){ const ring=Math.floor(now/250)%4<2; oBox(c,dx+0.2,dy+0.52,0.32,0.2,9,2,ring?'#F04438':'#2B2F3A'); if(ring){ const q=oIso(dx+0.36,dy+0.6,13); oPx(c,q.x-3,q.y-2,1,1,'#F04438'); oPx(c,q.x+3,q.y-2,1,1,'#F04438'); oPx(c,q.x,q.y-4,1,1,'#F04438'); } }
   } else {
-    officeRect(c,x+3,y,6,2,'#F4F1E8');
+    oBox(c,dx+0.5,dy+0.25,0.42,0.32,9,1.2,'#FF7AB6','#FF9BC8');
   }
 }
-function officeDrawChair(c,p){ officeRect(c,p.seat.x-5,p.seat.y-11,11,9,'#30354A'); officeRect(c,p.seat.x-4,p.seat.y-2,9,2,'#232736'); }
-function officeDrawPerson(c, p, now){
-  const x=Math.round(p.x)-4, y=Math.round(p.y)-15, L=p.look;
-  const walking=p.state==='walk', step=walking?Math.floor(now/150)%2:0;
-  c.fillStyle='rgba(0,0,0,.2)'; c.fillRect(x+1,y+14,8,2);
-  // legs
-  officeRect(c,x+2,y+11,2,walking&&step?3:4,L.pants); officeRect(c,x+5,y+11,2,walking&&!step?3:4,L.pants);
-  // body + arms (arms tap while typing at the desk)
-  officeRect(c,x+1,y+6,7,5,L.shirt);
-  const typing=p.state==='desk' && Math.floor(now/(180+(officeHash(p.name)%90)))%2;
-  officeRect(c,x,y+7,1,3,L.shirt); officeRect(c,x+8,y+7,1,3,L.shirt);
-  officeRect(c,x,y+(typing?9:10),1,1,L.skin); officeRect(c,x+8,y+(typing?10:9),1,1,L.skin);
+function officeDrawChair(c,p){
+  const s=p.seatT.approach[p.seatT.approach.length-1];
+  oBox(c,s.x-0.3,s.y-0.42,0.6,0.12,4,9,'#4A5288'); oBox(c,s.x-0.3,s.y-0.3,0.6,0.6,0,4,'#3B4270','#4A5288');
+}
+function officeDrawBot(c,p,now){
+  const s=oIso(p.x,p.y), L=p.look;
+  const walking=p.state==='walk';
+  const sit=p.state==='desk' ? 2 : (p.state==='away' && p.job && p.job.target.sit) ? p.job.target.sit : 0;
+  const bob=walking && Math.floor(now/160)%2 ? 1 : 0;
+  const x=Math.round(s.x), y=Math.round(s.y)+sit-bob;
+  c.fillStyle='rgba(20,10,40,.28)'; c.beginPath(); c.ellipse(s.x,s.y,5,2,0,0,Math.PI*2); c.fill();
+  // legs (wheels when sitting)
+  const step=walking?Math.floor(now/160)%2:0;
+  oPx(c,x-3,y-3+(step?1:0),2,3-(step?1:0),'#3A3F55'); oPx(c,x+1,y-3+(step?0:1),2,3-(step?0:1),'#3A3F55');
+  // body
+  oPx(c,x-4,y-8,8,5,'#C9CFDC'); oPx(c,x-4,y-4,8,1,'#9AA1B2'); oPx(c,x-1,y-7,2,2,L.accent);
+  const typing=p.state==='desk' && Math.floor(now/(170+L.blink%80))%2;
+  oPx(c,x-5,y-7+(typing?1:0),1,3,'#AEB5C6'); oPx(c,x+4,y-7+(typing?0:1),1,3,'#AEB5C6');
+  oPx(c,x-1,y-9,2,1,'#5A6078');
   // head
-  officeRect(c,x+2,y+1,5,5,L.skin);
-  officeRect(c,x+2,y,5,2,L.hair);
-  if(L.longHair){ officeRect(c,x+1,y+1,1,5,L.hair); officeRect(c,x+7,y+1,1,5,L.hair); }
-  else { officeRect(c,x+1,y+1,1,2,L.hair); officeRect(c,x+7,y+1,1,2,L.hair); }
-  if(p.face==='up') officeRect(c,x+2,y+1,5,4,L.hair);
-  else if(p.face==='left') officeRect(c,x+3,y+3,1,1,'#1B1D27');
-  else if(p.face==='right') officeRect(c,x+5,y+3,1,1,'#1B1D27');
-  else { officeRect(c,x+3,y+3,1,1,'#1B1D27'); officeRect(c,x+5,y+3,1,1,'#1B1D27'); }
+  oPx(c,x-6,y-18,12,9,L.head); oPx(c,x-6,y-10,12,1,oShade(L.head,-0.25)); oPx(c,x-5,y-18,10,1,oShade(L.head,0.4));
+  if(p.face==='up'){
+    oPx(c,x-3,y-15,6,1,oShade(L.head,-0.2)); oPx(c,x-3,y-13,6,1,oShade(L.head,-0.2));
+  } else {
+    oPx(c,x-4,y-16,8,5,'#1B2233');
+    const shift=p.face==='left'?-1:p.face==='right'?1:0;
+    const blink=((now+L.blink)%3600)<140;
+    if(blink){ oPx(c,x-3+shift,y-14,2,1,'#7CF3FF'); oPx(c,x+1+shift,y-14,2,1,'#7CF3FF'); }
+    else { oPx(c,x-3+shift,y-15,2,2,'#7CF3FF'); oPx(c,x+1+shift,y-15,2,2,'#7CF3FF'); }
+    oPx(c,x-1+shift,y-12,2,1,'#3E5A80');
+  }
+  // antenna: amber for Account Managers, pink for Team Leads
+  oPx(c,x,y-21,1,3,'#5A6078');
+  const bulb=p.role==='am'?'#FFC15E':'#FF7AB6';
+  oPx(c,x-1,y-23,3,2,bulb);
+  if(Math.floor((now+L.blink)/700)%2) oGlow(x,y-22,6,p.role==='am'?'255,193,94':'255,122,182',0.35);
+}
+function officeDrawDynamicWall(c,now){
+  // clock with real hands
+  const cp=oIso(7.2,0,25), d=new Date();
+  c.fillStyle='#2A3170'; c.beginPath(); c.arc(cp.x,cp.y,6,0,Math.PI*2); c.fill();
+  c.fillStyle='#FBF8F0'; c.beginPath(); c.arc(cp.x,cp.y,5,0,Math.PI*2); c.fill();
+  const ha=((d.getHours()%12)+d.getMinutes()/60)/12*Math.PI*2, ma=d.getMinutes()/60*Math.PI*2;
+  for(let i=0;i<=2;i++) oPx(c,cp.x+Math.sin(ha)*i,cp.y-Math.cos(ha)*i,1,1,'#2B2F3A');
+  for(let i=0;i<=4;i++) oPx(c,cp.x+Math.sin(ma)*i,cp.y-Math.cos(ma)*i,1,1,'#C41B3D');
+  // video wall: a grid of faces while someone is in the Zoom room
+  const inZoom=office.people.some(p=>p.state==='away' && p.job && p.job.target.room==='zoom');
+  if(inZoom){
+    let k=0;
+    for(const z of [18.5,10.5]) for(let u=22.35;u<25.9;u+=1.3,k++){
+      oWallX(c,u,u+1.15,z,z+7.5,'#33507F');
+      oWallX(c,u+0.4,u+0.75,z+3,z+6,OFFICE_SKIN[k%5]);
+      oWallX(c,u+0.3,u+0.85,z,z+2.5,OFFICE_BOT_ACCENTS[k%6]);
+    }
+    const g=oIso(24.2,0,18); oGlow(g.x,g.y,26,'120,170,255',0.25);
+  } else {
+    oWallX(c,23.7,24.7,15,21,'#2E3F66');
+  }
+  if(office.people.some(p=>p.state==='away' && p.job && p.job.target.room==='phone')){ const g=oIso(1.5,18.6,20); oGlow(g.x,g.y,18,'150,230,255',0.3); }
+}
+function officeDrawPendants(c){
+  [6.3,8,9.7].forEach(gx=>{
+    const top=oIso(gx,17.85,46), p=oIso(gx,17.85,32);
+    oPx(c,p.x,Math.max(0,top.y),1,p.y-Math.max(0,top.y),'#1B1D27');
+    oPx(c,p.x-2,p.y,5,3,'#3A3F55'); oPx(c,p.x-1,p.y+3,3,1,'#FFE6A8');
+    oGlow(p.x,p.y+5,20,'255,200,120',0.38);
+  });
 }
 function officeDraw(now){
   const c=office.ctx;
   c.imageSmoothingEnabled=false;
-  c.clearRect(0,0,OFFICE_W,OFFICE_H);
-  officeDrawRoom(c, now, office.data);
-  const items=[];
+  office.glows=[];
+  c.drawImage(office.bg,0,0);
+  officeDrawDynamicWall(c,now);
+  const items=office.props.slice();
   office.people.forEach(p=>{
-    items.push({y:p.desk.y+13, draw:()=>officeDrawDesk(c,p,now)});
-    if(p.state!=='desk') items.push({y:p.seat.y-1, draw:()=>officeDrawChair(c,p)});
-    items.push({y:p.y, draw:()=>officeDrawPerson(c,p,now)});
+    items.push({d:p.desk.x+0.8+p.desk.y+0.4, draw:cc=>officeDrawDesk(cc,p,now)});
+    const s=p.seatT.approach[p.seatT.approach.length-1];
+    items.push({d:s.x+s.y-0.2, draw:cc=>officeDrawChair(cc,p)});
+    items.push({d:p.x+p.y+0.06, draw:cc=>officeDrawBot(cc,p,now)});
   });
-  items.sort((a,b)=>a.y-b.y).forEach(i=>i.draw());
+  items.sort((a,b)=>a.d-b.d).forEach(i=>i.draw(c));
+  officeDrawPendants(c);
+  c.globalCompositeOperation='lighter';
+  office.glows.forEach(g=>{
+    const gr=c.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r);
+    gr.addColorStop(0,'rgba('+g.rgb+','+g.a+')'); gr.addColorStop(1,'rgba('+g.rgb+',0)');
+    c.fillStyle=gr; c.fillRect(g.x-g.r,g.y-g.r,g.r*2,g.r*2);
+  });
+  c.globalCompositeOperation='source-over';
+}
+/* ---------- places + walking ----------
+   Every place is {entry, approach[], face}: `entry` sits on one of three
+   walkways (A: the hall at gy=8, B: the walkway at gy=13.5 under the Team
+   Lead desks, C: the column at gx=9.5 joining them), `approach` is the walk
+   from there to the spot itself. A route = leave the current place the way
+   you came in, travel the walkways, then approach the new place. */
+function oT(entry,approach,face,extra){ return Object.assign({entry,approach,face},extra||{}); }
+function officeZoomSpot(){ return oT({x:20,y:8,c:'A'},[{x:20,y:6.3},{x:16.4+Math.random()*7.2,y:5.4}],'up',{room:'zoom'}); }
+function officeMailSpot(){ return oT({x:9.5,y:12,c:'C'},[{x:7.3,y:12},{x:3.2+Math.random()*3,y:11+Math.random()*1.7}],'left',{room:'mail'}); }
+function officePhoneSpot(){ return oT({x:9.5,y:16,c:'C'},[{x:4,y:16},{x:4,y:18.6},{x:1.8,y:18.6}],'down',{room:'phone'}); }
+function officeCoffeeSpot(){ const x=5.8+Math.random()*4; return oT({x:9.5,y:16,c:'C'},[{x,y:16},{x,y:16.6}],'down',{room:'coffee'}); }
+const OFFICE_LOUNGE=[
+  {ex:15.3, via:[{x:15.3,y:16.6},{x:17,y:16.6},{x:17,y:15.95}], sit:4},
+  {ex:15.3, via:[{x:15.3,y:16.6},{x:18.4,y:16.6},{x:18.4,y:15.95}], sit:4},
+  {ex:24.6, via:[{x:24.6,y:16.6},{x:22.4,y:16.6},{x:22.4,y:15.95}], sit:4},
+  {ex:15.3, via:[{x:15.3,y:16.6},{x:15.6,y:18.75}], sit:3},
+  {ex:24.6, via:[{x:24.6,y:17.75}], sit:3},
+  {ex:24.6, via:[{x:24.6,y:19.4},{x:22.6,y:19.45}], sit:3}
+];
+function officeLoungeSpot(){
+  const taken=new Set(office.people.filter(p=>p.job && p.job.target.lounge!=null).map(p=>p.job.target.lounge));
+  const free=OFFICE_LOUNGE.map((s,i)=>i).filter(i=>!taken.has(i));
+  if(!free.length) return null;
+  const i=free[Math.floor(Math.random()*free.length)], s=OFFICE_LOUNGE[i];
+  return oT({x:s.ex,y:13.5,c:'B'},s.via,'down',{room:'lounge',sit:s.sit,lounge:i});
+}
+function officeVisitSpot(am){ const x=am.desk.x+0.8; return oT({x,y:8,c:'A'},[{x,y:4.75}],'up',{room:'visit'}); }
+function officeHub(a,b){
+  if(a.c===b.c) return [b];
+  const j=e=>e.c==='A'?{x:9.5,y:8}:e.c==='B'?{x:9.5,y:13.5}:{x:9.5,y:e.y};
+  return [j(a),j(b),b];
+}
+function officeRoute(from,to){ return [...from.approach.slice().reverse(), from.entry, ...officeHub(from.entry,to.entry), ...to.approach]; }
+function officeSay(p,html,tone,ms){ p.bubble={html,tone:tone||'',until:performance.now()+(ms||6500)}; }
+function officeWalk(p,to,dest){
+  p.path=officeRoute(p.loc,to); p.loc=to; p.dest=dest; p.state='walk';
+  if(officeReducedMotion()){ const e=p.path[p.path.length-1]; p.x=e.x; p.y=e.y; p.path=[]; officeArrive(p); }
+}
+function officeStartTrip(p,job){ p.job=job; officeWalk(p,job.target,'trip'); }
+function officeGoHome(p){ p.job=null; officeWalk(p,p.seatT,'home'); }
+function officeArrive(p){
+  if(p.dest==='home'){ p.state='desk'; p.face='down'; p.rush=false; return; }
+  if(p.rush && p.queue.length){ p.rush=false; officeStartTrip(p,p.queue.shift()); return; }
+  p.rush=false; p.state='away'; p.face=p.job.target.face||'down'; p.awayUntil=performance.now()+p.job.stayMs;
+  if(p.job.bubbleHtml) officeSay(p,p.job.bubbleHtml,p.job.tone,p.job.stayMs+1200);
+}
+/* Send a bot somewhere; an urgent trip (a check-in that was just logged)
+   cuts short whatever the bot is doing instead of waiting its turn. */
+function officeTrip(p,target,stayMs,bubbleHtml,tone,urgent){
+  if(!target) return;
+  const job={target,stayMs,bubbleHtml,tone};
+  if(p.state==='desk'){ officeStartTrip(p,job); return; }
+  if(urgent){ p.queue.unshift(job); if(p.state==='away') p.awayUntil=0; else p.rush=true; }
+  else p.queue.push(job);
+}
+function officeNoteBubble(n,live){
+  const ch=(n.channel||'').trim(), st=(n.status||'').trim();
+  return (live?'<em>Just logged</em>':'')+'<b>'+esc(ch||'Check-in')+'</b> '+esc(n.agency||'')+(n.va?'<span>'+esc(n.va)+'</span>':'')+(st?'<i class="ofc-st ofc-st-'+(st==='Show'?'good':st==='No show'?'bad':'mid')+'">'+esc(st)+'</i>':'');
+}
+function officeNoteTarget(n){ const ch=(n.channel||'').trim(); return ch==='Phone Call'?officePhoneSpot():ch==='E-mail'?officeMailSpot():officeZoomSpot(); }
+function officeIdle(p,now){
+  const s=p.stats||{}, r=Math.random();
+  if(p.role==='am'){
+    const pool=(s.today&&s.today.length)?s.today:(s.week||[]);
+    if(pool.length && r<0.6){ const n=pool[Math.floor(Math.random()*pool.length)]; officeTrip(p,officeNoteTarget(n),6000+Math.random()*3000,officeNoteBubble(n,false)); }
+    else if(r<0.75) officeTrip(p,officeCoffeeSpot(),4500,'Coffee break');
+    else if(r<0.88) officeTrip(p,officeLoungeSpot(),7000,'Taking a break');
+    else if((s.overdue||[]).length) officeSay(p,esc(s.overdue.length)+' overdue check-in'+(s.overdue.length===1?'':'s')+' on my desk','warn',5000);
+  } else {
+    const flagged=(s.flagged||[]).length, ams=office.people.filter(q=>q.role==='am');
+    if(flagged && r<0.45 && ams.length){ const am=ams[Math.floor(Math.random()*ams.length)]; officeTrip(p,officeVisitSpot(am),4500,'Checking in on '+flagged+' flagged VA'+(flagged===1?'':'s'),'warn'); }
+    else if(r<0.7) officeTrip(p,officeCoffeeSpot(),4500,'Coffee break');
+    else officeTrip(p,officeLoungeSpot(),7000,'Taking a break');
+  }
+  p.nextIdle=now+18000+Math.random()*30000;
+}
+function officeStep(dt,now){
+  office.people.forEach(p=>{
+    if(p.state==='walk'){
+      let move=2.2*dt;
+      while(move>0 && p.path.length){
+        const t=p.path[0], dx=t.x-p.x, dy=t.y-p.y, dist=Math.hypot(dx,dy);
+        if(dist>0.001){ if(Math.abs(dx)>=Math.abs(dy)) p.face=dx>0?'right':'up'; else p.face=dy>0?'left':'up'; }
+        if(dist<=move){ p.x=t.x; p.y=t.y; move-=dist; p.path.shift(); }
+        else { p.x+=dx/dist*move; p.y+=dy/dist*move; move=0; }
+      }
+      if(!p.path.length) officeArrive(p);
+    } else if(p.state==='away' && now>=p.awayUntil){
+      if(p.queue.length) officeStartTrip(p,p.queue.shift()); else officeGoHome(p);
+    } else if(p.state==='desk'){
+      if(p.queue.length) officeStartTrip(p,p.queue.shift());
+      else if(now>=p.nextIdle && !officeReducedMotion()) officeIdle(p,now);
+    }
+    if(p.bubble && now>p.bubble.until) p.bubble=null;
+  });
+}
+function officeBuildPeople(data){
+  const prev=new Map((office.people||[]).map(p=>[p.key,p]));
+  const people=[];
+  const add=(role,name,dx,dy,stats)=>{
+    const key=role+':'+name;
+    const seatT=role==='am'
+      ? oT({x:dx-0.3,y:8,c:'A'},[{x:dx-0.3,y:dy-0.7},{x:dx+0.6,y:dy-0.7}],'down',{seat:true})
+      : oT({x:dx+0.6,y:8,c:'A'},[{x:dx+0.6,y:dy-0.7}],'down',{seat:true});
+    const spot=seatT.approach[seatT.approach.length-1];
+    let p=prev.get(key);
+    if(!p) p={key,role,name,look:officeLook(name),x:spot.x,y:spot.y,face:'down',state:'desk',path:[],bubble:null,queue:[],loc:seatT,
+              nextIdle:performance.now()+4000+Math.random()*16000};
+    else if(p.state==='desk'){ p.x=spot.x; p.y=spot.y; p.loc=seatT; }
+    p.desk={x:dx,y:dy}; p.seatT=seatT; p.stats=stats;
+    people.push(p);
+  };
+  const amS=Math.min(4.2,12.8/Math.max(1,data.ams.length));
+  data.ams.forEach((a,i)=>add('am',a.name,0.6+amS*i+(amS-1.6)/2,3.2,a));
+  const tlS=Math.min(3.4,14.4/Math.max(1,data.tls.length));
+  data.tls.forEach((t,i)=>add('tl',t.name,11.2+tlS*i+(tlS-1.6)/2,10.6,t));
+  office.people=people;
 }
 /* ---------- HTML overlay ---------- */
 function officePct(x,y){ return 'left:'+(x/OFFICE_W*100).toFixed(2)+'%;top:'+(y/OFFICE_H*100).toFixed(2)+'%'; }
-function officeTagText(p){
+function officePctG(gx,gy,z){ const p=oIso(gx,gy,z); return officePct(p.x,p.y); }
+function officeTagHtml(p){
   const s=p.stats||{};
-  if(p.role==='am'){
-    const parts=[(s.today||[]).length+' today'];
-    if((s.overdue||[]).length) parts.push('<b class="ofc-warn">'+s.overdue.length+' overdue</b>');
-    if((s.dueToday||[]).length) parts.push(s.dueToday.length+' due');
-    return parts.join(' · ');
-  }
-  const f=(s.flagged||[]).length;
-  return (s.vas||[]).length+' VAs'+(f?' · <b class="ofc-warn">'+f+' flagged</b>':'');
+  const pill=(n,cls,title)=>n?`<i class="ofc-pill ${cls}" title="${esc(title)}">${n}</i>`:'';
+  if(p.role==='am') return pill((s.overdue||[]).length,'','Overdue check-ins')+pill((s.dueToday||[]).length,'amber','Check-ins due today');
+  return pill((s.flagged||[]).length,'','Flagged VAs');
+}
+function officeTagTitle(p){
+  const s=p.stats||{};
+  if(p.role==='am') return p.name+': '+(s.today||[]).length+' logged today, '+(s.overdue||[]).length+' overdue, '+(s.dueToday||[]).length+' due today';
+  return p.name+': '+(s.vas||[]).length+' working VAs, '+(s.flagged||[]).length+' flagged';
 }
 function officeRenderOverlay(){
   const ov=document.getElementById('officeOverlay'); if(!ov) return;
   const d=office.data;
-  const tags=office.people.map(p=>`<button type="button" class="ofc-tag${office.selected===p.key?' sel':''}" data-ofc-key="${esc(p.key)}" style="${officePct(p.desk.x+15,p.desk.y+16)}"><span class="ofc-name">${esc(p.name)}</span><span class="ofc-sub">${officeTagText(p)}</span></button>`).join('');
+  const tags=office.people.map(p=>`<button type="button" class="ofc-tag${office.selected===p.key?' sel':''}" data-ofc-key="${esc(p.key)}" title="${esc(officeTagTitle(p))}" style="${officePctG(p.desk.x+0.8,p.desk.y+0.8,-3)}"><span class="ofc-name">${esc(p.name)}</span>${officeTagHtml(p)}</button>`).join('');
   const bubbles=office.people.map(p=>`<div class="ofc-bubble" data-ofc-bubble="${esc(p.key)}" hidden></div>`).join('');
-  const rooms=Object.keys(OFFICE_ROOMS).map(k=>{ const r=OFFICE_ROOMS[k]; const y=k==='Zoom'?45:k==='Phone Call'?103:150; return `<span class="ofc-room" style="${officePct(r.x,y)}">${esc(r.label)}</span>`; }).join('');
+  const labels=[['Account Managers',4.6,6.4],['Zoom room',25.2,4.4],['Mail room',4,9.6],['Team Leads',25.6,9.8],['Coffee bar',7.8,20.6],['Lounge',20,20.8],['Phone booth',1.6,20.9]]
+    .map(([t,gx,gy])=>`<span class="ofc-room" style="${officePctG(gx,gy,0)}">${esc(t)}</span>`).join('');
   const rate=d.rate==null?'—':d.rate+'%';
-  ov.innerHTML=`<div class="ofc-board" style="${officePct(142,16.5)}"><span>This week's show rate</span><b>${rate}</b><span>${d.todayNotes.length} check-in${d.todayNotes.length===1?'':'s'} logged today</span></div>`
-    +`<span class="ofc-row-lbl" style="${officePct(4,41)}">Account Managers</span><span class="ofc-row-lbl" style="${officePct(4,108)}">Team Leads</span>`
-    +rooms+tags+bubbles
+  ov.innerHTML=`<div class="ofc-board" style="${officePctG(18,0,18.5)}"><span>This week's show rate</span><b>${rate}</b><span>${d.todayNotes.length} check-in${d.todayNotes.length===1?'':'s'} today</span></div>`
+    +labels+tags+bubbles
     +(office.people.length?'':`<div class="ofc-empty">Add Account Managers or Team Leads in Internal Data to fill the office.</div>`);
   ov.querySelectorAll('[data-ofc-key]').forEach(b=>b.onclick=()=>{ office.selected=office.selected===b.dataset.ofcKey?null:b.dataset.ofcKey; officeRenderOverlay(); officeRenderSide(); });
 }
@@ -13144,10 +13306,10 @@ function officePlaceBubbles(){
     if(!p.bubble){ if(!el.hidden){ el.hidden=true; el._html=''; } return; }
     if(el._html!==p.bubble.html){ el.innerHTML=p.bubble.html; el._html=p.bubble.html; el.className='ofc-bubble'+(p.bubble.tone?' ofc-'+p.bubble.tone:''); }
     el.hidden=false;
-    el.setAttribute('style', officePct(p.x, p.y-17));
+    const s=oIso(p.x,p.y); el.setAttribute('style',officePct(s.x,s.y-25));
   });
 }
-function officeNoteRow(n, am){
+function officeNoteRow(n,am){
   const ch=(n.channel||'').trim(), st=(n.status||'').trim();
   const live=office.live.has(officeNoteId(n));
   return `<li class="ofc-log-row">
@@ -13165,10 +13327,10 @@ function officeRenderSide(){
     ? `<ul class="ofc-log">${todays.map(n=>officeNoteRow(n,d.noteAm(n))).join('')}</ul>`
     : `<div class="empty" style="padding:18px 0"><div>No check-ins logged today yet. New Client Notes dated today show up here and in the office as soon as they're saved.</div></div>`;
   const p=office.people.find(q=>q.key===office.selected);
-  if(!p){ detEl.innerHTML=`<div class="ofc-hint">Select a name tag in the office to see that person's desk.</div>`; return; }
+  if(!p){ detEl.innerHTML=`<div class="ofc-hint">Select a name tag in the office to see that bot's desk.</div>`; return; }
   const s=p.stats||{};
   const agName=v=>{ const a=d.agById.get(v.agency_id); return a?a.agency:'—'; };
-  const vaList=(list, mode)=>`<ul class="ofc-log">${list.slice(0,12).map(v=>`<li class="ofc-log-row"><div class="ofc-log-main"><b>${esc(v.name||"(unnamed VA)")}</b> <span class="ofc-dim">${esc(agName(v))}</span></div>${mode==="next"?`<div class="ofc-log-meta">Next check-in ${fmtDisp(v.nextCheckin)}</div>`:mode==="retention"&&v.retention?`<div class="ofc-log-meta"><span class="badge ${badgeClass.retention[v.retention]||"b-ash"}">${esc(v.retention)}</span></div>`:""}</li>`).join("")}${list.length>12?`<li class="ofc-dim" style="padding:6px 0">+${list.length-12} more</li>`:""}</ul>`;
+  const vaList=(list,mode)=>`<ul class="ofc-log">${list.slice(0,12).map(v=>`<li class="ofc-log-row"><div class="ofc-log-main"><b>${esc(v.name||'(unnamed VA)')}</b> <span class="ofc-dim">${esc(agName(v))}</span></div>${mode==='next'?`<div class="ofc-log-meta">Next check-in ${fmtDisp(v.nextCheckin)}</div>`:mode==='retention'&&v.retention?`<div class="ofc-log-meta"><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></div>`:''}</li>`).join('')}${list.length>12?`<li class="ofc-dim" style="padding:6px 0">+${list.length-12} more</li>`:''}</ul>`;
   if(p.role==='am'){
     detEl.innerHTML=`<h4>${esc(p.name)} <span class="ofc-dim">Account Manager</span></h4>
       <div class="ofc-kpis"><div><b>${(s.today||[]).length}</b><span>Logged today</span></div><div><b>${(s.week||[]).length}</b><span>This week</span></div><div class="${(s.overdue||[]).length?'warn':''}"><b>${(s.overdue||[]).length}</b><span>Overdue</span></div><div><b>${(s.dueToday||[]).length}</b><span>Due today</span></div></div>
@@ -13191,9 +13353,8 @@ function officeSync(){
     office.data.todayNotes.forEach(n=>{
       const id=officeNoteId(n); if(office.seen.has(id)) return;
       office.live.add(id);
-      const am=office.data.noteAm(n);
-      const p=office.people.find(q=>q.role==='am' && q.name===am);
-      if(p){ p.nextIdle=performance.now()+40000; p.bubble=null; officeTrip(p, officeNoteTarget(n), 9000, officeNoteBubble(n,true), 'live', true); }
+      const p=office.people.find(q=>q.role==='am' && q.name===office.data.noteAm(n));
+      if(p){ p.nextIdle=performance.now()+40000; p.bubble=null; officeTrip(p,officeNoteTarget(n),9000,officeNoteBubble(n,true),'live',true); }
     });
   }
   office.seen=ids;
@@ -13212,15 +13373,16 @@ function renderOfficeView(){
   if(office && office.raf) cancelAnimationFrame(office.raf);
   host.innerHTML=`
     <div class="scr-header">
-      <p>A live view of the team's check-in work. Account Managers walk to the Zoom room, phone booth or mail desk when a check-in is logged in Client Notes/Records, matched to that note's Channel. Paper stacks are overdue check-ins and a blinking phone means one is due today. Leave this open on a spare screen and it updates on its own.</p>
+      <p>A live view of the team's check-in work. When a check-in is logged in Client Notes/Records, that Account Manager's bot walks to the Zoom room, phone booth or mail room to match the note's Channel. Leave this open on a spare screen and it updates on its own.</p>
     </div>
     <div class="ofc-wrap" id="officeWrap">
       <div class="ofc-toolbar">
         <span class="ofc-live"><i></i>Live</span>
+        <span class="ofc-key"><i class="ofc-pill">2</i> overdue check-ins or flagged VAs <i class="ofc-pill amber">1</i> due today</span>
         <button type="button" class="btn ghost" id="officeFullBtn">Full screen</button>
       </div>
       <div class="ofc-stage">
-        <canvas id="officeCanvas" width="${OFFICE_W}" height="${OFFICE_H}" aria-label="Animated office showing each Account Manager and Team Lead at their desk"></canvas>
+        <canvas id="officeCanvas" width="${OFFICE_W}" height="${OFFICE_H}" aria-label="Animated office of robots, one for each Account Manager and Team Lead"></canvas>
         <div class="ofc-overlay" id="officeOverlay"></div>
       </div>
       <div class="ofc-side">
@@ -13230,11 +13392,13 @@ function renderOfficeView(){
     </div>`;
   const canvas=document.getElementById('officeCanvas');
   const keepSel=office?office.selected:null;
-  office={canvas, ctx:canvas.getContext('2d'), people:[], seen:null, live:new Set(), selected:keepSel, raf:null, lastT:0, lastMinute:performance.now(), dayKey:officeToday().getTime()};
+  office={canvas, ctx:canvas.getContext('2d'), people:[], glows:[], seen:null, live:new Set(), selected:keepSel, raf:null, lastT:0, lastMinute:performance.now(), dayKey:officeToday().getTime()};
+  if(!officeBgCache) officeBgCache=officeBuildBg();
+  office.bg=officeBgCache;
+  office.props=officeBuildProps();
   office.ctx.imageSmoothingEnabled=false;
   officeSync();
-  const fb=document.getElementById('officeFullBtn');
-  fb.onclick=()=>{
+  document.getElementById('officeFullBtn').onclick=()=>{
     const w=document.getElementById('officeWrap');
     if(document.fullscreenElement) document.exitFullscreen();
     else if(w.requestFullscreen) w.requestFullscreen().catch(()=>toast('Full screen is not available in this browser'));
