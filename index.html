@@ -2030,7 +2030,8 @@
   .ofc-key .ofc-pill.amber{margin-left:8px}
   .ofc-stage{position:relative;aspect-ratio:16/10;width:100%;border-radius:14px;overflow:hidden;background:#151729;border:1px solid #2A3170;box-shadow:var(--shadow);container-type:inline-size}
   .ofc-wrap:fullscreen .ofc-stage{max-height:calc(100vh - 240px);width:auto;margin:0 auto}
-  .ofc-stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+  /* drawn at the screen's own resolution (see officeResize), so no pixelated upscaling */
+  .ofc-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .ofc-overlay{position:absolute;inset:0;font-family:var(--body);font-size:clamp(9px,1.3cqw,15px);pointer-events:none}
   .ofc-overlay > *{position:absolute}
   .ofc-board{transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.1em;color:#E9F2EC;text-align:center;line-height:1.1;width:17%}
@@ -2042,6 +2043,9 @@
   .ofc-tag:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   .ofc-tag.sel{background:#FFE38A;border-color:#B8860B}
   .ofc-name{font-weight:700;font-size:.8em}
+  .ofc-tag.vacant{background:rgba(205,209,220,.9);color:#4A4F5C;border-style:dashed}
+  .ofc-tag.vacant .ofc-name{text-decoration:line-through;font-weight:600}
+  .ofc-vac{font-size:.66em;font-weight:700;letter-spacing:.02em;color:#4A4F5C}
   .ofc-pill{font-style:normal;display:inline-block;min-width:1.5em;padding:0 .35em;border-radius:999px;background:#E5484D;color:#FFFFFF;font-size:.68em;font-weight:700;text-align:center;line-height:1.5}
   .ofc-pill.amber{background:#F5A524;color:#2B2013}
   .ofc-bubble{transform:translate(-50%,-100%);max-width:30%;background:#FFFFFF;color:#1B1D27;border-radius:8px;padding:.35em .6em;font-size:.72em;line-height:1.25;box-shadow:0 2px 0 rgba(0,0,0,.3);display:flex;flex-wrap:wrap;gap:.1em .35em;align-items:baseline;z-index:2}
@@ -2051,6 +2055,8 @@
   .ofc-bubble span{color:#5B6070}
   .ofc-bubble.ofc-warn{background:#FFF4E5;color:#7A3E00}
   .ofc-bubble.ofc-warn::after{border-top-color:#FFF4E5}
+  .ofc-bubble.ofc-chat{background:#F1EDFF;color:#2A2350}
+  .ofc-bubble.ofc-chat::after{border-top-color:#F1EDFF}
   .ofc-bubble.ofc-live{box-shadow:0 0 0 2px #3ED598,0 2px 0 rgba(0,0,0,.3)}
   .ofc-st{font-style:normal;font-weight:700;padding:0 .35em;border-radius:3px}
   .ofc-st-good{background:#D7F5E8;color:#14724B}
@@ -11327,6 +11333,8 @@ function onInternalTeamRemote(payload){
   }
   saveInternalTeamLocal();
   if(typeof appView!=='undefined' && appView==='internal') renderInternalDataArea();
+  // someone marked Inactive leaves the Office View (or their desk goes vacant)
+  if(typeof appView!=='undefined' && appView==='reports' && typeof reportsSubView!=='undefined' && reportsSubView==='office') officeSync();
 }
 // Who a new Executive Assistant can be assigned to: for Customer Success
 // specifically an existing Account Manager/POC (per how this was asked
@@ -12846,13 +12854,38 @@ function officeLook(name){
 function officeToday(){ const d=new Date(); d.setHours(0,0,0,0); return d; }
 function officeNoteId(n){ return n.id ? String(n.id) : [n.date,n.agency,n.va,n.checkinType,n.channel,n.status].join('|'); }
 function officeReducedMotion(){ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
-/* ---------- data ---------- */
+/* ---------- data ----------
+   Someone marked Inactive in Internal Data gets no bot. Their name can
+   still be in the picklists (the legacy short-name lists are merged in),
+   so this filters on Internal Data itself, matching both the full name
+   and the short display name agencies store (TEAM_LEAD_SHORT_NAME /
+   POC_SHORT_NAME). If agencies still point at them, the desk stays as
+   "Vacant" so those VAs don't silently drop out of view; otherwise the
+   desk is removed. */
+function officeInactiveNames(){
+  const s=new Set();
+  (internalTeamMembers||[]).forEach(m=>{
+    if(m.status!=='inactive') return;
+    const nm=(m.name||'').trim(); if(!nm) return;
+    s.add(nm);
+    if(TEAM_LEAD_SHORT_NAME[nm]) s.add(TEAM_LEAD_SHORT_NAME[nm]);
+    if(POC_SHORT_NAME[nm]) s.add(POC_SHORT_NAME[nm]);
+  });
+  // an active member who shares a display name keeps their desk
+  (internalTeamMembers||[]).forEach(m=>{
+    if(m.status==='inactive') return;
+    const nm=(m.name||'').trim();
+    [nm, TEAM_LEAD_SHORT_NAME[nm], POC_SHORT_NAME[nm]].forEach(k=>{ if(k) s.delete(k); });
+  });
+  return s;
+}
 function officeComputeData(){
   const today=officeToday(), todayMs=today.getTime();
   const weekKey=(weekInfo(today)||{}).key;
   const pocByName=agencyPocByNameMap();
-  const amNames=(picklists.accountManager||[]).map(s=>(s||'').trim()).filter(Boolean).slice(0,6);
-  const tlNames=(picklists.teamLeader||[]).map(s=>(s||'').trim()).filter(s=>s && s!=='N/A').slice(0,6);
+  const inactive=officeInactiveNames();
+  const amNames=(picklists.accountManager||[]).map(s=>(s||'').trim()).filter(Boolean);
+  const tlNames=(picklists.teamLeader||[]).map(s=>(s||'').trim()).filter(s=>s && s!=='N/A');
   const liveAgencies=(store.agency||[]).filter(a=>(a.status||'').trim()!=='Cancelled');
   const agById=new Map(liveAgencies.map(a=>[a.id,a]));
   const workingVas=(store.vas||[]).filter(v=>agById.has(v.agency_id) && OFFICE_GONE_RETENTION.indexOf((v.retention||'').trim())===-1);
@@ -12873,12 +12906,12 @@ function officeComputeData(){
       if(dm.getTime()<todayMs) overdue.push(v); else if(dm.getTime()===todayMs) dueToday.push(v);
     });
     overdue.sort((a,b)=>parseAnyDate(a.nextCheckin)-parseAnyDate(b.nextCheckin));
-    return { name, vas, overdue, dueToday, today:todayNotes.filter(n=>noteAm(n)===name), week:weekNotes.filter(n=>noteAm(n)===name) };
-  });
+    return { name, vas, overdue, dueToday, vacant:inactive.has(name), today:todayNotes.filter(n=>noteAm(n)===name), week:weekNotes.filter(n=>noteAm(n)===name) };
+  }).filter(a=>!a.vacant || a.vas.length).slice(0,6);
   const tls=tlNames.map(name=>{
     const vas=workingVas.filter(v=>(agById.get(v.agency_id).teamLeader||'').trim()===name);
-    return { name, vas, flagged:vas.filter(v=>OFFICE_ATTENTION_RETENTION.indexOf((v.retention||'').trim())!==-1) };
-  });
+    return { name, vas, vacant:inactive.has(name), flagged:vas.filter(v=>OFFICE_ATTENTION_RETENTION.indexOf((v.retention||'').trim())!==-1) };
+  }).filter(t=>!t.vacant || t.vas.length).slice(0,6);
   let show=0, noShow=0;
   weekNotes.forEach(n=>{ const st=(n.status||'').trim(); if(st==='Show') show++; else if(st==='No show') noShow++; });
   return { ams, tls, todayNotes, weekNotes, noteAm, show, noShow, rate:(show+noShow)?Math.round(show/(show+noShow)*100):null, agById };
@@ -12937,9 +12970,10 @@ function oShelfWithBooks(c,gx,w){
     oPx(c,p.x-1,p.y-1,3,2,'#6CB33F');
   }
 }
-function officeBuildBg(){
-  const bg=document.createElement('canvas'); bg.width=OFFICE_W; bg.height=OFFICE_H;
+function officeBuildBg(S){
+  const bg=document.createElement('canvas'); bg.width=OFFICE_W*S; bg.height=OFFICE_H*S;
   const c=bg.getContext('2d');
+  c.setTransform(S,0,0,S,0,0);
   c.fillStyle='#151729'; c.fillRect(0,0,OFFICE_W,OFFICE_H);
   // diorama slab + floor tiles
   oBoxC(c,0,0,27,21,-7,7,'#E091B1','#262B57','#1C2046');
@@ -13050,6 +13084,7 @@ function officeBuildProps(){
 function officeDrawDesk(c,p,now){
   const dx=p.desk.x, dy=p.desk.y, s=p.stats||{};
   oBox(c,dx,dy,1.6,0.8,0,9,'#7A4520','#A8642E');
+  if(p.vacant){ oBox(c,dx+0.45,dy+0.3,0.7,0.12,9,6,'#E8E2D4'); oWallX(c,dx+0.52,dx+1.08,11,13,'#9AA1B2',dy+0.42); oBox(c,dx+1.05,dy+0.1,0.42,0.25,9,8,'#2B2F3A'); oWallX(c,dx+1.09,dx+1.43,10.5,16,'#1B1D27',dy+0.36); return; }
   const lp=oIso(dx+0.25,dy+0.3,9); oPx(c,lp.x,lp.y-6,1,6,'#3A3F55'); oPx(c,lp.x-2,lp.y-9,5,3,'#FFD27A'); oGlow(lp.x,lp.y-7,15);
   oBox(c,dx+1.05,dy+0.1,0.42,0.25,9,8,'#2B2F3A');
   const flick=Math.floor(now/900+officeHash(p.name))%7===0;
@@ -13132,17 +13167,20 @@ function officeDrawPendants(c){
   });
 }
 function officeDraw(now){
-  const c=office.ctx;
+  if(!office.bg){ officeResize(); if(!office.bg) return; }
+  const c=office.ctx, S=office.scale;
+  c.setTransform(1,0,0,1,0,0);
   c.imageSmoothingEnabled=false;
-  office.glows=[];
   c.drawImage(office.bg,0,0);
+  c.setTransform(S,0,0,S,0,0);
+  office.glows=[];
   officeDrawDynamicWall(c,now);
   const items=office.props.slice();
   office.people.forEach(p=>{
     items.push({d:p.desk.x+0.8+p.desk.y+0.4, draw:cc=>officeDrawDesk(cc,p,now)});
     const s=p.seatT.approach[p.seatT.approach.length-1];
     items.push({d:s.x+s.y-0.2, draw:cc=>officeDrawChair(cc,p)});
-    items.push({d:p.x+p.y+0.06, draw:cc=>officeDrawBot(cc,p,now)});
+    if(!p.vacant) items.push({d:p.x+p.y+0.06, draw:cc=>officeDrawBot(cc,p,now)});
   });
   items.sort((a,b)=>a.d-b.d).forEach(i=>i.draw(c));
   officeDrawPendants(c);
@@ -13164,7 +13202,7 @@ function oT(entry,approach,face,extra){ return Object.assign({entry,approach,fac
 function officeZoomSpot(){ return oT({x:20,y:8,c:'A'},[{x:20,y:6.3},{x:16.4+Math.random()*7.2,y:5.4}],'up',{room:'zoom'}); }
 function officeMailSpot(){ return oT({x:9.5,y:12,c:'C'},[{x:7.3,y:12},{x:3.2+Math.random()*3,y:11+Math.random()*1.7}],'left',{room:'mail'}); }
 function officePhoneSpot(){ return oT({x:9.5,y:16,c:'C'},[{x:4,y:16},{x:4,y:18.6},{x:1.8,y:18.6}],'down',{room:'phone'}); }
-function officeCoffeeSpot(){ const x=5.8+Math.random()*4; return oT({x:9.5,y:16,c:'C'},[{x,y:16},{x,y:16.6}],'down',{room:'coffee'}); }
+function officeCoffeeSpot(x){ if(x==null) x=5.8+Math.random()*4; return oT({x:9.5,y:16,c:'C'},[{x,y:16},{x,y:16.6}],'down',{room:'coffee'}); }
 const OFFICE_LOUNGE=[
   {ex:15.3, via:[{x:15.3,y:16.6},{x:17,y:16.6},{x:17,y:15.95}], sit:4},
   {ex:15.3, via:[{x:15.3,y:16.6},{x:18.4,y:16.6},{x:18.4,y:15.95}], sit:4},
@@ -13173,12 +13211,22 @@ const OFFICE_LOUNGE=[
   {ex:24.6, via:[{x:24.6,y:17.75}], sit:3},
   {ex:24.6, via:[{x:24.6,y:19.4},{x:22.6,y:19.45}], sit:3}
 ];
+function officeLoungeAt(i){ const s=OFFICE_LOUNGE[i]; return oT({x:s.ex,y:13.5,c:'B'},s.via,'down',{room:'lounge',sit:s.sit,lounge:i}); }
+function officeLoungeTaken(){ return new Set(office.people.filter(p=>p.job && p.job.target.lounge!=null).map(p=>p.job.target.lounge)); }
 function officeLoungeSpot(){
-  const taken=new Set(office.people.filter(p=>p.job && p.job.target.lounge!=null).map(p=>p.job.target.lounge));
+  const taken=officeLoungeTaken();
   const free=OFFICE_LOUNGE.map((s,i)=>i).filter(i=>!taken.has(i));
   if(!free.length) return null;
-  const i=free[Math.floor(Math.random()*free.length)], s=OFFICE_LOUNGE[i];
-  return oT({x:s.ex,y:13.5,c:'B'},s.via,'down',{room:'lounge',sit:s.sit,lounge:i});
+  return officeLoungeAt(free[Math.floor(Math.random()*free.length)]);
+}
+/* neighbouring seats, so two bots meeting up sit together */
+const OFFICE_LOUNGE_PAIRS=[[0,1],[3,0],[2,4],[4,5],[1,2]];
+function officeLoungePair(){
+  const taken=officeLoungeTaken();
+  const ok=OFFICE_LOUNGE_PAIRS.filter(([i,j])=>!taken.has(i)&&!taken.has(j));
+  if(!ok.length) return null;
+  const [i,j]=ok[Math.floor(Math.random()*ok.length)];
+  return [officeLoungeAt(i),officeLoungeAt(j)];
 }
 function officeVisitSpot(am){ const x=am.desk.x+0.8; return oT({x,y:8,c:'A'},[{x,y:4.75}],'up',{room:'visit'}); }
 function officeHub(a,b){
@@ -13215,6 +13263,8 @@ function officeNoteBubble(n,live){
 }
 function officeNoteTarget(n){ const ch=(n.channel||'').trim(); return ch==='Phone Call'?officePhoneSpot():ch==='E-mail'?officeMailSpot():officeZoomSpot(); }
 function officeIdle(p,now){
+  if(officeBusyChatting(p)) return;
+  if(Math.random()<0.3 && officeMeetup(p,now)){ p.nextIdle=now+25000+Math.random()*25000; return; }
   const s=p.stats||{}, r=Math.random();
   if(p.role==='am'){
     const pool=(s.today&&s.today.length)?s.today:(s.week||[]);
@@ -13223,7 +13273,7 @@ function officeIdle(p,now){
     else if(r<0.88) officeTrip(p,officeLoungeSpot(),7000,'Taking a break');
     else if((s.overdue||[]).length) officeSay(p,esc(s.overdue.length)+' overdue check-in'+(s.overdue.length===1?'':'s')+' on my desk','warn',5000);
   } else {
-    const flagged=(s.flagged||[]).length, ams=office.people.filter(q=>q.role==='am');
+    const flagged=(s.flagged||[]).length, ams=office.people.filter(q=>q.role==='am' && !q.vacant);
     if(flagged && r<0.45 && ams.length){ const am=ams[Math.floor(Math.random()*ams.length)]; officeTrip(p,officeVisitSpot(am),4500,'Checking in on '+flagged+' flagged VA'+(flagged===1?'':'s'),'warn'); }
     else if(r<0.7) officeTrip(p,officeCoffeeSpot(),4500,'Coffee break');
     else officeTrip(p,officeLoungeSpot(),7000,'Taking a break');
@@ -13232,6 +13282,7 @@ function officeIdle(p,now){
 }
 function officeStep(dt,now){
   office.people.forEach(p=>{
+    if(p.vacant) return;
     if(p.state==='walk'){
       let move=2.2*dt;
       while(move>0 && p.path.length){
@@ -13249,6 +13300,97 @@ function officeStep(dt,now){
     }
     if(p.bubble && now>p.bubble.until) p.bubble=null;
   });
+  officeConvoStep(now);
+}
+/* ---------- break-room conversations ----------
+   Bots that are off their desks at the same time (coffee bar or lounge)
+   chat with each other: speech bubbles alternate between the two, a line
+   every ~3s. Some breaks are planned meetups: a bot invites a teammate
+   who is at their desk, both walk to neighbouring spots, and the chat
+   starts once both arrive. Two bots who just happen to be on break
+   together can also strike one up. Lines mix small talk and insurance
+   trivia with the team's real data: how today's check-in went (from the
+   note's Status), overdue check-ins, flagged VAs, this week's show rate.
+   A live check-in always wins: it ends the chat and the bot heads off. */
+const OFFICE_SMALLTALK=[
+  ['Coffee is extra strong today.','Good. I have renewals all afternoon.'],
+  ['Did you see the SOP update?','Yes, it saved me a ton of clicks.'],
+  ['Any plans for the weekend?','Recharging my batteries. Literally.'],
+  ['Quick quiz: does a home policy cover flood?','Nope. Flood needs its own policy.'],
+  ['What does an umbrella policy add again?','Extra liability on top of home and auto.'],
+  ['COI requests are piling up.','I can grab a few after this.'],
+  ['Is the Zoom room free later?','Should be, after lunch.'],
+  ['Who keeps leaving mugs in the sink?','Not me. I run on electricity.'],
+  ['Commercial auto renewals are busy this month.','Same here. Lots of fleet changes.'],
+  ['A client asked about water backup coverage today.','Good catch. Most home policies exclude it.'],
+  ['Does personal auto cover a car used for deliveries?','Usually not. That needs commercial auto.'],
+  ['My inbox finally hit zero.','Screenshot it. It will not last.']
+];
+function officeChatLines(a,b){
+  const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
+  const lines=[], topics=[];
+  const about=(x,y)=>{
+    const s=x.stats||{};
+    if(x.role==='am' && (s.today||[]).length){
+      const n=pick(s.today), st=(n.status||'').trim();
+      topics.push([[y,'How did the '+(n.agency||'client')+' check-in go?'],[x,st==='Show'?'They showed up. All good!':st==='No show'?'No show. I will reschedule it.':st==='Rescheduled'?'They moved it, so it is rescheduled.':'Still wrapping it up.']]);
+    }
+    if(x.role==='am' && (s.overdue||[]).length) topics.push([[x,'I have '+s.overdue.length+' overdue check-in'+(s.overdue.length===1?'':'s')+' to catch up on.'],[y,'Want a reminder after lunch?'],[x,'Yes please!']]);
+    if(x.role==='am' && (s.dueToday||[]).length) topics.push([[x,(s.dueToday.length===1?'One check-in is':s.dueToday.length+' check-ins are')+' due today.'],[y,'Better finish that coffee then.']]);
+    if(x.role==='tl' && (s.flagged||[]).length) topics.push([[x,'Keeping an eye on '+s.flagged.length+' flagged VA'+(s.flagged.length===1?'':'s')+' on my team.'],[y,'Let me know if you need backup.']]);
+  };
+  about(a,b); about(b,a);
+  const rate=office.data && office.data.rate;
+  if(rate!=null) topics.push([[a,'Show rate is '+rate+'% this week.'],[b,rate>=80?'Nice, keep it up!':'We can get that number up.']]);
+  const st=pick(OFFICE_SMALLTALK);
+  lines.push([a,st[0]],[b,st[1]]);
+  if(topics.length) lines.push(...pick(topics));
+  return lines;
+}
+function officeBusyChatting(p){ return (office.convos||[]).some(cv=>cv.a===p || cv.b===p); }
+function officeStartConvo(a,b,now){ office.convos.push({a,b,jobA:a.job,jobB:b.job,lines:officeChatLines(a,b),i:0,next:0,created:now}); }
+function officeMeetup(p,now){
+  const partners=office.people.filter(q=>q!==p && !q.vacant && q.state==='desk' && !q.queue.length && !officeBusyChatting(q));
+  if(!partners.length) return false;
+  const q=partners[Math.floor(Math.random()*partners.length)];
+  let ta, tb;
+  if(Math.random()<0.5){ const x=5.8+Math.random()*1.8; ta=officeCoffeeSpot(x); tb=officeCoffeeSpot(x+2.1); }
+  else { const pair=officeLoungePair(); if(!pair) return false; ta=pair[0]; tb=pair[1]; }
+  officeTrip(p,ta,12000,'','chat');
+  officeTrip(q,tb,12000,'','chat');
+  officeSay(p,(ta.room==='coffee'?'Coffee, ':'Break, ')+esc(q.name)+'?','chat',2600);
+  officeSay(q,'Sure!','chat',2600);
+  q.nextIdle=now+25000+Math.random()*20000;
+  if(p.state==='walk' && q.state==='walk') officeStartConvo(p,q,now);
+  return true;
+}
+function officeConvoStep(now){
+  if(!office.convos) office.convos=[];
+  office.convos=office.convos.filter(cv=>{
+    const {a,b}=cv;
+    const valid=office.people.includes(a) && office.people.includes(b) && !a.vacant && !b.vacant
+      && a.job===cv.jobA && b.job===cv.jobB && !a.queue.length && !b.queue.length && a.state!=='desk' && b.state!=='desk';
+    if(!valid) return false;
+    if(a.state!=='away' || b.state!=='away') return now-cv.created<60000;
+    a.awayUntil=Math.max(a.awayUntil,now+2500); b.awayUntil=Math.max(b.awayUntil,now+2500);
+    if(now<cv.next) return true;
+    if(cv.i>=cv.lines.length){ a.awayUntil=now+1200; b.awayUntil=now+1800; return false; }
+    if(cv.i===0){ const ax=a.x-a.y, bx=b.x-b.y; a.face=ax<=bx?'right':'left'; b.face=ax<=bx?'left':'right'; }
+    const [who,text]=cv.lines[cv.i++];
+    (who===a?b:a).bubble=null;
+    officeSay(who,esc(text),'chat',3200);
+    cv.next=now+3400;
+    return true;
+  });
+  // two bots who happen to be on break together may strike up a chat
+  if(now-(office.lastChatScan||0)<3000) return;
+  office.lastChatScan=now;
+  const free=office.people.filter(p=>!p.vacant && p.state==='away' && p.job && (p.job.target.room==='coffee'||p.job.target.room==='lounge') && !p.queue.length && !officeBusyChatting(p) && p.awayUntil-now>1500);
+  for(let i=0;i<free.length;i++) for(let j=i+1;j<free.length;j++){
+    const a=free[i], b=free[j];
+    if(a.job.target.room!==b.job.target.room || officeBusyChatting(a) || officeBusyChatting(b) || Math.random()<0.4) continue;
+    a.bubble=null; b.bubble=null; officeStartConvo(a,b,now);
+  }
 }
 function officeBuildPeople(data){
   const prev=new Map((office.people||[]).map(p=>[p.key,p]));
@@ -13263,7 +13405,8 @@ function officeBuildPeople(data){
     if(!p) p={key,role,name,look:officeLook(name),x:spot.x,y:spot.y,face:'down',state:'desk',path:[],bubble:null,queue:[],loc:seatT,
               nextIdle:performance.now()+4000+Math.random()*16000};
     else if(p.state==='desk'){ p.x=spot.x; p.y=spot.y; p.loc=seatT; }
-    p.desk={x:dx,y:dy}; p.seatT=seatT; p.stats=stats;
+    p.desk={x:dx,y:dy}; p.seatT=seatT; p.stats=stats; p.vacant=!!stats.vacant;
+    if(p.vacant){ p.state='desk'; p.path=[]; p.queue=[]; p.bubble=null; p.job=null; p.x=spot.x; p.y=spot.y; p.loc=seatT; }
     people.push(p);
   };
   const amS=Math.min(4.2,12.8/Math.max(1,data.ams.length));
@@ -13283,13 +13426,14 @@ function officeTagHtml(p){
 }
 function officeTagTitle(p){
   const s=p.stats||{};
+  if(p.vacant) return p.name+' is Inactive in Internal Data. '+(s.vas||[]).length+' working VAs still list them.';
   if(p.role==='am') return p.name+': '+(s.today||[]).length+' logged today, '+(s.overdue||[]).length+' overdue, '+(s.dueToday||[]).length+' due today';
   return p.name+': '+(s.vas||[]).length+' working VAs, '+(s.flagged||[]).length+' flagged';
 }
 function officeRenderOverlay(){
   const ov=document.getElementById('officeOverlay'); if(!ov) return;
   const d=office.data;
-  const tags=office.people.map(p=>`<button type="button" class="ofc-tag${office.selected===p.key?' sel':''}" data-ofc-key="${esc(p.key)}" title="${esc(officeTagTitle(p))}" style="${officePctG(p.desk.x+0.8,p.desk.y+0.8,-3)}"><span class="ofc-name">${esc(p.name)}</span>${officeTagHtml(p)}</button>`).join('');
+  const tags=office.people.map(p=>`<button type="button" class="ofc-tag${office.selected===p.key?' sel':''}${p.vacant?' vacant':''}" data-ofc-key="${esc(p.key)}" title="${esc(officeTagTitle(p))}" style="${officePctG(p.desk.x+0.8,p.desk.y+0.8,-3)}"><span class="ofc-name">${esc(p.name)}</span>${p.vacant?'<span class="ofc-vac">Vacant</span>':officeTagHtml(p)}</button>`).join('');
   const bubbles=office.people.map(p=>`<div class="ofc-bubble" data-ofc-bubble="${esc(p.key)}" hidden></div>`).join('');
   const labels=[['Account Managers',4.6,6.4],['Zoom room',25.2,4.4],['Mail room',4,9.6],['Team Leads',25.6,9.8],['Coffee bar',7.8,20.6],['Lounge',20,20.8],['Phone booth',1.6,20.9]]
     .map(([t,gx,gy])=>`<span class="ofc-room" style="${officePctG(gx,gy,0)}">${esc(t)}</span>`).join('');
@@ -13329,6 +13473,11 @@ function officeRenderSide(){
   const p=office.people.find(q=>q.key===office.selected);
   if(!p){ detEl.innerHTML=`<div class="ofc-hint">Select a name tag in the office to see that bot's desk.</div>`; return; }
   const s=p.stats||{};
+  if(p.vacant){
+    const field=p.role==='am'?'POC':'Team Leader';
+    detEl.innerHTML=`<h4>${esc(p.name)} <span class="ofc-dim">Vacant desk</span></h4><div class="ofc-hint">${esc(p.name)} is marked Inactive in Internal Data, but ${(s.vas||[]).length} working VA${(s.vas||[]).length===1?' is':'s are'} still under agencies with ${esc(p.name)} as ${field}. Reassign those agencies in Agency Accountability and this desk disappears.</div>`;
+    return;
+  }
   const agName=v=>{ const a=d.agById.get(v.agency_id); return a?a.agency:'—'; };
   const vaList=(list,mode)=>`<ul class="ofc-log">${list.slice(0,12).map(v=>`<li class="ofc-log-row"><div class="ofc-log-main"><b>${esc(v.name||'(unnamed VA)')}</b> <span class="ofc-dim">${esc(agName(v))}</span></div>${mode==='next'?`<div class="ofc-log-meta">Next check-in ${fmtDisp(v.nextCheckin)}</div>`:mode==='retention'&&v.retention?`<div class="ofc-log-meta"><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></div>`:''}</li>`).join('')}${list.length>12?`<li class="ofc-dim" style="padding:6px 0">+${list.length-12} more</li>`:''}</ul>`;
   if(p.role==='am'){
@@ -13354,7 +13503,7 @@ function officeSync(){
       const id=officeNoteId(n); if(office.seen.has(id)) return;
       office.live.add(id);
       const p=office.people.find(q=>q.role==='am' && q.name===office.data.noteAm(n));
-      if(p){ p.nextIdle=performance.now()+40000; p.bubble=null; officeTrip(p,officeNoteTarget(n),9000,officeNoteBubble(n,true),'live',true); }
+      if(p && !p.vacant){ p.nextIdle=performance.now()+40000; p.bubble=null; officeTrip(p,officeNoteTarget(n),9000,officeNoteBubble(n,true),'live',true); }
     });
   }
   office.seen=ids;
@@ -13368,9 +13517,28 @@ function officeLoop(t){
   if(t-(office.lastMinute||0)>60000){ office.lastMinute=t; if(office.dayKey!==officeToday().getTime()){ office.dayKey=officeToday().getTime(); officeSync(); } }
   office.raf=requestAnimationFrame(officeLoop);
 }
+/* Draw at the screen's real resolution instead of a tiny canvas stretched
+   up by CSS (which looked blurry): the canvas backing store is the scene's
+   400x250 logical size times an integer scale picked from the displayed
+   width x devicePixelRatio, and every draw call keeps using logical
+   coordinates under setTransform(S). Pixel details stay square and
+   sharp; polygon edges are smooth at full resolution. The room shell is
+   cached per scale. */
+function officeResize(){
+  if(!office || !office.canvas.isConnected) return;
+  const w=office.canvas.getBoundingClientRect().width;
+  if(!w) return;
+  const S=Math.max(2,Math.min(8,Math.ceil(w*(window.devicePixelRatio||1)/OFFICE_W)));
+  if(S===office.scale) return;
+  office.scale=S;
+  office.canvas.width=OFFICE_W*S; office.canvas.height=OFFICE_H*S;
+  if(!officeBgCache || officeBgCache.scale!==S){ officeBgCache=officeBuildBg(S); officeBgCache.scale=S; }
+  office.bg=officeBgCache;
+}
 function renderOfficeView(){
   const host=document.getElementById('reportsView'); if(!host) return;
   if(office && office.raf) cancelAnimationFrame(office.raf);
+  if(office && office.ro) office.ro.disconnect();
   host.innerHTML=`
     <div class="scr-header">
       <p>A live view of the team's check-in work. When a check-in is logged in Client Notes/Records, that Account Manager's bot walks to the Zoom room, phone booth or mail room to match the note's Channel. Leave this open on a spare screen and it updates on its own.</p>
@@ -13392,11 +13560,10 @@ function renderOfficeView(){
     </div>`;
   const canvas=document.getElementById('officeCanvas');
   const keepSel=office?office.selected:null;
-  office={canvas, ctx:canvas.getContext('2d'), people:[], glows:[], seen:null, live:new Set(), selected:keepSel, raf:null, lastT:0, lastMinute:performance.now(), dayKey:officeToday().getTime()};
-  if(!officeBgCache) officeBgCache=officeBuildBg();
-  office.bg=officeBgCache;
+  office={canvas, ctx:canvas.getContext('2d'), people:[], glows:[], convos:[], seen:null, live:new Set(), selected:keepSel, raf:null, lastT:0, lastMinute:performance.now(), dayKey:officeToday().getTime()};
   office.props=officeBuildProps();
-  office.ctx.imageSmoothingEnabled=false;
+  officeResize();
+  if(window.ResizeObserver){ office.ro=new ResizeObserver(()=>officeResize()); office.ro.observe(canvas); }
   officeSync();
   document.getElementById('officeFullBtn').onclick=()=>{
     const w=document.getElementById('officeWrap');
