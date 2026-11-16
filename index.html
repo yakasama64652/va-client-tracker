@@ -12689,13 +12689,14 @@ function showRateTableHTML(stats, cadenceFilter){
       <td>${esc(n.va||'—')}</td>
       <td><span class="badge ${isWeekly?'b-general':'b-combo'}">${isWeekly?'Weekly':'Monthly'}</span></td>
       <td>${esc(n.checkinType||'—')}</td>
+      <td>${(n.channel||'').trim()?`<span class="badge ${badgeClass.channel[(n.channel||'').trim()]||'b-ash'}">${esc((n.channel||'').trim())}</span>`:'—'}</td>
       <td class="mono">${esc(n.score||'—')}</td>
       <td>${st?`<span class="badge ${badgeClass.noteStatus[st]||'b-ash'}">${esc(st)}</span>`:'—'}</td>
     </tr>`;
   }).join('');
   return `<div class="panel" style="margin-top:16px">
     <div class="tbl-meta"><span>Check-ins this week — <b>${rows.length}</b></span></div>
-    <div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Agency</th><th>VA</th><th>Cadence</th><th>Check-in / Meeting</th><th>Score</th><th>Status</th></tr></thead><tbody>${trs}</tbody></table></div>
+    <div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Agency</th><th>VA</th><th>Cadence</th><th>Check-in / Meeting</th><th>Channel</th><th>Score</th><th>Status</th></tr></thead><tbody>${trs}</tbody></table></div>
   </div>`;
 }
 function renderShowRateReportPage(){
