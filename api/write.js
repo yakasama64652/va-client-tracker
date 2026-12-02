@@ -109,7 +109,57 @@ async function handleAi(body, res) {
   }
 }
 
+/* ---------- Show Rate Report emails ----------
+   Automatic Monday email: recipients come from the SHOW_RATE_AUTO_EMAILS
+   environment variable in Vercel, never from code, as a comma-separated
+   list of "Account Manager=email" pairs, e.g. "Alicia=someone@example.com".
+   Each listed address gets that one Account Manager's report. Leave
+   someone out and they get no automatic email; add a pair to turn theirs
+   on. Separately, anyone signed in can email any AM's report to
+   themselves from the Show Rate Report page ("Email to me"). */
+const showRate = require('./_showrate');
+const { sendMail } = require('./_mail');
+function showRateAutoRecipients() {
+  return String(process.env.SHOW_RATE_AUTO_EMAILS || '').split(',').map(s => s.trim()).filter(Boolean).map(pair => {
+    const i = pair.indexOf('=');
+    return i > 0 ? { am: pair.slice(0, i).trim(), email: pair.slice(i + 1).trim() } : null;
+  }).filter(r => r && r.am && /^[^\s@]+@[^\s@]+$/.test(r.email));
+}
+async function sendShowRateEmail(to, am, weekKey, amNames) {
+  const { notes, agencies } = await showRate.loadReportData(SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
+  const report = showRate.buildReport(notes, agencies, weekKey, am, amNames);
+  const subject = 'Show Rate Report: ' + (am || 'All Account Managers') + ', week of ' + report.weekLabel;
+  const sent = await sendMail(to, subject, showRate.reportText(report));
+  return { sent, report };
+}
+/* Vercel Cron (vercel.json "crons"): Mondays 10:00 UTC = 6:00 PM in the
+   Philippines, reporting on last week (Mon-Fri). Vercel sends
+   "Authorization: Bearer <CRON_SECRET>" when CRON_SECRET is set in the
+   project's environment variables, and this checks it. Without it, the
+   request must at least come from Vercel's cron user agent, on a Monday
+   evening in the Philippines; either way the only possible recipients
+   are the ones in SHOW_RATE_AUTO_EMAILS. */
+async function handleShowRateCron(req, res) {
+  const secret = process.env.CRON_SECRET;
+  if (secret) {
+    if (req.headers.authorization !== `Bearer ${secret}`) { res.status(401).json({ error: 'Unauthorized' }); return; }
+  } else {
+    const ph = new Date(Date.now() + 8 * 3600e3);
+    const ua = String(req.headers['user-agent'] || '');
+    if (!/vercel-cron/i.test(ua) || ph.getUTCDay() !== 1 || ph.getUTCHours() < 17 || ph.getUTCHours() > 21) { res.status(401).json({ error: 'Unauthorized' }); return; }
+  }
+  if (!process.env.SUPABASE_SERVICE_KEY) { res.status(500).json({ error: 'SUPABASE_SERVICE_KEY is not configured yet on the server.' }); return; }
+  const weekKey = showRate.lastWeekKeyPH(Date.now());
+  const results = [];
+  for (const r of showRateAutoRecipients()) {
+    try { const { sent } = await sendShowRateEmail(r.email, r.am, weekKey); results.push({ am: r.am, sent }); }
+    catch (e) { console.error('show rate cron failed for', r.am, e); results.push({ am: r.am, sent: false }); }
+  }
+  res.status(200).json({ weekKey, results });
+}
+
 module.exports = async function handler(req, res) {
+  if (req.method === 'GET' && req.query && req.query.cron === 'showrate') { await handleShowRateCron(req, res); return; }
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -128,6 +178,26 @@ module.exports = async function handler(req, res) {
     const aiEmail = await verifyToken(credentialHash);
     if (!aiEmail) { res.status(403).json({ error: 'Invalid credential.' }); return; }
     await handleAi(body, res);
+    return;
+  }
+  // "Email to me" on Reports > Show Rate Report: always goes to the
+  // signed-in person's own (verified) address, never to an address the
+  // browser names.
+  if (op === 'emailShowRate') {
+    const me = await verifyToken(credentialHash);
+    if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
+    const weekKey = String(body.weekKey || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(weekKey)) { res.status(400).json({ error: 'Pick a week first.' }); return; }
+    const am = String(body.am || '').slice(0, 80);
+    const amNames = Array.isArray(body.amNames) ? body.amNames.slice(0, 40).map(s => String(s).slice(0, 80)) : null;
+    try {
+      const { sent, report } = await sendShowRateEmail(me, am, weekKey, amNames);
+      if (!sent) { res.status(200).json({ data: null, error: 'Email is not set up on the server yet (MAIL_RELAY_URL / MAIL_RELAY_SECRET).' }); return; }
+      res.status(200).json({ data: { to: me, weekly: report.weekly, monthly: report.monthly }, error: null });
+    } catch (e) {
+      console.error('show rate email failed', e);
+      res.status(200).json({ data: null, error: 'Could not build or send the report right now.' });
+    }
     return;
   }
   if (op === 'rpc') {

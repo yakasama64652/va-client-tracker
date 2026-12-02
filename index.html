@@ -2015,6 +2015,28 @@
   .rep-seg{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--fissure-soft);background:var(--basalt-2)}
   .rep-seg .sg{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#0b0c10;min-width:0;overflow:hidden;white-space:nowrap;transition:width .3s}
   .rep-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 22px;padding:14px 16px;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:var(--r)}
+  /* Reports > Show Rate Report: the Monday report card */
+  .sr-rep{padding:18px 22px;margin-bottom:16px;display:grid;gap:14px}
+  .sr-rep-head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start;justify-content:space-between}
+  .sr-rep-head h3{margin:0;font:600 17px/1.25 var(--display);color:var(--snow);text-wrap:balance}
+  .sr-rep-head p{margin:4px 0 0;font-size:13px;color:var(--ash)}
+  .sr-rep-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .sr-rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 28px}
+  .sr-rep-col h4{margin:0 0 6px;font:600 13px/1.2 var(--body);color:var(--ash)}
+  .sr-rep-col dl{margin:0;display:grid}
+  .sr-rep-col dl > div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--fissure-soft);font-size:14px}
+  .sr-rep-col dt{color:var(--ash)}
+  .sr-rep-col dd{margin:0;font-weight:700;color:var(--snow);font-variant-numeric:tabular-nums}
+  .sr-rep-col .sr-rep-rate{border-bottom:0}
+  .sr-rep-col .sr-rep-rate dd{font:700 20px/1 var(--display)}
+  .sr-rep-am h4{margin:0 0 6px;font:600 13px/1.2 var(--body);color:var(--ash)}
+  .sr-rep-am ul{list-style:none;margin:0;padding:0;display:grid}
+  .sr-rep-am li{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1fr) minmax(0,1fr);gap:4px 16px;padding:7px 0;border-bottom:1px solid var(--fissure-soft);font-size:13px;color:var(--ash);font-variant-numeric:tabular-nums}
+  .sr-rep-am li:last-child{border-bottom:0}
+  .sr-rep-am-name{font-weight:600;color:var(--snow)}
+  @media (max-width:560px){ .sr-rep-am li{grid-template-columns:1fr} }
+  .sr-rep-dim{color:var(--ash-dim);font-weight:400}
+  .sr-rep-note{margin:0;font-size:12px;color:var(--ash-dim);max-width:80ch}
   /* Reports > Office View — see renderOfficeView(). The isometric scene
      keeps its own fixed palette in every theme (it's a picture of a room,
      framed like one); only the chrome around it uses theme tokens. */
@@ -12776,18 +12798,111 @@ function agencyPocByNameMap(){
   (store.agency||[]).forEach(a=>{ const nm=(a.agency||'').trim(); if(nm) m.set(nm, a.poc||''); });
   return m;
 }
+/* Counting rule for every show-rate number on this page and in the Monday
+   report: one check-in per ACCOUNT per day. Two VAs from the same agency
+   checked in on the same date count once (the check-in is with the
+   client, so they always share a status). Only Show and No show count;
+   Skip and Rescheduled are left out. api/_showrate.js applies the same
+   rules for the emailed report, and show-rate-monday-report.test.js checks
+   the two agree. */
+function showRateAccountCounts(rows){
+  const byAccount=new Map();
+  rows.forEach(n=>{
+    const st=(n.status||'').trim(); if(st!=='Show' && st!=='No show') return;
+    const iso=toISO(n.date); if(!iso) return;
+    const k=(n.agency||'').trim().toLowerCase()+'|'+iso;
+    if(byAccount.get(k)!=='Show') byAccount.set(k,st);
+  });
+  let show=0, noShow=0;
+  byAccount.forEach(st=>{ if(st==='Show') show++; else noShow++; });
+  const total=show+noShow;
+  return {show, noShow, total, rate: total>0 ? Math.round((show/total)*100) : null};
+}
 function showRateBucket(rows, typeRe){
   const rs=rows.filter(n=>typeRe.test((n.checkinType||'').trim()));
-  let show=0, noShow=0, other=0;
-  rs.forEach(n=>{
-    const st=(n.status||'').trim();
-    if(st==='Show') show++;
-    else if(st==='No show') noShow++;
-    else other++;
-  });
-  const total=show+noShow;
-  const rate = total>0 ? Math.round((show/total)*100) : null;
-  return {rows:rs, show, noShow, other, total, rate};
+  const c=showRateAccountCounts(rs);
+  const other=rs.filter(n=>{ const st=(n.status||'').trim(); return st!=='Show' && st!=='No show'; }).length;
+  return Object.assign({rows:rs, other}, c);
+}
+/* ---- Monday report (Weekly + Monthly, per Account Manager) ----
+   For one Account Manager the show rate is their own; for "All" it's the
+   average of each Account Manager's own rate (AMs with no check-ins that
+   week are left out of the average). */
+function showRateAmNames(){ return (picklists.accountManager||[]).map(a=>(a||'').trim()).filter(Boolean); }
+function showRateReportData(weekKey, am){
+  const pocByName=agencyPocByNameMap();
+  const inWeek=(store.notes||[]).filter(n=>{ const w=weekInfo(n.date); return w && w.key===weekKey; });
+  const amOf=n=>(pocByName.get((n.agency||'').trim())||'').trim();
+  const cad=list=>({ weekly:showRateAccountCounts(list.filter(n=>/^week\s/i.test((n.checkinType||'').trim()))), monthly:showRateAccountCounts(list.filter(n=>/^month\s/i.test((n.checkinType||'').trim()))) });
+  const base={weekKey, weekLabel:(weekInfo(weekKey)||{}).label||weekKey, am:am||''};
+  if(am) return Object.assign(base, cad(inWeek.filter(n=>amOf(n)===am)));
+  const perAm=showRateAmNames().map(name=>Object.assign({am:name}, cad(inWeek.filter(n=>amOf(n)===name))));
+  const team=c=>{
+    const t={total:0, show:0, noShow:0};
+    perAm.forEach(p=>{ t.total+=p[c].total; t.show+=p[c].show; t.noShow+=p[c].noShow; });
+    const rates=perAm.map(p=>p[c]).filter(b=>b.total>0).map(b=>b.rate);
+    t.rate=rates.length ? Math.round(rates.reduce((a,r)=>a+r,0)/rates.length) : null;
+    return t;
+  };
+  return Object.assign(base, {weekly:team('weekly'), monthly:team('monthly'), perAm});
+}
+function showRateReportText(r){
+  const pct=v=>v==null?'n/a (no check-ins)':v+'%';
+  const block=(title,b)=>[title,'Total check-ins: '+b.total,'Showed: '+b.show,'No show: '+b.noShow,'Average show rate: '+pct(b.rate)].join('\n');
+  const lines=['Show Rate Report: '+(r.am||'All Account Managers'),'Week: '+r.weekLabel,'',block('WEEKLY CHECK-INS',r.weekly),'',block('MONTHLY CHECK-INS',r.monthly)];
+  if(!r.am && r.perAm && r.perAm.length){
+    lines.push('','BY ACCOUNT MANAGER (weekly / monthly show rate)');
+    r.perAm.forEach(p=>lines.push(p.am+': '+pct(p.weekly.rate)+' / '+pct(p.monthly.rate)));
+  }
+  lines.push('','Counted once per account per day. Skip and Rescheduled are not included.');
+  return lines.join('\n');
+}
+function showRateLastWeekKey(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-7); return (weekInfo(d)||{}).key||''; }
+function showRateReportHTML(r){
+  const pct=v=>v==null?'—':v+'%';
+  const col=(title,b)=>`<div class="sr-rep-col"><h4>${esc(title)}</h4><dl>
+      <div><dt>Total check-ins</dt><dd>${b.total}</dd></div>
+      <div><dt>Showed</dt><dd>${b.show}</dd></div>
+      <div><dt>No show</dt><dd>${b.noShow}</dd></div>
+      <div class="sr-rep-rate"><dt>Average show rate</dt><dd>${pct(b.rate)}</dd></div>
+    </dl></div>`;
+  const amRate=b=>pct(b.rate)+(b.total?` <span class="sr-rep-dim">(${b.show} of ${b.total})</span>`:'');
+  const perAm=!r.am && r.perAm && r.perAm.length ? `<div class="sr-rep-am"><h4>Each Account Manager's own rate</h4><ul>${r.perAm.map(p=>`<li><span class="sr-rep-am-name">${esc(p.am)}</span><span>Weekly ${amRate(p.weekly)}</span><span>Monthly ${amRate(p.monthly)}</span></li>`).join('')}</ul></div>` : '';
+  const lastKey=showRateLastWeekKey();
+  const lastBtn=r.weekKey!==lastKey ? `<button type="button" class="btn ghost" id="srLastWeekBtn">Use last week</button>` : '';
+  return `<div class="panel sr-rep">
+    <div class="sr-rep-head">
+      <div><h3>Show rate report: ${esc(r.am||'All Account Managers')}</h3><p>Week of ${esc(r.weekLabel)}${r.weekKey===lastKey?' (last week)':''}</p></div>
+      <div class="sr-rep-actions">${lastBtn}<button type="button" class="btn ghost" id="srCopyBtn">Copy report</button><button type="button" class="btn" id="srEmailBtn"${myEmail?'':' disabled'}>Email to me</button></div>
+    </div>
+    <div class="sr-rep-grid">${col('Weekly check-ins',r.weekly)}${col('Monthly check-ins',r.monthly)}</div>
+    ${perAm}
+    <p class="sr-rep-note">Counted once per account per day. Skip and Rescheduled are not included.${r.am?'':' The average show rate is the average of each Account Manager\'s own rate.'}${myEmail?' Email to me sends this report to '+esc(myEmail)+'.':''}</p>
+  </div>`;
+}
+function bindShowRateReport(r){
+  const last=document.getElementById('srLastWeekBtn');
+  if(last) last.onclick=()=>{
+    const k=showRateLastWeekKey();
+    if(!distinctWeeks().some(w=>w.key===k)){ toast('No check-ins were logged last week'); return; }
+    showRateWeekKey=k; const sel=document.getElementById('srWeekSel'); if(sel) sel.value=k; renderShowRateBody();
+  };
+  document.getElementById('srCopyBtn').onclick=()=>{
+    const txt=showRateReportText(r);
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>toast('Report copied'),()=>toast('Copy is not available in this browser'));
+  };
+  const em=document.getElementById('srEmailBtn');
+  em.onclick=async()=>{
+    em.disabled=true; const label=em.textContent; em.textContent='Sending…';
+    let credentialHash=''; try{ credentialHash=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
+    try{
+      const res=await fetch('/api/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'account-directors',credentialHash,op:'emailShowRate',weekKey:r.weekKey,am:r.am,amNames:r.am?null:showRateAmNames()})});
+      const j=await res.json().catch(()=>({}));
+      if(!res.ok || j.error) throw new Error(j.error==='Invalid credential.'?'Your sign-in has expired. Sign in again to send the report.':(j.error||'Could not send the report right now.'));
+      toast('Report sent to '+j.data.to);
+    }catch(e){ toast(e.message||'Could not send the report right now.'); }
+    em.disabled=!myEmail; em.textContent=label;
+  };
 }
 function showRateStatsFor(weekKey, amFilter){
   const pocByName = amFilter ? agencyPocByNameMap() : null;
@@ -12804,7 +12919,7 @@ function showRatePanelHTML(title, b){
     <div class="tbl-meta"><span>${esc(title)}</span></div>
     <div class="rep-kpis" style="margin:16px 0 18px">
       <div class="rep-kpi"><div class="rk-num">${b.show}</div><div class="rk-lbl">Showed up</div></div>
-      <div class="rep-kpi"><div class="rk-num">${b.total}</div><div class="rk-lbl">Total (incl. no-show)</div></div>
+      <div class="rep-kpi"><div class="rk-num">${b.total}</div><div class="rk-lbl">Total accounts (incl. no-show)</div></div>
       <div class="rep-kpi ${b.rate!=null && b.rate<100 ? 'warn':''}"><div class="rk-num">${rateTxt}</div><div class="rk-lbl">Show rate (show ÷ all check-ins × 100)</div></div>
     </div>
     ${b.total
@@ -12845,7 +12960,7 @@ function renderShowRateReportPage(){
   if(!showRateWeekKey || !weeks.some(w=>w.key===showRateWeekKey)) showRateWeekKey = weeks.length ? weeks[0].key : '';
   host.innerHTML = `
     <div class="scr-header">
-      <p>Show / no-show attendance for check-in meetings from Client Notes/Records, split by Weekly vs. Monthly cadence. Pick a week to report on.</p>
+      <p>Show / no-show attendance for check-in meetings from Client Notes/Records, split by Weekly vs. Monthly cadence and counted once per account per day. Pick a week and an Account Manager; the report card at the top is ready to copy or email.</p>
     </div>
     <div class="rep-filters">
       <span class="rep-filters-lbl">Week</span>
@@ -12874,11 +12989,14 @@ function renderShowRateBody(){
     showRateCadenceFilter==='monthly' ? '' : showRatePanelHTML('Weekly check-ins', stats.weekly),
     showRateCadenceFilter==='weekly' ? '' : showRatePanelHTML('Monthly check-ins', stats.monthly),
   ].filter(Boolean);
+  const report=showRateReportData(showRateWeekKey, showRateAmFilter);
   body.innerHTML = `
+    ${showRateReportHTML(report)}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
       ${panels.join('')}
     </div>
     ${showRateTableHTML(stats, showRateCadenceFilter)}`;
+  bindShowRateReport(report);
 }
 /* ===================== Office View (Reports > Office View) =====================
    A live, isometric pixel-art "office" of little robots acting out the
