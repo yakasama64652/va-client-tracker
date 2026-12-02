@@ -2147,7 +2147,6 @@
   .ofc-settings input[type=time],.ofc-settings select{font:inherit;color:var(--snow);background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);padding:5px 8px}
   .ofc-set-note{margin:0;color:var(--ash-dim);font-size:12px;max-width:72ch}
   /* AI helpers */
-  .ofc-ai-setup{margin:8px 0 4px;padding:10px 12px;border-radius:var(--r-sm);border:1px dashed var(--fissure);color:var(--ash);font-size:13px}
   .ofc-ai-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px}
   .ofc-ai-col{padding-top:10px;min-width:0}
   .ofc-ai-col + .ofc-ai-col{border-left:1px solid var(--fissure-soft);padding-left:22px}
@@ -2162,6 +2161,8 @@
   .ofc-ai-flag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(245,165,36,.18);color:var(--amber)}
   .ofc-ai-flag.high{background:rgba(229,72,77,.16);color:var(--red)}
   .ofc-ai-err{margin:8px 0 0;font-size:12px;color:var(--red)}
+  .ofc-ai-note{margin:8px 0 0;font-size:12px;color:var(--ash-dim)}
+  .ofc-ai-mode{margin:6px 0 2px;font-size:12px;color:var(--ash-dim)}
   #officeDetail h4{margin:12px 0 10px;font:600 15px/1.2 var(--display);color:var(--snow)}
   #officeDetail h5{margin:14px 0 4px;font:600 12px/1.2 var(--body);color:var(--ash)}
   .ofc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px}
@@ -13041,11 +13042,12 @@ function renderShowRateBody(){
    - Ask a bot (click it), Replay today (time-lapse of today's notes, by
      created_at), TV mode (full screen, no menus, screen kept awake),
      seasonal decorations, and an optional soft chime.
-   - Three AI helper bots (Reminder bot, Notes summarizer, Risk spotter)
-     work 24/7 at the server rack. They call /api/write op:'ai' (Claude,
-     needs ANTHROPIC_API_KEY on the server), cache results in this browser
-     (reminders/risk once a day, the summary once a week from Friday), and
-     walk their results over to the mail room or the right desk. */
+   - Three helper bots (Reminder bot, Notes summarizer, Risk spotter)
+     work 24/7 at the server rack. They run on free built-in rules, or on
+     Claude via /api/write op:'ai' if ANTHROPIC_API_KEY is ever set on the
+     server; they cache results in this browser (reminders/risk once a day,
+     the summary once a week from Friday) and walk their results over to
+     the mail room or the right desk. */
 const OFFICE_W=400, OFFICE_H=250, OFFICE_OX=176, OFFICE_OY=46;
 const OFFICE_ATTENTION_RETENTION=['Red Flag','VA Concern','Client Concern'];
 const OFFICE_GONE_RETENTION=['Resigned','Terminated','AWOL'];
@@ -13464,10 +13466,9 @@ function officeDrawBot(c,p,now){
   }
   // antenna: amber for Account Managers, pink for Team Leads
   oPx(c,x,y-21,1,3,'#5A6078');
-  const aiIdle=p.role==='ai' && officeAiState.ready===false;
-  const bulb=p.role==='ai'?(aiIdle?'#6B7085':'#7CF3FF'):p.role==='am'?'#FFC15E':'#FF7AB6';
+  const bulb=p.role==='ai'?'#7CF3FF':p.role==='am'?'#FFC15E':'#FF7AB6';
   oPx(c,x-1,y-23,3,2,bulb);
-  if(!aiIdle && Math.floor((now+L.blink)/700)%2) oGlow(x,y-22,6,p.role==='ai'?'124,243,255':p.role==='am'?'255,193,94':'255,122,182',0.35);
+  if(Math.floor((now+L.blink)/700)%2) oGlow(x,y-22,6,p.role==='ai'?'124,243,255':p.role==='am'?'255,193,94':'255,122,182',0.35);
 }
 function officeDrawDynamicWall(c,now){
   // clock with real hands
@@ -14077,7 +14078,7 @@ function officeRenderSide(){
     const b=OFFICE_AI.find(x=>x.task===s.task), st=officeAiState[s.task];
     detEl.innerHTML=`<h4>${esc(p.name)} <span class="ofc-dim">AI helper</span></h4>
       <div class="ofc-hint" style="padding-top:0">${esc(b.desc)}</div>
-      <div class="ofc-detail-actions">${askBtn}<button type="button" class="btn ghost" data-ai-run="${esc(s.task)}"${st.running||officeAiState.ready===false?' disabled':''}>${st.running?'Working…':'Run now'}</button></div>
+      <div class="ofc-detail-actions">${askBtn}<button type="button" class="btn ghost" data-ai-run="${esc(s.task)}"${st.running?' disabled':''}>${st.running?'Working…':'Run now'}</button></div>
       <div class="ofc-hint">Results are in AI helpers below the office.</div>`;
     officeBindDetail(detEl,p); return;
   }
@@ -14148,25 +14149,29 @@ function officeReplayStep(now){
   officeRenderBanner();
 }
 /* ---------- AI helper bots ----------
-   Each runs one task through /api/write op:'ai' (see api/write.js) with the
-   rows it needs, built here from the same live data the rest of the page
-   shows. Results are cached in this browser: reminders and risk once a day,
-   the weekly summary once a week (auto-run from Friday). The first answer
-   of 'not_configured' (no ANTHROPIC_API_KEY on the server) switches them
-   all to a setup note for the rest of the visit. */
+   Free by default: with no ANTHROPIC_API_KEY on the server, each bot works
+   from built-in rules (officeRules below) — no API, no cost, nothing leaves
+   the app. If a key is ever added in Vercel, the same bots switch to Claude
+   on their own: each run tries /api/write op:'ai' first (see api/write.js),
+   and the first 'not_configured' answer (or no API at all, as on a local
+   preview) sends the rest of the visit straight to the rules. Any other AI
+   failure falls back to the rules for that run, with a note. Both paths
+   return the same shapes ({drafts} / {agencies} / {watch}), so the panel,
+   alerts and the bots' walks work the same either way. Results are cached
+   in this browser: reminders and risk once a day, the weekly summary once a
+   week (auto-run from Friday). */
 const OFFICE_AI=[
   {task:'reminders', name:'Reminder bot', desc:'Drafts a reminder for every check-in due today, ready for the Account Manager to review and send. Nothing is sent automatically.'},
-  {task:'summary', name:'Notes summarizer', desc:'Writes a short summary of this week\'s check-in notes for each agency. Runs on its own from Friday.'},
+  {task:'summary', name:'Notes summarizer', desc:'Sums up this week\'s check-in notes for each agency and marks the ones that need attention. Runs on its own from Friday.'},
   {task:'risk', name:'Risk spotter', desc:'Reads the last 30 days of notes and points out VAs who may need attention before anyone has flagged them.'}
 ];
 const officeAiState={ready:null, reminders:{}, summary:{}, risk:{}};
 const OFFICE_AI_ERRORS={
-  not_configured:'The AI helpers need an Anthropic API key on the server. Add ANTHROPIC_API_KEY in Vercel (Settings, Environment Variables), then redeploy.',
-  too_large:'There was too much data for one run. Try again later in the day, or ask for this helper to be split into smaller runs.',
-  refused:'The AI declined this request. Nothing was changed.',
-  bad_key:'The server\'s ANTHROPIC_API_KEY was rejected. Check the key in Vercel.',
-  rate_limited:'The AI is busy right now. Try again in a minute.',
-  'Invalid credential.':'Your sign-in has expired. Sign in again to use the AI helpers.'
+  too_large:'There was too much data for one AI run.',
+  refused:'The AI declined this request.',
+  bad_key:'The server\'s ANTHROPIC_API_KEY was rejected.',
+  rate_limited:'The AI was busy.',
+  'Invalid credential.':'Your sign-in has expired, so the AI could not be used.'
 };
 function officeAiKey(task){ return task==='summary' ? 'w'+((weekInfo(officeToday())||{}).key||'') : 'd'+officeToday().getTime(); }
 function officeAiLoad(task){
@@ -14177,7 +14182,6 @@ function officeAiLoad(task){
 }
 function officeAiSummaryLine(task){
   const st=officeAiState[task], res=officeAiLoad(task);
-  if(officeAiState.ready===false) return 'I need an API key before I can start.';
   if(st.running) return 'Working on it…';
   if(!res) return task==='summary'?'No summary for this week yet.':'I have not run yet today.';
   if(res.empty) return esc(res.empty);
@@ -14222,39 +14226,114 @@ function officeAiInput(task){
   if(!vas.length) return {empty:'No notes from the last 30 days to read.'};
   return {input:{vas}};
 }
+/* ---------- built-in rules (free) ----------
+   Reminder bot: a template per check-in due today (agency, VA first name,
+   AM's first name), with a line when the last check-in was a no-show.
+   Notes summarizer: per agency this week, notes / VAs covered / status
+   counts / logged concerns / latest note; "needs attention" = any No show
+   or logged concern.
+   Risk spotter (VAs not already flagged, last 30 days): 2+ no-shows
+   (high), a logged concern (high when its Severity is High), a score
+   under 70%, or a note using a warning word (OFFICE_RISK_WORDS). */
+const OFFICE_RISK_WORDS=/\b(late|missed|missing|complain\w*|unhappy|frustrat\w*|upset|disappoint\w*|resign\w*|quit\w*|leaving|absent|warning|terminat\w*)\b/i;
+function officeFirstName(s){ return ((s||'').trim().split(/\s+/)[0])||''; }
+function officePlainDate(s){ const t=parseAnyDate(s); return t ? (t.getMonth()+1)+'/'+t.getDate()+'/'+t.getFullYear() : ''; }
+function officeClip(s,max){ const t=String(s||'').trim().replace(/\s+/g,' ').replace(/[.\s]+$/,''); return t.length>(max||140) ? t.slice(0,(max||140)-1).trim()+'…' : t; }
+function officeScorePct(score){
+  const s=String(score||'').trim(); if(!s) return null;
+  let m=/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(s); if(m && +m[2]>0) return Math.round(+m[1]/+m[2]*100);
+  m=/^(\d+(?:\.\d+)?)\s*%?$/.exec(s); if(m && +m[1]<=100) return Math.round(+m[1]);
+  return null;
+}
+function officeRules(task){
+  const d=office.data, agName=v=>{ const a=d.agById.get(v.agency_id); return a?a.agency:''; };
+  const notesFor=v=>(store.notes||[]).filter(n=>(n.va||'').trim()===(v.name||'').trim() && (n.agency||'').trim()===agName(v).trim());
+  const newestFirst=(x,y)=>(parseAnyDate(y.date)||0)-(parseAnyDate(x.date)||0);
+  if(task==='reminders'){
+    const drafts=[];
+    d.ams.forEach(a=>a.dueToday.forEach(v=>{
+      const ag=agName(v), am=a.vacant?'':a.name, last=notesFor(v).sort(newestFirst)[0];
+      let body='This is a friendly reminder that our check-in about '+(officeFirstName(v.name)||'your VA')+' is scheduled for today.';
+      if(last && (last.status||'').trim()==='No show') body+=' We missed you at our last check-in on '+officePlainDate(last.date)+', so we would love to reconnect.';
+      body+=' Could you confirm a time that works for you, or let us know if you need to move it?';
+      drafts.push({va:v.name||'', agency:ag, accountManager:am, message:['Hi '+(ag||'there')+' team,','',body,'','Thank you,',officeFirstName(am)||'The LAVA team'].join('\n')});
+    }));
+    return {drafts};
+  }
+  if(task==='summary'){
+    const by=new Map();
+    d.weekNotes.forEach(n=>{ const k=(n.agency||'').trim()||'(no agency)'; if(!by.has(k)) by.set(k,[]); by.get(k).push(n); });
+    const agencies=[...by].sort((a,b)=>a[0].localeCompare(b[0])).map(([agency,notes])=>{
+      notes=notes.slice().sort((x,y)=>-newestFirst(x,y));
+      const cnt=s=>notes.filter(n=>(n.status||'').trim()===s).length;
+      const ns=cnt('No show');
+      const vas=[...new Set(notes.map(n=>(n.va||'').trim()).filter(Boolean))];
+      const parts=[notes.length+' check-in note'+(notes.length===1?'':'s')+(vas.length?' covering '+vas.join(', '):'')+'.'];
+      const st=[['Show',cnt('Show')],['No show',ns],['Skip',cnt('Skip')],['Rescheduled',cnt('Rescheduled')]].filter(x=>x[1]).map(x=>x[1]+' '+x[0]);
+      if(st.length) parts.push('Status: '+st.join(', ')+'.');
+      const concerns=notes.filter(n=>(n.isConcern||'').trim()==='Yes');
+      concerns.forEach(n=>{ const sev=(n.severity||'').trim(), det=officeClip(n.concernDetails||n.notes,160); parts.push('Concern'+(sev?' ('+sev+')':'')+((n.va||'').trim()?' about '+n.va.trim():'')+(det?': '+det:'')+'.'); });
+      const latest=notes.slice().reverse().find(n=>(n.notes||'').trim());
+      if(latest && !concerns.length) parts.push('Latest note: "'+officeClip(latest.notes,180)+'"');
+      return {agency, summary:parts.join(' '), attention:ns>0 || concerns.length>0};
+    });
+    return {agencies};
+  }
+  const since=officeToday().getTime()-30*864e5, flagged=new Set(d.flaggedVas), watch=[];
+  d.workingVas.forEach(v=>{
+    if(flagged.has(v)) return;
+    const recent=notesFor(v).filter(n=>{ const t=parseAnyDate(n.date); return t && t.getTime()>=since; }).sort(newestFirst);
+    if(!recent.length) return;
+    const reasons=[]; let high=false;
+    const ns=recent.filter(n=>(n.status||'').trim()==='No show').length;
+    if(ns>=2){ reasons.push(ns+' no-shows in the last 30 days'); high=true; }
+    recent.forEach(n=>{
+      if((n.isConcern||'').trim()==='Yes'){
+        const sev=(n.severity||'').trim(); if(sev==='High') high=true;
+        reasons.push('Concern logged '+officePlainDate(n.date)+(sev?' ('+sev+')':'')+((n.concernDetails||'').trim()?': '+officeClip(n.concernDetails):''));
+      }
+      const sc=officeScorePct(n.score); if(sc!=null && sc<70) reasons.push('Low score ('+String(n.score).trim()+') on '+officePlainDate(n.date));
+      const m=OFFICE_RISK_WORDS.exec(n.notes||''); if(m) reasons.push('Note on '+officePlainDate(n.date)+' mentions "'+m[0].toLowerCase()+'": "'+officeClip(n.notes)+'"');
+    });
+    if(reasons.length) watch.push({va:v.name||'', agency:agName(v), reason:reasons.slice(0,3).join('. ')+(reasons.length>3?'. Plus '+(reasons.length-3)+' more':'')+'.', level:high?'high':'medium'});
+  });
+  watch.sort((a,b)=>(a.level==='high'?0:1)-(b.level==='high'?0:1) || a.va.localeCompare(b.va));
+  return {watch};
+}
 async function officeAiRun(task,auto){
   const st=officeAiState[task];
-  if(st.running || officeAiState.ready===false) return;
-  if(!office || !office.data) return;
+  if(st.running || !office || !office.data) return;
   const built=officeAiInput(task);
   const bot=office.people.find(p=>p.key==='ai:'+task);
   if(built.empty){
-    st.result={key:officeAiKey(task), at:Date.now(), empty:built.empty, data:null}; st.error=null;
+    st.result={key:officeAiKey(task), at:Date.now(), empty:built.empty, data:null}; st.error=null; st.note=null;
     try{ localStorage.setItem('lava_office_ai_'+task,JSON.stringify(st.result)); }catch(e){}
     if(!auto) toast(built.empty);
     officeAiRender(); officeRenderSide(); return;
   }
-  st.running=true; st.error=null; officeAiRender(); officeRenderSide();
+  st.running=true; st.error=null; st.note=null; officeAiRender(); officeRenderSide();
   if(bot){ bot.bubble=null; officeSay(bot,'Working on it…','chat',90000); }
-  let credentialHash=''; try{ credentialHash=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
-  try{
-    const r=await fetch('/api/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'account-directors',credentialHash,op:'ai',task,input:built.input})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok || j.error) throw new Error(j.error || ('HTTP '+r.status));
-    st.result={key:officeAiKey(task), at:Date.now(), data:j.data||{}};
-    try{ localStorage.setItem('lava_office_ai_'+task,JSON.stringify(st.result)); }catch(e){}
-    officeAiState.ready=true;
-    st.running=false;
-    if(office) officeAiDeliver(task);
-  }catch(e){
-    st.running=false;
-    const code=e && e.message || 'failed';
-    if(code==='not_configured') officeAiState.ready=false;
-    st.error=OFFICE_AI_ERRORS[code] || 'Could not reach the AI right now. Try again in a minute.';
-    const b=office && office.people.find(p=>p.key==='ai:'+task); if(b) b.bubble=null;
-    if(!auto && code!=='not_configured') toast(st.error);
+  let data=null, source='rules';
+  if(officeAiState.ready!==false){
+    let credentialHash=''; try{ credentialHash=localStorage.getItem(AUTH_FLAG)||''; }catch(e){}
+    try{
+      const r=await fetch('/api/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'account-directors',credentialHash,op:'ai',task,input:built.input})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok || j.error) throw new Error(j.error || ('HTTP '+r.status));
+      data=j.data||{}; source='ai'; officeAiState.ready=true;
+    }catch(e){
+      const code=e && e.message || 'failed';
+      if(code==='not_configured' || code==='HTTP 404') officeAiState.ready=false; // free mode for the rest of the visit
+      else st.note=(OFFICE_AI_ERRORS[code]||'The AI could not be reached.')+' Used the built-in rules instead.';
+    }
   }
-  if(office){ officeAiRender(); officeRenderSide(); }
+  if(!office || !office.data){ st.running=false; return; }
+  if(!data) data=officeRules(task);
+  st.result={key:officeAiKey(task), at:Date.now(), data, source};
+  try{ localStorage.setItem('lava_office_ai_'+task,JSON.stringify(st.result)); }catch(e){}
+  st.running=false;
+  officeAiDeliver(task);
+  officeAiRender(); officeRenderSide();
 }
 /* the bot carries its results across the office */
 function officeAiDeliver(task){
@@ -14278,7 +14357,7 @@ function officeAiDeliver(task){
 /* auto-runs: reminders + risk once a day, the summary once a week from Friday */
 async function officeAiAuto(){
   for(const b of OFFICE_AI){
-    if(officeAiState.ready===false || !office) return;
+    if(!office) return;
     if(officeAiLoad(b.task) || officeAiState[b.task].running || officeAiState[b.task].error) continue;
     if(b.task==='summary'){ const wd=new Date().getDay(); if(wd>=1 && wd<=4) continue; }
     await officeAiRun(b.task,true);
@@ -14288,9 +14367,9 @@ function officeAiFindVa(name,agency){
   return (store.vas||[]).find(v=>(v.name||'').trim()===(name||'').trim() && ((office.data.agById.get(v.agency_id)||{}).agency||'').trim()===(agency||'').trim());
 }
 function officeAiCol(b){
-  const st=officeAiState[b.task], res=officeAiLoad(b.task), ready=officeAiState.ready!==false;
+  const st=officeAiState[b.task], res=officeAiLoad(b.task);
   let body='';
-  if(st.error && ready) body=`<div class="ofc-ai-err">${esc(st.error)}</div>`;
+  if(st.note) body=`<div class="ofc-ai-note">${esc(st.note)}</div>`;
   if(res && res.empty) body+=`<div class="ofc-hint">${esc(res.empty)}</div>`;
   else if(res && res.data){
     const data=res.data;
@@ -14298,18 +14377,19 @@ function officeAiCol(b){
     else if(b.task==='summary') body+=(data.agencies||[]).length?`<ul class="ofc-ai-list">${data.agencies.map(x=>`<li><div class="ofc-ai-head"><b>${esc(x.agency)}</b>${x.attention?' <span class="ofc-ai-flag">Needs attention</span>':''}</div><p>${esc(x.summary)}</p></li>`).join('')}</ul>`:'<div class="ofc-hint">Nothing to summarize.</div>';
     else body+=(data.watch||[]).length?`<ul class="ofc-ai-list">${data.watch.map(x=>{ const v=officeAiFindVa(x.va,x.agency); return `<li><div class="ofc-ai-head">${v?`<button type="button" class="ofc-va" data-ofc-va="${esc(v.id)}">${esc(x.va)}</button>`:`<b>${esc(x.va)}</b>`} <span class="ofc-dim">${esc(x.agency)}</span> <span class="ofc-ai-flag${x.level==='high'?' high':''}">${x.level==='high'?'High':'Medium'}</span></div><p>${esc(x.reason)}</p></li>`; }).join('')}</ul>`:'<div class="ofc-hint">No new risks in the notes. VAs already flagged are not included.</div>';
   }
-  const when=res ? 'Last run '+new Date(res.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}) : (b.task==='summary'?'Not run this week':'Not run today');
+  const when=res ? 'Last run '+new Date(res.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+(res.data?(res.source==='ai'?', AI':', built-in rules'):'') : (b.task==='summary'?'Not run this week':'Not run today');
   return `<section class="ofc-ai-col">
     <h4>${esc(b.name)}</h4>
     <p class="ofc-ai-desc">${esc(b.desc)}</p>
-    <div class="ofc-ai-meta"><span>${st.running?'Working…':esc(when)}</span><button type="button" class="btn ghost" data-ai-run="${esc(b.task)}"${st.running||!ready?' disabled':''}>${st.running?'Working…':res?'Run again':'Run now'}</button></div>
+    <div class="ofc-ai-meta"><span>${st.running?'Working…':esc(when)}</span><button type="button" class="btn ghost" data-ai-run="${esc(b.task)}"${st.running?' disabled':''}>${st.running?'Working…':res?'Run again':'Run now'}</button></div>
     ${body}
   </section>`;
 }
 function officeAiRender(){
   const el=document.getElementById('officeAi'); if(!el) return;
-  const setup=officeAiState.ready===false ? `<div class="ofc-ai-setup">${esc(OFFICE_AI_ERRORS.not_configured)}</div>` : '';
-  el.innerHTML=`<div class="tbl-meta"><span>AI helpers</span><span class="ofc-dim">Drafts and summaries are suggestions. Review before you act on them.</span></div>${setup}<div class="ofc-ai-grid">${OFFICE_AI.map(officeAiCol).join('')}</div>`;
+  const usingAi=officeAiState.ready===true || (officeAiState.ready===null && OFFICE_AI.some(b=>{ const r=officeAiLoad(b.task); return r && r.source==='ai'; }));
+  const mode=usingAi ? 'Writing with AI (Claude).' : 'Running free on built-in rules. If an ANTHROPIC_API_KEY is ever added in Vercel, these switch to AI writing on their own.';
+  el.innerHTML=`<div class="tbl-meta"><span>AI helpers</span><span class="ofc-dim">Drafts and summaries are suggestions. Review before you act on them.</span></div><p class="ofc-ai-mode">${esc(mode)}</p><div class="ofc-ai-grid">${OFFICE_AI.map(officeAiCol).join('')}</div>`;
   el.querySelectorAll('[data-ai-run]').forEach(b=>b.onclick=()=>officeAiRun(b.dataset.aiRun,false));
   el.querySelectorAll('[data-ofc-va]').forEach(b=>b.onclick=()=>openVaProfile(b.dataset.ofcVa));
   el.querySelectorAll('[data-ai-copy]').forEach(b=>b.onclick=()=>{
