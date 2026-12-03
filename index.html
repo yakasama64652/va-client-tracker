@@ -2147,19 +2147,30 @@
   .ofc-settings input[type=time],.ofc-settings select{font:inherit;color:var(--snow);background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);padding:5px 8px}
   .ofc-set-note{margin:0;color:var(--ash-dim);font-size:12px;max-width:72ch}
   /* AI helpers */
-  .ofc-ai-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px}
-  .ofc-ai-col{padding-top:10px;min-width:0}
-  .ofc-ai-col + .ofc-ai-col{border-left:1px solid var(--fissure-soft);padding-left:22px}
-  .ofc-ai-col h4{margin:0 0 4px;font:600 15px/1.2 var(--display);color:var(--snow)}
-  .ofc-ai-desc{margin:0 0 10px;font-size:12px;line-height:1.45;color:var(--ash-dim)}
-  .ofc-ai-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ash)}
-  .ofc-ai-list{list-style:none;margin:8px 0 0;padding:0;max-height:300px;overflow:auto}
+  .ofc-ai-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:10px;align-items:start}
+  /* one hue per helper; tints are mixed into the theme's own surface and
+     text colors, so the cards hold up in light and dark themes alike */
+  .ofc-ai-col{--ai-c:#5BA4FF;--ai-ink:var(--ai-c);--ai-ink:color-mix(in srgb,var(--ai-c) 70%,var(--snow));min-width:0;display:flex;flex-direction:column;padding:16px 16px 12px;border-radius:12px;background:var(--basalt-2);background:color-mix(in srgb,var(--ai-c) 7%,var(--basalt-2));border:1px solid var(--fissure-soft);border-color:color-mix(in srgb,var(--ai-c) 30%,var(--fissure-soft))}
+  .ofc-ai-summary{--ai-c:#A78BFA}
+  .ofc-ai-risk{--ai-c:#FF8A4C}
+  .ofc-ai-top{display:flex;gap:12px;align-items:flex-start}
+  .ofc-ai-icon{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--ai-ink);background:color-mix(in srgb,var(--ai-c) 18%,transparent)}
+  .ofc-ai-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ofc-ai-col h4{margin:1px 0 4px;font:600 15px/1.2 var(--display);color:var(--snow)}
+  .ofc-ai-desc{margin:0;font-size:12px;line-height:1.45;color:var(--ash-dim)}
+  .ofc-ai-stat{display:flex;align-items:baseline;gap:10px;margin:14px 0 10px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--ai-c) 11%,transparent)}
+  .ofc-ai-stat b{font:700 26px/1 var(--display);color:var(--ai-ink);font-variant-numeric:tabular-nums}
+  .ofc-ai-stat span{font-size:13px;line-height:1.35;color:var(--ash)}
+  .ofc-ai-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;font-size:12px;color:var(--ash)}
+  .ofc-ai-meta .btn{border-color:color-mix(in srgb,var(--ai-c) 45%,var(--fissure))}
+  .ofc-ai-meta .btn:hover:not(:disabled){background:color-mix(in srgb,var(--ai-c) 14%,transparent)}
+  .ofc-ai-list{list-style:none;margin:8px 0 0;padding:0;max-height:300px;overflow:auto;border-top:1px solid color-mix(in srgb,var(--ai-c) 22%,var(--fissure-soft))}
   .ofc-ai-list li{padding:10px 0;border-bottom:1px solid var(--fissure-soft);display:grid;gap:4px;font-size:13px;color:var(--snow)}
   .ofc-ai-list li:last-child{border-bottom:0}
   .ofc-ai-list p{margin:0;line-height:1.45;color:var(--ash);white-space:pre-wrap}
-  .ofc-ai-copy{justify-self:start;padding:3px 10px;font-size:12px}
-  .ofc-ai-flag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(245,165,36,.18);color:var(--amber)}
-  .ofc-ai-flag.high{background:rgba(229,72,77,.16);color:var(--red)}
+  .ofc-ai-copy{justify-self:start;padding:3px 10px;font-size:12px;border-color:color-mix(in srgb,var(--ai-c) 45%,var(--fissure))}
+  .ofc-ai-flag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(245,165,36,.18);color:var(--amber);color:color-mix(in srgb,var(--amber) 62%,var(--snow))}
+  .ofc-ai-flag.high{background:rgba(229,72,77,.16);color:var(--red);color:color-mix(in srgb,var(--red) 75%,var(--snow))}
   .ofc-ai-err{margin:8px 0 0;font-size:12px;color:var(--red)}
   .ofc-ai-note{margin:8px 0 0;font-size:12px;color:var(--ash-dim)}
   .ofc-ai-mode{margin:6px 0 2px;font-size:12px;color:var(--ash-dim)}
@@ -2170,7 +2181,7 @@
   .ofc-kpis b{font:700 18px/1 var(--display);color:var(--snow)}
   .ofc-kpis span{font-size:11px;color:var(--ash-dim)}
   .ofc-kpis .warn b{color:var(--red)}
-  @media (max-width:760px){ .ofc-side,.ofc-ai-grid{grid-template-columns:1fr} .ofc-ai-col + .ofc-ai-col{border-left:0;padding-left:0;border-top:1px solid var(--fissure-soft);margin-top:10px} .ofc-actions{margin-left:0} .ofc-closed{white-space:normal;text-align:center;max-width:90%} .ofc-overlay{font-size:clamp(7px,1.9cqw,11px)} .ofc-room,.ofc-board span{display:none} }
+  @media (max-width:760px){ .ofc-side,.ofc-ai-grid{grid-template-columns:1fr} .ofc-actions{margin-left:0} .ofc-closed{white-space:normal;text-align:center;max-width:90%} .ofc-overlay{font-size:clamp(7px,1.9cqw,11px)} .ofc-room,.ofc-board span{display:none} }
   @media (prefers-reduced-motion:reduce){ .ofc-live i{animation:none} .ofc-tv-exit{transition:none} }
   .rep-filters-lbl{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ash-dim);font-weight:700;margin-right:2px}
   .rep-filters select.filter{min-width:132px}
@@ -13057,9 +13068,15 @@ const OFFICE_SKIN=['#F2C9A0','#E0AC80','#C68A5E','#9C6640','#7A4B2E'];
 const OFFICE_RATE_GOAL=80;
 let office=null, officeBgCache=null, officeStandupDay=null;
 function officeHash(s){ let h=0; for(let i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return Math.abs(h); }
+const OFFICE_AI_LOOK={
+  'Reminder bot':{head:'#B5D3FF', accent:'#5BA4FF'},
+  'Notes summarizer':{head:'#D6C8FF', accent:'#A78BFA'},
+  'Risk spotter':{head:'#FFCBB0', accent:'#FF8A4C'}
+};
+function officeHexRgb(h){ return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(','); }
 function officeLook(name,role){
   const h=officeHash(name||'?');
-  if(role==='ai') return { head:'#B9A7FF', accent:'#7CF3FF', blink:h%4000 };
+  if(role==='ai'){ const k=OFFICE_AI_LOOK[name]||{}; return { head:k.head||'#B9A7FF', accent:k.accent||'#7CF3FF', blink:h%4000 }; }
   return { head:OFFICE_BOT_HEADS[h%OFFICE_BOT_HEADS.length], accent:OFFICE_BOT_ACCENTS[(h>>4)%OFFICE_BOT_ACCENTS.length], blink:h%4000 };
 }
 /* ---------- per-browser settings ---------- */
@@ -13466,9 +13483,9 @@ function officeDrawBot(c,p,now){
   }
   // antenna: amber for Account Managers, pink for Team Leads
   oPx(c,x,y-21,1,3,'#5A6078');
-  const bulb=p.role==='ai'?'#7CF3FF':p.role==='am'?'#FFC15E':'#FF7AB6';
+  const bulb=p.role==='ai'?L.accent:p.role==='am'?'#FFC15E':'#FF7AB6';
   oPx(c,x-1,y-23,3,2,bulb);
-  if(Math.floor((now+L.blink)/700)%2) oGlow(x,y-22,6,p.role==='ai'?'124,243,255':p.role==='am'?'255,193,94':'255,122,182',0.35);
+  if(Math.floor((now+L.blink)/700)%2) oGlow(x,y-22,6,p.role==='ai'?officeHexRgb(L.accent):p.role==='am'?'255,193,94':'255,122,182',0.35);
 }
 function officeDrawDynamicWall(c,now){
   // clock with real hands
@@ -14366,22 +14383,42 @@ async function officeAiAuto(){
 function officeAiFindVa(name,agency){
   return (store.vas||[]).find(v=>(v.name||'').trim()===(name||'').trim() && ((office.data.agById.get(v.agency_id)||{}).agency||'').trim()===(agency||'').trim());
 }
+/* Each helper has its own color (blue / violet / orange): its card in the
+   AI helpers panel is tinted with it, and its bot in the office wears it
+   (OFFICE_AI_LOOK), so the panel and the room read as the same three. */
+const OFFICE_AI_ICONS={
+  reminders:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg>',
+  summary:'<svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></svg>',
+  risk:'<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6z"/><path d="M12 8.5v4.5"/><path d="M12 16.3v.2"/></svg>'
+};
+function officeAiStat(task,st,res){
+  if(st.running) return {num:'…', label:'Working on it'};
+  if(!res) return {num:'—', label:task==='summary'?'Not run this week':'Not run today'};
+  if(res.empty) return {num:'0', label:res.empty.replace(/\.$/,'')};
+  const n=officeAiCount(task,res.data), d=res.data||{};
+  if(task==='reminders') return {num:String(n), label:'draft'+(n===1?'':'s')+' ready to review'};
+  if(task==='summary'){ const a=(d.agencies||[]).filter(x=>x.attention).length; return {num:String(n), label:'agenc'+(n===1?'y':'ies')+' summarized'+(a?', '+a+' need'+(a===1?'s':'')+' attention':'')}; }
+  const h=(d.watch||[]).filter(x=>x.level==='high').length;
+  return {num:String(n), label:n?'VA'+(n===1?'':'s')+' to keep an eye on'+(h?', '+h+' high':''):'new risks in the notes'};
+}
 function officeAiCol(b){
-  const st=officeAiState[b.task], res=officeAiLoad(b.task);
+  const st=officeAiState[b.task], res=officeAiLoad(b.task), stat=officeAiStat(b.task,st,res);
   let body='';
   if(st.note) body=`<div class="ofc-ai-note">${esc(st.note)}</div>`;
-  if(res && res.empty) body+=`<div class="ofc-hint">${esc(res.empty)}</div>`;
-  else if(res && res.data){
+  if(res && res.data){
     const data=res.data;
-    if(b.task==='reminders') body+=(data.drafts||[]).length?`<ul class="ofc-ai-list">${data.drafts.map((x,i)=>`<li><div class="ofc-ai-head"><b>${esc(x.va)}</b> <span class="ofc-dim">${esc(x.agency)}${x.accountManager?', '+esc(x.accountManager):''}</span></div><p>${esc(x.message)}</p><button type="button" class="btn ghost ofc-ai-copy" data-ai-copy="${i}">Copy</button></li>`).join('')}</ul>`:'<div class="ofc-hint">No drafts.</div>';
-    else if(b.task==='summary') body+=(data.agencies||[]).length?`<ul class="ofc-ai-list">${data.agencies.map(x=>`<li><div class="ofc-ai-head"><b>${esc(x.agency)}</b>${x.attention?' <span class="ofc-ai-flag">Needs attention</span>':''}</div><p>${esc(x.summary)}</p></li>`).join('')}</ul>`:'<div class="ofc-hint">Nothing to summarize.</div>';
-    else body+=(data.watch||[]).length?`<ul class="ofc-ai-list">${data.watch.map(x=>{ const v=officeAiFindVa(x.va,x.agency); return `<li><div class="ofc-ai-head">${v?`<button type="button" class="ofc-va" data-ofc-va="${esc(v.id)}">${esc(x.va)}</button>`:`<b>${esc(x.va)}</b>`} <span class="ofc-dim">${esc(x.agency)}</span> <span class="ofc-ai-flag${x.level==='high'?' high':''}">${x.level==='high'?'High':'Medium'}</span></div><p>${esc(x.reason)}</p></li>`; }).join('')}</ul>`:'<div class="ofc-hint">No new risks in the notes. VAs already flagged are not included.</div>';
+    if(b.task==='reminders') body+=(data.drafts||[]).length?`<ul class="ofc-ai-list">${data.drafts.map((x,i)=>`<li><div class="ofc-ai-head"><b>${esc(x.va)}</b> <span class="ofc-dim">${esc(x.agency)}${x.accountManager?', '+esc(x.accountManager):''}</span></div><p>${esc(x.message)}</p><button type="button" class="btn ghost ofc-ai-copy" data-ai-copy="${i}">Copy</button></li>`).join('')}</ul>`:'';
+    else if(b.task==='summary') body+=(data.agencies||[]).length?`<ul class="ofc-ai-list">${data.agencies.map(x=>`<li><div class="ofc-ai-head"><b>${esc(x.agency)}</b>${x.attention?' <span class="ofc-ai-flag">Needs attention</span>':''}</div><p>${esc(x.summary)}</p></li>`).join('')}</ul>`:'';
+    else body+=(data.watch||[]).length?`<ul class="ofc-ai-list">${data.watch.map(x=>{ const v=officeAiFindVa(x.va,x.agency); return `<li><div class="ofc-ai-head">${v?`<button type="button" class="ofc-va" data-ofc-va="${esc(v.id)}">${esc(x.va)}</button>`:`<b>${esc(x.va)}</b>`} <span class="ofc-dim">${esc(x.agency)}</span> <span class="ofc-ai-flag${x.level==='high'?' high':''}">${x.level==='high'?'High':'Medium'}</span></div><p>${esc(x.reason)}</p></li>`; }).join('')}</ul>`:'<div class="ofc-hint">VAs already flagged are not included.</div>';
   }
-  const when=res ? 'Last run '+new Date(res.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+(res.data?(res.source==='ai'?', AI':', built-in rules'):'') : (b.task==='summary'?'Not run this week':'Not run today');
-  return `<section class="ofc-ai-col">
-    <h4>${esc(b.name)}</h4>
-    <p class="ofc-ai-desc">${esc(b.desc)}</p>
-    <div class="ofc-ai-meta"><span>${st.running?'Working…':esc(when)}</span><button type="button" class="btn ghost" data-ai-run="${esc(b.task)}"${st.running?' disabled':''}>${st.running?'Working…':res?'Run again':'Run now'}</button></div>
+  const when=res ? 'Last run '+new Date(res.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+(res.data?(res.source==='ai'?', AI':', built-in rules'):'') : '';
+  return `<section class="ofc-ai-col ofc-ai-${esc(b.task)}" aria-label="${esc(b.name)}">
+    <div class="ofc-ai-top">
+      <span class="ofc-ai-icon" aria-hidden="true">${OFFICE_AI_ICONS[b.task]||''}</span>
+      <div><h4>${esc(b.name)}</h4><p class="ofc-ai-desc">${esc(b.desc)}</p></div>
+    </div>
+    <div class="ofc-ai-stat"><b>${esc(stat.num)}</b><span>${esc(stat.label)}</span></div>
+    <div class="ofc-ai-meta"><span>${esc(when)}</span><button type="button" class="btn ghost" data-ai-run="${esc(b.task)}"${st.running?' disabled':''}>${st.running?'Working…':res?'Run again':'Run now'}</button></div>
     ${body}
   </section>`;
 }
