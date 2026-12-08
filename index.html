@@ -3525,11 +3525,57 @@ const TEAM_LEAD_SHORT_NAME={
   'Vincent Gasmin':'Vince',
 };
 const _picklistsTeamLeaderLegacy=picklists.teamLeader;
+function activeTeamLeadMembers(){
+  // internalTeamMembers is declared further down this script; before that
+  // line runs it's in its temporal dead zone, so treat it as "not loaded".
+  let all; try{ all=internalTeamMembers; }catch(e){ return []; }
+  return (all||[]).filter(m=>m && m.team==='customerSuccess' && m.designation==='Team Lead' && m.status!=='inactive');
+}
+/* Lower-cased names an agency's Team Leader can validly hold: each active
+   Team Lead's full name and known short name. null = Internal Data has no
+   active Team Lead yet (not loaded / empty), so nothing gets vacated. */
+function activeTeamLeadNameSet(){
+  const act=activeTeamLeadMembers(); if(!act.length) return null;
+  const set=new Set();
+  act.forEach(m=>{ const full=String(m.name||'').trim(); if(full) set.add(full.toLowerCase()); const sh=TEAM_LEAD_SHORT_NAME[full]; if(sh) set.add(sh.toLowerCase()); });
+  return set;
+}
+/* An account whose Team Leader is no longer an active Team Lead in
+   Internal Data (marked Inactive or removed — e.g. Vince) shows as vacant
+   (blank) everywhere: tables, filters, reports, Office View. Done once on
+   the in-memory records rather than at each of the ~30 places that read
+   a.teamLeader. The name is parked in _tlVacated (never sent to the
+   database — fieldsOnly() only copies SCHEMA fields), so if that person is
+   marked Active again before the account is next saved, it comes back.
+   Saving the account after it went vacant stores it blank for good.
+   Returns true if any account changed. */
+function applyTlVacancies(){
+  const act=activeTeamLeadNameSet(); if(!act) return false;
+  let changed=false;
+  ((typeof store!=='undefined' && store && store.agency)||[]).forEach(a=>{
+    if(!a) return;
+    const cur=String(a.teamLeader||'').trim();
+    if(cur){
+      if(!act.has(cur.toLowerCase())){ a._tlVacated=cur; a.teamLeader=''; changed=true; }
+      else if(a._tlVacated) delete a._tlVacated;
+    } else if(a._tlVacated && act.has(String(a._tlVacated).toLowerCase())){
+      a.teamLeader=a._tlVacated; delete a._tlVacated; changed=true;
+    }
+  });
+  return changed;
+}
 Object.defineProperty(picklists, 'teamLeader', {
   enumerable:true, configurable:true,
   get(){
-    const derived=internalTeamMembers.filter(m=>m.team==='customerSuccess' && m.designation==='Team Lead').map(m=>TEAM_LEAD_SHORT_NAME[m.name]||m.name);
-    return [...new Set([...derived, ..._picklistsTeamLeaderLegacy])].sort((a,b)=>a.localeCompare(b));
+    // Only ACTIVE Team Leads: someone marked Inactive (or removed) in
+    // Internal Data drops off every Team Leader dropdown, and the accounts
+    // still carrying their name go vacant (see applyTlVacancies). The old
+    // hard-coded legacy list is only a fallback for before Internal Data
+    // has loaded at all; once it lists any active Team Lead, it's the
+    // whole truth.
+    const derived=activeTeamLeadMembers().map(m=>TEAM_LEAD_SHORT_NAME[m.name]||m.name);
+    const list=derived.length ? derived : _picklistsTeamLeaderLegacy;
+    return [...new Set(list)].sort((a,b)=>a.localeCompare(b));
   },
   set(){ console.warn('picklists.teamLeader is now derived from Internal Data and can\'t be assigned to directly.'); }
 });
@@ -4782,6 +4828,7 @@ function cloudConfigured(){
 function stripMeta(r){ const o={...r}; delete o.id; delete o.pos; delete o.created_at; delete o._i; return o; }
 function fieldsOnly(t,r){ const o={}; SCHEMA[t].fields.forEach(f=>o[f.k]=r[f.k]||''); return o; }
 function refreshUI(){
+  applyTlVacancies();
   $('#cnt-agency').textContent=store.agency.length;
   const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length;
   const ca=document.getElementById('cnt-activity'); if(ca) ca.textContent=(store.activity||[]).length;
@@ -4842,6 +4889,7 @@ async function reloadAll(seedIfEmpty, onProgress){
   try{ store.activity = await dbSelect('activity'); report(++done,total); saveActivityLocal(); }
   catch(e){ console.warn('activity table unavailable; using local copy', e); store.activity = loadActivity(); report(++done,total); }
   (store.agency||[]).forEach(r=>{ if(r.status==='DONE') r.status='Active'; });
+  applyTlVacancies();
 }
 let _reloadTimer=null;
 function onRemote(){ clearTimeout(_reloadTimer); _reloadTimer=setTimeout(async()=>{ try{ await reloadAll(false); refreshUI(); }catch(e){console.error(e);} },200); }
@@ -10947,7 +10995,9 @@ async function loadInternalTeam(){
     saveInternalTeamLocal();
   }catch(e){ console.warn('Optional table internal_team_members unavailable; using local copy.', e); }
   internalTeamLoaded=true;
-  if(typeof appView!=='undefined' && appView==='reports' && typeof reportsSubView!=='undefined' && reportsSubView==='office') officeSync();
+  // A Team Lead marked Inactive/removed leaves the dropdowns and their
+  // accounts go vacant; refreshUI() re-applies that and redraws.
+  try{ refreshUI(); }catch(e){ console.error(e); }
 }
 function onInternalTeamRemote(payload){
   if(!payload) return;
@@ -10961,8 +11011,10 @@ function onInternalTeamRemote(payload){
     internalTeamMembers.sort((a,b)=>(a.pos||0)-(b.pos||0));
   }
   saveInternalTeamLocal();
-  // someone marked Inactive leaves the Office View (or their desk goes vacant)
-  if(typeof appView!=='undefined' && appView==='reports' && typeof reportsSubView!=='undefined' && reportsSubView==='office') officeSync();
+  // someone marked Inactive leaves the Office View (or their desk goes
+  // vacant), the Team Leader dropdowns, and — for a Team Lead — every
+  // account still carrying their name; refreshUI() covers all three.
+  try{ refreshUI(); }catch(e){ console.error(e); }
 }
 /* Every e-mail with ANY va_accounts row (pending, approved, or denied —
    all count as "already signed up"). Powers the green/red human icon on

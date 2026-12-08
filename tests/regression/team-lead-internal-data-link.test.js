@@ -2,8 +2,8 @@
 // picklist to Internal Data: picklists.teamLeader is now a live getter
 // over whoever is designated "Team Lead" under Internal Data's Customer
 // Success team, mapped through known short names (e.g. "Ferdinand Jr.
-// Alvarez" -> "RJ") so existing agency records keep working, with any
-// still-in-use legacy names kept alongside rather than dropped. Also
+// Alvarez" -> "RJ") so existing agency records keep working. Legacy names
+// are only a fallback until Internal Data lists an active Team Lead. Also
 // verifies the Agency drawer's Team Leader field no longer offers its own
 // "+ Add New..." shortcut (that now only happens via Internal Data).
 const { withPage, assert, BASE_URL } = require('../helpers');
@@ -25,10 +25,15 @@ module.exports = async function run() {
     assert(derived.includes('RJ'), 'Expected the known short name "RJ" to appear for Ferdinand Jr. Alvarez, got: ' + derived.join(','));
     assert(derived.includes('Brand New Person'), 'Expected a Team Lead with no known short-name mapping to appear under their full name, got: ' + derived.join(','));
     assert(!derived.includes('Alicia Almanza'), 'Expected an Account Manager (POC), not a Team Lead, to be excluded from the derived list, got: ' + derived.join(','));
-    // Legacy default short names must still be present even though none of
-    // them are (in this test) currently marked Team Lead in Internal Data —
-    // an agency record already set to one of them must not go orphaned.
-    assert(derived.includes('Ed') && derived.includes('Martin') && derived.includes('Rez') && derived.includes('Vince'), 'Expected the legacy default short names to still be present alongside the derived ones, got: ' + derived.join(','));
+    // Once Internal Data lists any active Team Lead it's the whole truth:
+    // legacy short names nobody in Internal Data holds (Ed, Vince here) are
+    // no longer offered — their accounts go vacant instead (see
+    // tl-inactive-vacant.test.js).
+    assert(!derived.includes('Ed') && !derived.includes('Vince'), 'Expected legacy names not in Internal Data to drop off once it lists active Team Leads, got: ' + derived.join(','));
+    // ...but with Internal Data empty (not loaded yet) the legacy list is
+    // the fallback, so the dropdown is never empty.
+    const fallback = await page.evaluate(() => { const keep = internalTeamMembers; internalTeamMembers = []; const l = picklists.teamLeader.slice(); internalTeamMembers = keep; return l; });
+    assert(fallback.includes('Vince') && fallback.includes('RJ'), 'Expected the legacy list as a fallback while Internal Data is empty, got: ' + fallback.join(','));
 
     // Assigning to picklists.teamLeader directly must not throw (old code
     // path this used to support) — it just warns and has no effect.
