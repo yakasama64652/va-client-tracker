@@ -8,9 +8,34 @@
    the allowlist) before touching the database with the private
    service-role key. Only this endpoint (and the Supabase SQL editor) can
    write to these tables — the public anon key cannot. */
-const { verifyToken } = require('./_session');
+const { verifyToken, verifyFtToken } = require('./_session');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
+
+/* Fulfillment Team portal (ft.html), role:'ft': owns Internal Data — the
+   staff directory and Security Levels, Access Requests, and VA Dashboard
+   sign-up approvals — and may write only those three tables, with its own
+   'ft' session token (_session.js's verifyFtToken). It also READS through
+   here (op:'ftLoad', service-role key) instead of straight from Supabase,
+   so it doesn't depend on the main dashboard's Row Level Security setup;
+   ft.html polls it to stay current. The main dashboard (index.html)
+   still reads internal_team_members live for its Team Leader / Account
+   Manager / Sales Rep lists, Office View and the VA sign-up icons. */
+const FT_ROLE = 'ft';
+const FT_TABLES = new Set(['internal_team_members', 'access_requests', 'va_accounts']);
+async function ftLoad(serviceKey) {
+  const get = async (path) => {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } });
+    if (!r.ok) throw new Error(path.split('?')[0] + ' read failed: HTTP ' + r.status);
+    return r.json();
+  };
+  const [members, accessRequests, vaAccounts] = await Promise.all([
+    get('internal_team_members?select=*&order=pos.asc'),
+    get('access_requests?select=*&status=eq.pending&order=created_at.desc'),
+    get('va_accounts?select=id,name,email,status,created_at&order=created_at.desc')
+  ]);
+  return { members, accessRequests, vaAccounts };
+}
 
 // Only the account-directors role ever writes to these tables —
 // team-leaders/training-* immediately redirect to their own separate pages
@@ -24,7 +49,9 @@ const WRITER_ROLE = 'account-directors';
 const ALLOWED_TABLES = new Set([
   'client_check_ins', 'agency_accountability', 'agency_vas', 'client_notes',
   'scorecards', 'activity_log', 'sops', 'agency_carriers', 'agency_health_snapshots',
-  'useful_links', 'internal_team_members', 'access_requests', 'va_accounts'
+  'useful_links'
+  // internal_team_members, access_requests and va_accounts moved to the
+  // Fulfillment Team portal (role 'ft', see FT_TABLES above) in Dec 2026.
 ]);
 
 // Postgres functions this endpoint may invoke via PostgREST's /rpc/ route —
@@ -173,8 +200,16 @@ module.exports = async function handler(req, res) {
   const body = req.body || {};
   const { role, credentialHash, table, op, payload, match, matchNot, onConflict, fn, args } = body;
 
-  if (role !== WRITER_ROLE) { res.status(403).json({ error: 'This role cannot write.' }); return; }
-  if (op === 'ai') {
+  const isFt = role === FT_ROLE;
+  if (role !== WRITER_ROLE && !isFt) { res.status(403).json({ error: 'This role cannot write.' }); return; }
+  if (isFt && op === 'ftLoad') {
+    const me = await verifyFtToken(credentialHash);
+    if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
+    try { res.status(200).json({ data: Object.assign({ email: me }, await ftLoad(serviceKey)), error: null }); }
+    catch (e) { console.error('ft load failed', e); res.status(200).json({ data: null, error: 'Could not load the directory right now.' }); }
+    return;
+  }
+  if (!isFt && op === 'ai') {
     const aiEmail = await verifyToken(credentialHash);
     if (!aiEmail) { res.status(403).json({ error: 'Invalid credential.' }); return; }
     await handleAi(body, res);
@@ -183,7 +218,7 @@ module.exports = async function handler(req, res) {
   // "Email to me" on Reports > Show Rate Report: always goes to the
   // signed-in person's own (verified) address, never to an address the
   // browser names.
-  if (op === 'emailShowRate') {
+  if (!isFt && op === 'emailShowRate') {
     const me = await verifyToken(credentialHash);
     if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
     const weekKey = String(body.weekKey || '');
@@ -201,9 +236,9 @@ module.exports = async function handler(req, res) {
     return;
   }
   if (op === 'rpc') {
-    if (!ALLOWED_RPC.has(fn)) { res.status(400).json({ error: 'Unknown function.' }); return; }
+    if (isFt || !ALLOWED_RPC.has(fn)) { res.status(400).json({ error: 'Unknown function.' }); return; }
   } else {
-    if (!ALLOWED_TABLES.has(table)) { res.status(400).json({ error: 'Unknown table.' }); return; }
+    if (!(isFt ? FT_TABLES : ALLOWED_TABLES).has(table)) { res.status(400).json({ error: 'Unknown table.' }); return; }
     if (!['insert', 'update', 'delete', 'upsert'].includes(op)) { res.status(400).json({ error: 'Unknown operation.' }); return; }
   }
 
@@ -227,7 +262,7 @@ module.exports = async function handler(req, res) {
     payload.photo_url = '';
   }
 
-  const email = await verifyToken(credentialHash);
+  const email = isFt ? await verifyFtToken(credentialHash) : await verifyToken(credentialHash);
   if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }
 
   try {

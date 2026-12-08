@@ -34,7 +34,7 @@
    — this is what index.html calls on every reload, so revoking access
    in Internal Data takes effect immediately rather than only at next
    sign-in. */
-const { mintToken, verifyToken, mintPhdToken, emailAllowedForBranch } = require('./_session');
+const { mintToken, verifyToken, mintPhdToken, mintFtToken, emailAllowedForBranch } = require('./_session');
 
 // Same OAuth client already used for Gmail compose in index.html — a
 // Google client ID can back both an access-token flow (send email) and an
@@ -80,6 +80,9 @@ module.exports = async function handler(req, res) {
     }
     if (branch === 'account-directors') { res.status(200).json({ ok: true, email, token: mintToken(email) }); return; }
     if (branch === 'phd') { res.status(200).json({ ok: true, email, token: mintPhdToken(email) }); return; }
+    // Fulfillment Team: a real portal (ft.html owns Internal Data), so it
+    // gets its own session token like phd — see write.js's role:'ft'.
+    if (branch === 'ft') { res.status(200).json({ ok: true, email, token: mintFtToken(email) }); return; }
     // Remaining placeholder branches land on a static "coming soon" page
     // with nothing further to protect, so no session token is minted for
     // them.

@@ -2615,7 +2615,8 @@ module.exports = async function handler(req, res) {
           + '<p>A VA signed up for VA Dashboard access.</p>'
           + '<p style="margin:6px 0"><b>Name:</b> ' + escHtml(name) + '<br>'
           + '<b>Email:</b> ' + escHtml(email) + '</p>'
-          + '<p>Review and accept or deny this request from Main Dashboard &gt; VA Accounts in the app.</p>'
+          + '<p>Review and accept or deny this request in the Fulfillment Team portal (VA Dashboard sign-ups): '
+          + '<a href="https://lava-automation.vercel.app/ft.html">open the Fulfillment Team portal</a>.</p>'
           + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Automation Tracker Console.</p></div>';
         await sendMail(ANDY_EMAIL, 'New VA Dashboard signup: ' + (name || email), emailBody);
 

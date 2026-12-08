@@ -28,6 +28,12 @@ const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 
 const TRAINING_ROLES = ['training-manager', 'training-team'];
 
+// The login screen's branches (index.html's SECURITY_BRANCHES) — what a
+// Level 3 ("all branches") member can reach. Deliberately excludes
+// 'team-leaders' (retired from the login screen) and 'va-dashboard' (a
+// separate admin grant, never implied by a Level).
+const LEVEL3_BRANCHES = ['account-directors', 'training', 'fst', 'accounting', 'rd', 'sales', 'it', 'phd', 'ft', 'hr', 'marketing', 'aatd', 'dd'];
+
 function sign(text) {
   return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(text).digest('hex');
 }
@@ -45,12 +51,18 @@ async function emailAllowedForBranch(email, branch) {
   const e = String(email || '').trim().toLowerCase();
   if (!serviceKey || !e) return false;
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(e)}&select=allowed_branches`, {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_team_members?email=ilike.${encodeURIComponent(e)}&select=allowed_branches,security_level`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
     });
     if (!r.ok) return false;
     const rows = await r.json();
-    return (rows || []).some(row => Array.isArray(row.allowed_branches) && row.allowed_branches.includes(branch));
+    // Level 3 means "all branches" by definition. A Level 3 member saved
+    // before a branch existed (e.g. 'ft', added later) would otherwise be
+    // locked out of it until someone re-saved their record, so Level 3
+    // also grants every branch on the login screen's list.
+    return (rows || []).some(row =>
+      (Array.isArray(row.allowed_branches) && row.allowed_branches.includes(branch)) ||
+      (Number(row.security_level) === 3 && LEVEL3_BRANCHES.includes(branch)));
   } catch (e) {
     console.error('Security Level lookup failed', e);
     return false;
@@ -175,6 +187,37 @@ async function verifyPhdToken(token) {
   if (a.length !== b.length) return null;
   if (!crypto.timingSafeEqual(a, b)) return null;
   if (!(await emailAllowedForBranch(email, 'phd'))) return null;
+  return email;
+}
+
+// Fulfillment Team — same shape as phd above, minted for the 'ft' branch.
+// Protects ft.html, which now owns Internal Data (the staff directory,
+// Security Levels, Access Requests and VA Dashboard sign-up approvals):
+// write.js's role:'ft' branch checks this before touching
+// internal_team_members / access_requests / va_accounts.
+function mintFtToken(email) {
+  const e = String(email).trim().toLowerCase();
+  const payload = `ft|${e}`;
+  const encoded = Buffer.from(payload, 'utf8').toString('base64url');
+  return `${encoded}.${sign(payload)}`;
+}
+
+// Returns the email if the token is genuine, unaltered, and still
+// currently granted the 'ft' branch; null otherwise.
+async function verifyFtToken(token) {
+  if (!process.env.SESSION_SECRET || !token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  let payload;
+  try { payload = Buffer.from(encoded, 'base64url').toString('utf8'); } catch (e) { return null; }
+  if (!payload.startsWith('ft|')) return null;
+  const email = payload.slice('ft|'.length);
+  const expected = sign(payload);
+  const a = Buffer.from(sig, 'utf8'), b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return null;
+  if (!crypto.timingSafeEqual(a, b)) return null;
+  if (!(await emailAllowedForBranch(email, 'ft'))) return null;
   return email;
 }
 
@@ -314,6 +357,7 @@ module.exports = {
   TRAINING_ROLES, mintTrainingToken, verifyTrainingToken,
   mintTeamLeadToken, verifyTeamLeadToken,
   mintPhdToken, verifyPhdToken,
+  mintFtToken, verifyFtToken,
   mintVaToken, verifyVaToken, verifyVaTokenSignature, vaAccountApproved,
   vaStillActive, internalStillActive, accountStillActive,
   emailAllowedForBranch, INACTIVE_RETENTION

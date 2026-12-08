@@ -4,43 +4,1208 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fulfillment Team · LAVA Automation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-  :root{ color-scheme: dark; }
-  *{box-sizing:border-box;}
-  body{
-    margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
-    background:#0b0d12; color:#e8ebf1;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    padding:24px;
+:root{
+    /* Dark navy / hot-pink default — matched to the SOP Portal embed's
+       own look (deep near-black-navy panels, a vivid pink-red accent),
+       so the two feel like one product instead of two different apps
+       glued together. Everything below is the same token set every
+       other theme in the app already reads from (panels, buttons,
+       badges, charts), so this one block re-themes the whole dashboard.
+       amber/orange/green/blue are left alone deliberately — those carry
+       actual meaning (health/status/urgency), not decoration, so forcing
+       them pink or navy would make the app harder to read. The login
+       screen keeps its own separate, fixed orange-flame look (see
+       .login-overlay below) — this only re-colors the in-app dashboard.
+
+       --obsidian (the page) is a step darker than --basalt (cards/
+       panels), not the same black — a card needs a real difference from
+       the page behind it, not just a near-invisible border, to actually
+       read as its own object. --fissure/--fissure-soft are light enough
+       to show up clearly against basalt rather than blending into it. */
+    --obsidian:#0B0C10;
+    --basalt:#14151D;
+    --basalt-2:#1B1D27;
+    --basalt-3:#222531;
+    --fissure:#2C2F3D;
+    --fissure-soft:#23252F;
+    --magma:#FF2D55;
+    --ember:#C41B3D;
+    --gold:#FFC15E;
+    --ash:#C7C7CA;
+    --ash-dim:#93939A;
+    --snow:#EDEDEF;
+    --red:#F04438;
+    --amber:#FFC15E;
+    --orange:#FF7A33;
+    --green:#3ED598;
+    --blue:#5BA4FF;
+    --r:12px;
+    --r-sm:9px;
+    --shadow:0 18px 50px -18px rgba(0,0,0,.6);
+    --display:'Space Grotesk',system-ui,sans-serif;
+    --body:'Inter',system-ui,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+    --glass:rgba(255,255,255,.08);
+    --glass-border:rgba(255,255,255,.16);
   }
-  .card{
-    max-width:420px; width:100%; text-align:center;
-    background:#12151c; border:1px solid #232733; border-radius:16px;
-    padding:40px 32px; box-shadow:0 20px 60px rgba(0,0,0,.4);
+html{scrollbar-width:auto;scrollbar-color:color-mix(in srgb, var(--snow) 20%, transparent) transparent}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;overflow-x:hidden;height:100%}
+body{
+    margin:0;background:var(--obsidian);color:var(--snow);
+    font-family:var(--body);font-size:14px;line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    transition: background-color 0.3s ease, color 0.3s ease;
+    height:100%;overflow:hidden;
   }
-  .flame{ width:48px; height:60px; margin:0 auto 20px; display:block; }
-  .brand{ font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#8b93a7; margin-bottom:6px; }
-  h1{ font-size:22px; margin:0 0 12px; }
-  p{ color:#9aa2b4; line-height:1.5; margin:0 0 28px; font-size:14px; }
-  a.back{
-    display:inline-block; padding:10px 20px; border-radius:999px;
-    background:linear-gradient(135deg,#FFC15E,#FF5A1F); color:#181008; font-weight:600;
-    text-decoration:none; font-size:14px;
+body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(60% 40% at 18% -8%, rgba(255,90,31,.16), transparent 60%),
+      radial-gradient(50% 35% at 95% -5%, rgba(255,193,94,.08), transparent 60%);
   }
-  a.back:hover{ filter:brightness(1.05); }
+.btn{
+    font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--snow);
+    background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);
+    padding:9px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+    transition:border-color .15s,background .15s,transform .08s,color .15s;white-space:nowrap;
+  }
+.btn:hover{border-color:var(--ash-dim);background:var(--basalt-3)}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:15px;height:15px}
+.btn.ghost{background:transparent}
+.btn.primary{background:linear-gradient(135deg,var(--magma),var(--ember));border-color:transparent;color:#1a0d05;box-shadow:0 8px 22px -10px rgba(255,90,31,.8);}
+.btn.primary:hover{filter:brightness(1.06);background:linear-gradient(135deg,var(--magma),var(--ember))}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 18px}
+.stat{flex:1 1 150px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;padding:14px 16px;position:relative;overflow:hidden;}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--magma);opacity:.8}
+.stat.g2::before{background:var(--gold)}
+.stat.g3::before{background:var(--blue)}
+.stat.g4::before{background:var(--red)}
+.stat .num{font-family:var(--display);font-size:26px;font-weight:700;line-height:1}
+.stat .lbl{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash-dim);margin-top:7px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.search{position:relative;flex:1 1 260px;min-width:200px}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ash-dim)}
+.search input{width:100%;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13.5px;padding:10px 32px 10px 36px;}
+.search input::placeholder{color:var(--ash-dim)}
+.search-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:none;border-radius:50%;background:transparent;color:var(--ash-dim);cursor:pointer;padding:0}
+.search-clear svg{width:14px;height:14px}
+.search-clear:hover{color:var(--snow);background:var(--basalt-3)}
+.panel{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+.icon-btn+.icon-btn{margin-left:2px}
+.icon-btn{background:none;border:0;cursor:pointer;color:var(--ash-dim);padding:5px;border-radius:6px;transition:color .12s,background .12s}
+.icon-btn:hover{color:var(--snow);background:var(--basalt-3)}
+.icon-btn.del:hover{color:var(--red)}
+.icon-btn svg{width:15px;height:15px;display:block}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap;font-family:var(--body)}
+.badge::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor}
+.b-general{color:var(--blue);background:rgba(91,164,255,.12)}
+.b-red{color:var(--red);background:rgba(255,77,94,.13)}
+.inline-flyout{position:fixed;z-index:250;background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure);
+    border-radius:9px;box-shadow:var(--shadow);padding:5px;min-width:160px;font-size:12.5px;max-height:260px;overflow-y:auto}
+.inline-flyout div{padding:7px 10px;border-radius:6px;color:var(--ash);cursor:pointer}
+.inline-flyout div:hover{background:rgba(255,255,255,.06);color:var(--snow)}
+.inline-flyout div.on{background:rgba(255,90,31,.14);color:var(--ember);font-weight:600}
+.photo-menu-row{display:flex;align-items:center;gap:9px}
+.photo-menu-row svg{width:14px;height:14px;flex:none;color:var(--ash-dim)}
+.photo-menu-row.danger{color:var(--red)}
+.photo-menu-row.danger svg{color:var(--red)}
+.photo-menu-row.danger:hover{background:rgba(255,77,94,.12)}
+.photo-lightbox-scrim{position:fixed;inset:0;background:rgba(5,6,9,.75);z-index:200;display:none;align-items:center;justify-content:center;padding:30px}
+.photo-lightbox-scrim.open{display:flex}
+.photo-lightbox-wrap{position:relative;max-width:90vw;max-height:90vh}
+.photo-lightbox-img{display:block;max-width:min(70vw,560px);max-height:80vh;border-radius:14px;box-shadow:var(--shadow);border:1px solid var(--fissure)}
+.photo-lightbox-close{position:absolute;top:-16px;right:-16px;width:32px;height:32px;border-radius:50%;background:var(--basalt-2);border:1px solid var(--fissure);color:var(--snow);display:grid;place-items:center;cursor:pointer}
+.photo-lightbox-close svg{width:16px;height:16px}
+.va-dash-status{flex:none;width:14px;height:14px}
+.va-dash-status.yes{color:var(--green)}
+.va-dash-status.no{color:var(--red)}
+.empty{padding:60px 20px;text-align:center;color:var(--ash-dim)}
+.empty svg{width:38px;height:38px;margin-bottom:10px;opacity:.5}
+.field{margin-bottom:15px}
+.field label{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ash);margin-bottom:6px;font-weight:600}
+.im-branch-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+.im-branch-opts label.im-branch-opt{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:400;text-transform:none;letter-spacing:normal;color:var(--snow);cursor:pointer;margin-bottom:0}
+.im-branch-opts .im-branch-opt input{width:16px;height:16px;accent-color:var(--magma);cursor:pointer;flex:none;padding:0}
+.im-branch-opts label.im-branch-opt:has(input:disabled){opacity:.45;cursor:not-allowed}
+.im-branch-opts .im-branch-opt input:disabled{cursor:not-allowed}
+.im-branch-hint{font-size:11px;color:var(--ash-dim);margin-top:6px}
+.im-branch-all-note{font-size:12.5px;color:var(--ash);background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:9px 11px;line-height:1.5}
+.field input,.field select,.field textarea{width:100%;background:var(--basalt-2);border:1px solid var(--fissure);border-radius:var(--r-sm);color:var(--snow);font-family:var(--body);font-size:13.5px;padding:9px 11px;resize:vertical;}
+.field textarea{min-height:64px;line-height:1.5}
+.field input.mono{font-family:var(--mono)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--basalt-3);border:1px solid var(--fissure);border-left:3px solid var(--magma);padding:12px 18px;border-radius:var(--r-sm);font-size:13px;box-shadow:var(--shadow);z-index:200;opacity:0;transition:transform .3s,opacity .3s;max-width:90vw}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.confirm{position:fixed;z-index:55;background:var(--basalt-3);border:1px solid var(--fissure);border-radius:var(--r-sm);padding:12px;box-shadow:var(--shadow);width:210px;font-size:12.5px}
+.confirm p{margin:0 0 10px}
+.confirm .row{display:flex;gap:8px}
+.confirm .btn{flex:1;justify-content:center;padding:7px}
+.sc-overlay{position:fixed;inset:0;z-index:70;background:rgba(5,6,9,.65);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;}
+.sc-overlay.open{display:flex}
+.sc-panel{width:min(760px,100%);background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);animation:lgCardIn .25s cubic-bezier(.2,.7,.2,1) both;}
+.sc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 26px 16px;border-bottom:1px solid var(--fissure-soft)}
+.sc-head .sc-sub{font-family:var(--mono);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--magma);margin-bottom:6px}
+.sc-head h2{font-family:var(--display);font-size:20px;margin:0;color:var(--snow)}
+.sc-body{padding:22px 26px 28px;max-height:76vh;overflow-y:auto}
+.sc-foot{padding:16px 26px;border-top:1px solid var(--fissure-soft);display:flex;gap:10px;justify-content:flex-end}
+.scr-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.scr-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:520px}
+.arq-panel{margin-bottom:18px;border-color:rgba(255,90,31,.3)}
+.arq-panel-empty{opacity:.75}
+.arq-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.arq-head h4{margin:0}
+.arq-badge{font-family:var(--mono);font-size:11px;font-weight:700;color:#fff;background:var(--magma);border-radius:20px;padding:2px 10px}
+.arq-badge-zero{background:var(--basalt-3);color:var(--ash-dim)}
+.arq-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.arq-row{display:flex;align-items:center;gap:12px;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:12px;padding:11px 13px}
+.arq-main{flex:1;min-width:0}
+.arq-name{font-weight:600;font-size:13.5px;color:var(--snow)}
+.arq-meta{font-size:11.5px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arq-actions{display:flex;gap:8px;flex:none}
+.im-ea-note{font-size:10.5px;color:var(--ash-dim);margin-top:3px}
+.im-chip-rail{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 14px;scrollbar-width:thin}
+.im-chip-rail::-webkit-scrollbar{height:5px}
+.im-chip-rail::-webkit-scrollbar-thumb{background:var(--fissure);border-radius:10px}
+.im-chip{flex:none;display:flex;align-items:center;gap:7px;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:20px;padding:7px 13px 7px 9px;cursor:pointer;transition:border-color .15s,color .15s;font-size:12.5px;color:var(--ash);font-family:var(--body)}
+.im-chip:hover{border-color:var(--ash-dim);color:var(--snow)}
+.im-chip-sw{width:8px;height:8px;border-radius:50%;background:var(--c,var(--magma));flex:none}
+.im-chip-ct{font-family:var(--mono);font-size:10.5px;color:var(--ash-dim);background:var(--basalt-3);border-radius:20px;padding:1px 6px}
+.im-team{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden;scroll-margin-top:90px;transition:border-color .4s}
+.im-team.pulse{border-color:var(--c,var(--magma))}
+.im-team-head{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;user-select:none;flex-wrap:wrap}
+.im-team-ico{width:36px;height:36px;border-radius:10px;flex:none;display:grid;place-items:center;background:color-mix(in srgb, var(--c,var(--magma)) 16%, transparent);color:var(--c,var(--magma))}
+.im-team-ico svg{width:18px;height:18px}
+.im-team-meta{display:flex;flex-direction:column;gap:1px;flex:1;min-width:120px}
+.im-team-name{font-family:var(--display);font-weight:600;font-size:15px;color:var(--snow)}
+.im-team-count{font-family:var(--mono);font-size:11px;color:var(--ash-dim);margin-left:2px}
+.im-team-head .btn.ghost{flex:none;white-space:nowrap}
+.im-chevron{width:16px;height:16px;color:var(--ash-dim);transition:transform .28s cubic-bezier(.4,0,.2,1);flex:none}
+.im-team.open .im-chevron{transform:rotate(180deg)}
+.im-team-body-outer{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.4,0,.2,1)}
+.im-team.open .im-team-body-outer{grid-template-rows:1fr}
+.im-team-body-inner{overflow:hidden}
+.im-team-body{padding:4px 16px 18px;border-top:1px solid var(--fissure-soft)}
+.im-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
+.im-card{position:relative;background:var(--basalt-2);border:1px solid var(--fissure-soft);border-radius:13px;padding:13px;display:flex;gap:11px;transition:border-color .15s,transform .15s,background .15s}
+.im-card:hover{border-color:var(--ash-dim);transform:translateY(-2px);background:var(--basalt-3)}
+.im-card.no-match{display:none}
+.im-avatar{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:13px;color:#1a0d05;background:linear-gradient(135deg, var(--c,var(--magma)), color-mix(in srgb, var(--c,var(--magma)) 60%, #000))}
+.im-avatar.im-photo-box{position:relative;overflow:hidden;cursor:pointer;display:block;padding:0}
+.im-avatar.im-photo-box img{width:100%;height:100%;object-fit:cover;display:block}
+.im-photo-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:13px;color:#1a0d05}
+.im-photo-upload-btn{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:var(--c,var(--magma));border:2px solid var(--basalt-2);display:flex;align-items:center;justify-content:center;pointer-events:none}
+.im-photo-upload-btn svg{width:8px;height:8px;color:#fff}
+.im-photo-input{display:none}
+.im-card-body{min-width:0;flex:1}
+.im-card-name-row{display:flex;align-items:center;gap:6px;min-width:0}
+.im-card-name-row .im-card-name{flex:0 1 auto}
+.im-card-name{font-weight:600;font-size:13.5px;color:var(--snow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.im-card-email{font-family:var(--mono);font-size:11px;color:var(--ash-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.im-card-body .badge{margin-top:7px}
+.im-card-actions{position:absolute;top:9px;right:9px;display:flex;gap:2px;opacity:0;transform:translateY(-2px);transition:opacity .15s,transform .15s}
+.im-card:hover .im-card-actions,.im-card:focus-within .im-card-actions{opacity:1;transform:none}
+.im-empty-card{grid-column:1/-1;border:1.5px dashed var(--fissure);border-radius:13px;padding:22px;text-align:center;color:var(--ash-dim);font-size:12.5px}
+.im-no-results{text-align:center;padding:60px 20px;color:var(--ash-dim)}
+.im-no-results svg{width:34px;height:34px;margin-bottom:10px;opacity:.5}
+  /* ---- Fulfillment Team portal shell (ft.html only) ---- */
+  @keyframes lgCardIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+  html,body{height:auto;overflow:auto}
+  [hidden]{display:none!important}
+  /* the page title above already describes the directory */
+  #internalDataView > .scr-header{display:none}
+  body{min-height:100vh}
+  .btn.danger{color:var(--red);border-color:rgba(255,77,94,.3)}
+  .btn.danger:hover{background:rgba(255,77,94,.1);border-color:var(--red)}
+  .btn:focus-visible,.icon-btn:focus-visible,.im-chip:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .ft-top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(16px,calc((100vw - 1200px)/2 + 20px));background:color-mix(in srgb,var(--obsidian) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--fissure-soft)}
+  .ft-brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+  .ft-brand svg{width:22px;height:28px;flex:none}
+  .ft-brand b{font:700 16px/1.1 var(--display);color:var(--snow)}
+  .ft-brand span{display:block;font-size:11.5px;color:var(--ash-dim)}
+  .ft-sync{font-size:12px;color:var(--ash-dim);display:inline-flex;align-items:center;gap:7px}
+  .ft-sync i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+  .ft-sync.off i{background:var(--red)}
+  .ft-user{font-family:var(--mono);font-size:11.5px;color:var(--ash);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ft-main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:22px 20px 60px}
+  .ft-title h1{margin:0;font:700 24px/1.2 var(--display);color:var(--snow)}
+  .ft-title p{margin:6px 0 18px;font-size:13px;color:var(--ash-dim);max-width:72ch}
+  .ft-approvals{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-bottom:8px}
+  .ft-approvals .arq-panel{margin-bottom:0;padding:16px 18px;height:100%}
+  .ft-approvals .arq-list{max-height:340px;overflow:auto}
+  .ft-signin{max-width:440px;margin:60px auto;padding:30px 28px;text-align:center;display:grid;justify-items:center;gap:6px}
+  .ft-signin h1{margin:0;font:700 21px/1.25 var(--display);color:var(--snow);text-wrap:balance}
+  .ft-signin p{margin:4px 0 14px;font-size:13px;color:var(--ash-dim)}
+  .ft-signin .ft-signin-err{min-height:1.4em;color:var(--red);margin:10px 0 4px}
+  .ft-back{font-size:12.5px;color:var(--ash);text-decoration:underline;text-underline-offset:3px}
+  .ft-loading{padding:60px 20px;text-align:center;color:var(--ash-dim)}
+  .ft-error{margin:40px auto;max-width:460px;text-align:center;color:var(--ash)}
+  .ft-error .btn{margin-top:14px}
+  @media (max-width:640px){
+    .ft-user{display:none}
+    .ft-approvals{grid-template-columns:1fr}
+    .arq-row{flex-wrap:wrap}
+    .arq-actions{width:100%;justify-content:flex-end}
+    .im-branch-opts{grid-template-columns:1fr}
+    .im-card-actions{opacity:1;transform:none}
+  }
+  @media (prefers-reduced-motion:reduce){ .im-team-body-outer,.im-chevron,.im-card,.toast{transition:none} .sc-panel{animation:none} }
+
 </style>
 </head>
 <body>
-  <div class="card">
-    <svg class="flame" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#lg)"/>
-      <defs><linearGradient id="lg" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
-    </svg>
-    <div class="brand">LAVA Automation</div>
-    <h1>Fulfillment Team</h1>
-    <p>This portal is coming soon. There's nothing to sign in to here yet — check back once it's built out.</p>
-    <a class="back" href="index.html">Back to login</a>
+<header class="ft-top">
+  <div class="ft-brand">
+    <svg viewBox="0 0 24 30" fill="none" aria-hidden="true"><path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#ftFlame)"/><defs><linearGradient id="ftFlame" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs></svg>
+    <div><b>Fulfillment Team</b><span>LAVA Automation</span></div>
   </div>
+  <span class="ft-sync" id="ftSync"><i></i><span id="ftSyncText">Connecting…</span></span>
+  <span class="ft-user" id="ftUser"></span>
+  <button type="button" class="btn ghost" id="ftSignOut">Sign out</button>
+</header>
+<main class="ft-main" id="ftMain">
+  <div class="ft-title">
+    <h1>Internal Data</h1>
+    <p>The company staff directory and portal access. Approve access requests and VA Dashboard sign-ups here; changes reach the Customer Success dashboard's Team Leader, Account Manager and Sales Rep lists right away.</p>
+  </div>
+  <div class="ft-approvals">
+    <div id="arqPanelHost"></div>
+    <div id="vaqPanelHost"></div>
+  </div>
+  <div id="internalDataView"><div class="ft-loading">Loading the team directory…</div></div>
+</main>
+<div class="sc-overlay" id="internalMemberOverlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="internalMemberTitle">
+  <div class="sc-panel" style="width:min(440px,100%)">
+    <div class="sc-head">
+      <div><h2 id="internalMemberTitle">Add Team Member</h2></div>
+      <button class="icon-btn" id="internalMemberClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body">
+      <div class="field"><label>Status</label><select id="imStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+      <div class="field"><label>Name</label><input type="text" id="imName" placeholder="Full name…"></div>
+      <div class="field"><label>Email</label><input type="email" id="imEmail" placeholder="name@lavaautomation.com"></div>
+      <div class="field"><label>Team</label><select id="imTeam"></select></div>
+      <div class="field"><label>Designation</label><select id="imDesignation"></select></div>
+      <div class="field" id="imOtherField" style="display:none"><label>Please specify</label><input type="text" id="imOther" placeholder="Describe their role…"></div>
+      <div class="field" id="imEaForField" style="display:none"><label id="imEaForLabel">Assigned to</label><select id="imEaFor"></select></div>
+      <div class="field">
+        <label>Security Level</label>
+        <select id="imSecurityLevel">
+          <option value="">No portal access</option>
+          <option value="1">Level 1 — one branch</option>
+          <option value="2">Level 2 — two or more branches</option>
+          <option value="3">Level 3 — all branches</option>
+        </select>
+      </div>
+      <div class="field" id="imBranchesField" style="display:none">
+        <label>Allowed branch(es)</label>
+        <div class="im-branch-opts" id="imBranchOpts">
+          <label class="im-branch-opt"><input type="checkbox" data-branch="account-directors"> Account Director/Managers</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="training"> Training Department</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="fst"> Fulfillment Service Team</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="accounting"> Accounting and Finance</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="rd"> R&amp;D</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="sales"> Sales</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="it"> IT</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="phd"> PH Director</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="ft"> Fulfillment Team</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="hr"> HR</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="marketing"> Marketing Team</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="aatd"> Agency Automate/TD</label>
+          <label class="im-branch-opt"><input type="checkbox" data-branch="dd"> Department Directors</label>
+        </div>
+        <div class="im-branch-hint" id="imBranchHint"></div>
+      </div>
+      <div class="field" id="imBranchesAllNote" style="display:none">
+        <label>Allowed branch(es)</label>
+        <div class="im-branch-all-note">Grants access to all branches.</div>
+      </div>
+      <div class="field">
+        <label>VA Dashboard</label>
+        <div class="im-branch-opts">
+          <label class="im-branch-opt"><input type="checkbox" id="imVaDashboardAdmin"> Grant VA Dashboard admin access</label>
+        </div>
+        <div class="im-branch-hint">Not one of the branches above or the login screen's dropdown — a separate portal. Checking this lets this person post company-wide announcements to every VA's Home feed in VA Dashboard.</div>
+      </div>
+    </div>
+    <div class="sc-foot">
+      <button class="btn ghost" id="internalMemberCancelBtn">Cancel</button>
+      <button class="btn primary" id="internalMemberSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+<div class="photo-lightbox-scrim" id="photoLightboxScrim">
+  <div class="photo-lightbox-wrap">
+    <img class="photo-lightbox-img" id="photoLightboxImg" alt="Team member photo">
+    <button type="button" class="photo-lightbox-close" id="photoLightboxClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ===================== Fulfillment Team portal =====================
+   Owns Internal Data (moved here from the Customer Success dashboard,
+   index.html, in Dec 2026): the staff directory and Security Levels,
+   Access Requests (from the login page's "Request for an Access"), and
+   VA Dashboard sign-up approvals. Everything below the "copied from
+   index.html" marker is the same code that ran there, unchanged; this
+   part only supplies what index.html used to provide around it:
+
+   - Session: index.html's login mints an 'ft' token (Google sign-in,
+     checked against Internal Data's Security Level for the Fulfillment
+     Team branch) and stores it as localStorage['lava_auth_ft'].
+   - Data: one call, /api/write op:'ftLoad', returns the directory, the
+     pending access requests and every VA Dashboard account (pending ones
+     for review, all of them for the green/red sign-up icon). It's polled
+     every 20s while the tab is visible, so a new request shows up here
+     (with a toast and a count in the tab title) without a reload; the
+     server still e-mails the notification the moment one lands.
+   - Writes: a dbFrom() shim with the same chain index.html used
+     (.upsert / .update().eq / .delete().eq), posting role:'ft' to
+     /api/write, which only allows these three tables for this role.
+   The main dashboard keeps reading internal_team_members live, so its
+   Team Leader / Account Manager / Sales Rep lists, Office View and the
+   VA sign-up icons stay connected to whatever is saved here. */
+const FT_TOKEN_KEY='lava_auth_ft';
+let ftToken=''; try{ ftToken=localStorage.getItem(FT_TOKEN_KEY)||''; }catch(e){}
+const CLOUD=true, supa=true;
+const TABLES={ internalTeam:'internal_team_members', accessRequests:'access_requests', vaAccounts:'va_accounts' };
+/* Sign-in lives here too, not only on the main login screen: someone
+   already signed in to the Customer Success dashboard would otherwise
+   have to sign out of it to reach this portal. Same Google client and
+   the same /api/google-login check (branch 'ft'). */
+const GOOGLE_CLIENT_ID='19332665965-4la6j8r45uvdrnitglc6bodr3bo7fcnc.apps.googleusercontent.com';
+let ftGisTries=0;
+function ftShowSignIn(msg){
+  clearInterval(ftTimer); ftToken='';
+  ['ftSync','ftUser','ftSignOut'].forEach(id=>{ const el=document.getElementById(id); if(el) el.hidden=true; });
+  document.title='Fulfillment Team · LAVA Automation';
+  document.getElementById('ftMain').innerHTML=`<div class="ft-signin panel">
+    <h1>Sign in to Fulfillment Team</h1>
+    <p>Use your LAVA Automation Google account. Access comes from your Security Level in Internal Data.</p>
+    <div id="ftGoogleBtn"></div>
+    <p class="ft-signin-err" id="ftSignInErr" role="alert">${msg?esc(msg):''}</p>
+    <a class="ft-back" href="index.html">Back to the main login</a>
+  </div>`;
+  ftInitGoogle();
+}
+function ftInitGoogle(){
+  if(!(window.google && google.accounts && google.accounts.id)){
+    if(ftGisTries++<60) setTimeout(ftInitGoogle,150);
+    else { const e=document.getElementById('ftSignInErr'); if(e) e.textContent='Google sign-in could not load. Check your connection and reload.'; }
+    return;
+  }
+  google.accounts.id.initialize({ client_id:GOOGLE_CLIENT_ID, callback:ftOnCredential });
+  const el=document.getElementById('ftGoogleBtn');
+  if(el) google.accounts.id.renderButton(el,{ theme:'filled_black', size:'large', shape:'pill', text:'signin_with', width:280 });
+}
+async function ftOnCredential(response){
+  const err=document.getElementById('ftSignInErr'); if(err) err.textContent='Checking…';
+  try{
+    const r=await fetch('/api/google-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:response.credential, branch:'ft'})});
+    const data=await r.json().catch(()=>({}));
+    if(data && data.ok && data.token){ try{ localStorage.setItem(FT_TOKEN_KEY,data.token); }catch(e){} location.reload(); return; }
+    if(err) err.textContent=(data && data.error) || 'This Google account isn’t authorized for the Fulfillment Team portal.';
+  }catch(e){ if(err) err.textContent='Could not verify sign-in right now.'; }
+}
+function ftSignedOut(msg){ try{ localStorage.removeItem(FT_TOKEN_KEY); }catch(e){} ftShowSignIn(typeof msg==='string'?msg:''); }
+async function ftApi(body){
+  const r=await fetch('/api/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({role:'ft',credentialHash:ftToken},body))});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===403){ ftSignedOut('Your sign-in has expired, or this account no longer has Fulfillment Team access. Sign in again.'); throw new Error('Your sign-in has expired.'); }
+  if(!r.ok || d.error) throw new Error((d && d.error && (d.error.message||(typeof d.error==='string'?d.error:JSON.stringify(d.error)))) || ('HTTP '+r.status));
+  return d.data;
+}
+function dbFrom(table){
+  const run=(op,opts)=>ftApi(Object.assign({table,op},opts)).then(data=>{ ftRefreshSoon(); return {data,error:null}; });
+  return {
+    insert(payload){ return run('insert',{payload}); },
+    upsert(payload,o){ return run('upsert',{payload,onConflict:(o&&o.onConflict)||undefined}); },
+    update(payload){ return { eq(col,val){ return run('update',{payload,match:{col,val}}); } }; },
+    delete(){ return { eq(col,val){ return run('delete',{match:{col,val}}); } }; }
+  };
+}
+let internalTeamMembers=[], internalTeamLoaded=false;
+let accessRequests=[], accessRequestsLoaded=false;
+let vaAccounts=[], vaAccountsLoaded=false, vaAccountEmailSet=new Set();
+let ftSig='', ftKnown=null, ftSearchQ='', ftTimer=null, ftSoonTimer=null;
+function ftSetSync(ok,text){
+  const s=document.getElementById('ftSync'); if(s) s.classList.toggle('off',!ok);
+  const t=document.getElementById('ftSyncText'); if(t) t.textContent=text;
+}
+function ftPendingTitle(){
+  const n=accessRequests.length+vaAccounts.length;
+  document.title=(n?'('+n+') ':'')+'Fulfillment Team · LAVA Automation';
+}
+function ftDrawerOpen(){ const ov=document.getElementById('internalMemberOverlay'); return !!(ov && ov.classList.contains('open')); }
+function ftRenderAll(){
+  const si=document.getElementById('imSearchInput'), hadFocus=si && document.activeElement===si;
+  renderInternalDataArea();
+  const s2=document.getElementById('imSearchInput');
+  if(s2 && ftSearchQ){ s2.value=ftSearchQ; s2.dispatchEvent(new Event('input')); }
+  if(s2 && hadFocus) s2.focus();
+}
+async function ftRefresh(initial){
+  let d;
+  try{ d=await ftApi({op:'ftLoad'}); }
+  catch(e){
+    ftSetSync(false,'Offline, retrying');
+    if(initial && !internalTeamLoaded){
+      const v=document.getElementById('internalDataView');
+      if(v) v.innerHTML=`<div class="ft-error"><div>Could not load the directory: ${esc(e.message)}</div><button type="button" class="btn" onclick="ftRefresh(true)">Try again</button></div>`;
+    }
+    return;
+  }
+  const u=document.getElementById('ftUser'); if(u){ u.textContent=d.email||''; u.title=d.email||''; }
+  const members=(d.members||[]).map(normalizeInternalTeamRow).sort((a,b)=>(a.pos||0)-(b.pos||0));
+  const reqs=(d.accessRequests||[]).map(normalizeAccessRequestRow);
+  const allVa=(d.vaAccounts||[]);
+  const pendingVa=allVa.filter(r=>(r.status||'pending')==='pending').map(normalizeVaAccountRow);
+  // anything new since the last check gets a toast (not on the first load)
+  const ids=new Set([...reqs.map(r=>'a'+r.id), ...pendingVa.map(r=>'v'+r.id)]);
+  if(ftKnown){
+    const newReq=reqs.filter(r=>!ftKnown.has('a'+r.id)), newVa=pendingVa.filter(r=>!ftKnown.has('v'+r.id));
+    if(newReq.length) toast('New access request: '+accessRequestFullName(newReq[0])+(newReq.length>1?' and '+(newReq.length-1)+' more':''));
+    else if(newVa.length) toast('New VA Dashboard sign-up: '+(newVa[0].name||newVa[0].email)+(newVa.length>1?' and '+(newVa.length-1)+' more':''));
+  }
+  ftKnown=ids;
+  const sig=JSON.stringify([members,reqs,pendingVa,allVa.length]);
+  ftSetSync(true,'Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));
+  if(sig===ftSig) return;
+  ftSig=sig;
+  internalTeamMembers=members; internalTeamLoaded=true; saveInternalTeamLocal();
+  accessRequests=reqs; accessRequestsLoaded=true;
+  vaAccounts=pendingVa; vaAccountsLoaded=true;
+  vaAccountEmailSet=new Set(allVa.map(r=>String(r.email||'').trim().toLowerCase()).filter(Boolean));
+  ftPendingTitle();
+  if(ftDrawerOpen()){ renderAccessRequestsPanel(); renderVaAccountsPanel(); }
+  else ftRenderAll();
+}
+function ftRefreshSoon(){ clearTimeout(ftSoonTimer); ftSoonTimer=setTimeout(()=>ftRefresh(false),1500); }
+function ftStartPolling(){
+  clearInterval(ftTimer);
+  ftTimer=setInterval(()=>{ if(document.visibilityState==='visible') ftRefresh(false); },20000);
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') ftRefresh(false); });
+document.addEventListener('input',e=>{ if(e.target && e.target.id==='imSearchInput') ftSearchQ=e.target.value; });
+document.addEventListener('click',e=>{ if(e.target && e.target.closest && e.target.closest('#imSearchClear')) ftSearchQ=''; });
+
+/* ---------- copied from index.html (Internal Data and its helpers) ---------- */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function genId(){ try{ return crypto.randomUUID(); }catch(e){ return 'id-'+Math.random().toString(36).slice(2)+Date.now().toString(36); } }
+const ICON_DELETE_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>`;
+const ICON_EDIT_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg>`;
+let _toastTimer=null;
+function toast(msg){
+  const t=document.getElementById('toast'); if(!t) return;
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>t.classList.remove('show'),2600);
+}
+let _a11yFocusStack=[];
+function a11yModalOpened(el, preferredSelector){
+  if(!el) return;
+  _a11yFocusStack.push(document.activeElement);
+  requestAnimationFrame(()=>{
+    const target = (preferredSelector && el.querySelector(preferredSelector))
+      || el.querySelector('button,[href],input:not([type="hidden"]),select,textarea,[tabindex]:not([tabindex="-1"])');
+    if(target) target.focus();
+  });
+}
+function a11yModalClosed(){
+  const prev=_a11yFocusStack.pop();
+  if(prev && typeof prev.focus==='function' && document.body.contains(prev)) prev.focus();
+}
+let _confirmEl=null;
+function removeConfirm(){ if(_confirmEl){ _confirmEl.remove(); _confirmEl=null; } }
+/* `opts` is optional — every pre-existing call site (agency/VA/internal
+   member/concern/link deletes, etc.) omits it and keeps getting the
+   original Cancel/Delete red-ghost-button wording, unchanged. Only
+   non-destructive yes-or-no confirmations (Accept/Deny on Access Requests
+   and VA Accounts) pass {confirmLabel:'Yes', cancelLabel:'No', danger:false}
+   — "Delete" as the button label on an Accept action read as if it would
+   delete something, not approve it. */
+function showConfirm(e, message, onYes, opts){
+  removeConfirm();
+  const o=opts||{};
+  const confirmLabel=o.confirmLabel||'Delete';
+  const cancelLabel=o.cancelLabel||'Cancel';
+  const dangerCls=(o.danger===false)?'':'danger';
+  const el=document.createElement('div'); el.className='confirm';
+  el.innerHTML=`<p>${esc(message)}</p><div class="row"><button class="btn ghost" data-no>${esc(cancelLabel)}</button><button class="btn ${dangerCls}" data-yes>${esc(confirmLabel)}</button></div>`;
+  document.body.appendChild(el);
+  const x=Math.min(e.clientX, window.innerWidth-230), y=Math.min(e.clientY, window.innerHeight-90);
+  el.style.left=Math.max(8,x)+'px'; el.style.top=Math.max(8,y)+'px';
+  el.querySelector('[data-no]').onclick=removeConfirm;
+  el.querySelector('[data-yes]').onclick=()=>{ removeConfirm(); onYes(); };
+  _confirmEl=el;
+}
+const INTERNAL_TEAMS=[
+  {key:'fulfillmentService', label:'Fulfillment Service Team', addLabel:'Add Fulfillment Service Team Member', designations:['Fulfillment Service Team','QA/QC Support Specialist','Dev Support Specialist','QA/QC Support Lead']},
+  {key:'customerSuccess', label:'Customer Success Team', addLabel:'Add Customer Success Team Member', designations:['Training Manager','Training Team','Team Lead','Account Manager (POC)','Others','Executive Assistant']},
+  {key:'accountingFinance', label:'Accounting and Finance Team', addLabel:'Add Accounting and Finance Team Member', designations:['Accounting and Finance Team']},
+  {key:'rnd', label:'R&D Team', addLabel:'Add R&D Team Member', designations:['R&D Team']},
+  {key:'sales', label:'Sales Team', addLabel:'Add Sales Team Member', designations:['Sales Team','Executive Assistant']},
+  {key:'it', label:'IT Team', addLabel:'Add IT Team Member', designations:['IT Team']},
+  {key:'phDirector', label:'PH Director Team', addLabel:'Add PH Director Team Member', designations:['PH DIRECTOR','Executive Assistant']},
+  {key:'fulfillment', label:'Fulfillment Team', addLabel:'Add Fulfillment Team Member', designations:['Fulfillment Team','Executive Assistant']},
+  {key:'hr', label:'HR Team', addLabel:'Add HR Team Member', designations:['HR Team','Executive Assistant']},
+  {key:'marketing', label:'Marketing Team', addLabel:'Add Marketing Team Member', designations:['Marketing Team','Social Media Specialist','Creative Project Manager','Multimedia Coordinator','Copy Coordinator','Video Coordinator','Design Coordinator','Executive Assistant']},
+  {key:'agencyAutomate', label:'Agency Automate/TD Team', addLabel:'Add Agency Automate/TD Team Member', designations:['Agency Automate/TD Team','Executive Assistant']},
+  {key:'directors', label:'Department Directors', addLabel:'Add Department Directors', designations:['Department Directors','CEO, Owner','Customer Success Director','Fulfillment Director','IT Director','Sales Director','Admin and Finance Director','R&D','HR Director','Marketing Director','PH Director']},
+];
+function internalTeamDef(key){ return INTERNAL_TEAMS.find(t=>t.key===key); }
+/* The "Request for an Access" panel's Team field (and access_requests.team)
+   uses the SAME 13 portal/branch keys as #loginRole and
+   api/_session.js's SECURITY_BRANCHES — not INTERNAL_TEAMS' own keys —
+   since that's what determines the single branch a Level 1 approval grants
+   (see amhAcceptAccessRequest()). This maps each one to the INTERNAL_TEAMS
+   key that owns its designations list, for populating the Designation
+   dropdown and for building the internal_team_members record on Accept
+   (see acceptAccessRequest()). account-directors/training both point at
+   customerSuccess (POC/Team Lead vs Training Manager/Team are both
+   designations on that one team). */
+const ACCESS_REQUEST_TEAM_LABELS = {
+  'account-directors':'For account director/managers', 'training':'Training department',
+  'fst':'Fulfillment Service Team', 'accounting':'Accounting and Finance', 'rd':'R&D',
+  'sales':'Sales', 'it':'IT', 'phd':'PH Director', 'ft':'Fulfillment Team', 'hr':'HR',
+  'marketing':'Marketing Team', 'aatd':'Agency Automate/TD', 'dd':'Department Directors'
+};
+const ACCESS_REQUEST_TEAM_TO_INTERNAL_KEY = {
+  'account-directors':'customerSuccess', 'training':'customerSuccess', 'fst':'fulfillmentService',
+  'accounting':'accountingFinance', 'rd':'rnd', 'sales':'sales', 'it':'it', 'phd':'phDirector',
+  'ft':'fulfillment', 'hr':'hr', 'marketing':'marketing', 'aatd':'agencyAutomate', 'dd':'directors'
+};
+const INTERNAL_TEAM_KEY='lava_internal_team_v1';
+function loadInternalTeamLocal(){ try{ const a=JSON.parse(localStorage.getItem(INTERNAL_TEAM_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function saveInternalTeamLocal(){ try{ localStorage.setItem(INTERNAL_TEAM_KEY, JSON.stringify(internalTeamMembers)); }catch(e){} }
+function normalizeInternalTeamRow(row){
+  return { id:row.id, status:row.status==='inactive'?'inactive':'active', team:row.team||'', name:row.name||'', email:row.email||'', designation:row.designation||'', designationOther:row.designation_other||'', eaFor:row.ea_for||'', pos:row.pos||0, securityLevel:row.security_level||0, allowedBranches:Array.isArray(row.allowed_branches)?row.allowed_branches:[], photoUrl:row.photo_url||'' };
+}
+function normalizeAccessRequestRow(row){
+  return { id:row.id, firstName:row.first_name||'', lastName:row.last_name||'', suffix:row.suffix||'', team:row.team||'', designation:row.designation||'', email:row.email||'', status:row.status||'pending', createdAt:row.created_at||'' };
+}
+function accessRequestFullName(r){ return [r.firstName,r.lastName,r.suffix].filter(Boolean).join(' ')||'(unnamed)'; }
+function accessRequestRowHTML(r){
+  const teamLabel=ACCESS_REQUEST_TEAM_LABELS[r.team]||r.team||'—';
+  return `<div class="arq-row" data-arq-row="${esc(r.id)}">
+    <div class="im-avatar">${esc(internalInitials(accessRequestFullName(r)))}</div>
+    <div class="arq-main">
+      <div class="arq-name">${esc(accessRequestFullName(r))}</div>
+      <div class="arq-meta">${esc(teamLabel)} · ${esc(r.designation||'—')}</div>
+      <div class="arq-meta">${esc(r.email||'—')}</div>
+    </div>
+    <div class="arq-actions">
+      <button type="button" class="btn ghost" data-arq-deny="${esc(r.id)}">Deny</button>
+      <button type="button" class="btn" data-arq-accept="${esc(r.id)}">Accept</button>
+    </div>
+  </div>`;
+}
+function renderAccessRequestsPanel(){
+  const host=document.getElementById('arqPanelHost'); if(!host) return;
+  if(!accessRequestsLoaded){ host.innerHTML=''; return; }
+  const n=accessRequests.length;
+  host.innerHTML = n
+    ? `<div class="panel arq-panel">
+        <div class="arq-head"><h4>Access Requests</h4><span class="arq-badge">${n} pending</span></div>
+        <div class="arq-list">${accessRequests.map(accessRequestRowHTML).join('')}</div>
+      </div>`
+    : `<div class="panel arq-panel arq-panel-empty">
+        <div class="arq-head"><h4>Access Requests</h4><span class="arq-badge arq-badge-zero">0 pending</span></div>
+      </div>`;
+  host.querySelectorAll('[data-arq-accept]').forEach(b=>{ b.onclick=(e)=>acceptAccessRequest(b.dataset.arqAccept, e); });
+  host.querySelectorAll('[data-arq-deny]').forEach(b=>{ b.onclick=(e)=>denyAccessRequest(b.dataset.arqDeny, e); });
+}
+function acceptAccessRequest(id, e){
+  const r=accessRequests.find(x=>x.id===id); if(!r) return;
+  const teamLabel=ACCESS_REQUEST_TEAM_LABELS[r.team]||r.team;
+  showConfirm(e, `Grant ${accessRequestFullName(r)} Level 1 access to ${teamLabel}?`, async ()=>{
+    const internalKey=ACCESS_REQUEST_TEAM_TO_INTERNAL_KEY[r.team]||'';
+    internalMemberAdd({ team:internalKey, name:accessRequestFullName(r), email:r.email, designation:r.designation, securityLevel:1, allowedBranches:[r.team] });
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.accessRequests).update({status:'approved', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    accessRequests=accessRequests.filter(x=>x.id!==id);
+    renderInternalDataArea();
+    toast(accessRequestFullName(r)+' added to Internal Data with Level 1 access');
+  }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
+}
+function denyAccessRequest(id, e){
+  const r=accessRequests.find(x=>x.id===id); if(!r) return;
+  showConfirm(e, `Deny ${accessRequestFullName(r)}'s request?`, async ()=>{
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.accessRequests).update({status:'denied', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    accessRequests=accessRequests.filter(x=>x.id!==id);
+    renderAccessRequestsPanel();
+    toast('Request denied');
+  }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
+}
+function normalizeVaAccountRow(row){
+  return { id:row.id, name:row.name||'', email:row.email||'', status:row.status||'pending', createdAt:row.created_at||'' };
+}
+function vaAccountRowHTML(r){
+  return `<div class="arq-row" data-vaq-row="${esc(r.id)}">
+    <div class="im-avatar">${esc(internalInitials(r.name||'VA'))}</div>
+    <div class="arq-main">
+      <div class="arq-name">${esc(r.name||'(unnamed)')}</div>
+      <div class="arq-meta">${esc(r.email||'—')}</div>
+    </div>
+    <div class="arq-actions">
+      <button type="button" class="btn ghost" data-vaq-deny="${esc(r.id)}">Deny</button>
+      <button type="button" class="btn" data-vaq-accept="${esc(r.id)}">Accept</button>
+    </div>
+  </div>`;
+}
+function renderVaAccountsPanel(){
+  const host=document.getElementById('vaqPanelHost'); if(!host) return;
+  if(!vaAccountsLoaded){ host.innerHTML=''; return; }
+  const n=vaAccounts.length;
+  host.innerHTML = n
+    ? `<div class="panel arq-panel">
+        <div class="arq-head"><h4>VA Dashboard Sign-ups</h4><span class="arq-badge">${n} pending</span></div>
+        <div class="arq-list">${vaAccounts.map(vaAccountRowHTML).join('')}</div>
+      </div>`
+    : `<div class="panel arq-panel arq-panel-empty">
+        <div class="arq-head"><h4>VA Dashboard Sign-ups</h4><span class="arq-badge arq-badge-zero">0 pending</span></div>
+      </div>`;
+  host.querySelectorAll('[data-vaq-accept]').forEach(b=>{ b.onclick=(e)=>acceptVaAccount(b.dataset.vaqAccept, e); });
+  host.querySelectorAll('[data-vaq-deny]').forEach(b=>{ b.onclick=(e)=>denyVaAccount(b.dataset.vaqDeny, e); });
+}
+function acceptVaAccount(id, e){
+  const r=vaAccounts.find(x=>x.id===id); if(!r) return;
+  showConfirm(e, `Approve ${r.name||'this VA'} for VA Dashboard access?`, async ()=>{
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.vaAccounts).update({status:'approved', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    vaAccounts=vaAccounts.filter(x=>x.id!==id);
+    renderVaAccountsPanel();
+    toast(r.name+' approved for VA Dashboard access');
+  }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
+}
+function denyVaAccount(id, e){
+  const r=vaAccounts.find(x=>x.id===id); if(!r) return;
+  showConfirm(e, `Deny ${r.name||'this VA'}'s request?`, async ()=>{
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.vaAccounts).update({status:'denied', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    vaAccounts=vaAccounts.filter(x=>x.id!==id);
+    renderVaAccountsPanel();
+    toast('Request denied');
+  }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
+}
+function internalMemberCloudSync(row){
+  if(!(CLOUD && supa)) return;
+  dbFrom(TABLES.internalTeam).upsert({ id:row.id, status:row.status==='inactive'?'inactive':'active', team:row.team, name:row.name||'', email:row.email||'', designation:row.designation||'', designation_other:row.designationOther||'', ea_for:row.eaFor||'', pos:row.pos||0, security_level:row.securityLevel||0, allowed_branches:row.allowedBranches||[], photo_url:row.photoUrl||'' }, {onConflict:'id'})
+    .catch(err=>{ console.warn('Internal team member cloud sync failed — saved locally only.', err); toast('⚠ "'+(row.name||'This member')+'" saved locally, but could not sync to the cloud yet.'); });
+}
+function internalMemberAdd(rec){
+  const row={ id:genId(), status:rec.status==='inactive'?'inactive':'active', team:rec.team, name:rec.name||'', email:rec.email||'', designation:rec.designation||'', designationOther:rec.designationOther||'', eaFor:rec.eaFor||'', pos:internalTeamMembers.length, securityLevel:rec.securityLevel||0, allowedBranches:rec.allowedBranches||[] };
+  internalTeamMembers.push(row);
+  saveInternalTeamLocal();
+  internalMemberCloudSync(row);
+  return row;
+}
+function internalMemberSet(id, patch){
+  const row=internalTeamMembers.find(r=>r.id===id); if(!row) return;
+  Object.assign(row, patch);
+  // An Inactive member always loses their profile photo too — enforced
+  // here (the one place status actually changes on an existing record),
+  // not just in the edit drawer's own save handler, so the invariant
+  // holds no matter which caller flips status to inactive.
+  if(row.status==='inactive') row.photoUrl='';
+  saveInternalTeamLocal();
+  internalMemberCloudSync(row);
+}
+function internalMemberRemove(id){
+  const idx=internalTeamMembers.findIndex(r=>r.id===id); if(idx<0) return;
+  internalTeamMembers.splice(idx,1);
+  saveInternalTeamLocal();
+  if(CLOUD && supa){ dbFrom(TABLES.internalTeam).delete().eq('id',id).catch(err=>{ console.warn('Internal team member delete failed to sync.', err); toast('⚠ Removed locally, but could not sync to the cloud yet.'); }); }
+}
+// Who a new Executive Assistant can be assigned to: for Customer Success
+// specifically an existing Account Manager/POC (per how this was asked
+// for); for every other team, any existing member of that same team who
+// isn't themselves an EA (an EA supporting an EA isn't a real case here).
+function internalEaCandidates(team){
+  const members=internalTeamMembers.filter(m=>m.team===team);
+  if(team==='customerSuccess') return members.filter(m=>m.designation==='Account Manager (POC)');
+  return members.filter(m=>m.designation!=='Executive Assistant');
+}
+/* Internal Data redesign — a per-team accordion of member cards, searchable
+   across the whole directory, instead of 12 permanently-stacked tables.
+   internalOpenTeams tracks which sections are expanded across re-renders
+   (add/edit/delete all re-render this area) so a save doesn't collapse
+   whatever the user had open; the first 3 teams start open so the page
+   isn't a wall of collapsed headers on first visit. */
+let internalOpenTeams = new Set(INTERNAL_TEAMS.slice(0,3).map(t=>t.key));
+const INTERNAL_TEAM_ACCENTS = ['var(--magma)','var(--gold)','var(--blue)','var(--green)','var(--orange)','var(--ember)','var(--red)'];
+function internalAccentFor(key){ return INTERNAL_TEAM_ACCENTS[INTERNAL_TEAMS.findIndex(t=>t.key===key) % INTERNAL_TEAM_ACCENTS.length]; }
+const INTERNAL_TEAM_ICON_PATHS = {
+  fulfillmentService: '<path d="M20 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
+  customerSuccess: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 19c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M17 7.5a3 3 0 1 1 2.2 5"/><path d="M15.5 13.2c2.6.4 4.5 2.6 4.5 5.8"/>',
+  accountingFinance: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  rnd: '<path d="M9 3h6M10 3v6l-5.5 9a1.6 1.6 0 0 0 1.4 2.4h12.2a1.6 1.6 0 0 0 1.4-2.4L14 9V3"/><path d="M7.5 15h9"/>',
+  sales: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m7 15 4-4 3 3 6-7"/>',
+  it: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/>',
+  phDirector: '<path d="M3 20V10l9-6 9 6v10"/><path d="M9 20v-6h6v6"/>',
+  fulfillment: '<path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v9l9 5 9-5V8"/><path d="M12 13v9"/>',
+  hr: '<circle cx="8.5" cy="8" r="3.2"/><path d="M2 19c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M18 8v6M15 11h6"/>',
+  marketing: '<path d="M3 11v2a1 1 0 0 0 1 1h2l4 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M17 8a5 5 0 0 1 0 8M20 5a9 9 0 0 1 0 14"/>',
+  agencyAutomate: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  directors: '<path d="M12 2 3 7v6c0 5 4 8.5 9 9 5-.5 9-4 9-9V7l-9-5Z"/><path d="m9 12 2 2 4-4"/>'
+};
+function internalInitials(name){
+  const parts=(name||'').trim().split(/\s+/).filter(Boolean);
+  if(!parts.length) return '?';
+  return (parts[0][0]+(parts[1]?parts[1][0]:'')).toUpperCase();
+}
+// 'team-leaders' stays mapped (though no longer a selectable checkbox —
+// see SECURITY_BRANCHES below) purely so anyone already saved with it
+// still shows a real label instead of the raw key.
+const SECURITY_BRANCH_LABELS={
+  'account-directors':'Account Director/Managers', 'training':'Training Department', 'team-leaders':'Team Lead',
+  fst:'Fulfillment Service Team', accounting:'Accounting and Finance', rd:'R&D', sales:'Sales', it:'IT',
+  phd:'PH Director', ft:'Fulfillment Team', hr:'HR', marketing:'Marketing Team', aatd:'Agency Automate/TD', dd:'Department Directors',
+  'va-dashboard':'VA Dashboard (admin)'
+};
+function securityLevelBadgeHTML(m){
+  if(!m.securityLevel) return '';
+  // 'va-dashboard' never counts toward a Level's own branch total (see
+  // saveInternalMemberDrawer) but can still ride along in the same array
+  // if this person also has a Level — shown here, not hidden, so the
+  // tooltip stays an honest list of everything this account can reach.
+  const branches=(m.allowedBranches||[]).map(b=>SECURITY_BRANCH_LABELS[b]||b);
+  return `<span class="badge b-red" title="Can log into: ${esc(branches.join(', ')||'—')}">🔒 Level ${m.securityLevel}</span>`;
+}
+// Independent of Security Level entirely — a Level-0 ("no portal
+// access") account can still be a VA Dashboard admin, so this badge
+// doesn't gate on m.securityLevel the way the one above does.
+function vaDashboardAdminBadgeHTML(m){
+  if(!Array.isArray(m.allowedBranches) || !m.allowedBranches.includes('va-dashboard')) return '';
+  return `<span class="badge b-red" title="Can post company-wide announcements to every VA's Home feed in VA Dashboard">🛡️ VA Dashboard admin</span>`;
+}
+function internalCardHTML(m){
+  const desigText = m.designation==='Others' ? (m.designationOther||'Others') : m.designation;
+  const eaNote = (m.designation==='Executive Assistant' && m.eaFor) ? `<div class="im-ea-note">Supports ${esc(m.eaFor)}</div>` : '';
+  const photoInner = m.photoUrl
+    ? `<img src="${esc(m.photoUrl)}" alt="">`
+    : `<div class="im-photo-placeholder">${esc(internalInitials(m.name))}</div>`;
+  return `<div class="im-card" data-name="${esc((m.name||'').toLowerCase())}" data-email="${esc((m.email||'').toLowerCase())}" data-desig="${esc((desigText||'').toLowerCase())}">
+    <div class="im-avatar im-photo-box" data-im-photo-box="${esc(m.id)}" title="${m.photoUrl?'View, replace, or delete photo':'Click to upload a photo'}">
+      ${photoInner}
+      <span class="im-photo-upload-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/></svg></span>
+    </div>
+    <input type="file" accept="image/*" class="im-photo-input" data-im-photo-input="${esc(m.id)}">
+    <div class="im-card-body">
+      <div class="im-card-name-row">
+        <div class="im-card-name" title="${esc(m.name||'')}">${esc(m.name||'—')}</div>
+        ${vaDashAccountStatusHTML(m)}
+      </div>
+      <div class="im-card-email" title="${esc(m.email||'')}">${esc(m.email||'—')}</div>
+      ${desigText?`<span class="badge b-general">${esc(desigText)}</span>`:''}
+      ${securityLevelBadgeHTML(m)}
+      ${vaDashboardAdminBadgeHTML(m)}
+      ${eaNote}
+    </div>
+    <div class="im-card-actions">
+      <button class="icon-btn" data-im-edit="${esc(m.id)}" title="Edit">${ICON_EDIT_SVG}</button>
+      <button class="icon-btn del" data-im-del="${esc(m.id)}" title="Remove">${ICON_DELETE_SVG}</button>
+    </div>
+  </div>`;
+}
+function internalTeamSectionHTML(def){
+  const c=internalAccentFor(def.key);
+  const members=internalTeamMembers.filter(m=>m.team===def.key).sort((a,b)=>(a.pos||0)-(b.pos||0));
+  const cards = members.length ? members.map(internalCardHTML).join('') : `<div class="im-empty-card">No one added yet.</div>`;
+  const iconPath = INTERNAL_TEAM_ICON_PATHS[def.key]||'';
+  return `<section class="im-team${internalOpenTeams.has(def.key)?' open':''}" id="im-team-${esc(def.key)}" data-team="${esc(def.key)}" style="--c:${c}">
+    <div class="im-team-head" data-im-toggle="${esc(def.key)}">
+      <div class="im-team-ico">${iconPath?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${iconPath}</svg>`:''}</div>
+      <div class="im-team-meta"><span class="im-team-name">${esc(def.label)}<span class="im-team-count"> · ${members.length}</span></span></div>
+      <button type="button" class="btn ghost" data-im-add="${esc(def.key)}">+ ${esc(def.addLabel)}</button>
+      <svg class="im-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+    </div>
+    <div class="im-team-body-outer"><div class="im-team-body-inner"><div class="im-team-body">
+      <div class="im-cards">${cards}</div>
+    </div></div></div>
+  </section>`;
+}
+function renderInternalDataArea(){
+  const host=document.getElementById('internalDataView'); if(!host) return;
+  if(!internalTeamLoaded){ host.innerHTML=`<div class="panel"><div class="empty"><div>Loading the team directory…</div></div></div>`; return; }
+  const total=internalTeamMembers.length;
+  const teamLeads=internalTeamMembers.filter(m=>m.designation==='Team Lead').length;
+  const eas=internalTeamMembers.filter(m=>m.designation==='Executive Assistant').length;
+  host.innerHTML = `
+    <div class="scr-header">
+      <p>Company-wide staff directory, by team. Search, expand a team, and add, edit, reassign, or remove anyone below.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="num">${total}</div><div class="lbl">Team Members</div></div>
+      <div class="stat g2"><div class="num">${INTERNAL_TEAMS.length}</div><div class="lbl">Teams</div></div>
+      <div class="stat g3"><div class="num">${teamLeads}</div><div class="lbl">Team Leads</div></div>
+      <div class="stat g4"><div class="num">${eas}</div><div class="lbl">Executive Assistants</div></div>
+    </div>
+    <div class="toolbar">
+      <div class="search" id="imSearchWrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="imSearchInput" placeholder="Search by name, email, or role…" autocomplete="off">
+        <button class="search-clear" id="imSearchClear" type="button" aria-label="Clear search" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <button type="button" class="btn ghost" id="imToggleAllBtn">Collapse all</button>
+    </div>
+    <div class="im-chip-rail" id="imChipRail">${INTERNAL_TEAMS.map(t=>{
+      const n=internalTeamMembers.filter(m=>m.team===t.key).length;
+      return `<button type="button" class="im-chip" data-im-jump="${esc(t.key)}" style="--c:${internalAccentFor(t.key)}"><span class="im-chip-sw"></span>${esc(t.label)}<span class="im-chip-ct">${n}</span></button>`;
+    }).join('')}</div>
+    <div id="imTeamList">${INTERNAL_TEAMS.map(internalTeamSectionHTML).join('')}</div>
+    <div class="im-no-results" id="imNoResults" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <div>No one matches “<span id="imNoResultsQuery"></span>”.</div>
+    </div>
+  `;
+  host.querySelectorAll('[data-im-add]').forEach(btn=>{ btn.onclick=(e)=>{ e.stopPropagation(); openInternalMemberDrawer(btn.dataset.imAdd, null); }; });
+  host.querySelectorAll('[data-im-edit]').forEach(btn=>{ btn.onclick=()=>openInternalMemberDrawer(null, btn.dataset.imEdit); });
+  host.querySelectorAll('[data-im-del]').forEach(btn=>{ btn.onclick=(e)=>confirmDeleteInternalMember(btn.dataset.imDel, e); });
+  host.querySelectorAll('[data-im-toggle]').forEach(head=>{
+    head.onclick=()=>{
+      const key=head.dataset.imToggle, sec=head.closest('.im-team');
+      if(internalOpenTeams.has(key)) internalOpenTeams.delete(key); else internalOpenTeams.add(key);
+      sec.classList.toggle('open', internalOpenTeams.has(key));
+    };
+  });
+  host.querySelectorAll('[data-im-jump]').forEach(chip=>{
+    chip.onclick=()=>{
+      const key=chip.dataset.imJump, sec=document.getElementById('im-team-'+key);
+      if(!sec) return;
+      internalOpenTeams.add(key);
+      sec.classList.add('open');
+      sec.scrollIntoView({behavior:'smooth', block:'start'});
+      sec.classList.add('pulse');
+      setTimeout(()=>sec.classList.remove('pulse'), 900);
+    };
+  });
+  const toggleAllBtn=document.getElementById('imToggleAllBtn');
+  toggleAllBtn.onclick=()=>{
+    const anyOpen=INTERNAL_TEAMS.some(t=>internalOpenTeams.has(t.key));
+    if(anyOpen) internalOpenTeams.clear(); else INTERNAL_TEAMS.forEach(t=>internalOpenTeams.add(t.key));
+    host.querySelectorAll('.im-team').forEach(sec=>sec.classList.toggle('open', internalOpenTeams.has(sec.dataset.team)));
+    toggleAllBtn.textContent = anyOpen ? 'Expand all' : 'Collapse all';
+  };
+  const searchInput=document.getElementById('imSearchInput');
+  const searchClear=document.getElementById('imSearchClear');
+  const noResults=document.getElementById('imNoResults');
+  const noResultsQuery=document.getElementById('imNoResultsQuery');
+  function applyInternalSearch(){
+    const q=searchInput.value.trim().toLowerCase();
+    searchClear.style.display = q ? 'flex' : 'none';
+    let anyVisible=false;
+    host.querySelectorAll('.im-team').forEach(sec=>{
+      const key=sec.dataset.team;
+      let matches=0;
+      const cards=sec.querySelectorAll('.im-card');
+      cards.forEach(card=>{
+        const hit = !q || card.dataset.name.includes(q) || card.dataset.email.includes(q) || card.dataset.desig.includes(q);
+        card.classList.toggle('no-match', !hit);
+        if(hit) matches++;
+      });
+      const hasCards=cards.length>0;
+      const show = !q || matches>0;
+      sec.hidden = hasCards ? !show : !!q;
+      if(show) anyVisible=true;
+      if(q && matches>0) sec.classList.add('open');
+      else if(!q) sec.classList.toggle('open', internalOpenTeams.has(key));
+    });
+    noResults.hidden = anyVisible || !q;
+    noResultsQuery.textContent = searchInput.value.trim();
+  }
+  searchInput.addEventListener('input', applyInternalSearch);
+  searchClear.addEventListener('click', ()=>{ searchInput.value=''; applyInternalSearch(); searchInput.focus(); });
+  renderAccessRequestsPanel();
+  renderVaAccountsPanel();
+}
+function confirmDeleteInternalMember(id, e){
+  const rec=internalTeamMembers.find(r=>r.id===id); if(!rec) return;
+  showConfirm(e, 'Remove '+(rec.name||'this member')+'?', ()=>{
+    internalMemberRemove(id);
+    renderInternalDataArea();
+    toast('Removed');
+  });
+}
+let _imEditId=null;
+function renderInternalMemberDesignationSelect(team, selected){
+  const def=internalTeamDef(team);
+  document.getElementById('imDesignation').innerHTML = def ? def.designations.map(d=>`<option value="${esc(d)}"${d===selected?' selected':''}>${esc(d)}</option>`).join('') : '';
+}
+function renderInternalMemberEaSelect(team, selected){
+  const cands=internalEaCandidates(team);
+  document.getElementById('imEaFor').innerHTML = cands.length
+    ? `<option value="">— Select —</option>` + cands.map(c=>`<option value="${esc(c.name)}"${c.name===selected?' selected':''}>${esc(c.name)}</option>`).join('')
+    : `<option value="">No one to assign to yet</option>`;
+}
+function refreshInternalMemberSubFields(){
+  const team=document.getElementById('imTeam').value;
+  const desig=document.getElementById('imDesignation').value;
+  document.getElementById('imOtherField').style.display = desig==='Others' ? '' : 'none';
+  document.getElementById('imEaForField').style.display = desig==='Executive Assistant' ? '' : 'none';
+  if(desig==='Executive Assistant'){
+    const def=internalTeamDef(team);
+    document.getElementById('imEaForLabel').textContent = team==='customerSuccess'
+      ? 'Which Account Manager/POC do they support?'
+      : `Which existing ${def?def.label:''} member do they support?`;
+  }
+}
+/* Security Level (Internal Data): which of the 3 login portals — Account
+   Director/Managers, Training Department, Team Lead — this person can
+   sign into. Level 1 = exactly one branch, Level 2 = two or more, Level 3
+   = all three (no picking — the checkboxes are hidden and access is
+   implicitly all three). Blank/no level = no portal access at all, the
+   correct default for the large majority of Internal Data entries who
+   aren't admins of anything. This is enforced server-side (see
+   api/_session.js's emailAllowedForBranch()) — this UI is how that access
+   actually gets granted or revoked now, not just a label.
+
+   The "VA Dashboard" checkbox below the branch list is a separate grant,
+   not a 4th login portal — it doesn't count toward a Level's branch
+   total and needs no Level at all, just an e-mail. It's stored as a
+   'va-dashboard' entry in that same allowed_branches array purely to
+   reuse the existing column/lookup, and is checked by
+   api/va-session.js's isVaDashboardAdmin() to decide who can post to
+   the VA Dashboard company feed. */
+// 'team-leaders' deliberately left out — Team Leaders was removed from
+// the login screen (see PLACEHOLDER_BRANCHES) and Internal Data's own
+// checkbox list, so it can no longer be newly granted, and Level 3
+// ("all branches") no longer includes it on a future save.
+const SECURITY_BRANCHES=['account-directors','training','fst','accounting','rd','sales','it','phd','ft','hr','marketing','aatd','dd'];
+function checkedSecurityBranches(){
+  return Array.from(document.querySelectorAll('#imBranchOpts input[data-branch]')).filter(cb=>cb.checked).map(cb=>cb.dataset.branch);
+}
+function setCheckedSecurityBranches(branches){
+  const set=new Set(branches||[]);
+  document.querySelectorAll('#imBranchOpts input[data-branch]').forEach(cb=>{ cb.checked=set.has(cb.dataset.branch); });
+}
+function refreshSecurityLevelFields(){
+  const level=document.getElementById('imSecurityLevel').value;
+  const branchesField=document.getElementById('imBranchesField');
+  const allNote=document.getElementById('imBranchesAllNote');
+  const hint=document.getElementById('imBranchHint');
+  const checkboxes=document.querySelectorAll('#imBranchOpts input[data-branch]');
+  if(level==='3'){
+    branchesField.style.display='none';
+    allNote.style.display='';
+  } else if(level==='1' || level==='2'){
+    branchesField.style.display='';
+    allNote.style.display='none';
+    checkboxes.forEach(cb=>{ cb.disabled=false; });
+    hint.textContent = level==='1' ? 'Choose exactly one branch.' : 'Choose two or more branches.';
+  } else {
+    // Keep "Allowed branch(es)" visible even at "No portal access" instead
+    // of hiding the whole field — with it hidden, a not-yet-configured
+    // member's profile looked like it was simply missing the Security
+    // Level feature entirely, rather than just having it unset. Disabled
+    // (not just unchecked) because saveInternalMemberDrawer() ignores
+    // these checkboxes at this level anyway — this is display-only, no
+    // access is granted until a level is actually picked and saved.
+    branchesField.style.display='';
+    allNote.style.display='none';
+    checkboxes.forEach(cb=>{ cb.checked=false; cb.disabled=true; });
+    hint.textContent = 'Select a Security Level above to choose which branch(es) this grants access to.';
+  }
+}
+// Level 1 behaves like a radio group — checking one unchecks the others —
+// even though it's built from plain checkboxes (so the same markup also
+// works, unconstrained, for Level 2).
+function wireSecurityBranchCheckboxes(){
+  document.querySelectorAll('#imBranchOpts input[data-branch]').forEach(cb=>{
+    cb.onchange=()=>{
+      if(document.getElementById('imSecurityLevel').value==='1' && cb.checked){
+        document.querySelectorAll('#imBranchOpts input[data-branch]').forEach(other=>{ if(other!==cb) other.checked=false; });
+      }
+    };
+  });
+}
+function openInternalMemberDrawer(teamKey, editId){
+  _imEditId=editId||null;
+  const rec=editId ? internalTeamMembers.find(r=>r.id===editId) : null;
+  const team=rec ? rec.team : teamKey;
+  document.getElementById('internalMemberTitle').textContent = editId ? 'Edit Team Member' : 'Add Team Member';
+  document.getElementById('imStatus').value = (rec && rec.status==='inactive') ? 'inactive' : 'active';
+  document.getElementById('imName').value = rec ? rec.name||'' : '';
+  document.getElementById('imEmail').value = rec ? rec.email||'' : '';
+  document.getElementById('imTeam').innerHTML = INTERNAL_TEAMS.map(t=>`<option value="${esc(t.key)}"${t.key===team?' selected':''}>${esc(t.label)}</option>`).join('');
+  renderInternalMemberDesignationSelect(team, rec?rec.designation:'');
+  document.getElementById('imOther').value = rec ? rec.designationOther||'' : '';
+  renderInternalMemberEaSelect(team, rec?rec.eaFor:'');
+  refreshInternalMemberSubFields();
+  document.getElementById('imSecurityLevel').value = rec && rec.securityLevel ? String(rec.securityLevel) : '';
+  setCheckedSecurityBranches(rec ? rec.allowedBranches : []);
+  document.getElementById('imVaDashboardAdmin').checked = !!(rec && Array.isArray(rec.allowedBranches) && rec.allowedBranches.includes('va-dashboard'));
+  refreshSecurityLevelFields();
+  wireSecurityBranchCheckboxes();
+  const ov=document.getElementById('internalMemberOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov);
+  setTimeout(()=>{ const el=document.getElementById('imName'); if(el) el.focus(); },50);
+}
+function closeInternalMemberDrawer(){
+  const ov=document.getElementById('internalMemberOverlay'); ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  _imEditId=null;
+  a11yModalClosed();
+}
+function saveInternalMemberDrawer(){
+  const status=document.getElementById('imStatus').value==='inactive' ? 'inactive' : 'active';
+  const name=(document.getElementById('imName').value||'').trim();
+  if(!name){ alert('Please enter a name.'); return; }
+  const email=(document.getElementById('imEmail').value||'').trim();
+  const team=document.getElementById('imTeam').value;
+  const designation=document.getElementById('imDesignation').value;
+  const designationOther=(document.getElementById('imOther').value||'').trim();
+  const eaFor=document.getElementById('imEaFor').value;
+  const levelRaw=document.getElementById('imSecurityLevel').value;
+  const securityLevel=levelRaw?+levelRaw:0;
+  let allowedBranches=[];
+  if(securityLevel===3){
+    allowedBranches=SECURITY_BRANCHES.slice();
+  } else if(securityLevel===1 || securityLevel===2){
+    allowedBranches=checkedSecurityBranches();
+    if(securityLevel===1 && allowedBranches.length!==1){ alert('Level 1 needs exactly one branch selected.'); return; }
+    if(securityLevel===2 && allowedBranches.length<2){ alert('Level 2 needs at least two branches selected.'); return; }
+    if(!email){ alert('A Security Level grants portal login access by email — please enter this person\'s email first.'); return; }
+  }
+  // VA Dashboard admin is a separate grant, not one of the 3 login-portal
+  // branches above — it's not counted toward Level 1/2's branch totals
+  // and doesn't require a Security Level at all, just an email (VA
+  // Dashboard admin access is looked up by e-mail, same as everything
+  // else there).
+  const vaDashboardAdmin=document.getElementById('imVaDashboardAdmin').checked;
+  if(vaDashboardAdmin){
+    if(!email){ alert('VA Dashboard admin access grants it by e-mail — please enter this person\'s e-mail first.'); return; }
+    allowedBranches=allowedBranches.concat('va-dashboard');
+  }
+  const rec={ status, team, name, email, designation, designationOther: designation==='Others'?designationOther:'', eaFor: designation==='Executive Assistant'?eaFor:'', securityLevel, allowedBranches };
+  if(_imEditId) internalMemberSet(_imEditId, rec); else internalMemberAdd(rec);
+  const wasEdit=!!_imEditId;
+  closeInternalMemberDrawer();
+  renderInternalDataArea();
+  toast((wasEdit?'Updated ':'Added ')+'"'+name+'"');
+}
+function vaDashAccountStatusHTML(v){
+  const email=String(v.email||'').trim().toLowerCase();
+  const hasAccount=!!(email && vaAccountEmailSet.has(email));
+  const title=!email ? 'No e-mail on file for this VA' : hasAccount ? 'Has a VA Dashboard account' : 'Has not signed up for the VA Dashboard yet';
+  return `<svg class="va-dash-status ${hasAccount?'yes':'no'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><title>${esc(title)}</title><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>`;
+}
+let _photoMenuEl=null;
+function closePhotoMenu(){ if(_photoMenuEl){ _photoMenuEl.remove(); _photoMenuEl=null; } }
+function closeInlineFlyout(){}
+function openPhotoLightbox(url){
+  if(!url) return;
+  document.getElementById('photoLightboxImg').src=url;
+  document.getElementById('photoLightboxScrim').classList.add('open');
+}
+function closePhotoLightbox(){ document.getElementById('photoLightboxScrim').classList.remove('open'); }
+/* Same click-to-upload photo box as VA cards above, just for Internal
+   Data's own team-member cards (internalCardHTML()) — shares the
+   compressImageFile() helper and the .inline-flyout/_photoMenuEl/
+   openPhotoLightbox() machinery with the VA version rather than
+   duplicating it, since only the box's own data source differs
+   (internalTeamMembers + internalMemberSet() instead of store.vas +
+   inlineSaveVaField()). */
+document.addEventListener('click', e=>{
+  const box=e.target.closest('[data-im-photo-box]');
+  if(box){
+    const id=box.dataset.imPhotoBox;
+    const rec=internalTeamMembers.find(m=>m.id===id);
+    if(rec && rec.photoUrl) openImPhotoMenu(box, id);
+    else { const input=box.parentElement.querySelector('[data-im-photo-input]'); if(input) input.click(); }
+  }
+});
+function openImPhotoMenu(box, id){
+  closePhotoMenu();
+  closeInlineFlyout();
+  const rec=internalTeamMembers.find(m=>m.id===id); if(!rec) return;
+  const menu=document.createElement('div');
+  menu.className='inline-flyout';
+  menu.setAttribute('role','menu');
+  menu.innerHTML=`
+    <div role="menuitem" class="photo-menu-row" data-photo-action="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>View Photo</div>
+    <div role="menuitem" class="photo-menu-row" data-photo-action="replace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/></svg>Add/Replace Photo</div>
+    <div role="menuitem" class="photo-menu-row danger" data-photo-action="delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>Delete Photo</div>
+  `;
+  document.body.appendChild(menu);
+  const r=box.getBoundingClientRect();
+  menu.style.left=Math.max(6,Math.min(r.left, window.innerWidth-menu.offsetWidth-6))+'px';
+  menu.style.top=Math.max(6,Math.min(r.bottom+6, window.innerHeight-menu.offsetHeight-6))+'px';
+  menu.querySelector('[data-photo-action="view"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); openPhotoLightbox(rec.photoUrl); };
+  menu.querySelector('[data-photo-action="replace"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); const input=box.parentElement.querySelector('[data-im-photo-input]'); if(input) input.click(); };
+  menu.querySelector('[data-photo-action="delete"]').onclick=(e)=>{ e.stopPropagation(); closePhotoMenu(); deleteImPhoto(id); };
+  _photoMenuEl=menu;
+}
+function deleteImPhoto(id){
+  const rec=internalTeamMembers.find(m=>m.id===id); if(!rec) return;
+  internalMemberSet(id, {photoUrl:''});
+  document.querySelectorAll(`[data-im-photo-box="${id}"]`).forEach(box=>{
+    const old=box.querySelector('img,.im-photo-placeholder'); if(old) old.remove();
+    const ph=document.createElement('div'); ph.className='im-photo-placeholder'; ph.textContent=internalInitials(rec.name);
+    box.insertBefore(ph, box.firstChild);
+  });
+}
+document.addEventListener('change', e=>{
+  const input=e.target.closest('[data-im-photo-input]');
+  if(!input) return;
+  const file=input.files && input.files[0];
+  if(!file) return;
+  const id=input.dataset.imPhotoInput;
+  compressImageFile(file, 220, 0.82).then(dataUrl=>{
+    const rec=internalTeamMembers.find(m=>m.id===id); if(!rec) return;
+    internalMemberSet(id, {photoUrl:dataUrl});
+    document.querySelectorAll(`[data-im-photo-box="${id}"]`).forEach(box=>{
+      const old=box.querySelector('img,.im-photo-placeholder'); if(old) old.remove();
+      const img=document.createElement('img'); img.src=dataUrl; img.alt='';
+      box.insertBefore(img, box.firstChild);
+    });
+  }).catch(()=>toast('Could not read that image'));
+  input.value='';
+});
+function compressImageFile(file, maxSize, quality){
+  return new Promise((resolve, reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(reader.error);
+    reader.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error('bad image'));
+      img.onload=()=>{
+        const scale=Math.min(1, maxSize/Math.max(img.width, img.height));
+        const w=Math.max(1, Math.round(img.width*scale)), h=Math.max(1, Math.round(img.height*scale));
+        const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src=reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+document.getElementById('imTeam').addEventListener('change', ()=>{
+  const team=document.getElementById('imTeam').value;
+  renderInternalMemberDesignationSelect(team, '');
+  renderInternalMemberEaSelect(team, '');
+  refreshInternalMemberSubFields();
+});
+document.getElementById('imDesignation').addEventListener('change', refreshInternalMemberSubFields);
+document.getElementById('imSecurityLevel').addEventListener('change', ()=>{ refreshSecurityLevelFields(); wireSecurityBranchCheckboxes(); });
+document.getElementById('internalMemberClose').onclick=closeInternalMemberDrawer;
+document.getElementById('internalMemberCancelBtn').onclick=closeInternalMemberDrawer;
+document.getElementById('internalMemberSaveBtn').onclick=saveInternalMemberDrawer;
+
+document.getElementById('internalMemberOverlay').addEventListener('click', e=>{ if(e.target.id==='internalMemberOverlay') closeInternalMemberDrawer(); });
+document.getElementById('photoLightboxClose').onclick=closePhotoLightbox;
+document.getElementById('photoLightboxScrim').onclick=(e)=>{ if(e.target.id==='photoLightboxScrim') closePhotoLightbox(); };
+document.addEventListener('click', e=>{ if(_photoMenuEl && !e.target.closest('.inline-flyout') && !e.target.closest('[data-im-photo-box]')) closePhotoMenu(); });
+document.addEventListener('click', e=>{ if(_confirmEl && !_confirmEl.contains(e.target)) removeConfirm(); }, true);
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Escape') return;
+  removeConfirm(); closePhotoMenu(); closePhotoLightbox();
+  if(ftDrawerOpen()) closeInternalMemberDrawer();
+});
+document.getElementById('ftSignOut').onclick=()=>ftSignedOut('');
+if(ftToken){ ftRefresh(true); ftStartPolling(); } else ftShowSignIn('');
+</script>
 </body>
 </html>

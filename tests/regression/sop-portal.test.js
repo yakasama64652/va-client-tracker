@@ -94,15 +94,17 @@ module.exports = async function run() {
 
     // Leaving the SOP view entirely while the Portal sub-tab is open must
     // hide the iframe view, not leave it stuck on screen (the actual bug
-    // reported: it stayed visible on top of Internal Data/Reports/Dashboard).
-    await page.evaluate(() => { const vs = document.getElementById('viewSelect'); vs.value = 'internal'; setView('internal'); });
+    // reported: it stayed visible on top of other views/Reports/Dashboard).
+    // (Internal Data used to be the "other view" here; it moved to the
+    // Fulfillment Team portal, so Team Lead Performance stands in.)
+    await page.evaluate(() => { const vs = document.getElementById('viewSelect'); vs.value = 'team-lead'; setView('team-lead'); });
     await page.waitForTimeout(200);
     let awayState = await page.evaluate(() => ({
       portalVisible: document.getElementById('sopPortalView').style.display !== 'none',
-      internalVisible: document.getElementById('internalDataView').style.display !== 'none',
+      otherVisible: document.getElementById('teamLeadView').style.display !== 'none',
     }));
-    assert(!awayState.portalVisible, 'Expected #sopPortalView to be hidden after switching to Internal Data, got display visible: ' + awayState.portalVisible);
-    assert(awayState.internalVisible, 'Expected Internal Data to actually be showing');
+    assert(!awayState.portalVisible, 'Expected #sopPortalView to be hidden after switching to Team Lead Performance, got display visible: ' + awayState.portalVisible);
+    assert(awayState.otherVisible, 'Expected Team Lead Performance to actually be showing');
 
     // Same check switching straight to the Main Dashboard.
     await page.evaluate(() => { const vs = document.getElementById('viewSelect'); vs.value = 'sop'; setView('sop'); });

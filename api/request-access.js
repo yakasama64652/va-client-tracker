@@ -102,7 +102,8 @@ module.exports = async function handler(req, res) {
       + '<b>Team:</b> ' + escHtml(teamLabel) + '<br>'
       + '<b>Designation:</b> ' + escHtml(designation) + '<br>'
       + '<b>Email:</b> ' + escHtml(email) + '</p>'
-      + '<p>Review and accept or deny this request from Internal Data &gt; Access Requests in the app.</p>'
+      + '<p>Review and accept or deny this request in the Fulfillment Team portal (Internal Data &gt; Access Requests): '
+      + '<a href="https://lava-automation.vercel.app/ft.html">open the Fulfillment Team portal</a>.</p>'
       + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Automation Tracker Console.</p></div>';
     await sendMail(ANDY_EMAIL, 'New access request: ' + fullName, emailBody);
 

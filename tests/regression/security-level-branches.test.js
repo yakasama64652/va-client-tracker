@@ -1,4 +1,4 @@
-// Regression test for Internal Data's "Allowed branch(es)" checklist
+// Regression test for Internal Data's (Fulfillment Team portal, ft.html) "Allowed branch(es)" checklist
 // (Add/Edit Team Member drawer, Security Level field) matching the login
 // screen's actual branch list: the 11 department branches added there
 // (see PLACEHOLDER_BRANCHES) must also be selectable here, and Team
@@ -12,9 +12,11 @@ const { withPage, assert, BASE_URL } = require('../helpers');
 
 module.exports = async function run() {
   const errors = await withPage(async (page) => {
-    await page.goto(`${BASE_URL}/index.html`, { waitUntil: 'domcontentloaded' });
+    // Internal Data lives in the Fulfillment Team portal (ft.html) now.
+    await page.addInitScript(() => { try { localStorage.setItem('lava_auth_ft', 'fake-ft-token'); } catch (e) {} });
+    await page.route('**/api/write', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { email: 'qa@example.com', members: [], accessRequests: [], vaAccounts: [] }, error: null }) }));
+    await page.goto(`${BASE_URL}/ft.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
-    await page.evaluate(() => { const ov = document.getElementById('loginOverlay'); if (ov) ov.style.display = 'none'; });
 
     await page.evaluate(() => { openInternalMemberDrawer('customerSuccess', null); });
     await page.evaluate(() => { document.getElementById('imSecurityLevel').value = '2'; refreshSecurityLevelFields(); wireSecurityBranchCheckboxes(); });
