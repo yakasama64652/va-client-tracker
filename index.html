@@ -4543,7 +4543,7 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
 function unlock(){
   const role = document.getElementById('loginRole').value;
   if(!role){ showLoginError('Please select your portal first.'); return; }
-  if(role==='account-directors' || role==='team-leaders' || role==='phd' || PLACEHOLDER_BRANCHES[role]){ showLoginError('Please sign in with Google above instead.'); return; }
+  if(role==='account-directors' || ROLE_CONFIG[role] || PLACEHOLDER_BRANCHES[role]){ showLoginError('Please sign in with Google above instead.'); return; }
   let effectiveRole = role;
   if(role === 'training'){
     const sub = document.getElementById('loginTrainingRole').value;
@@ -10567,7 +10567,13 @@ function applyLoginModeUI(){
   const role=document.getElementById('loginRole').value;
   const eff=currentEffectiveRole();
   const isPlaceholder = !!PLACEHOLDER_BRANCHES[role];
-  const isGoogle = role==='account-directors' || role==='team-leaders' || role==='phd' || eff==='training-manager' || eff==='training-team' || isPlaceholder;
+  // Every portal in #loginRole signs in with Google (each checked against
+  // Internal Data's Security Level server-side), so this keys off "a
+  // portal is picked" rather than a list of names: a portal that moves
+  // from PLACEHOLDER_BRANCHES to a real one (as Fulfillment Team did)
+  // can't silently lose its Google button. Training still waits for its
+  // sub-role, since that decides which role signs in.
+  const isGoogle = !!role && (role!=='training' || !!eff);
   const pendingSubRole = role==='training' && !eff;
   document.getElementById('googleLoginWrap').style.display = isGoogle ? '' : 'none';
   document.getElementById('unlockBtn').style.display = (isGoogle||pendingSubRole) ? 'none' : '';
