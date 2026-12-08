@@ -50,7 +50,9 @@ module.exports = async function run() {
     assert(r.karlaOverdue === 0 && r.karlaTotal === 2, 'Expected Karla\'s scope to only see her account (Gappy Agency + its VA), got total ' + r.karlaTotal);
 
     // Hidden while the login screen is up.
-    await page.evaluate(() => { scoutStart(); });
+    // Skip the once-a-day plan greeting here (scout-agents.test.js covers it)
+    // so the first poke is the regular problems summary.
+    await page.evaluate(() => { localStorage.setItem('lava_scout_v1', JSON.stringify({ lastMorning: scoutDayKey() })); scoutStart(); });
     await page.waitForTimeout(200);
     const hiddenAtLogin = await page.evaluate(() => getComputedStyle(document.getElementById('scoutBot')).display === 'none');
     assert(hiddenAtLogin, 'Expected Scout hidden while the login overlay is showing');

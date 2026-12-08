@@ -1505,10 +1505,10 @@
   .scout-sec[open] .scout-chev{transform:rotate(90deg)}
   .scout-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;padding:8px 16px 8px 34px;border:0;background:none;color:inherit;cursor:pointer;font:inherit}
   .scout-item:hover{background:var(--basalt-2)}
-  .scout-item-name{font-size:13px;color:var(--snow);font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .scout-item-name{grid-column:1;grid-row:1;font-size:13px;color:var(--snow);font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .scout-item-tag{font:600 11.5px var(--mono);color:var(--ash);white-space:nowrap;align-self:center;grid-column:2;grid-row:1 / span 2}
   .scout-item-tag.crit{color:var(--red)} .scout-item-tag.warn{color:var(--amber)}
-  .scout-item-sub{font-size:12px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .scout-item-sub{grid-column:1;grid-row:2;font-size:12px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .scout-more{padding:4px 16px 10px 34px;font-size:12px;color:var(--ash-dim)}
   .scout-clear{padding:28px 20px;text-align:center;color:var(--ash);font-size:13px}
   .scout-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--fissure-soft);font-size:12px;color:var(--ash-dim);flex-wrap:wrap}
@@ -1520,6 +1520,65 @@
     .scout-bubble,.scout-bubble.show{transform:none}
   }
   .scout-limb{fill:#9E1B2C;fill:color-mix(in srgb,var(--magma) 62%,#000)}
+  /* Scout panel modes: tabs, Fixes cards, Insights, My Day, Ask. */
+  .scout-panel{width:min(440px,calc(100vw - 28px));max-height:min(660px,calc(100vh - 180px))}
+  .scout-tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--fissure-soft);overflow-x:auto;flex:none}
+  .scout-tabs button{flex:none;display:flex;align-items:center;gap:6px;padding:9px 9px 8px;border:0;border-bottom:2px solid transparent;background:none;color:var(--ash);font:600 12.5px var(--body);cursor:pointer;white-space:nowrap}
+  .scout-tabs button:hover{color:var(--snow)}
+  .scout-tabs button.on{color:var(--snow);border-bottom-color:var(--magma)}
+  .scout-tabs button:focus-visible{outline:2px solid var(--magma);outline-offset:-2px}
+  .scout-tab-n{font:600 11px var(--mono);color:var(--ash-dim);font-variant-numeric:tabular-nums}
+  .scout-tab-n:empty{display:none}
+  .scout-row{display:flex;align-items:stretch}
+  .scout-row .scout-item{flex:1;min-width:0}
+  .scout-dismiss{flex:none;align-self:center;margin-right:12px;padding:4px 8px;border:1px solid var(--fissure);border-radius:7px;background:none;color:var(--ash-dim);font:500 11px var(--body);cursor:pointer;white-space:nowrap}
+  .scout-dismiss:hover{color:var(--snow);background:var(--basalt-2)}
+  .scout-dismiss:focus-visible,.scout-apply:focus-visible,.scout-card-actions button:focus-visible,.scout-chip:focus-visible,.scout-check:focus-visible,.scout-bulk:focus-visible,.scout-ask input:focus-visible,.scout-ask button:focus-visible,.scout-link:focus-visible{outline:2px solid var(--magma);outline-offset:2px}
+  .scout-fixchip{display:inline-block;margin-left:8px;padding:1px 6px;border-radius:5px;background:rgba(62,213,152,.14);color:var(--green);font:600 10.5px var(--body);vertical-align:1px}
+  .scout-intro{padding:10px 16px 6px;font-size:12.5px;color:var(--ash);line-height:1.5}
+  .scout-bulk{display:block;margin-top:8px;padding:6px 11px;border-radius:8px;border:0;background:linear-gradient(135deg,var(--magma),var(--ember));color:#fff;font:600 12px var(--body);cursor:pointer}
+  .scout-bulk[disabled]{opacity:.6;cursor:default}
+  .scout-card{margin:8px 12px;padding:11px 12px;border:1px solid var(--fissure-soft);border-radius:10px;background:var(--basalt-2)}
+  .scout-card-top{display:flex;align-items:center;gap:8px}
+  .scout-card-title{font:600 13px var(--body);color:var(--snow);min-width:0;flex:1}
+  .scout-conf{flex:none;font:600 10.5px var(--body);padding:2px 7px;border-radius:5px}
+  .scout-conf.high{background:rgba(62,213,152,.14);color:var(--green)}
+  .scout-conf.medium{background:rgba(255,193,94,.14);color:var(--amber)}
+  .scout-changes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .scout-change{font:600 12px var(--mono);color:var(--snow);background:var(--basalt-3);border:1px solid var(--fissure);border-radius:6px;padding:3px 7px}
+  .scout-change span{font:500 11px var(--body);color:var(--ash-dim);margin-right:2px}
+  .scout-card-why{margin-top:7px;font-size:12px;color:var(--ash);line-height:1.5}
+  .scout-card-actions{display:flex;gap:6px;margin-top:9px}
+  .scout-card-actions button{font:600 12px var(--body);border-radius:7px;padding:5px 10px;cursor:pointer;border:1px solid var(--fissure);background:transparent;color:var(--snow)}
+  .scout-card-actions button:hover{background:var(--basalt-3)}
+  .scout-card-actions .scout-apply{background:linear-gradient(135deg,var(--magma),var(--ember));border-color:transparent;color:#fff}
+  .scout-card-actions .scout-apply[disabled]{opacity:.6}
+  .scout-ins-kind{flex:none;font:500 11px var(--body);color:var(--ash-dim)}
+  .scout-sev.good{background:var(--green)}
+  .scout-sev.crit,.scout-sev.warn,.scout-sev.info{display:inline-block}
+  .scout-item-name .scout-sev{margin-right:7px;vertical-align:1px}
+  .scout-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .scout-chip{font:500 12px var(--body);padding:4px 9px;border-radius:14px;border:1px solid var(--fissure);background:var(--basalt-3);color:var(--snow);cursor:pointer}
+  .scout-chip:hover{border-color:var(--ash-dim)}
+  .scout-more-inline{font-size:12px;color:var(--ash-dim);align-self:center}
+  .scout-progress{padding:12px 16px 8px}
+  .scout-progress-txt{font-size:12.5px;color:var(--ash)}
+  .scout-progress-txt b{color:var(--snow)}
+  .scout-bar{height:6px;border-radius:3px;background:var(--basalt-3);margin-top:7px;overflow:hidden}
+  .scout-bar i{display:block;height:100%;background:var(--green);border-radius:3px;transition:width .4s}
+  .scout-task{display:flex;align-items:center;padding-left:14px}
+  .scout-task .scout-item{flex:1;min-width:0;padding-left:10px}
+  .scout-check{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--ash-dim);background:none;color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+  .scout-check svg{width:13px;height:13px}
+  .scout-task.done .scout-check{background:var(--green);border-color:var(--green)}
+  .scout-task.done .scout-item-name{color:var(--ash-dim);text-decoration:line-through}
+  .scout-ask{display:flex;gap:8px;padding:12px 14px 4px}
+  .scout-ask input{flex:1;min-width:0;background:var(--basalt-2);color:var(--snow);border:1px solid var(--fissure);border-radius:8px;padding:8px 10px;font:500 13px var(--body)}
+  .scout-ask button{flex:none;padding:8px 13px;border-radius:8px;border:0;background:linear-gradient(135deg,var(--magma),var(--ember));color:#fff;font:600 12.5px var(--body);cursor:pointer}
+  .scout-ask-ex{padding:4px 14px 6px;margin-top:4px}
+  .scout-answer{margin:8px 14px 4px;padding:10px 12px;border-radius:10px;background:var(--basalt-2);border:1px solid var(--fissure-soft);font-size:13px;color:var(--snow);line-height:1.5}
+  .scout-link{border:0;background:none;color:var(--ash);font:500 12px var(--body);text-decoration:underline;cursor:pointer;padding:0}
+  .scout-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   .note-widget{position:fixed;bottom:0;right:24px;width:340px;max-width:calc(100vw - 32px);height:420px;max-height:calc(100vh - 48px);
     background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r) var(--r) 0 0;
     box-shadow:var(--shadow);z-index:150;display:none;flex-direction:column;overflow:hidden;
@@ -9274,35 +9333,47 @@ function goToAgencyRecord(agencyId){
     setTimeout(()=>row.classList.remove('amh-row-flash'), 1800);
   });
 }
-/* ============ Scout: the robot helper that pokes you about gaps ============
-   An animated robot (bottom-right) that re-checks the data every time it
-   changes and pokes you, with a hop, a wave and a speech bubble, when
-   something needs fixing. It exists because the Missing Info filters only
-   help if you remember to open them. Free, built-in rules (no AI service,
-   no key, no cost), so the counts are exact and update instantly.
-   It checks, for ACTIVE accounts (status not Cancelled) and ACTIVE VAs
-   (not Terminated/Resigned, on an active account):
-     - overdue check-ins (Next Check-in date already past)
-     - check-ins due today
-     - no next check-in for 90+ days (same rule as the Check-in Alerts
-       "No Next Check-in" banner, noNextCheckinList())
-     - accounts missing info (MISSING_AGENCY_FIELDS, the same fields as
-       the Missing Info (Agency) filter, so a vacant Team Leader counts)
-     - VAs missing info (MISSING_VA_FIELDS, as Missing Info (VA))
-   When it pokes: once shortly after sign-in, whenever a new problem shows
-   up, and every 30 minutes while problems remain, unless snoozed. The
-   Account Manager picker and snooze are saved per browser (SCOUT_KEY).
-   Clicking an item opens that account's or VA's edit drawer directly.
-   Uses var (not let/const) for its state so refreshUI() can safely call
-   scoutQueueScan() even if that ever runs before this block has. */
+/* ============ Scout: the robot helper and its four modes ============
+   One animated robot (bottom-right, styled after the LAVA logo robot) with
+   a panel of five tabs. Each tab is one "agent", designed along the same
+   six axes (autonomy, role, reasoning, interaction, embodiment, scope):
+
+   - Problems (monitor): re-checks the data on every change. Overdue and
+     due-today check-ins, 90+ days with no next check-in, and ACTIVE
+     accounts/VAs missing info (the Missing Info filters' fields). It
+     remembers when it first saw each problem, ranks by urgency + age, and
+     "Doesn't apply" dismisses a missing field it should stop flagging.
+   - Fixes (Fixer, acts only with approval): proposes values for gaps from
+     data already in the app: next check-in stage/date from the VA's
+     check-in ladder and start date, an email from the VA's VA Dashboard
+     sign-up, start date from their first note, Agency State from the phone
+     area code, a vacant Team Leader from whoever leads the fewest accounts.
+     Nothing changes until Apply; every applied fix goes to Activity History.
+   - Insights (Analyst): show-rate drops per account, no-show streaks,
+     VAs at risk, accounts gone quiet, high-severity concerns, upcoming
+     Month 6 evaluations, overdue load per Account Manager, good news.
+   - My Day (Planner): a once-a-day ordered checklist built from the above;
+     items tick themselves off as the underlying problem gets fixed.
+   - Ask: typed questions ("which of Alicia's VAs are overdue?") answered
+     from the data with links to the records.
+
+   All free, built-in rules: no AI service, no key, no cost.
+   Pokes: ~6s after sign-in (a "good morning" plan on the first of the
+   day), whenever a new problem appears, and on an interval that adapts:
+   30 min, doubled each time "Later" is pressed (up to 2h), reset by
+   "Show me". Prefs (scope, snooze, dismissals, today's plan) are saved per
+   browser. Uses var for state so refreshUI() can call scoutQueueScan()
+   before this block runs. */
 var SCOUT_KEY='lava_scout_v1';
+var SCOUT_SEEN_KEY='lava_scout_seen_v1';
 var SCOUT_REPOKE_MS=30*60*1000;
+var SCOUT_REPOKE_MAX=2*60*60*1000;
 var SCOUT_LIST_CAP=60;
-var scoutState={ ready:false, startedAt:0, lastPokeAt:0, keys:null, total:0, urgent:0, result:null, bubbleTimer:null, scanTimer:null, wasClear:null };
+var SCOUT_TABS=[['problems','Problems'],['fixes','Fixes'],['insights','Insights'],['day','My Day'],['ask','Ask']];
+var scoutState={ ready:false, startedAt:0, lastPokeAt:0, keys:null, total:0, urgent:0, result:null, bubbleTimer:null, scanTimer:null, wasClear:null, tab:'problems', askQ:'' };
 function scoutPrefs(){ try{ const p=JSON.parse(localStorage.getItem(SCOUT_KEY)||'{}'); return (p && typeof p==='object')?p:{}; }catch(e){ return {}; } }
 function scoutSavePrefs(p){ try{ localStorage.setItem(SCOUT_KEY, JSON.stringify(p)); }catch(e){} }
-/* Default scope: the signed-in person's own accounts when they're an
-   Account Manager (POC) in Internal Data, otherwise everyone's. */
+function scoutSeen(){ try{ const s=JSON.parse(localStorage.getItem(SCOUT_SEEN_KEY)||'{}'); return (s && typeof s==='object')?s:{}; }catch(e){ return {}; } }
 function scoutScope(){
   const p=scoutPrefs(); if(p.scope) return p.scope;
   try{
@@ -9317,49 +9388,126 @@ function scoutScope(){
 function scoutSnoozedUntil(){ const t=+scoutPrefs().snoozeUntil||0; return t>Date.now()?t:0; }
 function scoutPlural(n, one, many){ return n+' '+(n===1?one:(many||one+'s')); }
 function scoutIsActiveAgency(a){ return !!a && String(a.status||'').trim()!=='Cancelled'; }
-/* The whole check. Pure read of store, no side effects. */
-function scoutScan(scope){
-  scope=scope||'all';
-  const d=new Date(); d.setHours(0,0,0,0); const today=d.getTime();
-  const agMap=agencyMap();
-  const inScope=a=>scope==='all' || String(a&&a.poc||'').trim()===scope;
-  const agencies=(store.agency||[]).filter(a=>scoutIsActiveAgency(a) && inScope(a));
-  const agIds=new Set(agencies.map(a=>a.id));
-  const vas=(store.vas||[]).filter(v=>v && agIds.has(v.agency_id) && !isRetiredRetention(v.retention));
+function scoutDayKey(){ const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+function scoutFmt(d){ const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
+function scoutAddDays(d,n){ const x=new Date(d.getTime()); x.setDate(x.getDate()+n); return x; }
+function scoutAddMonths(d,n){ const x=new Date(d.getTime()); const day=x.getDate(); x.setDate(1); x.setMonth(x.getMonth()+n); const last=new Date(x.getFullYear(), x.getMonth()+1, 0).getDate(); x.setDate(Math.min(day,last)); return x; }
+function scoutWorkday(d){ const x=new Date(d.getTime()); while(x.getDay()===0||x.getDay()===6) x.setDate(x.getDate()+1); return x; }
+function scoutNorm(s){ return String(s||'').trim().toLowerCase().replace(/\s+/g,' '); }
+
+/* ---- check-in ladder (VA_SCHEMA checkinStatus order) ---- */
+var SCOUT_STAGES=['Week 1','Week 2','Week 3','Week 4','Week 5','Week 6','Month 3','Month 4','Month 5','Month 6','Month 7','Month 8','Month 9','Month 10','Month 11','Month 12','Quarterly'];
+function scoutStageOf(text){
+  const t=String(text||'').trim();
+  let m=/^(week|month)\s*(\d+)/i.exec(t); if(m) return (m[1].toLowerCase()==='week'?'Week ':'Month ')+(+m[2]);
+  if(/quarterly/i.test(t)) return 'Quarterly';
+  if(/onboarding/i.test(t)) return 'Onboarding';
+  return '';
+}
+function scoutNextStage(s){ if(s==='Onboarding') return 'Week 1'; const i=SCOUT_STAGES.indexOf(s); if(i<0) return ''; return SCOUT_STAGES[Math.min(i+1, SCOUT_STAGES.length-1)]; }
+/* The calendar date a stage falls on: Week N = start + N weeks, Month N =
+   start + N months (that's how the ladder is named); Quarterly = 3 months
+   after the last check-in. Without a start date, step from the last one. */
+function scoutStageDate(stage, startD, lastD){
+  let m=/^Week (\d+)$/.exec(stage); if(m){ if(startD) return scoutAddDays(startD, 7*(+m[1])); return lastD?scoutAddDays(lastD,7):null; }
+  m=/^Month (\d+)$/.exec(stage); if(m){ if(startD) return scoutAddMonths(startD, +m[1]); return lastD?scoutAddMonths(lastD,1):null; }
+  if(stage==='Quarterly') return lastD?scoutAddMonths(lastD,3):null;
+  return null;
+}
+
+/* ---- phone area code -> state, for the Agency State fixer ---- */
+var SCOUT_AREA_CODES='AL:205 251 256 334 659 938|AK:907|AZ:480 520 602 623 928|AR:479 501 870|CA:209 213 279 310 323 341 350 408 415 424 442 510 530 559 562 619 626 628 650 657 661 669 707 714 747 760 805 818 820 831 840 858 909 916 925 949 951|CO:303 719 720 970 983|CT:203 475 860 959|DE:302|DC:202 771|FL:239 305 321 324 352 386 407 448 561 645 656 689 727 728 754 772 786 813 850 863 904 941 954|GA:229 404 470 478 678 706 762 770 912 943|HI:808|ID:208 986|IL:217 224 309 312 331 447 464 618 630 708 730 773 779 815 847 861 872|IN:219 260 317 463 574 765 812 930|IA:319 515 563 641 712|KS:316 620 785 913|KY:270 364 502 606 859|LA:225 318 337 504 985|ME:207|MD:227 240 301 410 443 667|MA:339 351 413 508 617 774 781 857 978|MI:231 248 269 313 517 586 616 679 734 810 906 947 989|MN:218 320 507 612 651 763 952|MS:228 601 662 769|MO:314 417 557 573 636 660 816|MT:406|NE:308 402 531|NV:702 725 775|NH:603|NJ:201 551 609 640 732 848 856 862 908 973|NM:505 575|NY:212 315 329 332 347 363 516 518 585 607 624 631 646 680 716 718 838 845 914 917 929 934|NC:252 336 472 704 743 828 910 919 980 984|ND:701|OH:216 220 234 283 326 330 380 419 436 440 513 567 614 740 937|OK:405 539 572 580 918|OR:458 503 541 971|PA:215 223 267 272 412 445 484 570 582 610 717 724 814 835 878|RI:401|SC:803 839 843 854 864|SD:605|TN:423 615 629 731 865 901 931|TX:210 214 254 281 325 346 361 409 430 432 469 512 682 713 726 737 806 817 830 832 903 915 936 940 945 956 972 979|UT:385 435 801|VT:802|VA:276 434 540 571 703 757 804 826 948|WA:206 253 360 425 509 564|WV:304 681|WI:262 274 414 534 608 715 920|WY:307';
+var _scoutAreaMap=null;
+function scoutStateFromPhone(num){
+  if(!_scoutAreaMap){ _scoutAreaMap={}; SCOUT_AREA_CODES.split('|').forEach(p=>{ const [st,codes]=p.split(':'); codes.split(' ').forEach(c=>_scoutAreaMap[c]=st); }); }
+  let d=String(num||'').replace(/\D/g,''); if(d.length===11 && d[0]==='1') d=d.slice(1);
+  if(d.length<10) return null;
+  const st=_scoutAreaMap[d.slice(0,3)]; if(!st) return null;
+  const opt=(typeof US_STATE_TZ!=='undefined'?US_STATE_TZ:[]).find(o=>o.indexOf(st+' - ')===0);
+  return opt?{ code:d.slice(0,3), st, value:opt }:null;
+}
+
+/* ---- VA Dashboard sign-up names -> emails (filled by loadVaAccountEmails) ---- */
+var scoutVaAccountByName=new Map();
+
+/* ---- shared context: indexes built once per scan ---- */
+function scoutCtx(scope){
+  const d=new Date(); d.setHours(0,0,0,0);
+  const ctx={ scope:scope||'all', today:d.getTime(), todayD:d, agMap:agencyMap() };
+  ctx.inScope=a=>ctx.scope==='all' || String(a&&a.poc||'').trim()===ctx.scope;
+  ctx.agencies=(store.agency||[]).filter(a=>scoutIsActiveAgency(a) && ctx.inScope(a));
+  const agIds=new Set(ctx.agencies.map(a=>a.id));
+  ctx.vas=(store.vas||[]).filter(v=>v && agIds.has(v.agency_id) && !isRetiredRetention(v.retention));
+  ctx.byAgencyName=new Map(); (store.agency||[]).forEach(a=>{ const k=scoutNorm(a.agency); if(k && !ctx.byAgencyName.has(k)) ctx.byAgencyName.set(k,a); });
+  ctx.notesByVa=new Map(); ctx.notesByAgency=new Map();
+  (store.notes||[]).forEach(n=>{
+    const dt=parseAnyDate(n.date); if(!dt) return;
+    const e={ n, t:dt.getTime(), d:dt };
+    const ak=scoutNorm(n.agency), vk=ak+'|'+scoutNorm(n.va);
+    if(n.va){ if(!ctx.notesByVa.has(vk)) ctx.notesByVa.set(vk,[]); ctx.notesByVa.get(vk).push(e); }
+    if(!ctx.notesByAgency.has(ak)) ctx.notesByAgency.set(ak,[]); ctx.notesByAgency.get(ak).push(e);
+  });
+  ctx.notesByVa.forEach(a=>a.sort((x,y)=>y.t-x.t)); ctx.notesByAgency.forEach(a=>a.sort((x,y)=>y.t-x.t));
+  ctx.vaNotes=(v)=>{ const ag=ctx.agMap.get(v.agency_id); return ctx.notesByVa.get(scoutNorm(ag&&ag.agency)+'|'+scoutNorm(v.name))||[]; };
+  return ctx;
+}
+function scoutIgnored(){ return scoutPrefs().ignore||{}; }
+
+/* ============ Problems (monitor) ============ */
+function scoutScan(scope, noMemory){
+  const ctx=scoutCtx(scope);
+  const ign=scoutIgnored();
   const overdue=[], dueToday=[], stale=[], agMissing=[], vaMissing=[];
-  vas.forEach(v=>{
-    const ag=agMap.get(v.agency_id);
+  ctx.vas.forEach(v=>{
+    const ag=ctx.agMap.get(v.agency_id);
     const nd=parseAnyDate(v.nextCheckin);
     if(nd){
-      const days=Math.round((nd.getTime()-today)/86400000);
+      const days=Math.round((nd.getTime()-ctx.today)/86400000);
       if(days<0) overdue.push({kind:'va', v, ag, days});
       else if(days===0) dueToday.push({kind:'va', v, ag, days});
     } else {
-      const sd=vaNoNextCheckinDaysStale(v, v.agency_id);
+      // Same rule as vaNoNextCheckinDaysStale() (latest note, else start
+      // date), read from this scan's note index instead of re-filtering
+      // every note per VA.
+      const last=ctx.vaNotes(v)[0];
+      const ref=last?last.d:parseAnyDate(v.startDate||v.onboardDate);
+      const sd=ref?Math.round((ctx.today-ref.getTime())/86400000):null;
       if(sd!=null && sd>=NO_NEXT_CHECKIN_STALE_DAYS) stale.push({kind:'va', v, ag, days:sd});
     }
-    const miss=MISSING_VA_FIELDS.filter(f=>!String(vaFieldValue(v, f.k)||'').trim()).map(f=>f.label);
-    if(miss.length) vaMissing.push({kind:'va', v, ag, miss});
+    const miss=MISSING_VA_FIELDS.filter(f=>!String(vaFieldValue(v, f.k)||'').trim() && !ign['miss:'+v.id+':'+f.k]);
+    if(miss.length) vaMissing.push({kind:'va', v, ag, miss:miss.map(f=>f.label), missKeys:miss.map(f=>f.k)});
   });
-  agencies.forEach(a=>{
-    const miss=MISSING_AGENCY_FIELDS.filter(f=>!String(a[f.k]||'').trim()).map(f=>f.label);
-    if(miss.length) agMissing.push({kind:'agency', ag:a, miss});
+  ctx.agencies.forEach(a=>{
+    const miss=MISSING_AGENCY_FIELDS.filter(f=>!String(a[f.k]||'').trim() && !ign['miss:'+a.id+':'+f.k]);
+    if(miss.length) agMissing.push({kind:'agency', ag:a, miss:miss.map(f=>f.label), missKeys:miss.map(f=>f.k)});
   });
+  const sections=[
+    { id:'overdue', sev:'crit', title:'Overdue check-ins',            items:overdue },
+    { id:'today',   sev:'warn', title:'Check-ins due today',          items:dueToday },
+    { id:'agmiss',  sev:'warn', title:'Active accounts missing info', items:agMissing },
+    { id:'vamiss',  sev:'warn', title:'Active VAs missing info',      items:vaMissing },
+    { id:'stale',   sev:'info', title:'No next check-in for '+NO_NEXT_CHECKIN_STALE_DAYS+'+ days', items:stale },
+  ];
+  // Memory: when each problem was first seen, so older ones rank higher.
+  const seen=scoutSeen(), now=Date.now(), keys=new Set(), nextSeen={};
+  sections.forEach(s=>s.items.forEach(i=>{
+    i.key=s.id+':'+(i.kind==='agency'?i.ag.id:i.v.id)+(i.missKeys?':'+i.missKeys.join('|'):'');
+    keys.add(i.key);
+    const base=s.id+':'+(i.kind==='agency'?i.ag.id:i.v.id);
+    nextSeen[base]=seen[base]||now;
+    i.ageDays=Math.floor((now-nextSeen[base])/86400000);
+  }));
+  if(!noMemory){ try{ localStorage.setItem(SCOUT_SEEN_KEY, JSON.stringify(nextSeen)); }catch(e){} }
   overdue.sort((x,y)=>x.days-y.days);
   stale.sort((x,y)=>y.days-x.days);
-  agMissing.sort((x,y)=>y.miss.length-x.miss.length || String(x.ag.agency||'').localeCompare(String(y.ag.agency||'')));
-  vaMissing.sort((x,y)=>y.miss.length-x.miss.length || String(x.v.name||'').localeCompare(String(y.v.name||'')));
-  const sections=[
-    { id:'overdue',  sev:'crit', title:'Overdue check-ins',            items:overdue },
-    { id:'today',    sev:'warn', title:'Check-ins due today',          items:dueToday },
-    { id:'agmiss',   sev:'warn', title:'Active accounts missing info', items:agMissing },
-    { id:'vamiss',   sev:'warn', title:'Active VAs missing info',      items:vaMissing },
-    { id:'stale',    sev:'info', title:'No next check-in for '+NO_NEXT_CHECKIN_STALE_DAYS+'+ days', items:stale },
-  ];
-  const keys=new Set();
-  sections.forEach(s=>s.items.forEach(i=>keys.add(s.id+':'+(i.kind==='agency'?i.ag.id:i.v.id)+(i.miss?':'+i.miss.join('|'):''))));
+  const missRank=(x,y)=>(y.ageDays-x.ageDays) || (y.miss.length-x.miss.length);
+  agMissing.sort((x,y)=>missRank(x,y) || String(x.ag.agency||'').localeCompare(String(y.ag.agency||'')));
+  vaMissing.sort((x,y)=>missRank(x,y) || String(x.v.name||'').localeCompare(String(y.v.name||'')));
   const total=sections.reduce((n,s)=>n+s.items.length,0);
-  return { sections, keys, total, urgent:overdue.length, scope };
+  const r={ sections, keys, total, urgent:overdue.length, scope:ctx.scope, ctx };
+  r.fixes=scoutFixes(ctx);
+  r.insights=scoutInsights(ctx, r);
+  return r;
 }
 function scoutItemLabel(sec, i){
   if(sec.id==='agmiss') return (i.ag.agency||'(unnamed account)')+' is missing '+i.miss.join(', ');
@@ -9369,18 +9517,317 @@ function scoutItemLabel(sec, i){
   if(sec.id==='today') return who+': check-in due today';
   return who+': no check-in scheduled in '+i.days+'d';
 }
+
+/* ============ Fixes (Fixer: suggest, apply only with approval) ============ */
+function scoutFixes(ctx){
+  const out=[], ign=scoutIgnored();
+  const add=f=>{ f.id=f.kind+':'+f.rec.id+':'+Object.keys(f.changes).sort().join('+'); if(!ign['fix:'+f.id]) out.push(f); };
+  // Team Leader load: active accounts per active Team Lead (all accounts, not just this scope).
+  const tlLoad=new Map((picklists.teamLeader||[]).filter(n=>n && n!=='N/A').map(n=>[n,0]));
+  (store.agency||[]).forEach(a=>{ if(scoutIsActiveAgency(a) && tlLoad.has(String(a.teamLeader||'').trim())) tlLoad.set(a.teamLeader.trim(), tlLoad.get(a.teamLeader.trim())+1); });
+  const lightestTl=[...tlLoad.entries()].sort((x,y)=>x[1]-y[1]||x[0].localeCompare(y[0]))[0];
+  ctx.vas.forEach(v=>{
+    const ag=ctx.agMap.get(v.agency_id);
+    const notes=ctx.vaNotes(v);
+    const startD=parseAnyDate(v.startDate||v.onboardDate);
+    const checkins=notes.filter(e=>scoutStageOf(e.n.checkinType));
+    const lastCi=checkins[0]||null;
+    const nd=parseAnyDate(v.nextCheckin);
+    const cs=String(v.checkinStatus||'').trim();
+    const schedule=(stage, fromD)=>{
+      let d=scoutStageDate(stage, startD, fromD||(lastCi?lastCi.d:null));
+      if(!d) return null;
+      let late=false;
+      if(d.getTime()<ctx.today){ d=scoutAddDays(ctx.todayD,1); late=true; }
+      return { d:scoutWorkday(d), late };
+    };
+    // A: check-in was logged (Show) on/after the due date, but the VA still
+    //    shows the old Next Check-in: advance the stage and the date.
+    if(nd && nd.getTime()<ctx.today && lastCi && lastCi.t>=nd.getTime()-2*86400000 && String(lastCi.n.status||'').trim()==='Show'){
+      const done=scoutStageOf(lastCi.n.checkinType)==='Onboarding' ? 'Onboarding' : scoutStageOf(lastCi.n.checkinType);
+      const next=scoutNextStage(done);
+      const s=next?schedule(next, lastCi.d):null;
+      if(s){
+        add({ kind:'va', rec:v, ag, conf:startD?'high':'medium', title:(v.name||'(unnamed VA)')+': update the next check-in',
+          changes:{ checkinStatus:next, nextCheckin:scoutFmt(s.d) },
+          reason:'The '+done+' check-in was logged on '+scoutFmt(lastCi.d)+' (Show), but Next Check-in still says '+scoutFmt(nd)+'. Next on the ladder is '+next+(s.late?'; its usual date has passed, so the next working day.':(startD?', '+(next.indexOf('Week')===0?'weeks':'months')+' counted from the start date.':'.')) });
+      }
+    }
+    // B: no Next Check-in at all: schedule the next stage.
+    else if(!nd && cs!=='Check in as Needed'){
+      const lastStage=lastCi?scoutStageOf(lastCi.n.checkinType):'';
+      const stage=cs && SCOUT_STAGES.indexOf(cs)>=0 ? cs : (lastStage?scoutNextStage(lastStage):(startD?'Week 1':''));
+      const s=stage?schedule(stage):null;
+      if(s){
+        const ch={ nextCheckin:scoutFmt(s.d) }; if(!cs) ch.checkinStatus=stage;
+        add({ kind:'va', rec:v, ag, conf:(startD && (cs||lastStage))?'high':'medium', title:(v.name||'(unnamed VA)')+': schedule the next check-in',
+          changes:ch,
+          reason:(cs?'Check-in Status is '+cs:(lastStage?'Last check-in logged was '+lastStage+' on '+scoutFmt(lastCi.d)+', so next is '+stage:'No check-ins logged yet, so it starts at Week 1'))+(s.late?'. The usual date has passed, so the next working day.':(startD?', dated from the '+scoutFmt(startD)+' start.':'.')) });
+      }
+    }
+    // C: Check-in Status missing but Next Check-in set: name the stage.
+    if(!cs && nd && !(nd.getTime()<ctx.today)){
+      const lastStage=lastCi?scoutStageOf(lastCi.n.checkinType):'';
+      const stage=lastStage?scoutNextStage(lastStage):'';
+      if(stage) add({ kind:'va', rec:v, ag, conf:'medium', title:(v.name||'(unnamed VA)')+': fill in Check-in Status', changes:{ checkinStatus:stage }, reason:'Last check-in logged was '+lastStage+' ('+scoutFmt(lastCi.d)+'), so the upcoming one is '+stage+'.' });
+    }
+    // D: email from their VA Dashboard sign-up (exact name match, one account only).
+    if(!String(v.email||'').trim()){
+      const hit=scoutVaAccountByName.get(scoutNorm(v.name));
+      if(hit && hit!=='__dup__') add({ kind:'va', rec:v, ag, conf:'high', title:(v.name||'(unnamed VA)')+': add VA email', changes:{ email:hit }, reason:'Their VA Dashboard sign-up under the same name uses '+hit+'.' });
+    }
+    // E: start date from the first note logged for them.
+    if(!String(v.startDate||v.onboardDate||'').trim() && notes.length){
+      const first=notes[notes.length-1], onb=notes.slice().reverse().find(e=>/onboarding/i.test(e.n.checkinType||''));
+      const pick=onb||first;
+      add({ kind:'va', rec:v, ag, conf:onb?'high':'medium', title:(v.name||'(unnamed VA)')+': add Start Date', changes:{ startDate:scoutFmt(pick.d) }, reason:onb?'Their Onboarding meeting was logged on '+scoutFmt(pick.d)+'.':'Their earliest logged note is from '+scoutFmt(pick.d)+'.' });
+    }
+    // F: retention: clearly active if they've shown up recently.
+    if(!String(v.retention||'').trim()){
+      const recentShow=checkins.find(e=>String(e.n.status||'').trim()==='Show' && ctx.today-e.t<=45*86400000);
+      if(recentShow) add({ kind:'va', rec:v, ag, conf:'medium', title:(v.name||'(unnamed VA)')+': set Retention', changes:{ retention:'Active' }, reason:'Showed up to a check-in on '+scoutFmt(recentShow.d)+'.' });
+    }
+    // G: Status (last check-in channel) from the latest note's Channel.
+    if(!String(v.status||'').trim()){
+      const withCh=notes.find(e=>String(e.n.channel||'').trim());
+      const map={'E-mail':'Email','Zoom':'Zoom','Phone Call':'Phone call'};
+      const val=withCh?map[String(withCh.n.channel).trim()]:null;
+      if(val) add({ kind:'va', rec:v, ag, conf:'medium', title:(v.name||'(unnamed VA)')+': set Status', changes:{ status:val }, reason:'Their latest note ('+scoutFmt(withCh.d)+') was by '+withCh.n.channel+'.' });
+    }
+  });
+  ctx.agencies.forEach(a=>{
+    if(!String(a.state||'').trim()){
+      const st=scoutStateFromPhone(a.number);
+      if(st) add({ kind:'agency', rec:a, ag:a, conf:'medium', title:(a.agency||'(unnamed account)')+': add Agency State', changes:{ state:st.value }, reason:'Agency Number area code '+st.code+' is in '+st.st+'.' });
+    }
+    if(!String(a.status||'').trim() && ctx.vas.some(v=>v.agency_id===a.id)){
+      add({ kind:'agency', rec:a, ag:a, conf:'high', title:(a.agency||'(unnamed account)')+': set Status', changes:{ status:'Active' }, reason:'It has active VAs.' });
+    }
+    if(!String(a.teamLeader||'').trim() && lightestTl){
+      add({ kind:'agency', rec:a, ag:a, conf:'medium', title:(a.agency||'(unnamed account)')+': assign a Team Leader', changes:{ teamLeader:lightestTl[0] }, reason:lightestTl[0]+' leads the fewest active accounts right now ('+lightestTl[1]+')'+(a._tlVacated?'; '+a._tlVacated+' is no longer an active Team Lead.':'.') });
+    }
+  });
+  out.sort((x,y)=>(x.conf==='high'?0:1)-(y.conf==='high'?0:1));
+  return out;
+}
+function scoutFieldLabel(kind, k){
+  const f=(kind==='va'?VA_SCHEMA.fields:SCHEMA.agency.fields).find(x=>x.k===k);
+  return f?f.label:k;
+}
+async function scoutApplyFix(f){
+  const rec=f.kind==='va'?(store.vas||[]).find(x=>x.id===f.rec.id):(store.agency||[]).find(x=>x.id===f.rec.id);
+  if(!rec){ toast('That record is gone. Nothing changed.'); return false; }
+  const before={...rec};
+  Object.keys(f.changes).forEach(k=>{ rec[k]=f.changes[k]; });
+  if(f.kind==='agency' && f.changes.teamLeader) delete rec._tlVacated;
+  let ok=true;
+  if(CLOUD && supa){
+    try{
+      const res=await dbFrom(f.kind==='va'?TABLES.vas:TABLES.agency).update({...f.changes}).eq('id',rec.id);
+      if(res && res.error) throw res.error;
+    }catch(e){ console.error(e); ok=false; toast('Saved here, but the cloud sync failed. It will retry with your next change.'); }
+  }
+  save();
+  const changes=diffFields(f.kind==='va'?VA_SCHEMA.fields:SCHEMA.agency.fields, before, rec);
+  if(changes.length){
+    const who=f.kind==='va' ? 'VA “'+(rec.name||'—')+'” ('+(f.ag&&f.ag.agency||'')+')' : 'Agency “'+(rec.agency||'—')+'”';
+    logActivity({ type:f.kind==='va'?'va-updated':'agency-updated', entity:f.kind==='va'?(rec.name||'(unnamed VA)'):(rec.agency||'(unnamed agency)'), detail:who+' updated by Scout (approved) — '+changeSummary(changes) });
+  }
+  return ok;
+}
+
+/* ============ Insights (Analyst) ============ */
+function scoutInsights(ctx, r){
+  const out=[], DAY=86400000;
+  const isCi=n=>/^(week|month)\s/i.test(String(n.checkinType||'').trim());
+  const dayOutcomes=(list, from, to)=>{ // once per account per day: Show wins, else No show
+    const m=new Map();
+    list.forEach(e=>{ if(e.t<from || e.t>=to || !isCi(e.n)) return; const st=String(e.n.status||'').trim(); if(st!=='Show' && st!=='No show') return; const k=e.t; if(st==='Show' || !m.has(k)) m.set(k, st); });
+    let show=0, tot=0; m.forEach(st=>{ tot++; if(st==='Show') show++; }); return { show, tot };
+  };
+  const pct=o=>o.tot?Math.round(100*o.show/o.tot):null;
+  // 1. Show-rate drop per account: last 4 weeks vs the 12 weeks before.
+  ctx.agencies.forEach(a=>{
+    const list=ctx.notesByAgency.get(scoutNorm(a.agency))||[];
+    const now=dayOutcomes(list, ctx.today-28*DAY, ctx.today+DAY), before=dayOutcomes(list, ctx.today-112*DAY, ctx.today-28*DAY);
+    if(now.tot>=2 && before.tot>=3 && pct(before)-pct(now)>=25) out.push({ sev:'bad', id:'drop:'+a.id, title:(a.agency||'(unnamed)')+': show rate fell to '+pct(now)+'%', detail:'Down from '+pct(before)+'% over the previous 12 weeks ('+now.show+' of '+now.tot+' check-ins showed in the last 4 weeks).', refs:[{kind:'agency', ag:a}] });
+  });
+  // 2. No-show streaks: the latest 2+ weekly/monthly check-ins were No show.
+  ctx.vas.forEach(v=>{
+    const ci=ctx.vaNotes(v).filter(e=>isCi(e.n) && /^(show|no show)$/i.test(String(e.n.status||'').trim()));
+    let k=0; while(k<ci.length && String(ci[k].n.status).trim()==='No show') k++;
+    if(k>=2){ const ag=ctx.agMap.get(v.agency_id); out.push({ sev:'bad', id:'streak:'+v.id, title:(v.name||'(unnamed VA)')+': '+k+' no-shows in a row', detail:(ag?ag.agency+'. ':'')+'Last one '+scoutFmt(ci[0].d)+'. Worth a call to the client.', refs:[{kind:'va', v, ag}] }); }
+  });
+  // 3. High-severity concerns logged in the last 14 days.
+  ctx.agencies.forEach(a=>{
+    const hi=(ctx.notesByAgency.get(scoutNorm(a.agency))||[]).filter(e=>String(e.n.isConcern).trim()==='Yes' && String(e.n.severity).trim()==='High' && ctx.today-e.t<=14*DAY);
+    if(hi.length) out.push({ sev:'bad', id:'concern:'+a.id, title:(a.agency||'(unnamed)')+': '+scoutPlural(hi.length,'high-severity concern'), detail:'Latest '+scoutFmt(hi[0].d)+(hi[0].n.concernDetails?': '+String(hi[0].n.concernDetails).slice(0,110):'.'), refs:[{kind:'agency', ag:a}] });
+  });
+  // 4. VAs at risk (Red Flag / AWOL / VA Concern).
+  const risk=ctx.vas.filter(v=>['Red Flag','AWOL'].indexOf(String(v.retention||'').trim())>=0 || String(v.status||'').trim()==='VA Concern');
+  if(risk.length) out.push({ sev:'watch', id:'risk', title:scoutPlural(risk.length,'VA')+' flagged at risk', detail:risk.slice(0,4).map(v=>(v.name||'?')+' ('+(String(v.retention||'').trim()||v.status)+')').join(', ')+(risk.length>4?', …':''), refs:risk.map(v=>({kind:'va', v, ag:ctx.agMap.get(v.agency_id)})) });
+  // 5. Accounts gone quiet: active VAs but nothing logged in 30+ days.
+  const quiet=ctx.agencies.filter(a=>ctx.vas.some(v=>v.agency_id===a.id)).map(a=>{ const l=ctx.notesByAgency.get(scoutNorm(a.agency))||[]; return { a, last:l[0]||null }; }).filter(x=>!x.last || ctx.today-x.last.t>30*DAY);
+  if(quiet.length) out.push({ sev:'watch', id:'quiet', title:scoutPlural(quiet.length,'account')+' with nothing logged in 30+ days', detail:quiet.slice(0,4).map(x=>(x.a.agency||'?')+(x.last?' ('+Math.round((ctx.today-x.last.t)/DAY)+'d)':' (never)')).join(', ')+(quiet.length>4?', …':''), refs:quiet.map(x=>({kind:'agency', ag:x.a})) });
+  // 6. Month 6 (90-day evaluation) coming up in the next 14 days.
+  const evals=ctx.vas.filter(v=>{ if(String(v.checkinStatus||'').trim()!=='Month 6') return false; const d=parseAnyDate(v.nextCheckin); return !!d && d.getTime()>=ctx.today && d.getTime()-ctx.today<=14*DAY; });
+  if(evals.length) out.push({ sev:'watch', id:'evals', title:scoutPlural(evals.length,'Month 6 evaluation')+' in the next 2 weeks', detail:evals.slice(0,4).map(v=>(v.name||'?')+' ('+scoutFmt(parseAnyDate(v.nextCheckin))+')').join(', ')+'. Have the evaluation form ready to send.', refs:evals.map(v=>({kind:'va', v, ag:ctx.agMap.get(v.agency_id)})) });
+  // 7. Overdue load per Account Manager (only when looking at everyone).
+  if(ctx.scope==='all'){
+    const per=new Map(); r.sections[0].items.forEach(i=>{ const p=String(i.ag&&i.ag.poc||'').trim()||'No POC'; per.set(p,(per.get(p)||0)+1); });
+    const top=[...per.entries()].sort((x,y)=>y[1]-x[1]);
+    if(top.length && top[0][1]>=3) out.push({ sev:'watch', id:'load', title:top[0][0]+' has the most overdue check-ins ('+top[0][1]+')', detail:top.map(([p,n])=>p+': '+n).join(' · '), refs:[] });
+  }
+  // 8. Good news: team show rate this month vs last month.
+  const all=[]; ctx.agencies.forEach(a=>(ctx.notesByAgency.get(scoutNorm(a.agency))||[]).forEach(e=>all.push(Object.assign({acct:a.id}, e))));
+  const monthStart=new Date(ctx.todayD.getFullYear(), ctx.todayD.getMonth(), 1).getTime(), prevStart=new Date(ctx.todayD.getFullYear(), ctx.todayD.getMonth()-1, 1).getTime();
+  const monthRate=(from,to)=>{ const m=new Map(); all.forEach(e=>{ if(e.t<from||e.t>=to||!isCi(e.n)) return; const st=String(e.n.status||'').trim(); if(st!=='Show'&&st!=='No show') return; const k=e.acct+'|'+e.t; if(st==='Show'||!m.has(k)) m.set(k,st); }); let s=0,t=0; m.forEach(v=>{ t++; if(v==='Show') s++; }); return {show:s,tot:t}; };
+  const thisM=monthRate(monthStart, ctx.today+DAY), lastM=monthRate(prevStart, monthStart);
+  if(thisM.tot>=5 && lastM.tot>=5){
+    const a=pct(thisM), b=pct(lastM);
+    if(a-b>=5) out.push({ sev:'good', id:'up', title:'Show rate is up: '+a+'% this month', detail:'From '+b+'% last month ('+thisM.show+' of '+thisM.tot+' check-ins showed so far).', refs:[] });
+    else if(b-a>=10) out.push({ sev:'bad', id:'down', title:'Show rate is down: '+a+'% this month', detail:'From '+b+'% last month ('+thisM.show+' of '+thisM.tot+' showed so far).', refs:[] });
+  }
+  const order={bad:0, watch:1, good:2};
+  out.sort((x,y)=>order[x.sev]-order[y.sev]);
+  return out;
+}
+
+/* ============ My Day (Planner) ============ */
+function scoutPlanCandidates(r){
+  const t=[], sec=id=>r.sections.find(s=>s.id===id).items;
+  sec('overdue').forEach(i=>t.push({ key:'overdue:'+i.v.id, title:'Check in with '+(i.v.name||'(unnamed VA)'), sub:(i.ag&&i.ag.agency?i.ag.agency+' · ':'')+Math.abs(i.days)+'d overdue', sev:'crit', ref:{kind:'va', id:i.v.id, agId:i.v.agency_id} }));
+  sec('today').forEach(i=>t.push({ key:'today:'+i.v.id, title:'Check in with '+(i.v.name||'(unnamed VA)'), sub:(i.ag&&i.ag.agency?i.ag.agency+' · ':'')+'due today', sev:'warn', ref:{kind:'va', id:i.v.id, agId:i.v.agency_id} }));
+  r.insights.filter(x=>x.sev==='bad').forEach(x=>{ const f=x.refs[0]; t.push({ key:'ins:'+x.id, title:x.title, sub:'Follow up', sev:'crit', ref:f?(f.kind==='va'?{kind:'va', id:f.v.id, agId:f.v.agency_id}:{kind:'agency', id:f.ag.id}):null }); });
+  const hi=r.fixes.filter(f=>f.conf==='high');
+  if(hi.length) t.push({ key:'fixes', title:'Review '+scoutPlural(hi.length,'ready fix','ready fixes'), sub:'Fixes tab: one click each', sev:'info', tab:'fixes' });
+  sec('agmiss').slice(0,5).forEach(i=>t.push({ key:'agmiss:'+i.ag.id, title:'Fill in '+(i.ag.agency||'(unnamed account)'), sub:'Missing '+i.miss.join(', '), sev:'warn', ref:{kind:'agency', id:i.ag.id} }));
+  sec('vamiss').slice(0,5).forEach(i=>t.push({ key:'vamiss:'+i.v.id, title:'Fill in '+(i.v.name||'(unnamed VA)'), sub:'Missing '+i.miss.join(', '), sev:'warn', ref:{kind:'va', id:i.v.id, agId:i.v.agency_id} }));
+  return t;
+}
+/* Today's plan is fixed in the morning (so progress means something), then
+   new urgent items get appended. A task is done when you tick it, or by
+   itself once its problem no longer exists. */
+function scoutPlan(r){
+  const p=scoutPrefs(), day=scoutDayKey();
+  const cands=scoutPlanCandidates(r), live=new Set(cands.map(c=>c.key));
+  let plan=p.day;
+  if(!plan || plan.date!==day || plan.scope!==r.scope){ plan={ date:day, scope:r.scope, tasks:cands.slice(0,15), done:{} }; }
+  else {
+    const have=new Set(plan.tasks.map(x=>x.key));
+    cands.filter(c=>(c.sev==='crit' || c.key.indexOf('today:')===0) && !have.has(c.key)).forEach(c=>{ c.added=true; plan.tasks.push(c); });
+  }
+  p.day=plan; scoutSavePrefs(p);
+  const tasks=plan.tasks.map(x=>Object.assign({}, x, { done:!!plan.done[x.key] || (x.key!=='fixes' && !live.has(x.key)) || (x.key==='fixes' && !live.has('fixes')), auto:!plan.done[x.key] }));
+  return { tasks, doneN:tasks.filter(x=>x.done).length };
+}
+function scoutToggleTask(key){ const p=scoutPrefs(); if(!p.day) return; p.day.done=p.day.done||{}; if(p.day.done[key]) delete p.day.done[key]; else p.day.done[key]=true; scoutSavePrefs(p); scoutRenderPanel(); }
+
+/* ============ Ask (rule-based questions) ============ */
+var SCOUT_ASK_EXAMPLES=["What's overdue?","Who's missing an email?","Show rate this month","Who's at risk?","Accounts gone quiet","What's due this week?"];
+var SCOUT_FIELD_WORDS=[
+  [/e-?mail/, ['VA Email','Agency Contact e-mail']], [/\bstate\b/, ['Agency State']], [/phone|number/, ['Agency Number']],
+  [/team lead|\btl\b/, ['Team Leader']], [/\bpoc\b|account manager/, ['POC']], [/sales/, ['Sales Rep']], [/project manager|\bpm\b/, ['Project Manager']],
+  [/start/, ['Start Date']], [/type/, ['Type of VA']], [/retention/, ['Retention']], [/next check/, ['Next Check-in']], [/stage|check-?in status/, ['Check-in Status']], [/contact/, ['Agency Contact','Agency Contact e-mail']],
+];
+function scoutWordIn(ql, name){ const n=scoutNorm(name); if(!n) return false; return new RegExp('(^|[^a-z0-9])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+"('s)?($|[^a-z0-9])").test(ql); }
+function scoutShowRate(ctx, from, to){
+  const m=new Map();
+  ctx.agencies.forEach(a=>(ctx.notesByAgency.get(scoutNorm(a.agency))||[]).forEach(e=>{
+    if(e.t<from||e.t>=to||!/^(week|month)\s/i.test(String(e.n.checkinType||'').trim())) return;
+    const st=String(e.n.status||'').trim(); if(st!=='Show'&&st!=='No show') return;
+    const k=a.id+'|'+e.t; if(st==='Show'||!m.has(k)) m.set(k,st);
+  }));
+  let s=0,t=0; m.forEach(v=>{ t++; if(v==='Show') s++; }); return { show:s, tot:t, pct:t?Math.round(100*s/t):null };
+}
+function scoutAsk(q){
+  const ql=scoutNorm(q).replace(/[?!.]+$/,'');
+  if(!ql) return null;
+  if(/\b(plan|my day|to-?do|what should i)\b/.test(ql)) return { tab:'day' };
+  if(/\b(fix|fixes|suggest)/.test(ql)) return { tab:'fixes' };
+  const am=(picklists.accountManager||[]).find(n=>scoutWordIn(ql, n));
+  const tl=(picklists.teamLeader||[]).filter(n=>n && n!=='N/A').find(n=>scoutWordIn(ql, n));
+  const scope=am || (/\b(my|mine)\b/.test(ql)?scoutScope():'all');
+  const r=scoutScan(scope, true), ctx=r.ctx;
+  const ag=[...(store.agency||[])].filter(a=>scoutNorm(a.agency).length>=4 && ql.indexOf(scoutNorm(a.agency))>=0).sort((x,y)=>scoutNorm(y.agency).length-scoutNorm(x.agency).length)[0];
+  const va=!ag?[...(store.vas||[])].filter(v=>scoutNorm(v.name).length>=4 && ql.indexOf(scoutNorm(v.name))>=0).sort((x,y)=>scoutNorm(y.name).length-scoutNorm(x.name).length)[0]:null;
+  const who=(am?am+"'s":(scope!=='all'?scope+"'s":''))+(tl?(am||scope!=='all'?', ':'')+'team leader '+tl+"'s":'');
+  const pre=who?' for '+who.replace(/'s$/,''):'';
+  const byTl=i=>!tl || String(i.ag&&i.ag.teamLeader||'').trim()===tl;
+  const byAg=i=>!ag || (i.ag&&i.ag.id===ag.id);
+  const vaRef=i=>({kind:'va', v:i.v, ag:i.ag, sub:(i.ag&&i.ag.agency||'')});
+  const sec=id=>r.sections.find(s=>s.id===id).items.filter(byTl).filter(byAg);
+  const DAY=86400000;
+  if(/overdue|late|behind|missed/.test(ql) && !/missing/.test(ql)){
+    const l=sec('overdue');
+    return { text:l.length?scoutPlural(l.length,'check-in')+' overdue'+pre+'. Oldest first:':'Nothing overdue'+pre+'.', refs:l.map(i=>Object.assign(vaRef(i),{tag:Math.abs(i.days)+'d', crit:true})) };
+  }
+  if(/\bdue\b|today|tomorrow|this week|next week|upcoming|coming up/.test(ql)){
+    let from=ctx.today, to=ctx.today+DAY, label='today';
+    if(/tomorrow/.test(ql)){ from=ctx.today+DAY; to=from+DAY; label='tomorrow'; }
+    else if(/week|upcoming|coming up/.test(ql)){ to=ctx.today+7*DAY; label='in the next 7 days'; }
+    const l=ctx.vas.map(v=>({v, ag:ctx.agMap.get(v.agency_id), d:parseAnyDate(v.nextCheckin)})).filter(i=>i.d && i.d.getTime()>=from && i.d.getTime()<to).filter(byTl).filter(byAg).sort((x,y)=>x.d-y.d);
+    return { text:l.length?scoutPlural(l.length,'check-in')+' due '+label+pre+':':'No check-ins due '+label+pre+'.', refs:l.map(i=>Object.assign(vaRef(i),{tag:scoutFmt(i.d).slice(0,5)})) };
+  }
+  if(/missing|blank|empty|no (e-?mail|state|start|phone|contact)|without/.test(ql)){
+    const want=SCOUT_FIELD_WORDS.filter(([re])=>re.test(ql)).flatMap(([,labels])=>labels);
+    const pick=i=>!want.length || i.miss.some(m=>want.indexOf(m)>=0);
+    const agl=sec('agmiss').filter(pick), val=sec('vamiss').filter(pick);
+    const what=want.length?[...new Set(want)].join(' / '):'info';
+    const refs=agl.map(i=>({kind:'agency', ag:i.ag, sub:'Missing '+i.miss.join(', ')})).concat(val.map(i=>({kind:'va', v:i.v, ag:i.ag, sub:'Missing '+i.miss.join(', ')})));
+    return { text:refs.length?scoutPlural(agl.length,'active account')+' and '+scoutPlural(val.length,'active VA')+' missing '+what+pre+':':'Nobody active is missing '+what+pre+'.', refs };
+  }
+  if(/show.?rate|no.?show|attendance|showed/.test(ql)){
+    const mS=new Date(ctx.todayD.getFullYear(), ctx.todayD.getMonth(), 1).getTime(), pS=new Date(ctx.todayD.getFullYear(), ctx.todayD.getMonth()-1, 1).getTime();
+    const wk=scoutShowRate(ctx, ctx.today-6*DAY, ctx.today+DAY), m=scoutShowRate(ctx, mS, ctx.today+DAY), lm=scoutShowRate(ctx, pS, mS);
+    const f=x=>x.tot?x.pct+'% ('+x.show+' of '+x.tot+')':'no check-ins yet';
+    const streaks=r.insights.filter(x=>x.id.indexOf('streak:')===0||x.id.indexOf('drop:')===0);
+    return { text:'Show rate'+pre+': last 7 days '+f(wk)+'; this month '+f(m)+'; last month '+f(lm)+'. Counted once per account per day; Skip and Rescheduled left out.'+(streaks.length?' Needs attention:':''), refs:streaks.map(x=>Object.assign({}, x.refs[0], {sub:x.title})) };
+  }
+  if(/risk|red flag|awol|concern|flag|worr/.test(ql)){
+    const l=r.insights.filter(x=>x.sev!=='good' && /^(risk|streak:|concern:|drop:)/.test(x.id));
+    const refs=[]; l.forEach(x=>x.refs.forEach(ref=>refs.push(Object.assign({}, ref, {sub:x.title}))));
+    return { text:l.length?l.map(x=>x.title).join('. ')+'.':'No VAs or accounts flagged at risk'+pre+'.', refs };
+  }
+  if(/quiet|no notes|not logged|haven.?t|silent|inactive/.test(ql)){
+    const x=r.insights.find(i=>i.id==='quiet');
+    return { text:x?x.title+pre+':':'Every account with active VAs has something logged in the last 30 days'+pre+'.', refs:x?x.refs.map(ref=>Object.assign({}, ref, {sub:'Last note: '+(()=>{ const l=ctx.notesByAgency.get(scoutNorm(ref.ag.agency))||[]; return l[0]?scoutFmt(l[0].d):'never'; })()})):[] };
+  }
+  if(/how many|count|number of|total/.test(ql)){
+    const ags=ctx.agencies.filter(a=>!tl || String(a.teamLeader||'').trim()===tl), ids=new Set(ags.map(a=>a.id));
+    const vas=ctx.vas.filter(v=>ids.has(v.agency_id));
+    return { text:scoutPlural(ags.length,'active account')+' and '+scoutPlural(vas.length,'active VA')+pre+'.', refs:[] };
+  }
+  if(ag){
+    const vas=(store.vas||[]).filter(v=>v.agency_id===ag.id && !isRetiredRetention(v.retention));
+    const l=ctx.notesByAgency.get(scoutNorm(ag.agency))||[];
+    const f=(k,lbl)=>lbl+' '+(String(ag[k]||'').trim()||'(blank)');
+    return { text:(ag.agency||'')+': '+[f('status','status'),f('poc','POC'),f('teamLeader','Team Leader'),f('salesRep','Sales Rep'),f('state','state')].join(', ')+'. '+scoutPlural(vas.length,'active VA')+'; last note '+(l[0]?scoutFmt(l[0].d):'never')+'.',
+      refs:[{kind:'agency', ag, sub:'Open the account'}].concat(vas.map(v=>{ const d=parseAnyDate(v.nextCheckin); return {kind:'va', v, ag, sub:(v.checkinStatus||'no stage')+' · next '+(d?scoutFmt(d):'not set')}; })) };
+  }
+  if(va){
+    const a=ctx.agMap.get(va.agency_id)||agencyById(va.agency_id), d=parseAnyDate(va.nextCheckin);
+    const notes=ctx.vaNotes(va), last=notes[0];
+    const days=d?Math.round((d.getTime()-ctx.today)/DAY):null;
+    return { text:(va.name||'')+(a?' ('+a.agency+')':'')+': '+(va.checkinStatus||'no stage')+', next check-in '+(d?scoutFmt(d)+(days<0?' ('+(-days)+'d overdue)':days===0?' (today)':''):'not set')+'; retention '+(va.retention||'blank')+'; last note '+(last?scoutFmt(last.d)+(last.n.status?' ('+last.n.status+')':''):'never')+'.', refs:[{kind:'va', v:va, ag:a, sub:'Open the VA'}] };
+  }
+  return { text:"I didn't catch that. I can answer questions about overdue or upcoming check-ins, missing info, show rates, at-risk VAs, quiet accounts and counts, or tell you about any account or VA by name.", refs:[], help:true };
+}
+
+/* ============ the robot and its panel ============ */
 function scoutEnsureDom(){
   let root=document.getElementById('scoutBot'); if(root) return root;
   root=document.createElement('div'); root.id='scoutBot'; root.className='is-clear';
   root.innerHTML=`
-    <div class="scout-panel" id="scoutPanel" role="dialog" aria-label="Scout: things that need attention">
+    <div class="scout-panel" id="scoutPanel" role="dialog" aria-label="Scout">
       <div class="scout-head">
         <div class="scout-title">Scout</div>
         <div class="scout-sum" id="scoutSum"></div>
         <label class="scout-scope">Accounts for <select id="scoutScopeSel"></select></label>
         <button type="button" class="scout-x" id="scoutPanelClose" aria-label="Close Scout">&times;</button>
       </div>
-      <div class="scout-list" id="scoutList"></div>
+      <div class="scout-tabs" role="tablist" id="scoutTabs">${SCOUT_TABS.map(([k,l])=>`<button type="button" role="tab" data-scout-tab="${k}" aria-selected="false">${l}<span class="scout-tab-n" id="scoutTabN-${k}"></span></button>`).join('')}</div>
+      <div class="scout-list" id="scoutList" role="tabpanel"></div>
       <div class="scout-foot" id="scoutFoot"></div>
     </div>
     <div class="scout-bubble" id="scoutBubble" role="status" aria-live="polite">
@@ -9417,17 +9864,29 @@ function scoutEnsureDom(){
   document.getElementById('scoutPanelClose').onclick=()=>scoutTogglePanel(false);
   document.getElementById('scoutBubbleClose').onclick=()=>scoutHideBubble();
   document.getElementById('scoutScopeSel').onchange=e=>{ const p=scoutPrefs(); p.scope=e.target.value; scoutSavePrefs(p); scoutState.keys=null; scoutRun(false); };
+  root.querySelectorAll('[data-scout-tab]').forEach(b=>b.onclick=()=>scoutSetTab(b.dataset.scoutTab));
+  document.getElementById('scoutTabs').addEventListener('keydown', e=>{
+    if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return;
+    const ks=SCOUT_TABS.map(t=>t[0]), i=ks.indexOf(scoutState.tab), n=ks[(i+(e.key==='ArrowRight'?1:ks.length-1))%ks.length];
+    scoutSetTab(n); const b=root.querySelector(`[data-scout-tab="${n}"]`); if(b) b.focus();
+  });
   document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.getElementById('scoutPanel').classList.contains('open')){ scoutTogglePanel(false); document.getElementById('scoutBtn').focus(); } });
-  document.addEventListener('click', e=>{ const p=document.getElementById('scoutPanel'); if(p && p.classList.contains('open') && !root.contains(e.target)) scoutTogglePanel(false); });
+  document.addEventListener('click', e=>{ const p=document.getElementById('scoutPanel'); if(p && p.classList.contains('open') && !root.contains(e.target) && document.body.contains(e.target)) scoutTogglePanel(false); });
   return root;
 }
-function scoutTogglePanel(force){
+function scoutSetTab(t){ scoutState.tab=t; scoutRenderPanel(true); }
+function scoutTogglePanel(force, tab){
   scoutEnsureDom();
   const p=document.getElementById('scoutPanel');
   const open=force==null ? !p.classList.contains('open') : !!force;
+  if(tab) scoutState.tab=tab;
   p.classList.toggle('open', open);
   document.getElementById('scoutBtn').setAttribute('aria-expanded', open?'true':'false');
-  if(open){ scoutHideBubble(); scoutRenderPanel(); const f=p.querySelector('summary'); if(f) f.focus(); }
+  if(open){
+    scoutHideBubble(); scoutRenderPanel(true);
+    const f=scoutState.tab==='ask'?document.getElementById('scoutAskIn'):p.querySelector('[data-scout-tab][aria-selected="true"]');
+    if(f) f.focus();
+  }
 }
 function scoutHideBubble(){ const b=document.getElementById('scoutBubble'); if(b) b.classList.remove('show'); clearTimeout(scoutState.bubbleTimer); }
 function scoutSay(html, actions, ms){
@@ -9449,7 +9908,8 @@ function scoutPokeAnim(){
 }
 function scoutSnooze(ms){ const p=scoutPrefs(); p.snoozeUntil=Date.now()+ms; scoutSavePrefs(p); scoutHideBubble(); scoutRenderPanel(); }
 function scoutUntilTomorrow(){ const d=new Date(); d.setHours(24,0,0,0); return d.getTime()-Date.now(); }
-/* What the bubble says: the most urgent two kinds of problem, in order. */
+function scoutRepokeMs(){ const v=+scoutPrefs().repokeMs; return v>=SCOUT_REPOKE_MS ? Math.min(v, SCOUT_REPOKE_MAX) : SCOUT_REPOKE_MS; }
+function scoutLearn(engaged){ const p=scoutPrefs(); p.repokeMs=engaged?SCOUT_REPOKE_MS:Math.min(scoutRepokeMs()*2, SCOUT_REPOKE_MAX); scoutSavePrefs(p); }
 function scoutPokeMessage(r, fresh){
   const by=id=>r.sections.find(s=>s.id===id).items.length;
   const lines=[];
@@ -9463,19 +9923,46 @@ function scoutPokeMessage(r, fresh){
     if(by('today')) lines.push('<b>'+scoutPlural(by('today'),'check-in')+'</b> '+(by('today')===1?'is':'are')+' due today.');
     if(by('stale')) lines.push('<b>'+scoutPlural(by('stale'),'VA')+'</b> '+(by('stale')===1?'has':'have')+' had no check-in scheduled for '+NO_NEXT_CHECKIN_STALE_DAYS+'+ days.');
   }
-  const shown=lines.slice(0,2);
-  return (fresh&&fresh.length?'':'Psst! ')+shown.join(' ')+(lines.length>2?' Plus a few more things.':'');
+  let msg=(fresh&&fresh.length?'':'Psst! ')+lines.slice(0,2).join(' ');
+  const old=r.sections.filter(s=>s.id==='agmiss'||s.id==='vamiss').flatMap(s=>s.items.map(i=>({s,i}))).filter(x=>x.i.ageDays>=3).sort((a,b)=>b.i.ageDays-a.i.ageDays)[0];
+  if(old && !(fresh&&fresh.length)) msg+=' <b>'+esc(old.i.kind==='agency'?old.i.ag.agency:old.i.v.name)+'</b> has been missing '+esc(old.i.miss[0])+' for '+old.i.ageDays+' days.';
+  const nf=r.fixes.length;
+  if(nf) msg+=' I have '+scoutPlural(nf,'fix','fixes')+' ready for you to approve.';
+  return msg;
 }
 function scoutPoke(r, fresh){
   if(scoutSnoozedUntil()) return;
   scoutState.lastPokeAt=Date.now();
   scoutPokeAnim();
+  const p=scoutPrefs(), day=scoutDayKey();
+  if(p.lastMorning!==day && !(fresh&&fresh.length)){
+    p.lastMorning=day; scoutSavePrefs(p);
+    const plan=scoutPlan(r), first=plan.tasks.find(t=>!t.done);
+    if(first){
+      const h=new Date().getHours();
+      scoutSay((h<12?'Good morning!':h<17?'Good afternoon!':'Hi!')+' Your plan for today has <b>'+scoutPlural(plan.tasks.length,'thing')+'</b>. First up: <b>'+esc(first.title)+'</b> ('+esc(first.sub)+').', [
+        { label:'Open My Day', primary:true, run:()=>{ scoutLearn(true); scoutTogglePanel(true,'day'); } },
+        { label:'Later', run:()=>{ scoutLearn(false); scoutSnooze(60*60*1000); } },
+      ]);
+      return;
+    }
+  }
+  const tab=(fresh&&fresh.length)?'problems':(r.urgent?'problems':(r.fixes.length?'fixes':'problems'));
   scoutSay(scoutPokeMessage(r, fresh), [
-    { label:'Show me', primary:true, run:()=>scoutTogglePanel(true) },
-    { label:'Later', run:()=>scoutSnooze(60*60*1000) },
+    { label:'Show me', primary:true, run:()=>{ scoutLearn(true); scoutTogglePanel(true, tab); } },
+    { label:'Later', run:()=>{ scoutLearn(false); scoutSnooze(60*60*1000); } },
   ]);
 }
-function scoutRenderPanel(){
+
+/* ---- rendering ---- */
+var SCOUT_CHEV='<svg class="scout-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+function scoutRefHtml(ref, i, extraCls){
+  const name=ref.kind==='agency'?(ref.ag&&ref.ag.agency||'(unnamed account)'):(ref.v&&ref.v.name||'(unnamed VA)');
+  const sub=ref.sub!=null?ref.sub:(ref.kind==='va'&&ref.ag?ref.ag.agency:'');
+  return `<button type="button" class="scout-item ${extraCls||''}" data-scout-ref="${i}"><span class="scout-item-name">${esc(name)}</span>${ref.tag?`<span class="scout-item-tag ${ref.crit?'crit':''}">${esc(ref.tag)}</span>`:''}<span class="scout-item-sub">${esc(sub||'')}</span></button>`;
+}
+function scoutBindRefs(box, refs){ box.querySelectorAll('[data-scout-ref]').forEach(b=>b.onclick=()=>{ const ref=refs[+b.dataset.scoutRef]; if(!ref) return; scoutTogglePanel(false); scoutOpenItem(ref); }); }
+function scoutRenderPanel(tabChanged){
   const p=document.getElementById('scoutPanel'); if(!p || !p.classList.contains('open')) return;
   const r=scoutState.result || scoutScan(scoutScope());
   const scope=scoutScope();
@@ -9483,46 +9970,148 @@ function scoutRenderPanel(){
   const ams=[...new Set([...(picklists.accountManager||[]), ...(scope!=='all'?[scope]:[])])];
   sel.innerHTML=`<option value="all">All Account Managers</option>`+ams.map(a=>`<option value="${esc(a)}"${a===scope?' selected':''}>${esc(a)}</option>`).join('');
   sel.value=scope;
+  const plan=scoutPlan(r);
+  const counts={ problems:r.total, fixes:r.fixes.length, insights:r.insights.filter(x=>x.sev!=='good').length, day:plan.tasks.length?plan.doneN+'/'+plan.tasks.length:'', ask:'' };
+  SCOUT_TABS.forEach(([k])=>{
+    const b=p.querySelector(`[data-scout-tab="${k}"]`); const on=k===scoutState.tab;
+    b.setAttribute('aria-selected', on?'true':'false'); b.tabIndex=on?0:-1; b.classList.toggle('on', on);
+    document.getElementById('scoutTabN-'+k).textContent=counts[k]?String(counts[k]):'';
+  });
   document.getElementById('scoutSum').textContent = r.total
-    ? 'I found '+scoutPlural(r.total,'thing')+' that need'+(r.total===1?'s':'')+' you. Click one to fix it.'
+    ? 'I found '+scoutPlural(r.total,'thing')+' that need'+(r.total===1?'s':'')+' you'+(r.fixes.length?', and I have '+scoutPlural(r.fixes.length,'fix','fixes')+' ready':'')+'.'
     : 'All clear. Nothing missing or overdue.';
-  const chev='<svg class="scout-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  const firstOpen=(r.sections.find(s=>s.items.length)||{}).id;
   const list=document.getElementById('scoutList');
+  const t=scoutState.tab;
+  if(t==='ask'){ if(tabChanged || !document.getElementById('scoutAskIn')) scoutRenderAsk(list); else scoutRenderAskOut(); }
+  else if(t==='fixes') scoutRenderFixes(list, r);
+  else if(t==='insights') scoutRenderInsights(list, r);
+  else if(t==='day') scoutRenderDay(list, r, plan);
+  else scoutRenderProblems(list, r, scope);
+  scoutRenderFoot(r);
+}
+function scoutRenderProblems(list, r, scope){
+  const firstOpen=(r.sections.find(s=>s.items.length)||{}).id;
   const nonEmpty=r.sections.filter(s=>s.items.length);
+  const fixFor=new Set(r.fixes.map(f=>f.rec.id));
   list.innerHTML = !nonEmpty.length
     ? `<div class="scout-clear">Every active account and VA${scope==='all'?'':' for '+esc(scope)} has its info filled in and its check-ins on track.</div>`
     : nonEmpty.map(s=>{
       const items=s.items.slice(0,SCOUT_LIST_CAP).map((i,idx)=>{
         let name, sub, tag='', tagCls='';
-        if(s.id==='agmiss'){ name=i.ag.agency||'(unnamed account)'; sub='Missing: '+i.miss.join(', '); tag=i.ag.poc||''; }
+        if(s.id==='agmiss'){ name=i.ag.agency||'(unnamed account)'; sub='Missing: '+i.miss.join(', '); tag=i.ageDays>=1?i.ageDays+'d':''; }
         else {
           name=i.v.name||'(unnamed VA)';
           const where=(i.ag&&i.ag.agency?i.ag.agency:'')+(i.ag&&i.ag.poc?' · '+i.ag.poc:'');
-          if(s.id==='vamiss'){ sub='Missing: '+i.miss.join(', ')+(where?' · '+where:''); }
-          else { sub=where; }
+          if(s.id==='vamiss'){ sub='Missing: '+i.miss.join(', ')+(where?' · '+where:''); tag=i.ageDays>=1?i.ageDays+'d':''; }
+          else sub=where;
           if(s.id==='overdue'){ tag=Math.abs(i.days)+'d overdue'; tagCls='crit'; }
           else if(s.id==='today'){ tag='Today'; tagCls='warn'; }
           else if(s.id==='stale'){ tag=i.days+'d'; }
         }
-        return `<button type="button" class="scout-item" data-scout-sec="${s.id}" data-scout-i="${idx}">
-          <span class="scout-item-name">${esc(name)}</span>${tag?`<span class="scout-item-tag ${tagCls}">${esc(tag)}</span>`:''}
-          <span class="scout-item-sub">${esc(sub)}</span></button>`;
+        const recId=i.kind==='agency'?i.ag.id:i.v.id;
+        const fix=fixFor.has(recId)?'<span class="scout-fixchip">Fix ready</span>':'';
+        const miss=(s.id==='agmiss'||s.id==='vamiss')?`<button type="button" class="scout-dismiss" data-scout-ign="${s.id}:${idx}" title="Stop flagging these fields for this record">Doesn't apply</button>`:'';
+        return `<div class="scout-row"><button type="button" class="scout-item" data-scout-sec="${s.id}" data-scout-i="${idx}">
+          <span class="scout-item-name">${esc(name)}${fix}</span>${tag?`<span class="scout-item-tag ${tagCls}">${esc(tag)}</span>`:''}
+          <span class="scout-item-sub">${esc(sub)}</span></button>${miss}</div>`;
       }).join('');
       const more=s.items.length>SCOUT_LIST_CAP?`<div class="scout-more">and ${s.items.length-SCOUT_LIST_CAP} more. Fix these first, or pick one Account Manager above.</div>`:'';
-      return `<details class="scout-sec"${s.id===firstOpen?' open':''}><summary>${chev}<span class="scout-sev ${s.sev}" aria-hidden="true"></span>${esc(s.title)}<span class="scout-sec-n">${s.items.length}</span></summary>${items}${more}</details>`;
+      return `<details class="scout-sec"${s.id===firstOpen?' open':''}><summary>${SCOUT_CHEV}<span class="scout-sev ${s.sev}" aria-hidden="true"></span>${esc(s.title)}<span class="scout-sec-n">${s.items.length}</span></summary>${items}${more}</details>`;
     }).join('');
   list.querySelectorAll('[data-scout-sec]').forEach(b=>b.onclick=()=>{
     const s=r.sections.find(x=>x.id===b.dataset.scoutSec); const i=s&&s.items[+b.dataset.scoutI]; if(!i) return;
-    scoutTogglePanel(false);
-    scoutOpenItem(i);
+    scoutTogglePanel(false); scoutOpenItem(i);
   });
+  list.querySelectorAll('[data-scout-ign]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    const [sid, idx]=b.dataset.scoutIgn.split(':'); const s=r.sections.find(x=>x.id===sid); const i=s&&s.items[+idx]; if(!i) return;
+    const p=scoutPrefs(); p.ignore=p.ignore||{}; const id=i.kind==='agency'?i.ag.id:i.v.id;
+    i.missKeys.forEach(k=>p.ignore['miss:'+id+':'+k]=true); scoutSavePrefs(p);
+    toast('Scout will stop flagging '+i.miss.join(', ')+' for '+(i.kind==='agency'?i.ag.agency:i.v.name)+'.');
+    scoutState.keys=null; scoutRun(false);
+  });
+}
+function scoutRenderFixes(list, r){
+  const fx=r.fixes;
+  if(!fx.length){ list.innerHTML='<div class="scout-clear">No fixes to suggest right now. Anything still missing needs information only you have.</div>'; return; }
+  const hi=fx.filter(f=>f.conf==='high');
+  const head=`<div class="scout-intro">I filled these in from data already in the app. Nothing changes until you click Apply, and each change is logged in Activity History.${hi.length>1?`<button type="button" class="scout-bulk" id="scoutBulk">Apply all ${hi.length} confident fixes</button>`:''}</div>`;
+  list.innerHTML=head+fx.slice(0,SCOUT_LIST_CAP).map((f,i)=>`
+    <div class="scout-card">
+      <div class="scout-card-top"><span class="scout-card-title">${esc(f.title)}</span><span class="scout-conf ${f.conf}">${f.conf==='high'?'Confident':'Check this'}</span></div>
+      <div class="scout-changes">${Object.keys(f.changes).map(k=>`<span class="scout-change"><span>${esc(scoutFieldLabel(f.kind,k))}</span> ${esc(f.changes[k])}</span>`).join('')}</div>
+      <div class="scout-card-why">${esc(f.reason)}</div>
+      <div class="scout-card-actions"><button type="button" class="scout-apply" data-scout-apply="${i}">Apply</button><button type="button" data-scout-open="${i}">Open record</button><button type="button" data-scout-skip="${i}">Dismiss</button></div>
+    </div>`).join('')+(fx.length>SCOUT_LIST_CAP?`<div class="scout-more">and ${fx.length-SCOUT_LIST_CAP} more after these.</div>`:'');
+  list.querySelectorAll('[data-scout-apply]').forEach(b=>b.onclick=async()=>{
+    const f=fx[+b.dataset.scoutApply]; b.disabled=true; b.textContent='Applying…';
+    await scoutApplyFix(f); toast('Applied: '+f.title.replace(/^.*?: /,'')+'.');
+    scoutState.keys=null; refreshUI(); scoutRun(false);
+  });
+  list.querySelectorAll('[data-scout-open]').forEach(b=>b.onclick=()=>{ const f=fx[+b.dataset.scoutOpen]; scoutTogglePanel(false); scoutOpenItem({kind:f.kind, v:f.kind==='va'?f.rec:null, ag:f.ag}); });
+  list.querySelectorAll('[data-scout-skip]').forEach(b=>b.onclick=()=>{ const f=fx[+b.dataset.scoutSkip]; const p=scoutPrefs(); p.ignore=p.ignore||{}; p.ignore['fix:'+f.id]=true; scoutSavePrefs(p); scoutState.keys=null; scoutRun(false); });
+  const bulk=document.getElementById('scoutBulk');
+  if(bulk) bulk.onclick=async()=>{
+    if(!bulk.dataset.armed){ bulk.dataset.armed='1'; bulk.textContent='Click again to apply '+hi.length+' fixes'; setTimeout(()=>{ if(bulk.isConnected){ delete bulk.dataset.armed; bulk.textContent='Apply all '+hi.length+' confident fixes'; } }, 4000); return; }
+    bulk.disabled=true; bulk.textContent='Applying…';
+    for(const f of hi){ await scoutApplyFix(f); }
+    toast('Applied '+scoutPlural(hi.length,'fix','fixes')+'. Each one is in Activity History.');
+    scoutState.keys=null; refreshUI(); scoutRun(false);
+  };
+}
+function scoutRenderInsights(list, r){
+  const ins=r.insights;
+  if(!ins.length){ list.innerHTML='<div class="scout-clear">Nothing unusual in the numbers right now: no show-rate drops, no-show streaks, at-risk VAs or quiet accounts.</div>'; return; }
+  const refs=[];
+  list.innerHTML='<div class="scout-intro">Patterns in check-ins, notes and retention. Click a name to open it.</div>'+ins.map(x=>{
+    const chips=x.refs.slice(0,6).map(ref=>{ refs.push(ref); const nm=ref.kind==='agency'?(ref.ag&&ref.ag.agency):(ref.v&&ref.v.name); return `<button type="button" class="scout-chip" data-scout-ref="${refs.length-1}">${esc(nm||'?')}</button>`; }).join('');
+    return `<div class="scout-card scout-ins ${x.sev}"><div class="scout-card-top"><span class="scout-sev ${x.sev==='bad'?'crit':x.sev==='watch'?'warn':'good'}" aria-hidden="true"></span><span class="scout-card-title">${esc(x.title)}</span><span class="scout-ins-kind">${x.sev==='bad'?'Act on this':x.sev==='watch'?'Keep an eye on':'Good news'}</span></div><div class="scout-card-why">${esc(x.detail)}</div>${chips?`<div class="scout-chips">${chips}${x.refs.length>6?`<span class="scout-more-inline">+${x.refs.length-6} more</span>`:''}</div>`:''}</div>`;
+  }).join('');
+  scoutBindRefs(list, refs);
+}
+function scoutRenderDay(list, r, plan){
+  if(!plan.tasks.length){ list.innerHTML='<div class="scout-clear">Nothing planned for today. Everything is on track.</div>'; return; }
+  const pct=Math.round(100*plan.doneN/plan.tasks.length);
+  const order=plan.tasks.map((t,i)=>({t,i})).sort((a,b)=>(a.t.done?1:0)-(b.t.done?1:0)||a.i-b.i);
+  list.innerHTML=`<div class="scout-progress"><div class="scout-progress-txt"><b>${plan.doneN} of ${plan.tasks.length}</b> done today</div><div class="scout-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${plan.tasks.length}" aria-valuenow="${plan.doneN}"><i style="width:${pct}%"></i></div></div>`+
+    order.map(({t})=>`<div class="scout-task${t.done?' done':''}"><button type="button" class="scout-check" data-scout-tick="${esc(t.key)}" aria-pressed="${t.done?'true':'false'}" aria-label="${t.done?'Mark not done':'Mark done'}: ${esc(t.title)}">${t.done?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>':''}</button><button type="button" class="scout-item" data-scout-task="${esc(t.key)}"><span class="scout-item-name"><span class="scout-sev ${t.sev}" aria-hidden="true"></span>${esc(t.title)}${t.added?'<span class="scout-fixchip">New</span>':''}</span><span class="scout-item-sub">${esc(t.done&&t.auto&&!(scoutPrefs().day||{done:{}}).done[t.key]?'Done: fixed in the data':t.sub)}</span></button></div>`).join('');
+  list.querySelectorAll('[data-scout-tick]').forEach(b=>b.onclick=()=>scoutToggleTask(b.dataset.scoutTick));
+  list.querySelectorAll('[data-scout-task]').forEach(b=>b.onclick=()=>{
+    const t=plan.tasks.find(x=>x.key===b.dataset.scoutTask); if(!t) return;
+    if(t.tab){ scoutSetTab(t.tab); return; }
+    if(!t.ref) return;
+    const ag=agencyById(t.ref.kind==='va'?t.ref.agId:t.ref.id); const v=t.ref.kind==='va'?(store.vas||[]).find(x=>x.id===t.ref.id):null;
+    scoutTogglePanel(false); scoutOpenItem({kind:t.ref.kind, v, ag});
+  });
+}
+function scoutRenderAsk(list){
+  list.innerHTML=`<form class="scout-ask" id="scoutAskForm"><label class="scout-sr" for="scoutAskIn">Ask Scout a question</label><input id="scoutAskIn" type="text" autocomplete="off" placeholder="Ask about accounts, VAs or check-ins" value="${esc(scoutState.askQ)}"><button type="submit">Ask</button></form>
+    <div class="scout-chips scout-ask-ex">${SCOUT_ASK_EXAMPLES.map(q=>`<button type="button" class="scout-chip" data-scout-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div id="scoutAskOut" aria-live="polite"></div>`;
+  document.getElementById('scoutAskForm').onsubmit=e=>{ e.preventDefault(); scoutState.askQ=document.getElementById('scoutAskIn').value; scoutRenderAskOut(); };
+  list.querySelectorAll('[data-scout-q]').forEach(b=>b.onclick=()=>{ document.getElementById('scoutAskIn').value=b.dataset.scoutQ; scoutState.askQ=b.dataset.scoutQ; scoutRenderAskOut(); });
+  scoutRenderAskOut();
+}
+function scoutRenderAskOut(){
+  const out=document.getElementById('scoutAskOut'); if(!out) return;
+  if(!String(scoutState.askQ||'').trim()){ out.innerHTML=''; return; }
+  let a; try{ a=scoutAsk(scoutState.askQ); }catch(e){ console.error('Scout ask', e); a={ text:'Something went wrong answering that. Try rephrasing it.', refs:[] }; }
+  if(!a){ out.innerHTML=''; return; }
+  if(a.tab){ scoutState.askQ=''; scoutSetTab(a.tab); return; }
+  const refs=(a.refs||[]).slice(0,40);
+  out.innerHTML=`<div class="scout-answer">${esc(a.text)}</div>`+refs.map((ref,i)=>scoutRefHtml(ref,i)).join('')+((a.refs||[]).length>40?`<div class="scout-more">and ${(a.refs.length-40)} more.</div>`:'');
+  scoutBindRefs(out, refs);
+}
+function scoutRenderFoot(r){
   const until=scoutSnoozedUntil();
+  const ignN=Object.keys(scoutIgnored()).length;
   const foot=document.getElementById('scoutFoot');
+  const restore=ignN?`<button type="button" class="scout-link" data-scout-restore>Restore ${ignN} dismissed</button>`:'';
   foot.innerHTML = until
-    ? `<span class="scout-foot-note">Snoozed until ${esc(new Date(until).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}))}</span><button type="button" data-scout-wake>Wake up</button>`
-    : `<button type="button" data-scout-snooze="hour">Snooze 1 hour</button><button type="button" data-scout-snooze="day">Quiet until tomorrow</button>`;
+    ? `<span class="scout-foot-note">Snoozed until ${esc(new Date(until).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}))}</span>${restore}<button type="button" data-scout-wake>Wake up</button>`
+    : `${restore?`<span class="scout-foot-note">${restore}</span>`:''}<button type="button" data-scout-snooze="hour">Snooze 1 hour</button><button type="button" data-scout-snooze="day">Quiet until tomorrow</button>`;
   const w=foot.querySelector('[data-scout-wake]'); if(w) w.onclick=()=>{ const pr=scoutPrefs(); delete pr.snoozeUntil; scoutSavePrefs(pr); scoutRenderPanel(); };
+  const rs=foot.querySelector('[data-scout-restore]'); if(rs) rs.onclick=()=>{ const pr=scoutPrefs(); delete pr.ignore; scoutSavePrefs(pr); scoutState.keys=null; scoutRun(false); };
   foot.querySelectorAll('[data-scout-snooze]').forEach(b=>b.onclick=()=>scoutSnooze(b.dataset.scoutSnooze==='day'?scoutUntilTomorrow():60*60*1000));
 }
 /* Jump to the record and open its edit drawer, ready to fill in. */
@@ -9534,7 +10123,7 @@ function scoutOpenItem(i){
     else { const idx=(store.agency||[]).indexOf(ag); if(idx>=0) openDrawer(idx); }
   }, 120);
 }
-/* Re-scan; poke when warranted. initial=true for the first look after sign-in. */
+/* Re-scan; poke when warranted. */
 function scoutRun(allowPoke){
   if(!scoutState.ready) return;
   const root=scoutEnsureDom();
@@ -9547,28 +10136,23 @@ function scoutRun(allowPoke){
   document.getElementById('scoutCount').textContent=r.total>99?'99+':String(r.total);
   document.getElementById('scoutBtn').setAttribute('aria-label', r.total ? 'Scout: '+scoutPlural(r.total,'thing')+' need'+(r.total===1?'s':'')+' attention' : 'Scout: all clear');
   scoutRenderPanel();
-  // While the first cloud load is still settling, just learn the baseline.
   const settling=Date.now()-scoutState.startedAt<15000;
   let fresh=[];
   if(prevKeys && !settling){
-    r.sections.forEach(s=>s.items.forEach(i=>{ const k=s.id+':'+(i.kind==='agency'?i.ag.id:i.v.id)+(i.miss?':'+i.miss.join('|'):''); if(!prevKeys.has(k) && s.id!=='stale') fresh.push({sec:s, item:i}); }));
+    r.sections.forEach(s=>s.items.forEach(i=>{ if(!prevKeys.has(i.key) && s.id!=='stale') fresh.push({sec:s, item:i}); }));
   }
   scoutState.keys=r.keys;
-  if(!allowPoke) { scoutState.wasClear=!r.total; return; }
+  if(!allowPoke){ scoutState.wasClear=!r.total; return; }
   if(r.total && fresh.length && !settling) scoutPoke(r, fresh);
-  else if(r.total && Date.now()-scoutState.lastPokeAt>=SCOUT_REPOKE_MS) scoutPoke(r, null);
+  else if(r.total && Date.now()-scoutState.lastPokeAt>=scoutRepokeMs()) scoutPoke(r, null);
   else if(!r.total && scoutState.wasClear===false && !scoutSnoozedUntil()){ scoutPokeAnim(); scoutSay('All clear! Nothing missing or overdue. Nice work.', null, 6000); }
   scoutState.wasClear=!r.total;
 }
-/* Called from refreshUI() on every data change; coalesced. */
 function scoutQueueScan(){
   if(!scoutState.ready) return;
   clearTimeout(scoutState.scanTimer);
   scoutState.scanTimer=setTimeout(()=>{ try{ scoutRun(true); }catch(e){ console.error('Scout', e); } }, 400);
 }
-/* Started once from enterApp(). First poke waits for the post-login
-   loader; a 60s heartbeat handles the 30-minute re-poke, snooze expiry
-   and a date rollover while the app stays open. */
 function scoutStart(){
   if(scoutState.ready) return;
   scoutState.ready=true; scoutState.startedAt=Date.now();
@@ -11408,9 +11992,13 @@ let vaAccountEmailSet=new Set();
 async function loadVaAccountEmails(){
   if(!(CLOUD && supa)) return;
   try{
-    const {data,error}=await supa.from(TABLES.vaAccounts).select('email');
+    // name too, so Scout's Fixer can suggest a missing VA email from the
+    // VA's own sign-up; falls back to email-only if that column won't read.
+    let {data,error}=await supa.from(TABLES.vaAccounts).select('email,name');
+    if(error){ ({data,error}=await supa.from(TABLES.vaAccounts).select('email')); }
     if(error) throw error;
     vaAccountEmailSet=new Set((data||[]).map(r=>String(r.email||'').trim().toLowerCase()).filter(Boolean));
+    scoutIndexVaAccounts(data||[]);
   }catch(e){ console.warn('Optional table va_accounts unavailable.', e); return; }
   // The fetch almost always resolves after the first render, so redraw
   // the VA cards once the real Set is here (otherwise every icon stays red).
@@ -11419,6 +12007,17 @@ async function loadVaAccountEmails(){
 function onVaAccountsRemote(payload){
   if(!payload || payload.eventType==='DELETE' || !payload.new) return;
   if(payload.new.email) vaAccountEmailSet.add(String(payload.new.email).trim().toLowerCase());
+  if(payload.new.email && payload.new.name) scoutIndexVaAccounts([payload.new], true);
+}
+/* name -> email for Scout's Fixer; a name used by two different emails is
+   marked ambiguous (__dup__) so it's never guessed. */
+function scoutIndexVaAccounts(rows, add){
+  if(!add) scoutVaAccountByName=new Map();
+  rows.forEach(r=>{
+    const n=scoutNorm(r.name), e=String(r.email||'').trim().toLowerCase(); if(!n || !e) return;
+    const cur=scoutVaAccountByName.get(n);
+    scoutVaAccountByName.set(n, cur && cur!==e ? '__dup__' : e);
+  });
 }
 function repDonut(segs, centerNum, centerLbl){
   const total=segs.reduce((s,x)=>s+x.count,0)||1;
