@@ -1441,6 +1441,85 @@
     box-shadow:0 10px 28px -8px rgba(255,90,31,.55);transition:transform .15s}
   .note-fab:hover{transform:translateY(-2px) scale(1.04)}
   .note-fab svg{width:24px;height:24px}
+  /* ============ Scout: the data-watching robot helper ============
+     Lives bottom-right, just above the notepad button. Hidden while the
+     login screen, the notepad or the compose window is up, and sits under
+     every drawer/modal scrim (z 38, below .scrim's 40) so it never talks
+     over a form being filled in. See the Scout script block for the rules. */
+  #scoutBot{position:fixed;right:22px;bottom:88px;z-index:38;width:64px;height:74px;font-family:var(--body)}
+  #loginOverlay:not(.hidden) ~ #scoutBot,
+  .note-widget.open ~ #scoutBot,
+  .compose-widget.open ~ #scoutBot{display:none}
+  @media print{ #scoutBot{display:none!important} }
+  .scout-btn{position:relative;width:64px;height:74px;padding:0;border:0;background:none;cursor:pointer;display:block;border-radius:18px;color:inherit}
+  .scout-btn:focus-visible{outline:2px solid var(--magma);outline-offset:4px}
+  .scout-btn svg{width:64px;height:74px;display:block;overflow:visible}
+  .scout-float{animation:scoutFloat 3.4s ease-in-out infinite}
+  @keyframes scoutFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  .scout-shadow{transform-box:fill-box;transform-origin:center;animation:scoutShadow 3.4s ease-in-out infinite}
+  @keyframes scoutShadow{0%,100%{transform:scaleX(1);opacity:.35}50%{transform:scaleX(.82);opacity:.22}}
+  .scout-eye{transform-box:fill-box;transform-origin:center;animation:scoutBlink 4.6s infinite}
+  @keyframes scoutBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+  .scout-bulb{fill:var(--green);transition:fill .3s}
+  #scoutBot.is-clear .scout-bulb{fill:var(--green)}
+  #scoutBot.has-issues .scout-bulb{fill:var(--amber);animation:scoutBulb 1.6s ease-in-out infinite}
+  #scoutBot.has-urgent .scout-bulb{fill:var(--red)}
+  @keyframes scoutBulb{0%,100%{opacity:1}50%{opacity:.35}}
+  .scout-arm{transform-box:view-box;transform-origin:47px 51px}
+  #scoutBot.poking .scout-arm{animation:scoutPoke .5s ease-in-out 4}
+  @keyframes scoutPoke{0%,100%{transform:rotate(0)}50%{transform:rotate(-125deg)}}
+  .scout-body{transform-box:view-box;transform-origin:32px 66px}
+  #scoutBot.poking .scout-body{animation:scoutHop .7s cubic-bezier(.3,1.6,.5,1) 2}
+  @keyframes scoutHop{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-12px) rotate(-7deg)}}
+  .scout-count{position:absolute;top:-4px;right:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font:700 11.5px/22px var(--mono);text-align:center;box-shadow:0 0 0 2px var(--basalt);font-variant-numeric:tabular-nums}
+  #scoutBot.has-issues:not(.has-urgent) .scout-count{background:#B7791F}
+  #scoutBot.is-clear .scout-count{display:none}
+  .scout-bubble{position:absolute;right:calc(100% + 12px);bottom:26px;width:272px;background:var(--basalt-3);color:var(--snow);border:1px solid var(--fissure);border-radius:14px 14px 4px 14px;padding:12px 14px;box-shadow:var(--shadow);font-size:13px;line-height:1.45;opacity:0;visibility:hidden;transform:translateX(8px) scale(.96);transform-origin:right bottom;transition:opacity .22s,transform .22s,visibility 0s linear .22s}
+  .scout-bubble.show{opacity:1;visibility:visible;transform:none;transition:opacity .22s,transform .22s}
+  .scout-bubble::after{content:"";position:absolute;right:-7px;bottom:14px;width:12px;height:12px;background:var(--basalt-3);border-right:1px solid var(--fissure);border-bottom:1px solid var(--fissure);transform:rotate(-45deg)}
+  .scout-bubble-who{font:600 12px var(--display);color:var(--ash);margin-bottom:3px}
+  .scout-bubble-msg b{color:var(--snow);font-weight:650}
+  .scout-bubble-actions{display:flex;gap:8px;margin-top:10px}
+  .scout-bubble-actions button,.scout-foot button{font:600 12px var(--body);border-radius:8px;padding:6px 11px;cursor:pointer;border:1px solid var(--fissure);background:transparent;color:var(--snow)}
+  .scout-bubble-actions .scout-primary{background:linear-gradient(135deg,var(--magma),var(--ember));border-color:transparent;color:#fff}
+  .scout-bubble-actions button:focus-visible,.scout-foot button:focus-visible,.scout-item:focus-visible,.scout-panel select:focus-visible,.scout-x:focus-visible{outline:2px solid var(--magma);outline-offset:2px}
+  .scout-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;background:none;color:var(--ash-dim);cursor:pointer;border-radius:6px;font-size:17px;line-height:1}
+  .scout-x:hover{color:var(--snow)}
+  .scout-panel{position:absolute;right:0;bottom:calc(100% + 12px);width:min(392px,calc(100vw - 28px));max-height:min(600px,calc(100vh - 200px));display:none;flex-direction:column;background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+  .scout-panel.open{display:flex}
+  .scout-head{position:relative;padding:14px 44px 12px 16px;border-bottom:1px solid var(--fissure-soft)}
+  .scout-title{font:700 15px var(--display);color:var(--snow)}
+  .scout-sum{font-size:12.5px;color:var(--ash);margin-top:2px}
+  .scout-scope{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--ash-dim)}
+  .scout-scope select{flex:1;min-width:0;background:var(--basalt-2);color:var(--snow);border:1px solid var(--fissure);border-radius:8px;padding:5px 8px;font:500 12.5px var(--body)}
+  .scout-list{overflow:auto;flex:1;padding:4px 0}
+  .scout-sec{border-bottom:1px solid var(--fissure-soft)}
+  .scout-sec:last-child{border-bottom:0}
+  .scout-sec summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 16px;cursor:pointer;font:600 13px var(--body);color:var(--snow)}
+  .scout-sec summary::-webkit-details-marker{display:none}
+  .scout-sec summary:focus-visible{outline:2px solid var(--magma);outline-offset:-2px}
+  .scout-sev{width:8px;height:8px;border-radius:50%;flex:none}
+  .scout-sev.crit{background:var(--red)} .scout-sev.warn{background:var(--amber)} .scout-sev.info{background:var(--ash)}
+  .scout-sec-n{margin-left:auto;font:600 12px var(--mono);color:var(--ash);font-variant-numeric:tabular-nums}
+  .scout-chev{width:14px;height:14px;color:var(--ash-dim);transition:transform .2s;flex:none}
+  .scout-sec[open] .scout-chev{transform:rotate(90deg)}
+  .scout-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;padding:8px 16px 8px 34px;border:0;background:none;color:inherit;cursor:pointer;font:inherit}
+  .scout-item:hover{background:var(--basalt-2)}
+  .scout-item-name{font-size:13px;color:var(--snow);font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .scout-item-tag{font:600 11.5px var(--mono);color:var(--ash);white-space:nowrap;align-self:center;grid-column:2;grid-row:1 / span 2}
+  .scout-item-tag.crit{color:var(--red)} .scout-item-tag.warn{color:var(--amber)}
+  .scout-item-sub{font-size:12px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .scout-more{padding:4px 16px 10px 34px;font-size:12px;color:var(--ash-dim)}
+  .scout-clear{padding:28px 20px;text-align:center;color:var(--ash);font-size:13px}
+  .scout-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--fissure-soft);font-size:12px;color:var(--ash-dim);flex-wrap:wrap}
+  .scout-foot .scout-foot-note{margin-right:auto}
+  .scout-foot button:hover,.scout-bubble-actions button:not(.scout-primary):hover{background:var(--basalt-2)}
+  @media (max-width:560px){ #scoutBot{right:14px} .scout-bubble{width:min(250px,calc(100vw - 110px))} }
+  @media (prefers-reduced-motion:reduce){
+    .scout-float,.scout-shadow,.scout-eye,#scoutBot.has-issues .scout-bulb,#scoutBot.poking .scout-arm,#scoutBot.poking .scout-body{animation:none}
+    .scout-bubble,.scout-bubble.show{transform:none}
+  }
+  .scout-limb{fill:#9E1B2C;fill:color-mix(in srgb,var(--magma) 62%,#000)}
   .note-widget{position:fixed;bottom:0;right:24px;width:340px;max-width:calc(100vw - 32px);height:420px;max-height:calc(100vh - 48px);
     background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r) var(--r) 0 0;
     box-shadow:var(--shadow);z-index:150;display:none;flex-direction:column;overflow:hidden;
@@ -4754,6 +4833,7 @@ function enterApp(){
     setTab('agency'); renderAlerts(); moveSeam();
     loadInternalTeam();
     loadVaAccountEmails();
+    scoutStart();
     /* The percentage tracks boot()'s real Supabase fetches (see
        reloadAll's onProgress) rather than a fixed timer — but if that
        finishes almost instantly (e.g. running local-only with no cloud
@@ -4829,6 +4909,7 @@ function stripMeta(r){ const o={...r}; delete o.id; delete o.pos; delete o.creat
 function fieldsOnly(t,r){ const o={}; SCHEMA[t].fields.forEach(f=>o[f.k]=r[f.k]||''); return o; }
 function refreshUI(){
   applyTlVacancies();
+  scoutQueueScan();
   $('#cnt-agency').textContent=store.agency.length;
   const cn=document.getElementById('cnt-notes'); if(cn) cn.textContent=(store.notes||[]).length;
   const ca=document.getElementById('cnt-activity'); if(ca) ca.textContent=(store.activity||[]).length;
@@ -9192,6 +9273,309 @@ function goToAgencyRecord(agencyId){
     row.classList.add('amh-row-flash');
     setTimeout(()=>row.classList.remove('amh-row-flash'), 1800);
   });
+}
+/* ============ Scout: the robot helper that pokes you about gaps ============
+   An animated robot (bottom-right) that re-checks the data every time it
+   changes and pokes you, with a hop, a wave and a speech bubble, when
+   something needs fixing. It exists because the Missing Info filters only
+   help if you remember to open them. Free, built-in rules (no AI service,
+   no key, no cost), so the counts are exact and update instantly.
+   It checks, for ACTIVE accounts (status not Cancelled) and ACTIVE VAs
+   (not Terminated/Resigned, on an active account):
+     - overdue check-ins (Next Check-in date already past)
+     - check-ins due today
+     - no next check-in for 90+ days (same rule as the Check-in Alerts
+       "No Next Check-in" banner, noNextCheckinList())
+     - accounts missing info (MISSING_AGENCY_FIELDS, the same fields as
+       the Missing Info (Agency) filter, so a vacant Team Leader counts)
+     - VAs missing info (MISSING_VA_FIELDS, as Missing Info (VA))
+   When it pokes: once shortly after sign-in, whenever a new problem shows
+   up, and every 30 minutes while problems remain, unless snoozed. The
+   Account Manager picker and snooze are saved per browser (SCOUT_KEY).
+   Clicking an item opens that account's or VA's edit drawer directly.
+   Uses var (not let/const) for its state so refreshUI() can safely call
+   scoutQueueScan() even if that ever runs before this block has. */
+var SCOUT_KEY='lava_scout_v1';
+var SCOUT_REPOKE_MS=30*60*1000;
+var SCOUT_LIST_CAP=60;
+var scoutState={ ready:false, startedAt:0, lastPokeAt:0, keys:null, total:0, urgent:0, result:null, bubbleTimer:null, scanTimer:null, wasClear:null };
+function scoutPrefs(){ try{ const p=JSON.parse(localStorage.getItem(SCOUT_KEY)||'{}'); return (p && typeof p==='object')?p:{}; }catch(e){ return {}; } }
+function scoutSavePrefs(p){ try{ localStorage.setItem(SCOUT_KEY, JSON.stringify(p)); }catch(e){} }
+/* Default scope: the signed-in person's own accounts when they're an
+   Account Manager (POC) in Internal Data, otherwise everyone's. */
+function scoutScope(){
+  const p=scoutPrefs(); if(p.scope) return p.scope;
+  try{
+    const me=String((typeof myEmail!=='undefined' && myEmail)||'').toLowerCase();
+    if(me){
+      const m=(internalTeamMembers||[]).find(x=>x && String(x.email||'').toLowerCase()===me && x.designation==='Account Manager (POC)' && x.status!=='inactive');
+      if(m) return POC_SHORT_NAME[m.name]||m.name;
+    }
+  }catch(e){}
+  return 'all';
+}
+function scoutSnoozedUntil(){ const t=+scoutPrefs().snoozeUntil||0; return t>Date.now()?t:0; }
+function scoutPlural(n, one, many){ return n+' '+(n===1?one:(many||one+'s')); }
+function scoutIsActiveAgency(a){ return !!a && String(a.status||'').trim()!=='Cancelled'; }
+/* The whole check. Pure read of store, no side effects. */
+function scoutScan(scope){
+  scope=scope||'all';
+  const d=new Date(); d.setHours(0,0,0,0); const today=d.getTime();
+  const agMap=agencyMap();
+  const inScope=a=>scope==='all' || String(a&&a.poc||'').trim()===scope;
+  const agencies=(store.agency||[]).filter(a=>scoutIsActiveAgency(a) && inScope(a));
+  const agIds=new Set(agencies.map(a=>a.id));
+  const vas=(store.vas||[]).filter(v=>v && agIds.has(v.agency_id) && !isRetiredRetention(v.retention));
+  const overdue=[], dueToday=[], stale=[], agMissing=[], vaMissing=[];
+  vas.forEach(v=>{
+    const ag=agMap.get(v.agency_id);
+    const nd=parseAnyDate(v.nextCheckin);
+    if(nd){
+      const days=Math.round((nd.getTime()-today)/86400000);
+      if(days<0) overdue.push({kind:'va', v, ag, days});
+      else if(days===0) dueToday.push({kind:'va', v, ag, days});
+    } else {
+      const sd=vaNoNextCheckinDaysStale(v, v.agency_id);
+      if(sd!=null && sd>=NO_NEXT_CHECKIN_STALE_DAYS) stale.push({kind:'va', v, ag, days:sd});
+    }
+    const miss=MISSING_VA_FIELDS.filter(f=>!String(vaFieldValue(v, f.k)||'').trim()).map(f=>f.label);
+    if(miss.length) vaMissing.push({kind:'va', v, ag, miss});
+  });
+  agencies.forEach(a=>{
+    const miss=MISSING_AGENCY_FIELDS.filter(f=>!String(a[f.k]||'').trim()).map(f=>f.label);
+    if(miss.length) agMissing.push({kind:'agency', ag:a, miss});
+  });
+  overdue.sort((x,y)=>x.days-y.days);
+  stale.sort((x,y)=>y.days-x.days);
+  agMissing.sort((x,y)=>y.miss.length-x.miss.length || String(x.ag.agency||'').localeCompare(String(y.ag.agency||'')));
+  vaMissing.sort((x,y)=>y.miss.length-x.miss.length || String(x.v.name||'').localeCompare(String(y.v.name||'')));
+  const sections=[
+    { id:'overdue',  sev:'crit', title:'Overdue check-ins',            items:overdue },
+    { id:'today',    sev:'warn', title:'Check-ins due today',          items:dueToday },
+    { id:'agmiss',   sev:'warn', title:'Active accounts missing info', items:agMissing },
+    { id:'vamiss',   sev:'warn', title:'Active VAs missing info',      items:vaMissing },
+    { id:'stale',    sev:'info', title:'No next check-in for '+NO_NEXT_CHECKIN_STALE_DAYS+'+ days', items:stale },
+  ];
+  const keys=new Set();
+  sections.forEach(s=>s.items.forEach(i=>keys.add(s.id+':'+(i.kind==='agency'?i.ag.id:i.v.id)+(i.miss?':'+i.miss.join('|'):''))));
+  const total=sections.reduce((n,s)=>n+s.items.length,0);
+  return { sections, keys, total, urgent:overdue.length, scope };
+}
+function scoutItemLabel(sec, i){
+  if(sec.id==='agmiss') return (i.ag.agency||'(unnamed account)')+' is missing '+i.miss.join(', ');
+  const who=(i.v.name||'(unnamed VA)')+(i.ag&&i.ag.agency?' ('+i.ag.agency+')':'');
+  if(sec.id==='vamiss') return who+' is missing '+i.miss.join(', ');
+  if(sec.id==='overdue') return who+': check-in '+Math.abs(i.days)+'d overdue';
+  if(sec.id==='today') return who+': check-in due today';
+  return who+': no check-in scheduled in '+i.days+'d';
+}
+function scoutEnsureDom(){
+  let root=document.getElementById('scoutBot'); if(root) return root;
+  root=document.createElement('div'); root.id='scoutBot'; root.className='is-clear';
+  root.innerHTML=`
+    <div class="scout-panel" id="scoutPanel" role="dialog" aria-label="Scout: things that need attention">
+      <div class="scout-head">
+        <div class="scout-title">Scout</div>
+        <div class="scout-sum" id="scoutSum"></div>
+        <label class="scout-scope">Accounts for <select id="scoutScopeSel"></select></label>
+        <button type="button" class="scout-x" id="scoutPanelClose" aria-label="Close Scout">&times;</button>
+      </div>
+      <div class="scout-list" id="scoutList"></div>
+      <div class="scout-foot" id="scoutFoot"></div>
+    </div>
+    <div class="scout-bubble" id="scoutBubble" role="status" aria-live="polite">
+      <button type="button" class="scout-x" id="scoutBubbleClose" aria-label="Dismiss">&times;</button>
+      <div class="scout-bubble-who">Scout</div>
+      <div class="scout-bubble-msg" id="scoutBubbleMsg"></div>
+      <div class="scout-bubble-actions" id="scoutBubbleActions"></div>
+    </div>
+    <button type="button" class="scout-btn" id="scoutBtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Scout">
+      <svg viewBox="0 0 64 74" aria-hidden="true">
+        <defs><linearGradient id="scoutGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--magma)"/><stop offset="1" style="stop-color:var(--ember)"/></linearGradient></defs>
+        <ellipse class="scout-shadow" cx="32" cy="70" rx="15" ry="3" fill="#000"/>
+        <g class="scout-float"><g class="scout-body">
+          <line x1="32" y1="11" x2="32" y2="4" style="stroke:var(--ash)" stroke-width="2.4" stroke-linecap="round"/>
+          <circle class="scout-bulb" cx="32" cy="4" r="3.6"/>
+          <rect x="6" y="22" width="6" height="12" rx="2.5" class="scout-limb"/>
+          <rect x="52" y="22" width="6" height="12" rx="2.5" class="scout-limb"/>
+          <rect x="10" y="10" width="44" height="34" rx="12" fill="url(#scoutGrad)"/>
+          <rect x="16" y="17" width="32" height="19" rx="8" fill="#12131A"/>
+          <rect class="scout-eye" x="21.5" y="22.5" width="7" height="8" rx="3.5" fill="#FFFFFF"/>
+          <rect class="scout-eye" x="35.5" y="22.5" width="7" height="8" rx="3.5" fill="#FFFFFF"/>
+          <path d="M28.5 33 q3.5 2.4 7 0" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+          <rect x="24" y="44" width="16" height="3" rx="1.5" class="scout-limb"/>
+          <rect x="18" y="46" width="28" height="18" rx="7" fill="url(#scoutGrad)"/>
+          <circle cx="32" cy="55" r="3.2" fill="#12131A"/><circle cx="32" cy="55" r="1.4" fill="#FFFFFF" fill-opacity=".8"/>
+          <rect x="11" y="49" width="7" height="12" rx="3.5" class="scout-limb"/>
+          <g class="scout-arm"><rect x="46" y="49" width="7" height="13" rx="3.5" class="scout-limb"/><circle cx="49.5" cy="62" r="3.2" style="fill:var(--ember)"/></g>
+        </g></g>
+      </svg>
+      <span class="scout-count" id="scoutCount">0</span>
+    </button>`;
+  document.body.appendChild(root);
+  document.getElementById('scoutBtn').onclick=()=>scoutTogglePanel();
+  document.getElementById('scoutPanelClose').onclick=()=>scoutTogglePanel(false);
+  document.getElementById('scoutBubbleClose').onclick=()=>scoutHideBubble();
+  document.getElementById('scoutScopeSel').onchange=e=>{ const p=scoutPrefs(); p.scope=e.target.value; scoutSavePrefs(p); scoutState.keys=null; scoutRun(false); };
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.getElementById('scoutPanel').classList.contains('open')){ scoutTogglePanel(false); document.getElementById('scoutBtn').focus(); } });
+  document.addEventListener('click', e=>{ const p=document.getElementById('scoutPanel'); if(p && p.classList.contains('open') && !root.contains(e.target)) scoutTogglePanel(false); });
+  return root;
+}
+function scoutTogglePanel(force){
+  scoutEnsureDom();
+  const p=document.getElementById('scoutPanel');
+  const open=force==null ? !p.classList.contains('open') : !!force;
+  p.classList.toggle('open', open);
+  document.getElementById('scoutBtn').setAttribute('aria-expanded', open?'true':'false');
+  if(open){ scoutHideBubble(); scoutRenderPanel(); const f=p.querySelector('summary'); if(f) f.focus(); }
+}
+function scoutHideBubble(){ const b=document.getElementById('scoutBubble'); if(b) b.classList.remove('show'); clearTimeout(scoutState.bubbleTimer); }
+function scoutSay(html, actions, ms){
+  scoutEnsureDom();
+  if(document.getElementById('scoutPanel').classList.contains('open')) return;
+  document.getElementById('scoutBubbleMsg').innerHTML=html;
+  const box=document.getElementById('scoutBubbleActions');
+  box.innerHTML=(actions||[]).map((a,i)=>`<button type="button" class="${a.primary?'scout-primary':''}" data-scout-act="${i}">${esc(a.label)}</button>`).join('');
+  box.style.display=(actions&&actions.length)?'':'none';
+  box.querySelectorAll('[data-scout-act]').forEach(b=>b.onclick=()=>{ const a=actions[+b.dataset.scoutAct]; scoutHideBubble(); if(a && a.run) a.run(); });
+  document.getElementById('scoutBubble').classList.add('show');
+  clearTimeout(scoutState.bubbleTimer);
+  scoutState.bubbleTimer=setTimeout(scoutHideBubble, ms||16000);
+}
+function scoutPokeAnim(){
+  const root=document.getElementById('scoutBot'); if(!root) return;
+  root.classList.remove('poking'); void root.offsetWidth; root.classList.add('poking');
+  setTimeout(()=>root.classList.remove('poking'), 2100);
+}
+function scoutSnooze(ms){ const p=scoutPrefs(); p.snoozeUntil=Date.now()+ms; scoutSavePrefs(p); scoutHideBubble(); scoutRenderPanel(); }
+function scoutUntilTomorrow(){ const d=new Date(); d.setHours(24,0,0,0); return d.getTime()-Date.now(); }
+/* What the bubble says: the most urgent two kinds of problem, in order. */
+function scoutPokeMessage(r, fresh){
+  const by=id=>r.sections.find(s=>s.id===id).items.length;
+  const lines=[];
+  if(fresh && fresh.length){
+    const f=fresh[0];
+    lines.push('Something new: <b>'+esc(scoutItemLabel(f.sec, f.item))+'</b>'+(fresh.length>1?' (and '+(fresh.length-1)+' more)':'')+'.');
+  } else {
+    if(by('overdue')) lines.push('<b>'+scoutPlural(by('overdue'),'check-in')+'</b> '+(by('overdue')===1?'is':'are')+' overdue.');
+    if(by('agmiss')) lines.push('<b>'+scoutPlural(by('agmiss'),'active account')+'</b> '+(by('agmiss')===1?'is':'are')+' missing info.');
+    if(by('vamiss')) lines.push('<b>'+scoutPlural(by('vamiss'),'active VA')+'</b> '+(by('vamiss')===1?'is':'are')+' missing info.');
+    if(by('today')) lines.push('<b>'+scoutPlural(by('today'),'check-in')+'</b> '+(by('today')===1?'is':'are')+' due today.');
+    if(by('stale')) lines.push('<b>'+scoutPlural(by('stale'),'VA')+'</b> '+(by('stale')===1?'has':'have')+' had no check-in scheduled for '+NO_NEXT_CHECKIN_STALE_DAYS+'+ days.');
+  }
+  const shown=lines.slice(0,2);
+  return (fresh&&fresh.length?'':'Psst! ')+shown.join(' ')+(lines.length>2?' Plus a few more things.':'');
+}
+function scoutPoke(r, fresh){
+  if(scoutSnoozedUntil()) return;
+  scoutState.lastPokeAt=Date.now();
+  scoutPokeAnim();
+  scoutSay(scoutPokeMessage(r, fresh), [
+    { label:'Show me', primary:true, run:()=>scoutTogglePanel(true) },
+    { label:'Later', run:()=>scoutSnooze(60*60*1000) },
+  ]);
+}
+function scoutRenderPanel(){
+  const p=document.getElementById('scoutPanel'); if(!p || !p.classList.contains('open')) return;
+  const r=scoutState.result || scoutScan(scoutScope());
+  const scope=scoutScope();
+  const sel=document.getElementById('scoutScopeSel');
+  const ams=[...new Set([...(picklists.accountManager||[]), ...(scope!=='all'?[scope]:[])])];
+  sel.innerHTML=`<option value="all">All Account Managers</option>`+ams.map(a=>`<option value="${esc(a)}"${a===scope?' selected':''}>${esc(a)}</option>`).join('');
+  sel.value=scope;
+  document.getElementById('scoutSum').textContent = r.total
+    ? 'I found '+scoutPlural(r.total,'thing')+' that need'+(r.total===1?'s':'')+' you. Click one to fix it.'
+    : 'All clear. Nothing missing or overdue.';
+  const chev='<svg class="scout-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const firstOpen=(r.sections.find(s=>s.items.length)||{}).id;
+  const list=document.getElementById('scoutList');
+  const nonEmpty=r.sections.filter(s=>s.items.length);
+  list.innerHTML = !nonEmpty.length
+    ? `<div class="scout-clear">Every active account and VA${scope==='all'?'':' for '+esc(scope)} has its info filled in and its check-ins on track.</div>`
+    : nonEmpty.map(s=>{
+      const items=s.items.slice(0,SCOUT_LIST_CAP).map((i,idx)=>{
+        let name, sub, tag='', tagCls='';
+        if(s.id==='agmiss'){ name=i.ag.agency||'(unnamed account)'; sub='Missing: '+i.miss.join(', '); tag=i.ag.poc||''; }
+        else {
+          name=i.v.name||'(unnamed VA)';
+          const where=(i.ag&&i.ag.agency?i.ag.agency:'')+(i.ag&&i.ag.poc?' · '+i.ag.poc:'');
+          if(s.id==='vamiss'){ sub='Missing: '+i.miss.join(', ')+(where?' · '+where:''); }
+          else { sub=where; }
+          if(s.id==='overdue'){ tag=Math.abs(i.days)+'d overdue'; tagCls='crit'; }
+          else if(s.id==='today'){ tag='Today'; tagCls='warn'; }
+          else if(s.id==='stale'){ tag=i.days+'d'; }
+        }
+        return `<button type="button" class="scout-item" data-scout-sec="${s.id}" data-scout-i="${idx}">
+          <span class="scout-item-name">${esc(name)}</span>${tag?`<span class="scout-item-tag ${tagCls}">${esc(tag)}</span>`:''}
+          <span class="scout-item-sub">${esc(sub)}</span></button>`;
+      }).join('');
+      const more=s.items.length>SCOUT_LIST_CAP?`<div class="scout-more">and ${s.items.length-SCOUT_LIST_CAP} more. Fix these first, or pick one Account Manager above.</div>`:'';
+      return `<details class="scout-sec"${s.id===firstOpen?' open':''}><summary>${chev}<span class="scout-sev ${s.sev}" aria-hidden="true"></span>${esc(s.title)}<span class="scout-sec-n">${s.items.length}</span></summary>${items}${more}</details>`;
+    }).join('');
+  list.querySelectorAll('[data-scout-sec]').forEach(b=>b.onclick=()=>{
+    const s=r.sections.find(x=>x.id===b.dataset.scoutSec); const i=s&&s.items[+b.dataset.scoutI]; if(!i) return;
+    scoutTogglePanel(false);
+    scoutOpenItem(i);
+  });
+  const until=scoutSnoozedUntil();
+  const foot=document.getElementById('scoutFoot');
+  foot.innerHTML = until
+    ? `<span class="scout-foot-note">Snoozed until ${esc(new Date(until).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}))}</span><button type="button" data-scout-wake>Wake up</button>`
+    : `<button type="button" data-scout-snooze="hour">Snooze 1 hour</button><button type="button" data-scout-snooze="day">Quiet until tomorrow</button>`;
+  const w=foot.querySelector('[data-scout-wake]'); if(w) w.onclick=()=>{ const pr=scoutPrefs(); delete pr.snoozeUntil; scoutSavePrefs(pr); scoutRenderPanel(); };
+  foot.querySelectorAll('[data-scout-snooze]').forEach(b=>b.onclick=()=>scoutSnooze(b.dataset.scoutSnooze==='day'?scoutUntilTomorrow():60*60*1000));
+}
+/* Jump to the record and open its edit drawer, ready to fill in. */
+function scoutOpenItem(i){
+  const ag=i.ag; if(!ag) return;
+  goToAgencyRecord(ag.id);
+  setTimeout(()=>{
+    if(i.kind==='va' && i.v) openVaDrawer(ag.id, i.v.id);
+    else { const idx=(store.agency||[]).indexOf(ag); if(idx>=0) openDrawer(idx); }
+  }, 120);
+}
+/* Re-scan; poke when warranted. initial=true for the first look after sign-in. */
+function scoutRun(allowPoke){
+  if(!scoutState.ready) return;
+  const root=scoutEnsureDom();
+  const r=scoutScan(scoutScope());
+  const prevKeys=scoutState.keys;
+  scoutState.result=r; scoutState.total=r.total; scoutState.urgent=r.urgent;
+  root.classList.toggle('is-clear', !r.total);
+  root.classList.toggle('has-issues', !!r.total);
+  root.classList.toggle('has-urgent', !!r.urgent);
+  document.getElementById('scoutCount').textContent=r.total>99?'99+':String(r.total);
+  document.getElementById('scoutBtn').setAttribute('aria-label', r.total ? 'Scout: '+scoutPlural(r.total,'thing')+' need'+(r.total===1?'s':'')+' attention' : 'Scout: all clear');
+  scoutRenderPanel();
+  // While the first cloud load is still settling, just learn the baseline.
+  const settling=Date.now()-scoutState.startedAt<15000;
+  let fresh=[];
+  if(prevKeys && !settling){
+    r.sections.forEach(s=>s.items.forEach(i=>{ const k=s.id+':'+(i.kind==='agency'?i.ag.id:i.v.id)+(i.miss?':'+i.miss.join('|'):''); if(!prevKeys.has(k) && s.id!=='stale') fresh.push({sec:s, item:i}); }));
+  }
+  scoutState.keys=r.keys;
+  if(!allowPoke) { scoutState.wasClear=!r.total; return; }
+  if(r.total && fresh.length && !settling) scoutPoke(r, fresh);
+  else if(r.total && Date.now()-scoutState.lastPokeAt>=SCOUT_REPOKE_MS) scoutPoke(r, null);
+  else if(!r.total && scoutState.wasClear===false && !scoutSnoozedUntil()){ scoutPokeAnim(); scoutSay('All clear! Nothing missing or overdue. Nice work.', null, 6000); }
+  scoutState.wasClear=!r.total;
+}
+/* Called from refreshUI() on every data change; coalesced. */
+function scoutQueueScan(){
+  if(!scoutState.ready) return;
+  clearTimeout(scoutState.scanTimer);
+  scoutState.scanTimer=setTimeout(()=>{ try{ scoutRun(true); }catch(e){ console.error('Scout', e); } }, 400);
+}
+/* Started once from enterApp(). First poke waits for the post-login
+   loader; a 60s heartbeat handles the 30-minute re-poke, snooze expiry
+   and a date rollover while the app stays open. */
+function scoutStart(){
+  if(scoutState.ready) return;
+  scoutState.ready=true; scoutState.startedAt=Date.now();
+  scoutEnsureDom();
+  try{ scoutRun(false); }catch(e){ console.error('Scout', e); }
+  setTimeout(()=>{ try{ scoutState.lastPokeAt=0; scoutRun(true); }catch(e){ console.error('Scout', e); } }, 6000);
+  setInterval(()=>{ try{ scoutRun(true); }catch(e){ console.error('Scout', e); } }, 60000);
 }
 /* ============ Command palette (Ctrl/Cmd+K) ============
    One box to jump to any agency, VA, or a handful of common actions/tabs
