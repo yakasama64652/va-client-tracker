@@ -18,30 +18,32 @@
    window of grace) expiry — acceptable for this internal tool, but
    worth knowing if this ever needs to be hardened further.
 
-   POST body `{ action: 'requestCode', mode: 'signup'|'login', email }`:
-   checks the e-mail's eligibility first (see checkVaEligibility()) — an
+   POST body `{ action: 'submitSignup', email }`: sign-up with no code.
+   Runs the same eligibility check as requestCode (below), rejects if a
+   va_accounts row already exists (pending/approved/denied messaging),
+   otherwise inserts a 'pending' row and emails the admin (ANDY_EMAIL)
+   so the signup doesn't go unnoticed — mirrors request-access.js's
+   "pending, needs a human to approve" flow, but for VAs, reviewed from
+   the Fulfillment Team portal. Deliberately returns NO token: nothing
+   proved this person owns the address, so minting one here would let
+   anyone who typed a co-worker's e-mail inherit that account the moment
+   it's approved. Admin review is what vets the request instead, and the
+   VA signs in with a normal login code once approved.
+
+   POST body `{ action: 'requestCode', email }` (login only): checks the
+   e-mail's eligibility first (see checkVaEligibility()) — an
    @lavaautomation.com address (LAVA Automation's own staff) is checked
    against Internal Data's team directory, every other address against
    agency_vas (the main dashboard's own Virtual Assistants records); only
    a match can request a code, anyone else gets a rejection message
-   tailored to which directory they should have been in. For 'login' mode
-   also requires an existing va_accounts row; for 'signup' mode rejects if
-   one already exists (same pending/approved/denied messaging as before).
-   Once those checks pass, e-mails the current code to that address.
+   tailored to which directory they should have been in. Also requires an
+   existing, approved va_accounts row. Once those checks pass, e-mails
+   the current code to that address.
 
-   POST body `{ action: 'verifyCode', mode: 'signup'|'login', email, code }`:
+   POST body `{ action: 'verifyCode', email, code }` (login only):
    recomputes the expected code and compares it (timingSafeEqual) against
-   what was submitted. On success, 'signup' inserts a 'pending' row into
-   va_accounts if one doesn't already exist and emails
-   andy@lavaautomation.com so the signup doesn't go unnoticed — mirrors
-   request-access.js's "pending, needs a human to approve" flow, but for
-   VAs rather than LAVA Automation staff, and reviewed from its own panel
-   on the Main Dashboard. It also mints and returns a token immediately
-   (before approval), so VADashboard.html can save it and pick this
-   account up automatically via 'verify' the next time they open the
-   page once an admin approves it — no second separate login code
-   needed. 'login' checks va_accounts for that email's current status
-   before minting a session token the same way.
+   what was submitted, then checks va_accounts for that email's current
+   status before minting a session token.
 
    POST body `{ action: 'profile', token }`: returns the signed-in
    account's own record for the post-login homepage — an
@@ -2523,8 +2525,63 @@ module.exports = async function handler(req, res) {
   if (!process.env.SESSION_SECRET) { res.status(500).json({ error: 'SESSION_SECRET is not configured yet on the server.' }); return; }
 
   const email = String(body.email || '').trim().toLowerCase();
-  const mode = body.mode === 'signup' ? 'signup' : 'login';
   if (!email || !EMAIL_RE.test(email)) { res.status(400).json({ ok: false, error: 'Please enter a valid e-mail address.' }); return; }
+
+  if (body.action === 'submitSignup') {
+    try {
+      const [eligibility, existing] = await Promise.all([
+        checkVaEligibility(serviceKey, email),
+        findVaAccount(serviceKey, email),
+      ]);
+      if (!eligibility.ok) {
+        res.status(200).json({ ok: false, notFound: true, error: eligibility.error });
+        return;
+      }
+      if (existing.length) {
+        const status = existing[0].status;
+        if (status === 'approved') { res.status(200).json({ ok: false, alreadyApproved: true, error: 'You already have an approved account — just sign in instead.' }); return; }
+        if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your previous request was denied. Contact your admin if you believe this is a mistake.' }); return; }
+        res.status(200).json({ ok: false, pending: true, error: 'You already have a pending request — an admin will review it soon.' });
+        return;
+      }
+      const name = eligibility.name || '';
+      const id = crypto.randomUUID();
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts`, {
+        method: 'POST',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation'
+        },
+        body: JSON.stringify([{ id, name, email, status: 'pending' }])
+      });
+      const text = await r.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!r.ok) {
+        res.status(500).json({ ok: false, error: (data && (data.message || JSON.stringify(data))) || 'Could not submit your signup.' });
+        return;
+      }
+
+      const emailBody = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
+        + '<p>A VA signed up for VA Dashboard access.</p>'
+        + '<p style="margin:6px 0"><b>Name:</b> ' + escHtml(name) + '<br>'
+        + '<b>Email:</b> ' + escHtml(email) + '</p>'
+        + '<p>This sign-up did not use a verification code, so confirm it\'s really them before approving. '
+        + 'Review and accept or deny it in the Fulfillment Team portal (VA Dashboard sign-ups): '
+        + '<a href="https://lava-automation.vercel.app/ft.html">open the Fulfillment Team portal</a>.</p>'
+        + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Automation Tracker Console.</p></div>';
+      await sendMail(ANDY_EMAIL, 'New VA Dashboard signup: ' + (name || email), emailBody);
+
+      // No token on purpose — see the 'submitSignup' doc comment at the
+      // top of this file. Once approved, they sign in with a login code.
+      res.status(200).json({ ok: true, pending: true });
+    } catch (e) {
+      console.error('VA signup failed', e);
+      res.status(500).json({ ok: false, error: 'Could not submit your signup right now.' });
+    }
+    return;
+  }
 
   if (body.action === 'requestCode') {
     try {
@@ -2540,18 +2597,10 @@ module.exports = async function handler(req, res) {
         res.status(200).json({ ok: false, notFound: true, error: eligibility.error });
         return;
       }
-      if (mode === 'login') {
-        if (!existing.length) { res.status(200).json({ ok: false, notSignedUp: true, error: 'No account found for this e-mail — please sign up first.' }); return; }
-        const status = existing[0].status;
-        if (status === 'pending') { res.status(200).json({ ok: false, pending: true, error: 'Your account is still pending admin approval.' }); return; }
-        if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your signup request was denied. Contact your admin if you believe this is a mistake.' }); return; }
-      } else if (existing.length) {
-        const status = existing[0].status;
-        if (status === 'approved') { res.status(200).json({ ok: false, alreadyApproved: true, error: 'You already have an approved account — just sign in instead.' }); return; }
-        if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your previous request was denied. Contact your admin if you believe this is a mistake.' }); return; }
-        res.status(200).json({ ok: false, pending: true, error: 'You already have a pending request — an admin will review it soon.' });
-        return;
-      }
+      if (!existing.length) { res.status(200).json({ ok: false, notSignedUp: true, error: 'No account found for this e-mail — please sign up first.' }); return; }
+      const status = existing[0].status;
+      if (status === 'pending') { res.status(200).json({ ok: false, pending: true, error: 'Your account is still pending admin approval.' }); return; }
+      if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your signup request was denied. Contact your admin if you believe this is a mistake.' }); return; }
 
       const code = currentCode(email);
       const emailBody = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
@@ -2575,67 +2624,6 @@ module.exports = async function handler(req, res) {
       return;
     }
 
-    if (mode === 'signup') {
-      try {
-        const [eligibility, existing] = await Promise.all([
-          checkVaEligibility(serviceKey, email),
-          findVaAccount(serviceKey, email),
-        ]);
-        if (!eligibility.ok) {
-          res.status(200).json({ ok: false, notFound: true, error: eligibility.error });
-          return;
-        }
-        if (existing.length) {
-          const status = existing[0].status;
-          if (status === 'approved') { res.status(200).json({ ok: false, alreadyApproved: true, error: 'You already have an approved account — just sign in instead.' }); return; }
-          if (status === 'denied') { res.status(200).json({ ok: false, error: 'Your previous request was denied. Contact your admin if you believe this is a mistake.' }); return; }
-          res.status(200).json({ ok: false, pending: true, error: 'You already have a pending request — an admin will review it soon.' });
-          return;
-        }
-        const name = eligibility.name || '';
-        const id = crypto.randomUUID();
-        const r = await fetch(`${SUPABASE_URL}/rest/v1/va_accounts`, {
-          method: 'POST',
-          headers: {
-            apikey: serviceKey,
-            Authorization: `Bearer ${serviceKey}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=representation'
-          },
-          body: JSON.stringify([{ id, name, email, status: 'pending' }])
-        });
-        const text = await r.text();
-        const data = text ? JSON.parse(text) : null;
-        if (!r.ok) {
-          res.status(500).json({ ok: false, error: (data && (data.message || JSON.stringify(data))) || 'Could not submit your signup.' });
-          return;
-        }
-
-        const emailBody = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
-          + '<p>A VA signed up for VA Dashboard access.</p>'
-          + '<p style="margin:6px 0"><b>Name:</b> ' + escHtml(name) + '<br>'
-          + '<b>Email:</b> ' + escHtml(email) + '</p>'
-          + '<p>Review and accept or deny this request in the Fulfillment Team portal (VA Dashboard sign-ups): '
-          + '<a href="https://lava-automation.vercel.app/ft.html">open the Fulfillment Team portal</a>.</p>'
-          + '<p style="color:#888;font-size:12px">Sent automatically from the LAVA Automation Tracker Console.</p></div>';
-        await sendMail(ANDY_EMAIL, 'New VA Dashboard signup: ' + (name || email), emailBody);
-
-        // Minted now, not just after a later separate login code — lets
-        // VADashboard.html save it immediately and pick this account up
-        // automatically (via 'verify', above) the next time they open
-        // the page, once an admin approves it, with no second code
-        // needed. Grants nothing on its own: every real feature still
-        // goes through verifyVaToken(), which keeps rejecting this
-        // account until its status is actually 'approved'.
-        res.status(200).json({ ok: true, pending: true, token: mintVaToken(email) });
-      } catch (e) {
-        console.error('VA signup failed', e);
-        res.status(500).json({ ok: false, error: 'Could not submit your signup right now.' });
-      }
-      return;
-    }
-
-    // mode === 'login'
     try {
       const existing = await findVaAccount(serviceKey, email);
       if (!existing.length) { res.status(200).json({ ok: false, notSignedUp: true, error: 'No account found for this e-mail — please sign up first.' }); return; }

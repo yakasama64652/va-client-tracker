@@ -1360,7 +1360,7 @@
       </form>
       <div class="pending-step" id="pendingPanel" style="display:none">
         <div class="pending-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
-        <p class="pending-text">Your request is pending admin approval. Once it's approved, just come back to this page — no new code needed.</p>
+        <p class="pending-text" id="pendingText">Request sent. An admin reviews every new sign-up — once yours is approved, sign in here with the same work e-mail.</p>
         <button type="button" class="btn-primary" id="checkApprovalBtn"><span class="btn-label">Check again</span><span class="btn-spinner" aria-hidden="true"></span></button>
         <button type="button" class="link-btn" id="pendingSignOutBtn">Use a different e-mail</button>
       </div>
@@ -2201,15 +2201,21 @@
     $('codeInput').value = '';
     $('codeInput').focus();
   }
-  // Shown right after a signup's code is verified (token already saved —
-  // see the signup branch of codeForm's submit handler below), and again
-  // on every later page load while that account is still pending (see
-  // authInit()). "Check again" re-runs the exact same verify check a
-  // fresh page load would, without the VA needing a second code at all.
+  // Shown right after a code-free sign-up is submitted (submitSignup —
+  // no token, so the VA just signs in normally once approved), and on
+  // page load for an older pending sign-up that still has a saved token
+  // from when sign-up used a code (see authInit()). Only that older case
+  // gets "Check again", since it's the only one with a token to re-check.
   function showPendingStep(){
+    let saved = ''; try{ saved = localStorage.getItem(VA_AUTH_FLAG) || ''; }catch(e){}
     $('emailForm').style.display = 'none';
     $('codeForm').style.display = 'none';
     $('pendingPanel').style.display = 'flex';
+    $('checkApprovalBtn').style.display = saved ? '' : 'none';
+    $('pendingText').textContent = saved
+      ? 'Your request is pending admin approval. Once it\'s approved, just come back to this page — no new code needed.'
+      : 'Request sent. An admin reviews every new sign-up — once yours is approved, sign in here with the same work e-mail.';
+    $('pendingSignOutBtn').textContent = saved ? 'Use a different e-mail' : 'Back to sign in';
     clearMsg();
   }
   function startResendCooldown(seconds){
@@ -2232,8 +2238,9 @@
     $('tabSignIn').classList.toggle('active', mode==='login');
     $('tabSignUp').classList.toggle('active', mode==='signup');
     $('panelCopy').textContent = mode==='signup'
-      ? 'Sign up with your work e-mail — an admin reviews every new request before it\'s active.'
+      ? 'Enter your work e-mail to request access — no code needed. An admin reviews every new request before it\'s active.'
       : 'Use the work e-mail on file for your VA work.';
+    $('sendCodeBtn').querySelector('.btn-label').textContent = mode==='signup' ? 'Request access' : 'Send code';
   }
   $('tabSignIn').onclick = () => setMode('login');
   $('tabSignUp').onclick = () => setMode('signup');
@@ -4592,10 +4599,9 @@
     setFormBusy(true);
     showMsg('pending', 'Sending your code — this can take a few seconds…');
     try{
-      const mode = vaAuthMode === 'signup' ? 'signup' : 'login';
       const r = await fetch('/api/va-session', {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ action:'requestCode', mode, email })
+        body: JSON.stringify({ action:'requestCode', email })
       });
       const data = await r.json().catch(()=>({}));
       if(data && data.ok){
@@ -4617,10 +4623,38 @@
     }
   }
 
+  // Sign-up is just the e-mail: the server records a pending request and
+  // e-mails the admin, who approves it in the Fulfillment Team portal.
+  // No token comes back (see submitSignup in api/va-session.js), so once
+  // approved the VA signs in through the normal code flow.
+  async function submitSignup(email){
+    clearMsg();
+    setFormBusy(true);
+    showMsg('pending', 'Sending your request…');
+    try{
+      const r = await fetch('/api/va-session', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ action:'submitSignup', email })
+      });
+      const data = await r.json().catch(()=>({}));
+      if(data && data.ok){ try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){} showPendingStep(); return; }
+      if(data && data.alreadyApproved){ setMode('login'); showMsg('info', data.error); return; }
+      if(data && data.pending){ showMsg('pending', data.error); return; }
+      showMsg('err', (data && data.error) || 'Could not submit your signup.');
+    }catch(e){
+      console.error(e);
+      showMsg('err', 'Could not reach the server right now — please check your connection and try again.');
+    }finally{
+      setFormBusy(false);
+    }
+  }
+
   $('emailForm').onsubmit = (e) => {
     e.preventDefault();
     const email = $('emailInput').value.trim();
-    if(email) requestCode(email, false);
+    if(!email) return;
+    if(vaAuthMode === 'signup') submitSignup(email);
+    else requestCode(email, false);
   };
   $('resendCodeBtn').onclick = () => { if(pendingEmail) requestCode(pendingEmail, true); };
   $('changeEmailBtn').onclick = () => { clearMsg(); showEmailStep(); };
@@ -4635,7 +4669,10 @@
     else if(result === 'rejected'){ showEmailStep(); showMsg('err', 'That request is no longer valid. Please sign in or sign up again.'); }
     // 'approved' already took them to the dashboard inside checkVaSession().
   };
-  $('pendingSignOutBtn').onclick = () => { try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){} setMode('signup'); };
+  $('pendingSignOutBtn').onclick = () => {
+    let hadToken = false; try{ hadToken = !!localStorage.getItem(VA_AUTH_FLAG); localStorage.removeItem(VA_AUTH_FLAG); }catch(e){}
+    setMode(hadToken ? 'signup' : 'login');
+  };
 
   $('codeForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -4644,27 +4681,12 @@
     clearMsg();
     setFormBusy(true);
     try{
-      const mode = vaAuthMode === 'signup' ? 'signup' : 'login';
       const r = await fetch('/api/va-session', {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ action:'verifyCode', mode, email: pendingEmail, code })
+        body: JSON.stringify({ action:'verifyCode', email: pendingEmail, code })
       });
       const data = await r.json().catch(()=>({}));
 
-      if(mode === 'signup'){
-        if(data && data.ok){
-          if(data.token){ try{ localStorage.setItem(VA_AUTH_FLAG, data.token); }catch(e){} }
-          showPendingStep();
-          return;
-        }
-        if(data && data.alreadyApproved){ showMsg('info', data.error); setMode('login'); return; }
-        if(data && data.pending){ showMsg('pending', data.error); return; }
-        if(data && data.notFound){ showMsg('err', data.error); return; }
-        showMsg('err', (data && data.error) || 'Could not submit your signup.');
-        return;
-      }
-
-      // login
       if(data && data.ok){
         try{ localStorage.setItem(VA_AUTH_FLAG, data.token); }catch(e){}
         showDashboard(data.email, data.token);
