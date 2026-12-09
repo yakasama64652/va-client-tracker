@@ -1239,6 +1239,16 @@
      Accounts review panel by hand. */
   .va-card-name-row{display:flex;align-items:center;gap:6px;min-width:0}
   .va-card-name-row .va-card-name{flex:0 1 auto;min-width:0}
+  /* "Reprofiled" marker beside an Active VA's name when the same person has
+     an older record at another account marked Reprofiled (see
+     vaReproTagHTML). Blue = same family as the Reprofiled retention badge. */
+  .va-repro-tag{display:inline-flex;align-items:center;gap:3px;flex:none;font:600 10px/1 var(--body);letter-spacing:.2px;color:var(--blue);background:color-mix(in srgb,var(--blue) 13%,transparent);border:1px solid color-mix(in srgb,var(--blue) 32%,transparent);border-radius:20px;padding:2px 7px 2px 5px;margin-left:6px;vertical-align:middle;white-space:nowrap;cursor:help;text-transform:none}
+  .va-repro-tag svg{width:10px;height:10px;flex:none}
+  h2 + .va-repro-tag{margin-left:0}
+  .va-repro-tag.compact{padding:2px 3px;margin-left:0}
+  /* master list: keep the tag right beside the name, agency pushed right */
+  .amd-list-item .amd-list-name:has(+ .va-repro-tag){flex-grow:0}
+  .amd-list-item .va-repro-tag{margin-right:auto}
   .va-dash-status{flex:none;width:14px;height:14px}
   .va-dash-status.yes{color:var(--green)}
   .va-dash-status.no{color:var(--red)}
@@ -3518,6 +3528,7 @@ async function inlineSaveVaField(rec, key, newVal){
   if(CLOUD && supa){ try{ await dbFrom(TABLES.vas).update({[key]:newVal}).eq('id',rec.id); }catch(e){ console.error(e); toast('Saved locally — cloud sync failed'); save(); } }
   else save();
   toast('VA updated');
+  if(key==='retention' || key==='name') await reprofileFloatingFor(rec, _before);
   const changes=diffFields(VA_SCHEMA.fields, _before, rec);
   if(changes.length){
     const _ag=agencyById(rec.agency_id);
@@ -3701,6 +3712,63 @@ function applyTlVacancies(){
     }
   });
   return changed;
+}
+/* ============ Reprofiled VAs ============
+   A VA marked Floating at one account who then gets added to (or set
+   Active at) a DIFFERENT account has been reprofiled: their old Floating
+   record flips to "Reprofiled" automatically, and their new Active record
+   shows a small "Reprofiled" tag beside the name. Matched by full name
+   (case/spacing-insensitive). It fires on the save itself (new VA saved as
+   Active, Retention changed to Active, or an Active VA renamed) rather than
+   sweeping all data, so a Combo VA who is legitimately Active at one
+   account and Floating at another isn't flipped just by loading the page.
+   Older pairs from before this existed are offered by Scout's Fixer
+   instead (approve to apply). The tag is derived, not stored: no new
+   column. */
+function reproNorm(s){ return String(s||'').trim().toLowerCase().replace(/\s+/g,' '); }
+const reproRet=v=>String((v&&v.retention)||'').trim();
+async function reprofileFloatingFor(rec, before){
+  if(!rec || reproRet(rec)!=='Active') return 0;
+  const n=reproNorm(rec.name); if(!n) return 0;
+  if(before && reproRet(before)==='Active' && reproNorm(before.name)===n) return 0;
+  const olds=(store.vas||[]).filter(x=>x && x.id!==rec.id && x.agency_id!==rec.agency_id && reproRet(x)==='Floating' && reproNorm(x.name)===n);
+  if(!olds.length) return 0;
+  const na=agencyById(rec.agency_id), naName=na&&na.agency?na.agency:'another account';
+  let failed=false;
+  for(const o of olds){
+    o.retention='Reprofiled';
+    if(CLOUD && supa){
+      try{ const r=await dbFrom(TABLES.vas).update({retention:'Reprofiled'}).eq('id',o.id); if(r && r.error) throw r.error; }
+      catch(e){ console.error(e); failed=true; }
+    }
+    const oa=agencyById(o.agency_id), nm=o.name||'(unnamed VA)';
+    logActivity({type:'va-retention', entity:nm, prev:'Floating', next:'Reprofiled', detail:'VA \u201C'+nm+'\u201D'+(oa?' ('+oa.agency+')':'')+' updated \u2014 Retention: Floating \u2192 Reprofiled (automatic: now Active at '+naName+')'});
+  }
+  save();
+  const where=[...new Set(olds.map(o=>{ const a=agencyById(o.agency_id); return a&&a.agency?a.agency:'their old account'; }))].join(', ');
+  toast(failed ? 'Marked Reprofiled here, but the cloud sync failed. It will retry with your next change.' : (rec.name||'This VA')+' is now Reprofiled at '+where+'.');
+  return olds.length;
+}
+/* name -> Reprofiled records, rebuilt once per task (render passes are
+   synchronous, so a whole table reuses one index) */
+let _reproIdx=null;
+function reproIndex(){
+  if(_reproIdx) return _reproIdx;
+  _reproIdx=new Map();
+  (store.vas||[]).forEach(x=>{ if(reproRet(x)!=='Reprofiled') return; const k=reproNorm(x.name); if(!k) return; if(!_reproIdx.has(k)) _reproIdx.set(k,[]); _reproIdx.get(k).push(x); });
+  setTimeout(()=>{ _reproIdx=null; },0);
+  return _reproIdx;
+}
+function vaReprofiledFrom(v){
+  if(!v || reproRet(v)!=='Active') return [];
+  const k=reproNorm(v.name); if(!k) return [];
+  return (reproIndex().get(k)||[]).filter(x=>x!==v && x.agency_id!==v.agency_id);
+}
+function vaReproTagHTML(v, compact){
+  const from=vaReprofiledFrom(v); if(!from.length) return '';
+  const names=[...new Set(from.map(x=>{ const a=agencyById(x.agency_id); return a&&a.agency?a.agency:'another account'; }))];
+  const t='Reprofiled VA \u2014 previously with '+names.join(', ');
+  return '<span class="va-repro-tag'+(compact?' compact':'')+'" title="'+esc(t)+'" aria-label="'+esc(t)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>'+(compact?'':'Reprofiled')+'</span>';
 }
 Object.defineProperty(picklists, 'teamLeader', {
   enumerable:true, configurable:true,
@@ -7226,7 +7294,7 @@ function renderAgencyFlatVaList(){
     const dotCls = x.v.retention ? (badgeClass.retention[x.v.retention]||'b-ash') : 'b-ash';
     return `<div class="amd-list-item${x.v.id===sel.v.id?' on':''}" data-amd-select="${esc(x.v.id)}">
       <span class="badge-dot ${dotCls}"></span>
-      <span class="amd-list-name">${esc(x.v.name||'(unnamed VA)')}</span>
+      <span class="amd-list-name">${esc(x.v.name||'(unnamed VA)')}</span>${vaReproTagHTML(x.v, true)}
       <span class="amd-list-va" title="${esc(x.agencyName)}">${esc(x.agencyName)}</span>
     </div>`;
   }).join('');
@@ -7240,7 +7308,7 @@ function renderAgencyFlatVaList(){
 
   const detailHtml = `
     <div class="amd-detail-head">
-      <h2 class="va-name-hover" data-tip-title="${esc((v.name||'(unnamed VA)')+' — Tasks')}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'(unnamed VA)')}</h2>
+      <h2 class="va-name-hover" data-tip-title="${esc((v.name||'(unnamed VA)')+' — Tasks')}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'(unnamed VA)')}</h2>${vaReproTagHTML(v)}
       ${inlineFieldHTML('va-retention', v.id, v.retention)}
       <span class="amd-detail-agency" style="font-size:12px;color:var(--ash-dim)">${esc(agencyName)}</span>
       <div style="flex-grow:1"></div>
@@ -7576,6 +7644,7 @@ function vaCardHtml(v, agencyId){
       <div style="flex-grow:1;min-width:0">
         <div class="va-card-name-row">
           <div class="va-card-name va-name-hover" data-va-profile="${esc(v.id)}" data-tip-title="${esc(v.name||'(unnamed VA)')+' — Tasks'}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'(unnamed VA)')}</div>
+          ${vaReproTagHTML(v)}
           ${vaDashAccountStatusHTML(v)}
         </div>
         <div class="va-card-email">${em}</div>
@@ -7813,7 +7882,7 @@ function renderVaScorecard(){
     <div class="panel" style="padding:20px 22px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
         <div>
-          <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow);">${esc(va.name||'(unnamed VA)')}</div>
+          <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow);">${esc(va.name||'(unnamed VA)')}${vaReproTagHTML(va)}</div>
           <div style="color:var(--ash-dim);font-size:12.5px;margin-top:4px;">${esc(agency?agency.agency:'No agency on file')}${va.email?' &middot; '+esc(va.email):''}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
             ${va.typeOfVa?`<span class="badge ${va.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(va.typeOfVa)}</span>`:''}
@@ -7933,7 +8002,7 @@ function renderVaScorecardAllForAgency(agencyName){
     const trend = r.latest?vaScTrendBadge(r.latest.trending):'<span style="color:var(--ash-dim)">—</span>';
     const lastDate = r.latest?esc(r.latest.date||'—'):'<span style="color:var(--ash-dim)">—</span>';
     return `<tr data-va-open="${esc(v.id)}" style="cursor:pointer">
-      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td class="primary">${esc(v.name||'(unnamed VA)')}${vaReproTagHTML(v)}</td>
       <td>${typeBadge}</td>
       <td>${retBadge}</td>
       <td class="mono">${r.count}</td>
@@ -8632,7 +8701,7 @@ function renderVaProfile(){
       <div style="display:flex;gap:14px;align-items:center">
         ${vaWfhRingHTML(va)}
         <div>
-          <div style="font-family:var(--display);font-size:19px;font-weight:700;color:var(--snow)">${esc(va.name||'(unnamed VA)')}</div>
+          <div style="font-family:var(--display);font-size:19px;font-weight:700;color:var(--snow)">${esc(va.name||'(unnamed VA)')}${vaReproTagHTML(va)}</div>
           <div style="color:var(--ash-dim);font-size:12.5px;margin-top:2px">${va.email?esc(va.email):'No email on file'}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
             ${va.typeOfVa?`<span class="badge ${va.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(va.typeOfVa)}</span>`:''}
@@ -9526,6 +9595,9 @@ function scoutFixes(ctx){
   const tlLoad=new Map((picklists.teamLeader||[]).filter(n=>n && n!=='N/A').map(n=>[n,0]));
   (store.agency||[]).forEach(a=>{ if(scoutIsActiveAgency(a) && tlLoad.has(String(a.teamLeader||'').trim())) tlLoad.set(a.teamLeader.trim(), tlLoad.get(a.teamLeader.trim())+1); });
   const lightestTl=[...tlLoad.entries()].sort((x,y)=>x[1]-y[1]||x[0].localeCompare(y[0]))[0];
+  // H (below): Active records by name, across ALL accounts, for reprofiling.
+  const activeByName=new Map();
+  (store.vas||[]).forEach(x=>{ if(reproRet(x)!=='Active') return; const k=reproNorm(x.name); if(!k) return; if(!activeByName.has(k)) activeByName.set(k,[]); activeByName.get(k).push(x); });
   ctx.vas.forEach(v=>{
     const ag=ctx.agMap.get(v.agency_id);
     const notes=ctx.vaNotes(v);
@@ -9594,6 +9666,15 @@ function scoutFixes(ctx){
       const val=withCh?map[String(withCh.n.channel).trim()]:null;
       if(val) add({ kind:'va', rec:v, ag, conf:'medium', title:(v.name||'(unnamed VA)')+': set Status', changes:{ status:val }, reason:'Their latest note ('+scoutFmt(withCh.d)+') was by '+withCh.n.channel+'.' });
     }
+    // H: Floating here, but Active at another account under the same name:
+    //    looks reprofiled. "Check this": a Combo VA can genuinely be both.
+    if(reproRet(v)==='Floating'){
+      const tw=(activeByName.get(reproNorm(v.name))||[]).filter(x=>x.agency_id!==v.agency_id);
+      if(tw.length){
+        const names=[...new Set(tw.map(x=>{ const a=ctx.agMap.get(x.agency_id)||agencyById(x.agency_id); return a&&a.agency?a.agency:'another account'; }))].join(', ');
+        add({ kind:'va', rec:v, ag, conf:'medium', title:(v.name||'(unnamed VA)')+': mark Reprofiled', changes:{ retention:'Reprofiled' }, reason:'Still Floating here, but Active at '+names+' under the same name. Skip this if they are a Combo VA working both.' });
+      }
+    }
   });
   ctx.agencies.forEach(a=>{
     if(!String(a.state||'').trim()){
@@ -9633,6 +9714,7 @@ async function scoutApplyFix(f){
     const who=f.kind==='va' ? 'VA “'+(rec.name||'—')+'” ('+(f.ag&&f.ag.agency||'')+')' : 'Agency “'+(rec.agency||'—')+'”';
     logActivity({ type:f.kind==='va'?'va-updated':'agency-updated', entity:f.kind==='va'?(rec.name||'(unnamed VA)'):(rec.agency||'(unnamed agency)'), detail:who+' updated by Scout (approved) — '+changeSummary(changes) });
   }
+  if(f.kind==='va') await reprofileFloatingFor(rec, before);
   return ok;
 }
 
@@ -11096,6 +11178,7 @@ async function commitVaRetention(){
     toast('VA added');
     const _ag=agencyById(vaAgencyId);
     logActivity({type:'va-added', entity:rec.name||'(unnamed VA)', detail:`New VA “${rec.name||'—'}”${_ag?` added to ${_ag.agency}`:''}`});
+    await reprofileFloatingFor(rec, null);
   } else {
     const rec=store.vas.find(v=>v.id===vaEditId);
     const _before=rec?{...rec}:{};
@@ -11114,6 +11197,7 @@ async function commitVaRetention(){
         const next=retChange?(retChange.next||'(none)'):(changes.length===1?(changes[0].next||'(empty)'):'');
         logActivity({type, entity:nm, prev, next, detail:`VA “${nm}”${_ag?` (${_ag.agency})`:''} updated — ${changeSummary(changes)}`});
       }
+      await reprofileFloatingFor(rec, _before);
     }
   }
   if(vaAgencyId) expandedAgencies.add(vaAgencyId);
@@ -11133,6 +11217,7 @@ async function saveVa(){
     toast('VA added');
     const _ag=agencyById(vaAgencyId);
     logActivity({type:'va-added', entity:rec.name||'(unnamed VA)', detail:`New VA “${rec.name||'—'}”${_ag?` added to ${_ag.agency}`:''}`});
+    await reprofileFloatingFor(rec, null);
   } else {
     const rec=store.vas.find(v=>v.id===vaEditId);
     const _before=rec?{...rec}:{};
@@ -11153,6 +11238,7 @@ async function saveVa(){
         const next=retChange?(retChange.next||'(none)'):(changes.length===1?(changes[0].next||'(empty)'):'');
         logActivity({type, entity:nm, prev, next, detail:`VA “${nm}”${_ag?` (${_ag.agency})`:''} updated — ${changeSummary(changes)}`});
       }
+      await reprofileFloatingFor(rec, _before);
     }
   }
   if(vaAgencyId) expandedAgencies.add(vaAgencyId);
@@ -12074,7 +12160,7 @@ function openRepTeamLeader(tl){
     const h=repView.vaHealth?repView.vaHealth.get(v.id):null;
     const nextTxt=(()=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const days=Math.round((d.getTime()-TODAY)/86400000); const u=urgency(days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; return `<span class="badge ${cls}">${esc(v.nextCheckin)} · ${whenLabel(days)}</span>`; })();
     return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer">
-      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td class="primary">${esc(v.name||'(unnamed VA)')}${vaReproTagHTML(v)}</td>
       <td>${esc(ag?ag.agency:'—')}</td>
       <td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td>
       <td>${v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'<span style="color:var(--ash-dim)">—</span>'}</td>
@@ -12605,7 +12691,7 @@ function renderFlaggedPanel(){
   const start=(repFlaggedPage-1)*REP_FLAGGED_PAGE_SIZE;
   const pageList=listAll.slice(start, start+REP_FLAGGED_PAGE_SIZE);
   const flaggedAgMap=agencyMap();
-  const rows=pageList.length?pageList.map(v=>{ const ag=flaggedAgMap.get(v.agency_id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td class="mono">${v.nextCheckin?esc(v.nextCheckin):'—'}</td></tr>`; }).join(''):`<tr><td colspan="5" class="va-empty">No flagged VAs — everyone is clear.</td></tr>`;
+  const rows=pageList.length?pageList.map(v=>{ const ag=flaggedAgMap.get(v.agency_id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}${vaReproTagHTML(v)}</td><td>${esc(ag?ag.agency:'—')}</td><td><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td class="mono">${v.nextCheckin?esc(v.nextCheckin):'—'}</td></tr>`; }).join(''):`<tr><td colspan="5" class="va-empty">No flagged VAs — everyone is clear.</td></tr>`;
   const pager= totalPages>1 ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--fissure-soft);flex-wrap:wrap">
       <span style="font-size:12px;color:var(--ash-dim)">Showing <b style="color:var(--snow);font-family:var(--mono)">${start+1}\u2013${Math.min(start+REP_FLAGGED_PAGE_SIZE,total)}</b> of <b style="color:var(--snow);font-family:var(--mono)">${total}</b> · Page <b style="color:var(--snow);font-family:var(--mono)">${repFlaggedPage}</b> of <b style="color:var(--snow);font-family:var(--mono)">${totalPages}</b></span>
       <div style="display:flex;gap:8px">
@@ -12883,7 +12969,7 @@ function scrRenderDetailHTML(vaId){
     <div class="panel" style="padding:20px 22px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
         <div>
-          <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow);">${esc(va.name||'(unnamed VA)')}</div>
+          <div style="font-family:var(--display);font-size:20px;font-weight:700;color:var(--snow);">${esc(va.name||'(unnamed VA)')}${vaReproTagHTML(va)}</div>
           <div style="color:var(--ash-dim);font-size:12.5px;margin-top:4px;">${esc(agency?agency.agency:'No agency on file')}${va.email?' &middot; '+esc(va.email):''}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
             ${va.typeOfVa?`<span class="badge ${va.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(va.typeOfVa)}</span>`:''}
@@ -14842,7 +14928,7 @@ function repDetailData(kind){
   const agName=id=>{ const a=agMap.get(id); return a?a.agency:'—'; };
   const tbl=(cols, rows)=>`<div class="tbl-scroll" style="box-shadow:none"><table style="min-width:${cols.length*120}px"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${cols.length}" class="va-empty">Nothing here.</td></tr>`}</tbody></table></div>`;
   const nextTxt=v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return '<span style="color:var(--ash-dim)">—</span>'; const days=Math.round((d.getTime()-TODAY)/86400000); const u=urgency(days); const cls=u==='ov'?'b-red':u==='today'?'b-orange':u==='soon'?'b-amber':'b-ash'; return `<span class="badge ${cls}">${esc(v.nextCheckin)} · ${whenLabel(days)}</span>`; };
-  const vaRow=v=>{ const h=vaHealth.get(v.id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}</td><td>${esc(agName(v.agency_id))}</td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td>${v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'—'}</td><td>${nextTxt(v)}</td><td>${h?`<span class="badge ${h.cls}">${h.band} · ${h.pct}%</span>`:'<span style="color:var(--ash-dim)">No scorecard</span>'}</td></tr>`; };
+  const vaRow=v=>{ const h=vaHealth.get(v.id); return `<tr data-rep-va="${esc(v.id)}" style="cursor:pointer"><td class="primary">${esc(v.name||'(unnamed VA)')}${vaReproTagHTML(v)}</td><td>${esc(agName(v.agency_id))}</td><td>${v.typeOfVa?`<span class="badge ${v.typeOfVa==='Combo'?'b-combo':'b-general'}">${esc(v.typeOfVa)}</span>`:'—'}</td><td>${v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'—'}</td><td>${nextTxt(v)}</td><td>${h?`<span class="badge ${h.cls}">${h.band} · ${h.pct}%</span>`:'<span style="color:var(--ash-dim)">No scorecard</span>'}</td></tr>`; };
   const vaCols=['VA','Agency','Type','Retention','Next check-in','Health'];
   if(kind==='overdue'){
     const list=vas.filter(v=>{ const d=parseAnyDate(v.nextCheckin); return d && Math.round((d.getTime()-TODAY)/86400000)<0; }).sort((a,b)=>parseAnyDate(a.nextCheckin)-parseAnyDate(b.nextCheckin));
@@ -15157,7 +15243,7 @@ function tlpRosterHTML(g){
     const health=x.latest?(()=>{const b=vaScBandFor(x.latest.totalPct);return `<span class="badge ${b.cls}">${b.label} · ${x.latest.totalPct}%</span>`;})():'<span style="color:var(--ash-dim)">No scorecard</span>';
     const lastCi=x.latest?`<span class="va-tag">${esc(x.latest.date||'—')}</span>`:'<span style="color:var(--ash-dim)">Never</span>';
     return `<tr>
-      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td class="primary">${esc(v.name||'(unnamed VA)')}${vaReproTagHTML(v)}</td>
       <td>${esc(ag?ag.agency:'—')}</td>
       <td>${tv}</td>
       <td>${state}</td>
@@ -15358,7 +15444,7 @@ function renderTeamLeadRaw(host){
     const lastCi=x.latest?`<span class="va-tag">${esc(x.latest.date||'—')}</span>`:'<span style="color:var(--ash-dim)">Never</span>';
     const tlBadge=x.tl==='Unassigned'?`<span class="badge b-ash">Unassigned</span>`:`<span class="badge b-poc">${esc(x.tl)}</span>`;
     return `<tr>
-      <td class="primary">${esc(v.name||'(unnamed VA)')}</td>
+      <td class="primary">${esc(v.name||'(unnamed VA)')}${vaReproTagHTML(v)}</td>
       <td>${esc(x.ag?x.ag.agency:'—')}</td>
       <td>${tlBadge}</td>
       <td>${tv}</td>
@@ -15677,7 +15763,7 @@ function renderSop(){
       'Check-in Status: '+(v.checkinStatus||'no status')
     ]);
     return `<tr>
-      <td class="primary va-name-hover" data-va-profile="${esc(v.id)}" style="cursor:pointer" data-tip-title="${esc(v.name||'(unnamed VA)')}" data-tip-items="${esc(vaTipItems)}">${esc(v.name||'(unnamed VA)')}${retentionBadge}</td>
+      <td class="primary va-name-hover" data-va-profile="${esc(v.id)}" style="cursor:pointer" data-tip-title="${esc(v.name||'(unnamed VA)')}" data-tip-items="${esc(vaTipItems)}">${esc(v.name||'(unnamed VA)')}${vaReproTagHTML(v)}${retentionBadge}</td>
       <td>${esc(ag?ag.agency||'—':'—')||'—'}</td>
       <td>${v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>'}</td>
       <td class="sop-link-cell">
