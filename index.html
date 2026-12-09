@@ -3647,12 +3647,16 @@ function saveActivityLocal(){ try{ localStorage.setItem(ACTIVITY_KEY, JSON.strin
 const PICKLIST_KEY = 'lava_picklists_v1';
 const PICKLIST_DEFAULTS = { projectManager:['Darek','Victoria','N/A'], teamLeader:['RJ','Ed','Martin','Rez','Vince'], accountManager:['Alicia','Karla','Niccole'] };
 const PICKLIST_LABELS = { projectManager:'Project Manager', teamLeader:'Team Leader', accountManager:'Account Manager' };
+/* Alphabetical, but "N/A" always last: it means "no one" (e.g. an account
+   with no Project Manager), and sorted into the middle of the names it was
+   easy to miss. */
+function picklistSort(a,b){ return ((a==='N/A')-(b==='N/A')) || a.localeCompare(b); }
 function loadPicklists(){
   let saved=null; try{ saved=JSON.parse(localStorage.getItem(PICKLIST_KEY)||'null'); }catch(e){}
   const merged={};
   Object.keys(PICKLIST_DEFAULTS).forEach(k=>{
     const existing=(saved && Array.isArray(saved[k])) ? saved[k] : [];
-    merged[k]=[...new Set([...PICKLIST_DEFAULTS[k], ...existing])].sort((a,b)=>a.localeCompare(b));
+    merged[k]=[...new Set([...PICKLIST_DEFAULTS[k], ...existing])].sort(picklistSort);
   });
   return merged;
 }
@@ -10830,7 +10834,7 @@ function saveAddPicklistName(){
   if(!name){ alert('Please enter a name.'); return; }
   const {key, selectEl}=_picklistTarget;
   if(!picklists[key].some(n=>n.toLowerCase()===name.toLowerCase())){
-    picklists[key]=[...picklists[key], name].sort((a,b)=>a.localeCompare(b));
+    picklists[key]=[...picklists[key], name].sort(picklistSort);
     savePicklists();
   }
   if(selectEl){
