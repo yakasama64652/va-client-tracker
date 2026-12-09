@@ -1124,6 +1124,61 @@
   html[data-theme="dark"] .profile-cover-video{filter:invert(1) hue-rotate(180deg) brightness(.92)}
   html:not([data-theme="dreamcore"]) .profile-own-posts-label{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:-.01em;text-transform:none;color:var(--dash-text);margin:22px 0 12px 4px}
   html:not([data-theme="dreamcore"]) .profile-chip-label{font-family:var(--body);font-size:11px;letter-spacing:0;text-transform:none}
+  /* ==== Login backdrop: drifting teal low-poly shards ======================
+     From a CodePen Andy supplied: a black page with a cluster of teal
+     low-poly triangles on the left whose loose shards slowly drift off to
+     the right (40s to 195s each). Changes from the original:
+     - its generic .st0-.st59 classes and #top/#bottom ids are scoped under
+       .va-poly / renamed .vp-*, so nothing else on this page can collide;
+     - the snippet ran each drift once and then snapped back; here they
+       ease out and back forever (alternate infinite) so the page never
+       sits frozen or jumps;
+     - it only shows on the login screen (body.dashboard-mode hides it),
+       replacing the old red aurora gradient + star field there.
+     Login/sign-up markup and logic are untouched. */
+  body:not(.dashboard-mode){background:#000;animation:none}
+  body:not(.dashboard-mode) .stars{display:none}
+  body.dashboard-mode .va-poly{display:none}
+  .va-poly{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+  .va-poly svg{position:absolute;left:0;top:-100px;height:140%;width:auto;display:block;overflow:visible}
+  .va-poly polygon,.va-poly polyline,.va-poly path{animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
+  .va-poly .st0{opacity:.5;fill:#106068}.va-poly .st1{opacity:.5;fill:#1A737C}.va-poly .st2{opacity:.5;fill:#1A8799}.va-poly .st3{opacity:.5;fill:#5FC6C7}
+  .va-poly .st4{opacity:.5;fill:#1A848E}.va-poly .st5{opacity:.5;fill:#208899}.va-poly .st6{opacity:.5;fill:#279AA6}.va-poly .st7{opacity:.5;fill:#0F5C63}
+  .va-poly .st8{opacity:.5;fill:#2694A0}.va-poly .st9{opacity:.5;fill:#167383}.va-poly .st10{opacity:.5;fill:#2A9AA6}.va-poly .st11{opacity:.5;fill:#1C8E78}
+  .va-poly .st12{opacity:.5;fill:#137260}.va-poly .st13{opacity:.3;fill:#6EBECE}.va-poly .st14{opacity:.3;fill:#04738A}.va-poly .st15{opacity:.3;fill:#03496A}
+  .va-poly .st16{opacity:.5;fill:#0A6481}.va-poly .st17{opacity:.5;fill:#57B9CF}.va-poly .st18{opacity:.5;fill:#45B3C5}.va-poly .st19{opacity:.5;fill:#0B526C}
+  .va-poly .st20{opacity:.5;fill:#0F7F8A}.va-poly .st21{opacity:.5;fill:#11636C}.va-poly .st22{opacity:.5;fill:#0B8898}.va-poly .st23{opacity:.3;fill:#0B676A}
+  .va-poly .st24{opacity:.3;fill:#0F97A1}.va-poly .st25{opacity:.3;fill:#10596B}.va-poly .st26{opacity:.3;fill:#0E5767}.va-poly .st27{opacity:.3;fill:#64BFBF}
+  .va-poly .st28{opacity:.3;fill:#2B8383}.va-poly .st29{opacity:.3;fill:#46C1C6}.va-poly .st30{opacity:.3;fill:#206462}.va-poly .st31{opacity:.5;fill:#46C1C6}
+  .va-poly .st32{opacity:.5;fill:#6AAECC}.va-poly .st33{opacity:.3;fill:none;stroke:#24898E;stroke-miterlimit:10}
+  .va-poly .st34{opacity:.05;fill:none;stroke:#24898E;stroke-miterlimit:10}.va-poly .st35{opacity:.3;fill:#06546F}.va-poly .st36{opacity:.3;fill:#3D9FBE}
+  .va-poly .st37{opacity:.3;fill:#064C6A}.va-poly .st38{opacity:.3;fill:#047080}.va-poly .st39{opacity:.3;fill:#0C638B}.va-poly .st40{opacity:.35;fill:#1A737C}
+  .va-poly .st41{opacity:.3;fill:#2E8887}.va-poly .st42{opacity:.3;fill:#08838B}.va-poly .st43{opacity:.34;fill:#42B0A3}.va-poly .st44{opacity:.5;fill:#128172}
+  .va-poly .st45{opacity:.35;fill:none;stroke:#24898E;stroke-miterlimit:10}.va-poly .st46{opacity:.5;fill:#24898E}.va-poly .st47{opacity:.3;fill:#6CC0BA}
+  .va-poly .st48{opacity:.3;fill:#3896BA}.va-poly .st49{opacity:.5;fill:#086A73}.va-poly .st50{opacity:.35;fill:#0781A0}
+  .va-poly .st51{opacity:.33;fill:none;stroke:#24898E;stroke-miterlimit:10}.va-poly .st52{opacity:.3;fill:#0A6D75}.va-poly .st53{opacity:.3;fill:#0C8270}
+  .va-poly .st54{opacity:.3;fill:#4DB5B9}.va-poly .st55{opacity:.3;fill:#1A737C}.va-poly .st56{opacity:.5;fill:#0CA181}.va-poly .st57{opacity:.35;fill:#328488}
+  .va-poly .st58{opacity:.34;fill:#06938E}.va-poly .st59{opacity:.37;fill:#105756}
+  .va-poly .vp-top :is(.st48,.st52,.st50){animation-name:vpDriftRightUp;animation-duration:80s}
+  .va-poly .vp-top :is(.st33,.st51){animation-name:vpDriftRightUp;animation-duration:75s}
+  .va-poly .vp-top :is(.st49,.st42){animation-name:vpDriftRightUp;animation-duration:65s}
+  .va-poly .vp-bottom :is(.st11,.st56){animation-name:vpDriftDown;animation-duration:70s}
+  .va-poly .vp-bottom :is(.st53,.st54){animation-name:vpDriftRight;animation-duration:195s}
+  .va-poly .vp-bottom :is(.st55,.st36,.st33){animation-name:vpDriftDown;animation-duration:115s}
+  .va-poly .vp-bottom .st51{animation-name:vpDriftDownRight;animation-duration:105s}
+  .va-poly .vp-nearright :is(.st40,.st43,.st33){animation-name:vpDriftRight;animation-duration:115s}
+  .va-poly .vp-nearright :is(.st41,.st44){animation-name:vpDriftRightUp;animation-duration:105s}
+  .va-poly .vp-nearright :is(.st42,.st45,.st46,.st55,.st47){animation-name:vpDriftRight;animation-duration:135s}
+  .va-poly .vp-farright :is(.st54,.st58,.st59){animation-name:vpDriftRight;animation-duration:55s}
+  .va-poly .vp-farright :is(.st57,.st51){animation-name:vpDriftRightUp;animation-duration:40s}
+  @keyframes vpDriftRight{100%{transform:translate(2000px,-20px)}}
+  @keyframes vpDriftRightUp{100%{transform:translate(2000px,-250px)}}
+  @keyframes vpDriftDown{100%{transform:translate(2000px,1220px)}}
+  @keyframes vpDriftDownRight{100%{transform:translate(1450px,320px)}}
+  /* the hero's old red-tinted scrim and glow, retinted to sit on black/teal */
+  body:not(.dashboard-mode) .hero::before{background:radial-gradient(ellipse 100% 95% at 50% 38%, rgba(0,0,0,.6), transparent 72%)}
+  body:not(.dashboard-mode) .glow{background:radial-gradient(circle,rgba(70,193,198,.22),transparent 70%)}
+  @media (prefers-reduced-motion:reduce){ .va-poly polygon,.va-poly polyline,.va-poly path{animation:none} }
 </style>
 <!-- Floating messenger only — client-side Realtime Broadcast subscribe,
      never a direct table read/write (see api/va-session.js's chat*
@@ -1133,6 +1188,127 @@
 </head>
 <body>
 <div class="stars"></div>
+<div class="va-poly" aria-hidden="true">
+<svg viewBox="0 0 2450.7 1343.9" focusable="false">
+  <g class="vp-base0">
+    <polygon class="st0" points="-41.1,715 -169.8,715.6 -101.5,618.1"/>
+    <polygon class="st1" points="2.6,563.5 -41.1,715 -101.5,618.1"/>
+    <polygon class="st2" points="-18.6,372.3 -135.4,405.1 2.6,563.5"/>
+    <polygon class="st3" points="-41.1,715 -103.6,794.2 -38,846.5"/>
+    <polygon class="st4" points="-169.8,715.6 -103.6,794.2 -41.1,715"/>
+    <polygon class="st5" points="-136,859 -137.2,807.7 -103.6,794.2"/>
+    <polygon class="st6" points="-136,859 -103.6,794.2 -38,846.5"/>
+    <polygon class="st7" points="-153.5,499 -135.4,405.1 2.6,563.5"/>
+    <polygon class="st8" points="-41.1,715 -169.8,715.6 -101.5,618.1"/>
+    <polygon class="st8" points="-257.5,671 -236.4,569.2 -101.5,618.1"/>
+    <polygon class="st8" points="-153.5,499 -101.5,618.1 2.6,563.5"/>
+    <polygon class="st8" points="-236.4,569.2 -101.5,618.1 -153.5,499"/>
+    <polygon class="st8" points="-257.5,671 -169.8,715.6 -101.5,618.1"/>
+    <polygon class="st8" points="2.6,563.5 -41.1,715 -101.5,618.1"/>
+    <polygon class="st8" points="-18.6,372.3 -135.4,405.1 2.6,563.5"/>
+    <polygon class="st8" points="-41.1,715 -103.6,794.2 -38,846.5"/>
+    <polygon class="st8" points="-169.8,715.6 -103.6,794.2 -41.1,715"/>
+    <polygon class="st8" points="-169.8,715.6 -137.2,807.7 -103.6,794.2"/>
+    <polygon class="st8" points="-136,859 -137.2,807.7 -103.6,794.2"/>
+    <polygon class="st9" points="-153.5,499 -101.5,618.1 2.6,563.5"/>
+    <polygon class="st10" points="-257.5,671 -169.8,715.6 -101.5,618.1"/>
+    <polygon class="st11" points="-236.4,569.2 -101.5,618.1 -153.5,499"/>
+    <polygon class="st12" points="-169.8,715.6 -137.2,807.7 -103.6,794.2"/>
+    <polygon class="st13" points="-257.5,671 -236.4,569.2 -101.5,618.1"/>
+  </g>
+  <g class="vp-base1">
+    <polygon class="st14" points="30.2,984 -37.8,844.3 77.8,774.6"/>
+    <polygon class="st15" points="50.9,713.1 -41.1,715 1.8,568.4"/>
+    <polygon class="st16" points="77.8,774.6 144.2,896.7 30.2,984"/>
+    <polygon class="st15" points="235.7,825.7 77.8,774.6 180.9,746.7"/>
+    <polygon class="st17" points="77.8,774.6 144.2,896.7 235.7,825.7"/>
+    <polygon class="st18" points="77.8,774.6 50.9,713.1 180.9,746.7"/>
+    <polygon class="st17" points="-37.6,843.7 -41.1,715 50.9,713.1"/>
+    <polygon class="st19" points="97,592.1 50.9,713.1 0,563"/>
+    <polygon class="st20" points="-37.8,844.3 77.8,774.6 50.9,713.1"/>
+    <polyline class="st15" points="180.9,746.7 97,592.1 50.9,713.1"/>
+    <polygon class="st21" points="129.1,515.9 2.6,563.5 -18.6,372.3"/>
+    <polygon class="st22" points="97,592.1 2.6,563.5 129.1,515.9"/>
+    <polygon class="st23" points="133.9,390.3 -18.6,372.3 129.1,515.9"/>
+    <polygon class="st27" points="-38,846.5 -136,859 29.9,985.1"/>
+    <polygon class="st28" points="129.1,515.9 2.6,563.5 -18.6,372.3"/>
+    <polygon class="st8" points="97,592.1 2.6,563.5 129.1,515.9"/>
+    <polygon class="st28" points="133.9,390.3 -18.6,372.3 129.1,515.9"/>
+    <polygon class="st8" points="-38,846.5 -136,859 29.9,985.1"/>
+  </g>
+  <g class="vp-base2">
+    <polygon class="st24" points="260,503.4 258.2,428.6 129.1,515.9"/>
+    <polygon class="st25" points="133.9,390.3 284.8,312.6 129.1,515.9"/>
+    <polygon class="st26" points="258.2,428.6 284.8,312.6 129.1,515.9"/>
+    <polygon class="st18" points="268,866 85.4,941.7 235.7,825.7"/>
+    <polygon class="st29" points="265.7,770.1 235.7,825.7 294.4,824.3"/>
+    <polygon class="st30" points="268,866 294.4,824.3 235.7,825.7"/>
+    <polygon class="st19" points="265.7,770.1 180.9,746.7 235.7,825.7"/>
+    <polygon class="st18" points="387.1,605.9 180.9,746.7 265.7,770.1"/>
+    <polygon class="st16" points="97,592.1 180.9,746.7 387.1,605.9"/>
+    <polygon class="st31" points="259,504.2 99.1,592.2 387.1,605.9"/>
+    <polyline class="st32" points="387.1,605.9 414.4,684.9 265.7,770.1 387.1,605.9"/>
+    <polygon class="st19" points="411.9,576.7 387.1,605.9 257.4,502.9"/>
+    <polygon class="st33" points="332.3,989.6 243.3,1034.5 299.9,946.3"/>
+    <polygon class="st34" points="396.4,887 332.3,989.6 299.9,946.3"/>
+    <polygon class="st29" points="294.4,824.3 299.9,946.3 396.4,887"/>
+    <polygon class="st34" points="86.1,941.7 299.9,946.3 268,866"/>
+    <polygon class="st33" points="299.9,946.3 268,866 294.4,824.3"/>
+    <polygon class="st35" points="258.5,504.1 129.1,515.9 97.7,592"/>
+    <polygon class="st36" points="396.4,887 295.4,824.3 469.3,825.6"/>
+    <polygon class="st37" points="265.7,770.1 294.4,824.3 469.3,825.6"/>
+    <polygon class="st38" points="496.7,906.4 396.4,887 469.3,825.6"/>
+    <polygon class="st39" points="396.4,887 474,1022.1 332.3,989.6"/>
+    <polygon class="st8" points="258.5,504.1 129.1,515.9 97.7,592"/>
+    <polygon class="st28" points="260,503.4 258.2,428.6 129.1,515.9"/>
+    <polygon class="st28" points="133.9,390.3 284.8,312.6 129.1,515.9"/>
+    <polygon class="st28" points="258.2,428.6 284.8,312.6 129.1,515.9"/>
+    <polygon class="st8" points="396.4,887 295.4,824.3 469.3,825.6"/>
+    <polygon class="st8" points="265.7,770.1 294.4,824.3 469.3,825.6"/>
+    <polygon class="st8" points="496.7,906.4 396.4,887 469.3,825.6"/>
+    <polygon class="st8" points="396.4,887 474,1022.1 332.3,989.6"/>
+  </g>
+  <g class="vp-nearright">
+    <path class="st40" d="M289.8 766.6L493.5 822l-55-140.6z"/>
+    <path class="st41" d="M513.6 915.4l-13.3 117.2L412 904.2z"/>
+    <path class="st42" d="M272 503l124.3-57.4L270 428.2z"/>
+    <path class="st43" d="M414 447.3L441.2 578l-106.7-51z"/>
+    <path class="st44" d="M420.4 685l-2.6-108-24.7 29z"/>
+    <path class="st45" d="M305 764.2L509 819.6l-55-140.6z"/>
+    <path class="st33" d="M513.6 915.4l-13.3 117.2L412 904.2z"/>
+    <path class="st46" d="M399.3 440.4L273 423l26.6-116 99.7 133.4"/>
+    <path class="st33" d="M272 503l124.3-57.4L270 428.2z"/>
+    <path class="st33" d="M272 503l45 22.4 79.3-79.8"/>
+    <path class="st47" d="M272 503l45 22.4 79.3-79.8"/>
+    <path class="st33" d="M412 447.6l27.3 130.7-106.7-51z"/>
+  </g>
+  <g class="vp-top">
+    <path class="st48" d="M-22.5 335.5l126.2-101 26.4 119z"/>
+    <path class="st49" d="M442.7 423.3l20.5-160.5-120 27z"/>
+    <path class="st33" d="M-22.5 335.5l126.2-101 26.4 119z"/>
+    <path class="st50" d="M145 321.3l-26.2-119L296 243.6z"/>
+    <path class="st51" d="M148.3 311.4l-26.4-119 177 41.3z"/>
+    <path class="st52" d="M470 251.7l-122-37L392.3 104 470 251.7"/>
+  </g>
+  <g class="vp-bottom">
+    <path class="st53" d="M23.4 1031.5l213.3 49.4-157-93z"/>
+    <path class="st33" d="M27.3 1033l213.3 49.3-157-92.8z"/>
+    <path class="st54" d="M481 1064.7l-32.5 95.3-50.8-36zM124.2 1235.6L8.6 1188l69.3 74.3z"/>
+    <path class="st51" d="M142 1232.4l-115.6-47.6 69.3 74.3z"/>
+    <path class="st55" d="M142 1101.2l60.5 56.5-83.2 59.2z"/>
+    <path class="st51" d="M150.5 1086.7l60.6 56.5-83 59.3z"/>
+    <path class="st33" d="M483 1054.7l-32.5 95.3-50.8-36z"/>
+    <path class="st56" d="M287.8 957.3L74 952.7l157.2 92.8z"/>
+  </g>
+  <g class="vp-farright">
+    <path class="st54" d="M684.3 738l-120.6 32.6L664 787.3z"/>
+    <path class="st57" d="M693.5 532.6L869 640.4l-120.6 32.8z"/>
+    <path class="st58" d="M481.5 490.4l92.7-58.7-87 192z"/>
+    <path class="st59" d="M527.8 314.7l82-73-61.4-87.5z"/>
+    <path class="st51" d="M695.7 736L575 769l100.4 16.6zM684.5 551.8l175.5 108-120.6 32.6zM517.3 483l92.8-58.6-87 192z"/>
+  </g>
+</svg>
+</div>
 <div class="topbar">
   <div class="brand">
     <img src="LAVA Icon (2).png" alt="LAVA Automation" onerror="this.style.display='none'">
