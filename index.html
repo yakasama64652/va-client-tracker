@@ -959,15 +959,6 @@
   .lb-server-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;font-size:12.5px;color:var(--ash);border-bottom:1px solid var(--glass-border)}
   .lb-server-row:last-child{border-bottom:0}
   .lb-server-row b{color:var(--snow);font-family:var(--mono);font-weight:600}
-  .lb-chart-card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;padding:20px;margin-bottom:20px}
-  .lb-chart-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-  /* CRT-scope treatment on the "Client Notes" trend line: no permanent line,
-     no fill — the only thing ever drawn is a hot white-orange lead with a
-     decaying orange afterglow trail behind it, sweeping the real data path.
-     Ahead of the lead nothing has been "drawn" yet; behind it the trail
-     fades back to the card's normal background. Y-axis (0/half/max) and a
-     date per week are static labels, unrelated to the sweep itself. */
-  @media (prefers-reduced-motion:reduce){ .ekg-crt-live{display:none} .ekg-crt-static{display:block!important} }
   .lb-chart-toggle{width:28px;height:28px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-border);color:var(--ash);display:grid;place-items:center;cursor:pointer;flex:none;transition:background .14s,color .14s}
   .lb-chart-toggle:hover{background:var(--basalt-3);color:var(--snow)}
   .lb-chart-toggle svg{width:14px;height:14px}
@@ -2532,14 +2523,14 @@
       #000;
   }
   /* --- clear glass tiles (in the page, nothing scrolls behind them) --- */
-  html:not([data-theme]) :is(.panel,.lb-card,.lb-chart-card,.stat,.amhub-card,.amh-stat,.amh-panel,.rep-kpi,.rep-filters,.tlp-lead-card,.sop-portal-frame-wrap,.lb-sidebar .tabs){
+  html:not([data-theme]) :is(.panel,.lb-card,.stat,.amhub-card,.amh-stat,.amh-panel,.rep-kpi,.rep-filters,.tlp-lead-card,.sop-portal-frame-wrap,.lb-sidebar .tabs){
     background:var(--lg-clear);border:1px solid var(--lg-edge);
     -webkit-backdrop-filter:none;backdrop-filter:none;
     box-shadow:var(--lg-rim),var(--lg-drop);
   }
-  html:not([data-theme]) :is(.panel,.lb-card,.lb-chart-card,.amhub-card,.amh-stat,.amh-panel,.rep-filters,.tlp-lead-card){position:relative}
+  html:not([data-theme]) :is(.panel,.lb-card,.amhub-card,.amh-stat,.amh-panel,.rep-filters,.tlp-lead-card){position:relative}
   /* specular rim: bright on the lit corner and the far corner, clear between */
-  html:not([data-theme]) :is(.panel,.lb-card,.lb-chart-card,.stat,.amhub-card,.amh-stat,.amh-panel,.rep-filters,.tlp-lead-card,.drawer,.cmdk-box,.rep-modal,.guide-modal,.sc-panel)::after{
+  html:not([data-theme]) :is(.panel,.lb-card,.stat,.amhub-card,.amh-stat,.amh-panel,.rep-filters,.tlp-lead-card,.drawer,.cmdk-box,.rep-modal,.guide-modal,.sc-panel)::after{
     content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:1;
     background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.16) 22%,rgba(255,255,255,0) 46%,rgba(255,255,255,.05) 70%,rgba(255,255,255,.32));
     -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
@@ -2547,7 +2538,7 @@
   }
   html:not([data-theme]) :is(.cmdk-box,.sc-panel){position:relative}
   html:not([data-theme]) .lb-sidebar .tabs{border-radius:20px}
-  html:not([data-theme]) :is(.lb-card,.lb-chart-card,.panel){border-radius:22px}
+  html:not([data-theme]) :is(.lb-card,.panel){border-radius:22px}
   /* stat tiles: the colored stripe becomes a soft glow of light inside */
   html:not([data-theme]) .stat{border-radius:22px}
   html:not([data-theme]) .stat::before{left:auto;bottom:auto;top:-60px;right:-44px;width:160px;height:160px;border-radius:50%;opacity:.22;
@@ -3123,7 +3114,6 @@
       <div class="lb-page-title" id="lbPageTitle">
         <h2>Agency Accountability <span>Team Performance</span></h2>
       </div>
-      <div class="lb-chart-card" id="lbChartCard"></div>
       <div class="stats" id="stats"></div>
       <div class="toolbar" id="mainToolbar">
         <div class="filters-popover" id="filtersPopover">
@@ -5677,7 +5667,6 @@ function setTab(t){
   renderLbPageTitle(t);
   const showWidgets = (t === 'agency');
   const _lbw=document.getElementById('lbWidgets'); if(_lbw) _lbw.style.display = showWidgets ? 'grid' : 'none';
-  const _lbc=document.getElementById('lbChartCard'); if(_lbc) _lbc.style.display = showWidgets ? 'block' : 'none';
   if(showWidgets) renderLbWidgets();
   if (isVaSc) { buildVaScFilters(); renderVaScorecard(); }
   else if (isActivity) { renderActivity(); }
@@ -5861,8 +5850,7 @@ function amhWireDashboard(){
 }
 /* ============ AM Hub > Account Health ============ */
 /* Rolling 8-week check-in show rate for one agency (Show / (Show+No show)
-   among its own Client Notes/Records), same bucketing as the company-wide
-   "Check-ins Show Rate Last 8 Weeks" leaderboard chart, just scoped to a
+   among its own Client Notes/Records), bucketed by week, scoped to a
    single agency's notes instead of every note in the system. Notes store
    the agency as a plain name string (not agency_id), so matching is by
    trimmed name like every other note lookup in this file. */
@@ -10743,10 +10731,8 @@ function whenLabel(days){ if(days<0) return Math.abs(days)+'d overdue'; if(days=
    stacking alongside it. Every number here is computed from the same
    store.agency/store.vas/store.notes/store.scorecards the rest of the
    app already uses — nothing here is placeholder data. */
-let chartAnimPaused=false;
-function toggleChartAnim(){ chartAnimPaused=!chartAnimPaused; renderLbWidgets(); }
 function renderLbWidgets(){
-  const box=$('#lbWidgets'); const chartBox=$('#lbChartCard');
+  const box=$('#lbWidgets');
   if(!box || tab!=='agency') return;
   const agencies=store.agency||[];
   const vas=store.vas||[];
@@ -10796,89 +10782,6 @@ function renderLbWidgets(){
       <div class="lb-server-row"><span>Avg scorecard</span><b>${avgScore==null?'—':avgScore+'%'}</b></div>
     </div>`;
 
-  if(chartBox){
-    const weeks=8;
-    /* Weekly check-ins show rate = Show / (Show + No show) per week, over
-       the last 8 weeks — "Skip"/"Rescheduled" notes aren't a show/no-show
-       outcome so they're excluded from the rate itself. A week with no
-       Show/No-show notes at all reads as 0%, same as an empty week did
-       before this was a rate instead of a raw count. */
-    const buckets=Array.from({length:weeks},(_,i)=>{
-      const end=new Date(TODAY); end.setDate(end.getDate()-(weeks-1-i)*7);
-      const start=new Date(end); start.setDate(start.getDate()-6);
-      return {start,end,show:0,noShow:0};
-    });
-    (store.notes||[]).forEach(n=>{
-      const d=parseAnyDate(n.date); if(!d) return;
-      const b=buckets.find(b=>d>=b.start&&d<=b.end); if(!b) return;
-      const st=(n.status||'').trim();
-      if(st==='Show') b.show++; else if(st==='No show') b.noShow++;
-    });
-    buckets.forEach(b=>{ const total=b.show+b.noShow; b.rate = total ? Math.round(b.show/total*100) : 0; });
-    const W=760,H=140,stepX=W/(weeks-1||1);
-    const pts=buckets.map((b,i)=>[i*stepX, H-(b.rate/100*(H-18))-6]);
-    const line=pts.map((p,i)=>i===0?`M${p[0]},${p[1]}`:`L${p[0]},${p[1]}`).join(' ');
-    const systemReduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const showStatic = chartAnimPaused || systemReduceMotion;
-    const sweepDur='3.4s';
-    /* Axis labels for scale reference only — purely static, no effect on
-       the sweep animation above. A left margin holds the Y value ticks
-       (0% / 50% / 100%, at the exact y each maps to) and the existing
-       +20 bottom buffer holds one short date per week under its point. */
-    const marginLeft=34;
-    const yFor=v=>H-(v/100*(H-18))-6;
-    const yTicks=[0,50,100];
-    const pad2=n=>String(n).padStart(2,'0');
-    const pauseIcon=`<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
-    const playIcon=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>`;
-    chartBox.innerHTML = `
-      <div class="lb-chart-head">
-        <div class="lb-card-title" style="margin:0">Check-ins Show Rate <b style="color:var(--snow)">Last 8 Weeks</b></div>
-        ${systemReduceMotion ? '' : `
-        <button type="button" class="lb-chart-toggle" onclick="toggleChartAnim()" title="${chartAnimPaused?'Play the animation':'Pause the animation'}">
-          ${chartAnimPaused ? playIcon : pauseIcon}
-        </button>`}
-      </div>
-      <svg viewBox="0 0 ${W+marginLeft} ${H+20}" width="100%" height="160" preserveAspectRatio="none">
-        <defs>
-          <filter id="ekgCrtGlow" x="-40%" y="-200%" width="180%" height="500%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b1"/>
-            <feGaussianBlur in="SourceGraphic" stdDeviation="1.6" result="b2"/>
-            <feMerge><feMergeNode in="b1"/><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <linearGradient id="ekgCrtGrad" gradientUnits="userSpaceOnUse" x1="-260" y1="0" x2="20" y2="0">
-            <stop offset="0%" stop-color="#FF7A3D" stop-opacity="0"/>
-            <stop offset="35%" stop-color="#FF7A3D" stop-opacity="0"/>
-            <stop offset="52%" stop-color="#FF7A3D" stop-opacity=".18"/>
-            <stop offset="72%" stop-color="#FF7A3D" stop-opacity=".55"/>
-            <stop offset="87%" stop-color="#FFB27A" stop-opacity=".85"/>
-            <stop offset="95%" stop-color="#FFF3E8" stop-opacity="1"/>
-            <stop offset="98.5%" stop-color="#FF7A3D" stop-opacity="0"/>
-            <stop offset="100%" stop-color="#FF7A3D" stop-opacity="0"/>
-            ${showStatic?'':`<animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="${W+260} 0" dur="${sweepDur}" repeatCount="indefinite"/>`}
-          </linearGradient>
-        </defs>
-        <g transform="translate(${marginLeft},0)">
-          <g stroke="var(--fissure-soft)" stroke-width="1">
-            ${yTicks.map(t=>`<line x1="0" y1="${yFor(t)}" x2="${W}" y2="${yFor(t)}"/>`).join('')}
-          </g>
-          <g font-family="var(--mono)" font-size="10" fill="var(--ash-dim)">
-            ${yTicks.map(t=>`<text x="-8" y="${yFor(t)+3}" text-anchor="end">${t}%</text>`).join('')}
-          </g>
-          <g font-family="var(--mono)" font-size="9" fill="var(--ash-dim)">
-            ${buckets.map((b,i)=>`<text x="${i*stepX}" y="${H+15}" text-anchor="${i===0?'start':i===buckets.length-1?'end':'middle'}">${pad2(b.end.getMonth()+1)}/${pad2(b.end.getDate())}</text>`).join('')}
-          </g>
-          <path class="ekg-crt-static" d="${line}" fill="none" stroke="#FF7A3D" stroke-width="2.5" stroke-linecap="round" style="display:${showStatic?'block':'none'}"/>
-          ${showStatic?'':`
-          <g class="ekg-crt-live">
-            <path d="${line}" fill="none" stroke="url(#ekgCrtGrad)" stroke-width="3" stroke-linecap="round" filter="url(#ekgCrtGlow)"/>
-            <circle r="3.6" fill="#FFF6EA" filter="url(#ekgCrtGlow)">
-              <animateMotion dur="${sweepDur}" repeatCount="indefinite" rotate="auto" path="${line}"/>
-            </circle>
-          </g>`}
-        </g>
-      </svg>`;
-  }
 }
 function renderStats(){
   const box=$('#stats'); if(!box) return;
@@ -12339,20 +12242,20 @@ function setView(v){
   const tlv=document.getElementById('teamLeadView'); if(tlv) tlv.style.display=isTeamLead?'block':'none';
   const tlsn=document.getElementById('teamLeadSubnav'); if(tlsn) tlsn.style.display=isTeamLead?'flex':'none';
   if(isRep){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     reportsSubView='overview';
     scrDetailVaId=null;
     updateReportsSubnav();
     renderLbPageTitle('reports');
     renderReportsArea();
   } else if(isSop){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     sopSubView='tracker';
     updateSopSubnav();
     renderLbPageTitle('sop');
     renderSopArea();
   } else if(isTeamLead){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets','lbChartCard'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     teamLeadSubView='overview';
     updateTeamLeadSubnav();
     renderLbPageTitle('team-lead');
@@ -12584,9 +12487,7 @@ function repYearSelect(id, years, sel){
    the document-level 'mouseover' delegate wired near the bottom of the
    Reports section — showing "which records", not just "how many". */
 /* Per-chart pause state for the animated sweep below, keyed by whatever
-   chartId each caller passes (e.g. 'acctTrend', 'showWeekly') — independent
-   of chartAnimPaused above, which only affects the Check-ins Show Rate
-   widget. */
+   chartId each caller passes (e.g. 'acctTrend', 'showWeekly'). */
 /* Fixed accent hues for the Trends/Client Show Rate cards — intentionally
    NOT the app's var(--green)/var(--red)/var(--amber) theme tokens, since
    these four charts are meant to look the same dark-navy/teal way in
