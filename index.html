@@ -3611,11 +3611,16 @@ function vaFieldValue(va, key){
    VA Names Only, the VA-count pill) so all of them narrow the same way, and
    also to decide whether an agency has any VA that satisfies every active
    VA-level filter AT ONCE (see rows()) rather than each filter separately. */
+const VA_RET_ACTIVE_REPROFILED='__activeReprofiled';
 function vaPassesRowFilters(v){
   const vaType=filters.__vaType;
   if(vaType && (v.typeOfVa||'').trim()!==vaType) return false;
   const vaRetention=filters.__vaRetention;
-  if(vaRetention && (v.retention||'').trim()!==vaRetention) return false;
+  /* "Active - Reprofiled": Active now AND reprofiled from another account
+     (the same test as the Reprofiled tag, vaReprofiledFrom). A reprofiled
+     VA who later resigned isn't Active, so they're left out. */
+  if(vaRetention===VA_RET_ACTIVE_REPROFILED){ if(!vaReprofiledFrom(v).length) return false; }
+  else if(vaRetention && (v.retention||'').trim()!==vaRetention) return false;
   const missingField=filters.__missingVaField;
   if(missingField && vaFieldValue(v, missingField).toString().trim()!=='') return false;
   return true;
@@ -6830,6 +6835,9 @@ function buildFilters(){
       /* Retention filter is driven by the Virtual Assistant "retention" field. */
       labelText='Retention';
       opts=(VA_SCHEMA.fields.find(f=>f.k==='retention').opts||[]).filter(Boolean);
+      // Extra choice right after "Active": only Active VAs who were reprofiled.
+      const ai=opts.indexOf('Active');
+      opts=opts.slice(0,ai+1).concat([{k:VA_RET_ACTIVE_REPROFILED, label:'Active - Reprofiled'}], opts.slice(ai+1));
     } else if(tab==='agency' && key==='__vaType'){
       /* Type of VA filter is driven by the Virtual Assistant "typeOfVa" field. */
       labelText='Type of VA';

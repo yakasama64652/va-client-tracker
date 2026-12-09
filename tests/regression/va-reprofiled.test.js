@@ -75,6 +75,25 @@ module.exports = async function run() {
     });
     assert(notActive === 'Floating', 'Expected a non-Active retention to leave the Floating record alone, got: ' + notActive);
 
+    // 3b. Retention filter "Active - Reprofiled": Active AND reprofiled only;
+    //     a reprofiled VA who later resigned, or an ordinary Active VA, is out.
+    const flt = await page.evaluate(() => {
+      store.vas.push({ id: 'v8', agency_id: 'a1', name: 'Lea Tan', retention: 'Reprofiled' });
+      store.vas.push({ id: 'v9', agency_id: 'a2', name: 'Lea Tan', retention: 'Resigned' });
+      tab = 'agency'; refreshUI();
+      const sel = [...document.querySelectorAll('select.filter')].find(x => /Retention: All/.test(x.options[0].text));
+      const opt = sel ? [...sel.options].find(o => o.text === 'Active - Reprofiled') : null;
+      const prevOpt = opt ? opt.previousElementSibling.text : '';
+      filters.__vaRetention = opt ? opt.value : '__activeReprofiled';
+      const names = store.vas.filter(v => vaPassesRowFilters(v)).map(v => v.name + '@' + v.agency_id).sort();
+      const agencies = rows().map(r => r.agency).sort();
+      filters.__vaRetention = '';
+      return { hasOpt: !!opt, prevOpt, names, agencies };
+    });
+    assert(flt.hasOpt && flt.prevOpt === 'Active', 'Expected "Active - Reprofiled" in the Retention filter right after Active, got: ' + JSON.stringify(flt));
+    assert(JSON.stringify(flt.names) === JSON.stringify(['Maria Santos@a2', 'ana  cruz@a2']), 'Expected only the Active reprofiled VAs (not resigned Lea, not plain Active Pedro), got: ' + flt.names.join(', '));
+    assert(JSON.stringify(flt.agencies) === JSON.stringify(['New Agency']), 'Expected only the account holding them to remain, got: ' + flt.agencies.join(', '));
+
     // 4. The tag renders in the real Agency Accountability view: on the VA
     //    cards once the new account is opened, and in "VA Names Only".
     await page.evaluate(() => refreshUI());
