@@ -13,7 +13,7 @@
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Exo+2:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Cinzel:wght@400;600;700&family=Playfair+Display:wght@400;600;700;900&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Exo+2:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Cinzel:wght@400;600;700&family=Playfair+Display:wght@400;600;700;900&family=Kalam:wght@400;700&family=Bruno+Ace&display=swap" rel="stylesheet">
 <style>
   :root{
     /* Dark navy / hot-pink default — matched to the SOP Portal embed's
@@ -2767,6 +2767,58 @@
       inset 0 -1px 0 rgba(255,255,255,.06),0 6px 16px -8px rgba(0,0,0,.9);
   }
   @media (prefers-reduced-motion:reduce){ .lg-seg-ind{transition:none} }
+  /* ==== Login: triangle mesh lit by a cursor glow ===========================
+     Effect and palette copied from a CodePen Andy supplied ("Move your
+     cursor around!"): a slowly drifting teal/navy radial gradient, a big
+     soft glow that follows the cursor while it breathes between cyan and
+     coral and turns 90deg, and a full-screen grid of dark triangles with
+     2px gaps, so the light only shows through the seams. Text on top sits
+     on the snippet's dark halo (solid fill + spread shadow) to stay
+     readable over the mesh. All existing login text, images and controls
+     are unchanged; only the backdrop, fonts and accent colors differ.
+     The grid is built by initLoginMesh() (bottom of the main script). */
+  @property --lgt-glow{syntax:"<color>";inherits:false;initial-value:#ADF5FF}
+  .login-overlay.xt-overlay{
+    --xt-bg:#0D0C1D; --xt-accent:#FF6978; --xt-accent-2:#ADF5FF; --xt-accent-deep:#7E2C3E;
+    --xt-muted:#A3B4C2; --xt-muted-2:#71808E; --xt-panel:rgba(13,12,29,.55); --xt-panel-border:rgba(173,245,255,.14);
+    background:#0D0C1D;
+  }
+  .xt-overlay .xt-stars,.xt-overlay .xt-glow{display:none}
+  .lgt-bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+    background:radial-gradient(#2C666E,#161B33);background-size:400% 400%;background-position:100% 100%;
+    animation:lgtBg 20s alternate infinite}
+  @keyframes lgtBg{from{background-position:0% 0%}to{background-position:400% 400%}}
+  .lgt-glow-pos{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
+  .lgt-glow{position:absolute;left:0;top:0;width:50vw;height:100vw;
+    background:radial-gradient(circle closest-side,var(--lgt-glow),transparent);
+    transform:translate(-50%,-50%);animation:lgtGlow 5.2s ease infinite alternate}
+  @keyframes lgtGlow{
+    from{--lgt-glow:#ADF5FF;transform:translate(-50%,-50%) scale(.5)}
+    to{--lgt-glow:#FF6978;transform:translate(-50%,-50%) scale(1) rotate(90deg)}
+  }
+  .lgt-grid{--lgt-gap:.125rem;--lgt-base:3rem;--lgt-base-h:calc(1.733 * var(--lgt-base));
+    --lgt-w:calc(var(--lgt-base) - var(--lgt-gap));--lgt-h:calc(var(--lgt-base-h) - var(--lgt-gap));
+    position:absolute;inset:0;display:grid;
+    grid-template-columns:repeat(var(--columns,16),calc(var(--lgt-base) * 2 + var(--lgt-gap)))}
+  .lgt-set{position:relative;width:calc(var(--lgt-base) * 2 + var(--lgt-gap));height:var(--lgt-base-h)}
+  .lgt-set.off{transform:translateX(calc(-1 * var(--lgt-base) - .5 * var(--lgt-gap)))}
+  .lgt-set::before,.lgt-set::after{content:"";position:absolute;width:0;height:0;top:var(--lgt-gap);
+    border-right:var(--lgt-w) solid transparent;border-left:var(--lgt-w) solid transparent}
+  .lgt-set::before{left:calc(-1 * var(--lgt-base));border-bottom:var(--lgt-h) solid #0D0C1D}
+  .lgt-set::after{right:calc(var(--lgt-gap) * 2.5);border-top:var(--lgt-h) solid #0D0C1D}
+  /* text on the snippet's dark halo */
+  /* hero entrance: don't hold the end frame, an animation filled on opacity
+     keeps .xt-hero a backdrop root and the card's blur then can't see the mesh */
+  .xt-overlay .xt-hero{max-width:680px;animation-fill-mode:backwards}
+  .xt-overlay .xt-headline{font-family:'Bruno Ace',var(--display);font-weight:400;font-size:clamp(19px,2.5vw,28px);line-height:1.35;letter-spacing:0;
+    background:#0D0C1D;border-radius:5rem;box-shadow:0 0 1rem 1rem #0D0C1D;padding:.6rem 1.2rem}
+  .xt-overlay .xt-sub{background:#0D0C1D;border-radius:2rem;box-shadow:0 0 .8rem .8rem #0D0C1D;padding:.2rem .8rem}
+  .xt-overlay .xt-badge,.xt-overlay .lg-trust-badge{background:#0D0C1D}
+  .xt-overlay .xt-brand{background:#0D0C1D;border-radius:999px;box-shadow:0 0 .6rem .6rem #0D0C1D}
+  .xt-overlay .xt-card{background:rgba(13,12,29,.62);box-shadow:0 0 0 1px rgba(173,245,255,.06),0 30px 80px -30px rgba(0,0,0,.85)}
+  .lg-unlock.xt-btn-primary{box-shadow:0 16px 34px -14px rgba(255,105,120,.6)}
+  .lg-unlock.xt-btn-primary:hover{background:linear-gradient(135deg,#FF8A96,#8E3247)}
+  @media (prefers-reduced-motion:reduce){ .lgt-bg,.lgt-glow{animation:none} }
 </style>
 </head>
 <body>
@@ -2805,6 +2857,7 @@
   <div class="sb-list" id="alertList"></div>
 </aside>
 <div class="login-overlay xt-overlay" id="loginOverlay">
+  <div class="lgt-bg" aria-hidden="true"><div class="lgt-glow-pos" id="lgtGlowPos"><div class="lgt-glow"></div></div><div class="lgt-grid" id="lgtGrid"></div></div>
   <div class="xt-stars"></div>
   <div class="lg-embers" id="lgEmbers" style="display:none"></div>
   <div class="xt-topbar">
@@ -16548,6 +16601,48 @@ authInit();
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); });
 }
+/* Login backdrop: triangle mesh + cursor glow (see the .lgt-* CSS).
+   Builds one row of triangle pairs per 1.733*48px of height (every other
+   row shifted half a triangle), only while the login screen is showing,
+   and rebuilds on resize / when the login screen comes back after sign
+   out. The glow is moved with a transform from pointermove (mouse, pen
+   or a finger dragging), batched to one update per frame. */
+(function initLoginMesh(){
+  const ov=document.getElementById('loginOverlay');
+  const grid=document.getElementById('lgtGrid');
+  const pos=document.getElementById('lgtGlowPos');
+  if(!ov||!grid||!pos) return;
+  const BASE=48;
+  let builtW=0, builtH=0;
+  const build=()=>{
+    if(ov.classList.contains('hidden')) return;
+    const w=window.innerWidth, h=window.innerHeight;
+    if(w===builtW && h===builtH && grid.childElementCount) return;
+    builtW=w; builtH=h;
+    const cols=Math.ceil(w/(BASE*2))+1;
+    const rows=Math.ceil(h/(BASE*1.733))+1;
+    grid.style.setProperty('--columns',cols);
+    const frag=document.createDocumentFragment();
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const el=document.createElement('div');
+      el.className=(y%2===0)?'lgt-set off':'lgt-set';
+      frag.appendChild(el);
+    }
+    grid.replaceChildren(frag);
+  };
+  let tx=window.innerWidth/2, ty=window.innerHeight/2, raf=0;
+  const place=()=>{ raf=0; pos.style.transform='translate3d('+tx+'px,'+ty+'px,0)'; };
+  place();
+  window.addEventListener('pointermove',e=>{
+    if(ov.classList.contains('hidden')) return;
+    tx=e.clientX; ty=e.clientY;
+    if(!raf) raf=requestAnimationFrame(place);
+  },{passive:true});
+  let rt=0;
+  window.addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(build,120); });
+  new MutationObserver(build).observe(ov,{attributes:true,attributeFilter:['class']});
+  build();
+})();
 </script>
 </body>
 </html>
