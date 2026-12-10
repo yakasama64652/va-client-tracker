@@ -1119,7 +1119,11 @@
      dividers, same as the right rail. */
   .dash-left{display:none}
   @media (min-width:1280px){
-    .dash.wide-main.home-3col{grid-template-columns:minmax(0,1fr) 250px minmax(0,640px) 280px minmax(0,1fr)}
+    /* Columns grow with the screen up to these caps before the outer gutters
+       take any space, so wide monitors are filled rather than left with
+       big empty margins. */
+    .dash.wide-main.home-3col{grid-template-columns:minmax(0,1fr) minmax(240px,340px) minmax(560px,800px) minmax(280px,360px) minmax(0,1fr);column-gap:clamp(24px,2.2vw,44px)}
+    .dash.home-3col .dash-main.home-view > :is(#todayStrip,#statusComposer,#feedPanel){max-width:none}
     .dash.home-3col > .dash-left{display:flex;grid-column:2;grid-row:2}
     .dash.home-3col > .dash-main{grid-column:3;grid-row:2}
     .dash.home-3col > .dash-rail{grid-column:4;grid-row:2}
