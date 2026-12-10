@@ -382,7 +382,6 @@
   .hub-head p{margin:4px 0 0;font-size:13px;color:var(--dash-muted);max-width:60ch}
   .hub-tabs{display:flex;gap:6px;background:var(--dash-bg);border-radius:999px;padding:4px;margin:18px 0 16px;max-width:280px}
   .hub-tab-btn{flex:1;background:none;border:0;border-radius:999px;padding:8px 0;font-family:var(--body);font-size:13px;font-weight:600;color:var(--dash-muted);cursor:pointer;transition:background .18s,color .18s}
-  .hub-tab-btn.active{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));color:#fff}
   .hub-empty{padding:34px 16px;text-align:center;font-size:13px;color:var(--dash-muted);background:var(--dash-bg);border-radius:14px}
   .hub-empty b{display:block;font-family:var(--display);font-size:15px;color:var(--dash-text);margin-bottom:4px}
   .sc-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
@@ -844,9 +843,9 @@
   html:root .dash-rail{gap:0}
   html:root .dash-rail > .rail-card{background:transparent;border:0;border-top:1px solid var(--dash-border);border-radius:0;box-shadow:none;padding:20px 6px}
   html:root .dash-rail > .rail-card:first-child{border-top:0;padding-top:4px}
-  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.btn-primary,.hub-tab-btn.active){background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember))}
-  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.lh-card,.signout-btn,.theme-toggle-btn){transition-property:transform,background,color,border-color,box-shadow,opacity}
-  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.signout-btn,.theme-toggle-btn):active{transform:scale(.97)}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.btn-primary){background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember))}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.lh-card,.signout-btn,.theme-toggle-btn){transition-property:transform,background,color,border-color,box-shadow,opacity}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.signout-btn,.theme-toggle-btn):active{transform:scale(.97)}
   html:root body.dashboard-mode :is(button,input,textarea,select,a,[tabindex]):focus-visible{outline:2px solid var(--ember);outline-offset:2px}
   html:root .feed-heart-btn.active{color:var(--xt-accent)}
   /* ===== Structure pass (Today strip, slimmer nav, rail, phone tabs) ===== */
@@ -1087,10 +1086,10 @@
   @property --after-shadow-offset{syntax:'<number>';inherits:true;initial-value:15}
   @property --after-scale{syntax:'<number>';inherits:true;initial-value:.85}
   @property --li-before-opacity{syntax:'<number>';inherits:true;initial-value:0}
-  .budget-tabs.glow-tabs{--gt-rgb:255 255 255;--gt-bg:var(--dash-bg);--trs-easing:cubic-bezier(.41,-0.09,.55,1.09);--trs-timing:300ms;--trs-delay:80ms;--tilt-bg-x:0;--tilt-bg-y:0;
+  .glow-tabs{--gt-rgb:255 255 255;--gt-bg:var(--dash-bg);--trs-easing:cubic-bezier(.41,-0.09,.55,1.09);--trs-timing:300ms;--trs-delay:80ms;--tilt-bg-x:0;--tilt-bg-y:0;
     position:relative;display:block;gap:0;padding:0;margin:0 0 16px;border-radius:100px;background:var(--gt-bg);
     transition:--after-bg-position var(--trs-timing) var(--trs-easing) .2s,--after-radial-bg-position var(--trs-timing) var(--trs-easing) .2s,--after-bg-width var(--trs-timing) var(--trs-easing) .2s,--after-bg-opacity var(--trs-timing) var(--trs-easing) .2s,--li-before-opacity var(--trs-timing) var(--trs-easing) .2s}
-  html[data-theme="light"] .budget-tabs.glow-tabs{--gt-rgb:34 36 46}
+  html[data-theme="light"] .glow-tabs{--gt-rgb:34 36 46}
   .glow-tabs::before{content:'';position:absolute;left:0;top:0;width:calc(var(--after-bg-width) * 1px - 8px);height:100%;border-radius:100px;pointer-events:none;
     background:rgb(var(--gt-rgb) / calc(var(--after-shadow-offset) * 1%));filter:blur(20px);transform:translateX(calc(var(--after-bg-position) * 1px)) scale(1.1)}
   .glow-tabs > ul{position:relative;display:flex;justify-content:space-between;height:56px;margin:0;padding:0;list-style:none;border-radius:100px;
@@ -1105,7 +1104,7 @@
     transition:--after-bg-opacity var(--trs-timing) var(--trs-easing) var(--trs-delay),--after-shadow-offset var(--trs-timing) var(--trs-easing) var(--trs-delay),border-radius var(--trs-timing) var(--trs-easing) var(--trs-delay)}
   .glow-tabs > ul:has(> li.active:first-of-type)::after{border-radius:100px 12px 12px 100px}
   .glow-tabs > ul:has(> li.active:last-of-type)::after{border-radius:12px 100px 100px 12px}
-  .glow-tabs > ul:has(> li.active:nth-child(n+2):nth-child(-n+3))::after{border-radius:100px}
+  .glow-tabs > ul:has(> li.active:not(:first-child):not(:last-child))::after{border-radius:100px}
   .glow-tabs > ul > li{position:relative;flex:1 1 0;min-width:0;height:100%;transform-style:preserve-3d;perspective:800px}
   .glow-tabs > ul > li:not(.active):hover{--li-before-opacity:.3}
   .glow-tabs > ul > li::before{content:'';position:absolute;z-index:1;top:0;left:0;width:100%;height:100%;border-radius:8px;pointer-events:none;user-select:none;
@@ -1114,11 +1113,12 @@
     transition:--li-before-opacity var(--trs-timing) var(--trs-easing),--after-scale calc(var(--trs-timing) / 2) var(--trs-easing) calc(var(--trs-delay) / 2)}
   .glow-tabs > ul > li:first-of-type::before{border-radius:100px 12px 12px 100px}
   .glow-tabs > ul > li:last-of-type::before{border-radius:12px 100px 100px 12px}
-  .glow-tabs .budget-tab-btn,.glow-tabs .budget-tab-btn.active{position:relative;z-index:10;display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:0 .6em;
+  .glow-tabs :is(.budget-tab-btn,.hub-tab-btn),.glow-tabs :is(.budget-tab-btn,.hub-tab-btn).active{position:relative;z-index:10;display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:0 .6em;
     background:none;border-radius:100px;font:600 13.5px var(--body);color:var(--dash-muted);white-space:nowrap;transition:color .3s ease}
-  .glow-tabs .budget-tab-btn:hover,.glow-tabs .budget-tab-btn.active{color:var(--dash-text)}
-  @media (max-width:520px){ .glow-tabs > ul{height:48px} .glow-tabs .budget-tab-btn,.glow-tabs .budget-tab-btn.active{font-size:11px;padding:0 .2em} }
-  @media (prefers-reduced-motion:reduce){ .budget-tabs.glow-tabs,.glow-tabs > ul::after,.glow-tabs > ul > li::before{transition:none} }
+  .glow-tabs :is(.budget-tab-btn,.hub-tab-btn):hover,.glow-tabs :is(.budget-tab-btn,.hub-tab-btn).active{color:var(--dash-text)}
+  @media (max-width:520px){ .glow-tabs > ul{height:48px} .glow-tabs :is(.budget-tab-btn,.hub-tab-btn),.glow-tabs :is(.budget-tab-btn,.hub-tab-btn).active{font-size:11px;padding:0 .2em} }
+  .hub-tabs.glow-tabs{display:block;max-width:340px;padding:0;gap:0;margin:18px 0 16px;border-radius:100px;background:var(--gt-bg)}
+  @media (prefers-reduced-motion:reduce){ .glow-tabs,.glow-tabs > ul::after,.glow-tabs > ul > li::before{transition:none} }
   #clockCard.lumen-card{--dash-text:#d9d9d9;--dash-muted:#8c8c8c;--dash-border:rgba(255,255,255,.07);--dash-surface-2:#2b2b2b;
     position:relative;box-sizing:border-box;font-size:15.5px;width:100%;max-width:18em;height:26em;margin:26px auto 22px;padding:1.1em 1.15em 1em;
     display:flex;flex-direction:column;border:0;border-radius:1.8em;color:#fff;
@@ -1749,10 +1749,15 @@
         <h2>My Scorecard</h2>
         <p>Your results from your Account Manager's weekly and monthly check-ins.</p>
       </div>
-      <div class="hub-tabs" role="tablist">
-        <button type="button" class="hub-tab-btn active" data-sc-type="weekly" role="tab" aria-selected="true">Weekly</button>
-        <button type="button" class="hub-tab-btn" data-sc-type="monthly" role="tab" aria-selected="false">Monthly</button>
-      </div>
+      <!-- Same "Glowing Tabs" switcher as Budget (initGlowTabs drives the
+           pill/glow); still .hub-tab-btn buttons, so the existing
+           Weekly/Monthly handler is untouched. -->
+      <nav class="hub-tabs glow-tabs" id="scGlowTabs" aria-label="Scorecard period">
+        <ul role="tablist">
+          <li class="active" role="presentation"><button type="button" class="hub-tab-btn active" data-sc-type="weekly" role="tab" aria-selected="true">Weekly</button></li>
+          <li role="presentation"><button type="button" class="hub-tab-btn" data-sc-type="monthly" role="tab" aria-selected="false">Monthly</button></li>
+        </ul>
+      </nav>
       <div id="myScorecardBody"></div>
     </div>
     <div class="profile-card hub-panel" id="learningPanel" style="display:none">
@@ -4143,6 +4148,7 @@
     sync();
   }
   initGlowTabs($('budgetGlowTabs'));
+  initGlowTabs($('scGlowTabs'));
   // Delegated handler for every dynamically-rendered Budget row button
   // (edit/delete/cancel/contribute) — the rows themselves are rewritten on
   // every render, so binding per-element onclick handlers would need
