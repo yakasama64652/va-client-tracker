@@ -1053,6 +1053,80 @@
   body.dashboard-mode .dash-topnav .theme-switch .switch__input:focus-visible{outline:none;
     box-shadow:0 0 0 .125em hsla(var(--hue),90%,50%,1),0 .125em .5em hsla(var(--hue),10%,10%,.18)}
   @media (prefers-reduced-motion:reduce){ .theme-switch *,.theme-switch .switch__inner::before{transition-duration:.01s!important} }
+  /* ===== World Clock: luminous card ========================================
+     From a CodePen Andy supplied (inspo: Camden @ x.com/Designownow_),
+     un-nested and sized in em off a 15.5px base so its 18em width fills
+     the 280px rail. The card is a dark "device" in both themes; the
+     dashboard's text tokens are re-pointed inside it so the existing clock
+     rows pick up light-on-dark colours. #clockCard (id) so it wins over
+     the rail's boxless-card rules. .lit = the switch is on. */
+  #clockCard.lumen-card{--dash-text:#d9d9d9;--dash-muted:#8c8c8c;--dash-border:rgba(255,255,255,.07);--dash-surface-2:#2b2b2b;
+    position:relative;box-sizing:border-box;font-size:15.5px;width:100%;max-width:18em;height:26em;margin:26px auto 22px;padding:1.1em 1.15em 1em;
+    display:flex;flex-direction:column;border:0;border-radius:1.8em;color:#fff;
+    background:radial-gradient(circle at 50% 0%,#3a3a3a 0%,#1a1a1a 64%);
+    box-shadow:inset 0 1.01em .2em -1em #fff0,inset 0 -1.01em .2em -1em #0000,0 -1.02em .2em -1em #fff0,0 1em .2em -1em #0000,0 0 0 1px #fff3,0 4px 4px 0 #0004,0 0 0 1px #333;
+    transition:all .4s ease-in-out,translate .4s ease-out}
+  #clockCard.lumen-card::before{content:"";display:block;--offset:1em;--ax:4em;position:absolute;inset:0;margin:auto;pointer-events:none;
+    width:calc(100% + 2 * var(--offset));height:calc(100% + 2 * var(--offset));left:calc(-1 * var(--offset));top:calc(-1 * var(--offset));
+    border-radius:2.6em;box-shadow:inset 0 0 0 .06em #fff2;
+    clip-path:polygon(var(--ax) 0,0 0,0 var(--ax),var(--ax) var(--ax),var(--ax) calc(100% - var(--ax)),0 calc(100% - var(--ax)),0 100%,var(--ax) 100%,var(--ax) calc(100% - var(--ax)),calc(100% - var(--ax)) calc(100% - var(--ax)),calc(100% - var(--ax)) 100%,100% 100%,100% calc(100% - var(--ax)),calc(100% - var(--ax)) calc(100% - var(--ax)),calc(100% - var(--ax)) var(--ax),100% var(--ax),100% 0,calc(100% - var(--ax)) 0,calc(100% - var(--ax)) var(--ax),var(--ax) var(--ax));
+    transition:all .4s ease-in-out}
+  #clockCard.lumen-card:hover{translate:0 -.2em}
+  #clockCard.lumen-card:hover::before{--offset:.5em;--ax:8em;border-radius:2.2em;box-shadow:inset 0 0 0 .08em #fff1}
+  html[data-theme="light"] #clockCard.lumen-card::before{box-shadow:inset 0 0 0 .06em #0002}
+  html[data-theme="light"] #clockCard.lumen-card:hover::before{box-shadow:inset 0 0 0 .08em #0001}
+  .lumen-light{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;transform-style:preserve-3d;perspective:400px}
+  .lumen-light .slit{position:absolute;inset:0;margin:auto;width:64%;height:1.2em;transform:rotateX(-76deg);background:#121212;box-shadow:0 0 4px 0 #fff0;transition:all .4s ease-in-out}
+  .lumen-light .lumen,.lumen-light .darken{position:absolute;inset:0;margin:auto;width:100%;height:100%;pointer-events:none;perspective:400px}
+  .lumen-light .lumen{opacity:0;transition:opacity .4s ease-in-out}
+  .lumen-light .lumen > div{position:absolute;left:0;right:0;top:0;margin:auto;background:linear-gradient(#fff0,#fffa)}
+  .lumen-light .min{width:70%;height:3em;bottom:2.5em;transform:rotateX(-42deg);opacity:.4}
+  .lumen-light .mid{width:74%;height:13em;bottom:10em;transform:rotateX(-42deg);filter:blur(1em);opacity:.8;border-radius:100% 100% 0 0}
+  .lumen-light .hi{width:50%;height:13em;bottom:12em;transform:rotateX(22deg);filter:blur(1em);opacity:.6;border-radius:100% 100% 0 0}
+  .lumen-light .darken{opacity:.5;transition:opacity .4s ease-in-out}
+  .lumen-light .darken > div{position:absolute;margin:auto;bottom:0;transition:opacity .4s ease-in-out}
+  .lumen-light .sl{left:0;right:0;top:9.6em;width:64%;height:10em;background:linear-gradient(#000,#0000);filter:blur(.2em);opacity:.1;border-radius:0 0 100% 100%;transform:rotateX(-22deg)}
+  .lumen-light .ll{left:0;right:0;top:11em;width:62%;height:10em;background:linear-gradient(#000a,#0000);filter:blur(.8em);opacity:.4;border-radius:0 0 100% 100%;transform:rotateX(22deg)}
+  .lumen-light .slt{left:0;right:11.5em;top:3.9em;width:.5em;height:4em;background:linear-gradient(#0005,#0000);opacity:.6;border-radius:0 0 100% 100%;transform:skewY(42deg)}
+  .lumen-light .srt{right:0;left:11.5em;top:3.9em;width:.5em;height:4em;background:linear-gradient(#0005,#0000);opacity:.6;border-radius:0 0 100% 100%;transform:skewY(-42deg)}
+  #clockCard.lumen-card h3{position:relative;z-index:1;margin:0;font-size:.8em;font-weight:600;letter-spacing:.02em;color:#9a9a9a}
+  /* Manila time sits in the lit zone, where the CodePen's icon sits */
+  .lumen-top{position:absolute;z-index:1;top:3.3em;left:0;right:0;margin:auto;width:fit-content;display:flex;flex-direction:column;align-items:center;gap:.3em;text-align:center;
+    filter:drop-shadow(0 -1.2em 1px transparent);transition:filter .4s ease-in-out}
+  #clockCard .clock-you-icon{width:2.1em;height:2.1em;background:#ffffff0d;box-shadow:inset 0 0 0 1px #fff1}
+  #clockCard .clock-you-icon[data-day="true"]{color:#F5B940}
+  #clockCard .clock-you-icon[data-day="false"]{color:#A5A8FF}
+  #clockCard .clock-you-time{margin-top:.15em;font-size:2em;line-height:1.05;background:linear-gradient(#e6e6e6,#7a7a7a);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #clockCard .clock-you-label{margin:0;font-size:.75em;color:#8c8c8c}
+  .lumen-bottom{position:relative;z-index:1;margin-top:auto}
+  #clockCard .rail-row{padding:.28em 0;font-size:.8em}
+  #clockCard p.clock-sub{margin:0 0 .15em;font-size:.75em;color:#9a9a9a}
+  .lumen-foot{display:flex;align-items:center;justify-content:space-between;gap:.6em;margin-top:.45em;padding-top:.6em;border-top:1px solid #fff1}
+  #clockCard p.clock-key{margin:0;font-size:.68em;line-height:1.35;color:#777}
+  /* The metal switch (CodePen's .toggle), sized off a 12px base */
+  .lumen-toggle{position:relative;flex:none;font-family:var(--body);font-size:12px;width:4.8em;height:2em;padding:0;border:0;border-radius:.6em;background:#000;cursor:pointer;
+    box-shadow:inset 0 -8px 8px .3em #0004,inset 0 0 1px .3em #ddd,inset 0 -2px 1px .3em #fff,inset 0 1px 2px .3em #0006,inset 0 0 1px .8em #aaa;transition:all .4s ease-in-out}
+  .lumen-toggle::before{content:"";position:absolute;inset:0;margin:auto;width:3.4em;height:.68em;border-radius:.2em;background:#000;transition:all .4s ease-in-out}
+  .lumen-toggle .handle{position:absolute;top:0;bottom:.04em;left:.68em;margin:auto;width:40%;height:30%;border-radius:.2em;background:#aaa;
+    box-shadow:inset 0 1px 4px 0 #fff,inset 0 -1px 1px 0 #000a,0 0 1px 1px #0003,1px 3px 6px 1px #000a;transition:all .4s ease-in-out}
+  .lumen-toggle.active .handle{transform:translateX(1.58em)}
+  .lumen-toggle:not(.active):hover .handle{transform:translateX(.2em)}
+  .lumen-tip{position:absolute;left:50%;bottom:calc(100% + .5em);transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:.85em;color:#8c8c8c;opacity:0;transition:opacity .4s ease-in-out}
+  .lumen-toggle:is(:hover,:focus-visible) .lumen-tip{opacity:1}
+  body.dashboard-mode #clockCard .lumen-toggle:focus-visible{outline:2px solid #fff6;outline-offset:3px}
+  /* Light on */
+  #clockCard.lumen-card.lit{box-shadow:inset 0 1.01em .1em -1em #fffa,inset 0 -4em 3em -3em #000a,0 -1.02em .2em -1em #fffa,0 1em .2em -1em #000,0 0 0 1px #fff2,0 4px 4px 0 #0004,0 0 0 1px #333}
+  #clockCard.lit .slit{background:#fff;box-shadow:0 0 4px 0 #fff}
+  #clockCard.lit .lumen{opacity:.5}
+  #clockCard.lit .darken{opacity:.8}
+  #clockCard.lit .sl{opacity:.2}
+  #clockCard.lit .ll,#clockCard.lit .slt,#clockCard.lit .srt{opacity:1}
+  #clockCard.lit .lumen-top{filter:brightness(1.64)}
+  #clockCard .clock-you-icon{transition:filter .4s ease-in-out}
+  #clockCard.lit .clock-you-icon{filter:drop-shadow(0 -.8em 2px #0003)}
+  #clockCard.lit .lumen-toggle::before{background:#fffc;box-shadow:0 0 .3em .2em #fff7}
+  #clockCard.lit .lumen-toggle .handle{box-shadow:inset 0 1px 12px 0 #fff,inset 0 -1px 1px 0 #fffa,0 0 2px 1px #4443,1px 3px 6px 1px #0004}
+  @media (prefers-reduced-motion:reduce){ #clockCard.lumen-card,#clockCard.lumen-card::before,#clockCard .lumen-light *,#clockCard .lumen-top,#clockCard .lumen-toggle,#clockCard .lumen-toggle *{transition:none} #clockCard.lumen-card:hover{translate:none} }
   .acct-wrap{position:relative;flex:none;margin-left:4px}
   .acct-btn{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border-radius:999px;background:none;border:1px solid var(--dash-border);color:var(--dash-muted);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
   .acct-btn:hover,.acct-btn[aria-expanded="true"]{border-color:var(--xt-accent);color:var(--dash-text);background:var(--dash-bg)}
@@ -1651,18 +1725,37 @@
       <button type="button" class="event-poster-add-btn" id="eventPosterAddBtn" style="display:none">+ Add event poster</button>
       <input type="file" id="eventPosterInput" accept="image/*" style="display:none">
     </div>
-    <div class="rail-card clock-card">
-      <h3>World Clock</h3>
-      <div class="clock-you">
-        <span class="clock-you-icon" id="clockYouIcon" aria-hidden="true"></span>
-        <div><div class="clock-you-time" id="clockPH">—</div><div class="clock-you-label">Your time in Manila</div></div>
+    <!-- World Clock as a "luminous" card (effect from a CodePen Andy
+         supplied, inspo: Camden @ x.com/Designownow_): a light slit across
+         the middle that the bottom switch turns on, beams falling up onto
+         the Manila time and soft shadows under it. All the clock IDs that
+         updateWorldClock() writes to are unchanged. -->
+    <div class="rail-card clock-card lumen-card" id="clockCard">
+      <div class="lumen-light" aria-hidden="true">
+        <div class="slit"></div>
+        <div class="lumen"><div class="min"></div><div class="mid"></div><div class="hi"></div></div>
+        <div class="darken"><div class="sl"></div><div class="ll"></div><div class="slt"></div><div class="srt"></div></div>
       </div>
+      <h3>World Clock</h3>
+      <div class="lumen-top">
+        <span class="clock-you-icon" id="clockYouIcon" aria-hidden="true"></span>
+        <div class="clock-you-time" id="clockPH">—</div>
+        <div class="clock-you-label">Your time in Manila</div>
+      </div>
+      <div class="lumen-bottom">
       <p class="clock-sub">Client time</p>
       <div class="rail-row clock-row"><span>Eastern</span><span><i class="clock-dot"></i><b id="clockET">—</b></span></div>
       <div class="rail-row clock-row"><span>Central</span><span><i class="clock-dot"></i><b id="clockCT">—</b></span></div>
       <div class="rail-row clock-row"><span>Mountain</span><span><i class="clock-dot"></i><b id="clockMT">—</b></span></div>
       <div class="rail-row clock-row"><span>Pacific</span><span><i class="clock-dot"></i><b id="clockPT">—</b></span></div>
-      <p class="clock-key"><i class="clock-dot is-on"></i>Office hours (9 to 5, weekdays)</p>
+      <div class="lumen-foot">
+        <p class="clock-key"><i class="clock-dot is-on"></i>Office hours (9 to 5, weekdays)</p>
+        <button type="button" class="lumen-toggle" id="clockLumenToggle" aria-pressed="false" aria-label="Turn the light on">
+          <span class="handle"></span>
+          <span class="lumen-tip" id="clockLumenTip">Turn light on</span>
+        </button>
+      </div>
+      </div>
     </div>
   </aside>
 </div>
@@ -2101,6 +2194,24 @@
   }
   updateWorldClock();
   setInterval(updateWorldClock, 1000);
+  // World Clock light switch: lights the card (.lit) and remembers it.
+  const CLOCK_LUMEN_KEY = 'lava_va_clock_lumen';
+  function setClockLumen(on){
+    const card = $('clockCard'), btn = $('clockLumenToggle');
+    if(!card || !btn) return;
+    card.classList.toggle('lit', on);
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', on ? 'Turn the light off' : 'Turn the light on');
+    $('clockLumenTip').textContent = on ? 'Turn light off' : 'Turn light on';
+    try{ localStorage.setItem(CLOCK_LUMEN_KEY, on ? '1' : '0'); }catch(e){}
+  }
+  (function(){
+    let on = false; try{ on = localStorage.getItem(CLOCK_LUMEN_KEY) === '1'; }catch(e){}
+    setClockLumen(on);
+    const btn = $('clockLumenToggle');
+    if(btn) btn.onclick = () => setClockLumen(!$('clockCard').classList.contains('lit'));
+  })();
 
   // Theme toggle for the signed-in dashboard only — the login screen's
   // own dark animated background is a fixed brand choice, not part of
