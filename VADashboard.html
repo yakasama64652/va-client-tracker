@@ -3906,7 +3906,11 @@
   function sizePortalBody(panelEl){
     const body = panelEl && panelEl.querySelector('.mini-browser-body');
     if(!body || panelEl.style.display === 'none') return;
-    const top = body.getBoundingClientRect().top;
+    // Page-relative, not viewport-relative: opening a game from a
+    // scrolled-down Learning Hub measured a negative top here (the page
+    // was still scrolled mid-switch), which sized the frame far taller
+    // than the screen and pushed the game's start screen out of view.
+    const top = body.getBoundingClientRect().top + window.scrollY;
     const available = window.innerHeight - top - 24;
     body.style.height = Math.max(420, Math.round(available)) + 'px';
   }
@@ -4046,6 +4050,9 @@
   // flipping it visible while Home is what's actually on screen.
   let currentNavKey = 'home';
   function setActiveNav(key){
+    // A new section starts at the top of the page, not wherever the last
+    // one (e.g. a long Learning Hub list) was scrolled to.
+    if(key !== currentNavKey) window.scrollTo({ top:0, left:0, behavior:'instant' });
     currentNavKey = key;
     document.querySelectorAll('.dash-nav-item').forEach(b=>b.classList.toggle('active', b.dataset.nav===key));
     // Games and simulators live under the Learning Hub, so it stays lit
