@@ -347,11 +347,48 @@
   .feed-edit-textarea:focus{outline:2px solid var(--xt-accent);outline-offset:-1px}
   .feed-edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
   .feed-post-foot{display:flex;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--dash-border)}
-  .feed-heart-btn{display:flex;align-items:center;gap:6px;background:none;border:0;padding:4px 8px;margin:-4px -8px;border-radius:8px;font-family:var(--body);font-size:12.5px;font-weight:700;color:var(--dash-muted);cursor:pointer;transition:color .15s,background .15s}
-  .feed-heart-btn:hover{background:var(--dash-bg);color:var(--dash-text)}
-  .feed-heart-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;transition:fill .15s,stroke .15s}
-  .feed-heart-btn.active{color:var(--xt-accent)}
-  .feed-heart-btn.active svg{fill:var(--xt-accent);stroke:var(--xt-accent)}
+  /* Post "Like" button (Andy's CodePen): thumbs-up + "Like" + a divider and
+     a two-number roller. Not liked shows the current count; liking slides
+     the next number up into place, the icon slips out to the left, the text
+     becomes "Liked" and the button gives a small bounce. Registered @property
+     numbers are what let those values transition. Scaled down from the
+     CodePen to fit the post footer; the icon is a CSS mask so it takes the
+     text colour in both themes. Toggled in place by setLikeBtnState() so the
+     animation isn't cut off by a re-render. */
+  @property --lk-n1y{syntax:'<number>';inherits:true;initial-value:0}
+  @property --lk-n2y{syntax:'<number>';inherits:true;initial-value:100}
+  @property --lk-n1o{syntax:'<number>';inherits:true;initial-value:1}
+  @property --lk-n2o{syntax:'<number>';inherits:true;initial-value:0}
+  @property --lk-ico{syntax:'<number>';inherits:true;initial-value:.5}
+  @property --lk-icx{syntax:'<number>';inherits:true;initial-value:0}
+  @property --lk-scale{syntax:'<number>';inherits:true;initial-value:1}
+  .feed-heart-btn{--lk-n1y:0;--lk-n2y:100;--lk-n1o:1;--lk-n2o:0;--lk-ico:.5;--lk-icx:0;--lk-scale:1;
+    --lk-fg:#fff;--lk-num:rgba(255,255,255,.5);--lk-rule:rgba(255,255,255,.2);
+    position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:7px 14px;margin:0;border:0;border-radius:10px;
+    font-family:var(--body);font-size:12.5px;font-weight:700;color:var(--lk-fg);cursor:pointer;
+    background-image:linear-gradient(to bottom,hsl(0 0% 12%),hsl(0 0% 9%));
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.12),0 2px 6px rgba(0,0,0,.85);
+    transform:scale(var(--lk-scale));will-change:transform;
+    transition:--lk-n1y .3s ease,--lk-n2y .3s ease,--lk-n1o .15s ease,--lk-n2o .15s ease,--lk-ico .15s ease,--lk-icx .15s ease}
+  html[data-theme="light"] .feed-heart-btn{--lk-fg:#23252e;--lk-num:rgba(35,37,46,.5);--lk-rule:rgba(35,37,46,.18);
+    background-image:linear-gradient(to bottom,#fff,#eceef3);box-shadow:inset 0 1px 1px #fff,0 0 0 1px rgba(35,37,46,.08),0 2px 6px rgba(35,37,46,.18)}
+  .feed-heart-btn > span{height:20px;min-width:20px;display:flex;align-items:center}
+  .feed-heart-btn .lk-icon{width:20px;height:20px;background:var(--lk-fg);opacity:var(--lk-ico);transform:translateX(calc(var(--lk-icx) * -1px));
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3'/%3E%3C/svg%3E") no-repeat center/70%;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3'/%3E%3C/svg%3E") no-repeat center/70%}
+  .feed-heart-btn .lk-text{font-size:13px;margin-left:8px;transform:translateX(calc(var(--lk-icx) / 3 * -1px))}
+  .feed-heart-btn .lk-text > span{display:none}
+  .feed-heart-btn.active .lk-text > span{display:inline-block}
+  .feed-heart-btn .lk-nums{position:relative;flex-direction:column;margin-left:20px;font-size:13px;font-variant-numeric:tabular-nums}
+  .feed-heart-btn .lk-nums::before{content:'';position:absolute;left:-10px;top:-20%;width:1px;height:140%;background:var(--lk-rule)}
+  .feed-heart-btn .lk-nums > span{position:absolute;display:inline-flex;align-items:center;height:100%}
+  .feed-heart-btn .lk-nums > span:nth-child(1){color:var(--lk-num);opacity:var(--lk-n1o);transform:translateY(calc(var(--lk-n1y) * -1%))}
+  .feed-heart-btn .lk-nums > span:nth-child(2){opacity:var(--lk-n2o);transform:translateY(calc(var(--lk-n2y) * 1%))}
+  .feed-heart-btn:hover{--lk-ico:1}
+  .feed-heart-btn.active{--lk-n1y:100;--lk-n2y:0;--lk-n1o:0;--lk-n2o:1;--lk-ico:1;--lk-icx:32}
+  .feed-heart-btn.lk-bounce{animation:lkBounce .5s ease}
+  @keyframes lkBounce{0%{--lk-scale:1}25%{--lk-scale:.98}50%{--lk-scale:1.02}100%{--lk-scale:1}}
+  @media (prefers-reduced-motion:reduce){ .feed-heart-btn{transition:none} .feed-heart-btn.lk-bounce{animation:none} }
   .feed-comment-btn{display:flex;align-items:center;gap:6px;background:none;border:0;padding:4px 8px;margin:-4px -8px -4px 14px;border-radius:8px;font-family:var(--body);font-size:12.5px;font-weight:700;color:var(--dash-muted);cursor:pointer;transition:color .15s,background .15s}
   .feed-comment-btn:hover,.feed-comment-btn.active{background:var(--dash-bg);color:var(--dash-text)}
   .feed-comment-btn svg{width:17px;height:17px}
@@ -844,10 +881,9 @@
   html:root .dash-rail > .rail-card{background:transparent;border:0;border-top:1px solid var(--dash-border);border-radius:0;box-shadow:none;padding:20px 6px}
   html:root .dash-rail > .rail-card:first-child{border-top:0;padding-top:4px}
   html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.btn-primary){background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember))}
-  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.lh-card,.signout-btn,.theme-toggle-btn){transition-property:transform,background,color,border-color,box-shadow,opacity}
-  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.signout-btn,.theme-toggle-btn):active{transform:scale(.97)}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-comment-btn,.lh-card,.signout-btn,.theme-toggle-btn){transition-property:transform,background,color,border-color,box-shadow,opacity}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-comment-btn,.signout-btn,.theme-toggle-btn):active{transform:scale(.97)}
   html:root body.dashboard-mode :is(button,input,textarea,select,a,[tabindex]):focus-visible{outline:2px solid var(--ember);outline-offset:2px}
-  html:root .feed-heart-btn.active{color:var(--xt-accent)}
   /* ===== Structure pass (Today strip, slimmer nav, rail, phone tabs) ===== */
   /* Games and simulators are reached through the Learning Hub only; their
      old sidebar groups stay in the DOM (GAMES wiring, hub labels/icons)
@@ -2471,10 +2507,7 @@
       ${photoHtml}
       ${pollHTML(post)}
       <div class="feed-post-foot">
-        <button type="button" class="feed-heart-btn${post.reacted ? ' active' : ''}" data-action="toggle-reaction" title="${post.reacted ? 'Remove your reaction' : 'React to this post'}">
-          <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.35-9.5-8.5C.5 8.5 2.5 5 6 5c2 0 3.5 1 6 3.5C14.5 6 16 5 18 5c3.5 0 5.5 3.5 3.5 7.5C19 16.65 12 21 12 21z"/></svg>
-          <span class="feed-heart-count">${post.reactionCount || 0}</span>
-        </button>
+        ${likeBtnHTML(post)}
         ${commentsEnabled ? `<button type="button" class="feed-comment-btn${openCommentPosts.has(post.id) ? ' active' : ''}" data-action="toggle-comments" title="Comments" aria-expanded="${openCommentPosts.has(post.id)}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/></svg>
           <span>${post.commentCount || 0}</span>
@@ -2689,6 +2722,33 @@
   // the server answers) — reacting is common enough that waiting a full
   // round trip before any visible change would feel laggy. The in-flight
   // guard stops a rapid double-click from firing two toggles.
+  // Like button markup. The roller holds both numbers up front - the count
+  // as "not liked" (n1) and as "liked" (n2) - so toggling .active alone
+  // slides the right one into view with no re-render.
+  function likeBtnHTML(post){
+    const reacted = !!post.reacted, count = post.reactionCount || 0;
+    const n1 = reacted ? Math.max(0, count - 1) : count, n2 = reacted ? count : count + 1;
+    const w = Math.max(String(n1).length, String(n2).length);
+    return `<button type="button" class="feed-heart-btn${reacted ? ' active' : ''}" data-action="toggle-reaction" aria-pressed="${reacted}" title="${reacted ? 'Remove your like' : 'Like this post'}">
+          <span class="lk-icon" aria-hidden="true"></span>
+          <span class="lk-text">Like<span>d</span></span>
+          <span class="lk-nums" style="min-width:${w}ch"><span>${n1}</span><span>${n2}</span></span>
+        </button>`;
+  }
+  // Flip every rendered copy of a post's Like button in place (it can be on
+  // Home and on a profile at once), with the bounce. Returns false if none
+  // was on screen, so the caller falls back to a normal re-render.
+  function setLikeBtnState(postId, reacted){
+    const btns = [...document.querySelectorAll('.feed-post[data-post-id="' + CSS.escape(postId) + '"] .feed-heart-btn')];
+    btns.forEach(btn => {
+      btn.classList.toggle('active', reacted);
+      btn.setAttribute('aria-pressed', String(reacted));
+      btn.title = reacted ? 'Remove your like' : 'Like this post';
+      btn.classList.remove('lk-bounce'); void btn.offsetWidth; btn.classList.add('lk-bounce');
+      btn.addEventListener('animationend', () => btn.classList.remove('lk-bounce'), { once:true });
+    });
+    return btns.length > 0;
+  }
   const reactionsInFlight = new Set();
   async function toggleReactionFlow(postId){
     if(reactionsInFlight.has(postId)) return;
@@ -2699,7 +2759,7 @@
     const prevCount = post.reactionCount || 0;
     const optimisticReacted = !prevReacted;
     applyPostPatch(postId, { reacted: optimisticReacted, reactionCount: prevCount + (optimisticReacted ? 1 : -1) });
-    refreshAllPostRenders();
+    if(!setLikeBtnState(postId, optimisticReacted)) refreshAllPostRenders();
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'reactPost', token: currentVaToken, postId }) });
       const data = await r.json().catch(()=>({}));
