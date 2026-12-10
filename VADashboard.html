@@ -433,9 +433,23 @@
   .lh-section h3{font-family:var(--display);font-size:14px;margin:0 0 2px;color:var(--dash-text)}
   .lh-section > p{margin:0 0 10px;font-size:12px;color:var(--dash-muted)}
   .lh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-  .lh-card{display:flex;flex-direction:column;gap:8px;text-align:left;padding:14px;border-radius:14px;background:var(--dash-bg);border:1px solid var(--dash-border);font-family:var(--body);color:var(--dash-text);cursor:pointer;transition:border-color .15s,transform .15s}
-  .lh-card:hover:not(:disabled){border-color:var(--xt-accent);transform:translateY(-1px)}
-  .lh-card:disabled{cursor:default;opacity:.6}
+  .lh-card{position:relative;display:flex;flex-direction:column;gap:8px;text-align:left;padding:14px;border-radius:14px;background:var(--dash-bg);border:2px solid var(--dash-border);font-family:var(--body);color:var(--dash-text);cursor:pointer}
+  /* "Stripe-inspired cards" hover (Andy's CodePen): one spotlight follows the
+     pointer across the whole hub. Every card's border picks up the part of
+     the light that reaches it (::before, masked to just the 2px ring), and
+     the card under the pointer also gets a soft wash inside (::after).
+     --x/--y are set per card, in px, by the pointermove listener on
+     #learningBody. White light on dark; charcoal rim + white wash on light. */
+  .lh-grid{--lh-rim:rgba(255,255,255,.3);--lh-wash:rgba(255,255,255,.12)}
+  html[data-theme="light"] .lh-grid{--lh-rim:rgba(40,42,54,.42);--lh-wash:rgba(255,255,255,.85)}
+  .lh-card::before,.lh-card::after{content:'';position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(800px circle at calc(var(--x,-9999) * 1px) calc(var(--y,-9999) * 1px),var(--lh-c),transparent 40%)}
+  .lh-card::before{--lh-c:var(--lh-rim);padding:2px;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  .lh-card::after{--lh-c:var(--lh-wash);opacity:0;transition:opacity .4s ease}
+  .lh-card:not(:disabled):hover::after{opacity:1}
+  .lh-card > *{position:relative;z-index:1} /* text/icons stay crisp above the wash */  .lh-card:disabled{cursor:default;opacity:.6}
   .lh-card-top{display:flex;align-items:center;gap:10px}
   .lh-card-icon{flex:none;width:34px;height:34px;border-radius:10px;background:var(--dash-surface);border:1px solid var(--dash-border);display:flex;align-items:center;justify-content:center;color:var(--xt-accent)}
   .lh-card-icon svg{width:18px;height:18px}
@@ -3557,6 +3571,26 @@
     if(!btn || btn.disabled) return;
     setActiveNav(btn.dataset.learningKey);
   });
+  // Stripe-style spotlight: give every card the pointer's position relative
+  // to itself, so the light can spill across neighbouring cards' borders.
+  // One write per animation frame; cards are looked up fresh each time
+  // because renderLearningHub() replaces them.
+  (function(){
+    let px = 0, py = 0, queued = false;
+    $('learningBody').addEventListener('pointermove', (e) => {
+      px = e.clientX; py = e.clientY;
+      if(queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        $('learningBody').querySelectorAll('.lh-card').forEach(card => {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty('--x', px - r.left);
+          card.style.setProperty('--y', py - r.top);
+        });
+      });
+    });
+  })();
 
   // ===== Home "today" strip =====
   // Greeting + Manila/New York time, latest scorecard, and the next
