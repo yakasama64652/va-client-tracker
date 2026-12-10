@@ -30,176 +30,6 @@
     --dash-text:#F1F0F6; --dash-muted:#9C99AC; --dash-shadow:rgba(0,0,0,.5);
     --ember:#FF7A4F; --ember-rgb:255,122,79;
   }
-  /* "Dreamcore" v2 — a "cosmic liminal" nebula design, redone from a
-     reference glass-UI mockup Andy supplied (replacing the earlier dusk
-     gas-station look). Reuses the same --dash- and --xt-accent custom-
-     property names as light/dark above, so every component that already
-     themes off those variables (buttons, avatars, badges, nav active
-     state, card shadows) re-colors for free with no per-component
-     changes; --xt-accent is now the pink half of the mockup's pink-to-
-     violet CTA gradient (Post button, save buttons, avatars, tags), with
-     a few bespoke overrides below for the elements the mockup gives a
-     different hue (nav active state and info pills get cyan, "Following"
-     gets lavender) — the login screen's own fixed dark background is
-     untouched either way, same as light/dark. */
-  html[data-theme="dreamcore"]{
-    --dash-bg:#0A0716; --dash-surface:#161126; --dash-surface-2:#1E1638; --dash-border:rgba(168,140,255,.2);
-    --dash-text:#F1F5F9; --dash-muted:#94A3B8; --dash-shadow:rgba(99,43,204,.3);
-    --xt-accent:#F472B6; --xt-accent-2:#C4B5FD; --xt-accent-deep:#8B5CF6; --xt-accent-rgb:244,114,182;
-  }
-  /* The nebula backdrop: a dark vertical base gradient plus a few large,
-     very-soft-edged radial "glow" layers standing in for the mockup's
-     blurred glow blobs (a real blur would need extra elements; a wide,
-     gradual radial falloff reads the same at this scale). Pinned to the
-     viewport (fixed + no-repeat) rather than the scrollable body box —
-     a still-unfixed earlier version of this background had to tile down
-     a tall page and showed a hard seam at every tile boundary; fixed
-     sidesteps that entirely since it's always one viewport-sized paint. */
-  html[data-theme="dreamcore"] body.dashboard-mode{
-    background-image:
-      radial-gradient(circle at 12% 15%, rgba(30,22,56,.65), transparent 38%),
-      radial-gradient(circle at 92% 78%, rgba(103,232,249,.14), transparent 42%),
-      radial-gradient(circle at 48% 48%, rgba(196,181,253,.12), transparent 38%),
-      radial-gradient(circle at 12% 102%, rgba(244,114,182,.12), transparent 40%),
-      linear-gradient(180deg,#0A0716 0%,#1E1638 55%,#13243A 100%);
-    background-repeat:no-repeat;
-    background-attachment:fixed;
-    background-size:100% 100%;
-  }
-  /* The same twinkling .stars layer the login screen already paints
-     (normally hidden post-login, see body.dashboard-mode .stars below)
-     is re-enabled behind the dashboard grid at z-index:-1 so it shows
-     through the gaps without ever sitting on top of in-flow content —
-     fits a "cosmic" nebula even better than it fit the old dusk sky. A
-     soft grain layer adds a faint, slightly-faded photo texture. The big
-     surface cards become frosted glass panels (dark fill, blur, a thin
-     lavender-tinted border, a violet elevation shadow plus a soft inset
-     highlight) with rounder corners — the actual panel style from the
-     reference mockup, not a bespoke border effect. */
-  html[data-theme="dreamcore"] body.dashboard-mode .stars{
-    display:block; z-index:-1; animation:dreamTwinkle 5s ease-in-out infinite alternate;
-  }
-  @keyframes dreamTwinkle{0%{opacity:.45}100%{opacity:.95}}
-  html[data-theme="dreamcore"] body.dashboard-mode::after{
-    content:''; position:fixed; inset:0; z-index:9999; pointer-events:none;
-    opacity:.05; mix-blend-mode:overlay;
-    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  }
-  html[data-theme="dreamcore"]{scrollbar-color:var(--xt-accent) transparent}
-  html[data-theme="dreamcore"] ::-webkit-scrollbar{width:10px;height:10px}
-  html[data-theme="dreamcore"] ::-webkit-scrollbar-track{background:transparent}
-  html[data-theme="dreamcore"] ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--xt-accent),var(--xt-accent-deep));border-radius:999px}
-  html[data-theme="dreamcore"] .dash-sidebar,
-  html[data-theme="dreamcore"] .rail-card,
-  html[data-theme="dreamcore"] .feed-post,
-  html[data-theme="dreamcore"] .profile-card,
-  html[data-theme="dreamcore"] .status-composer,
-  html[data-theme="dreamcore"] .coming-soon,
-  html[data-theme="dreamcore"] .view-profile-head,
-  html[data-theme="dreamcore"] .mini-browser,
-  html[data-theme="dreamcore"] .quote-card,
-  html[data-theme="dreamcore"] .notif-panel,
-  html[data-theme="dreamcore"] .music-panel,
-  html[data-theme="dreamcore"] .search-panel,
-  html[data-theme="dreamcore"] .lyrics-modal,
-  html[data-theme="dreamcore"] .chat-search-results{
-    background-color:rgba(22,17,38,.65);
-    backdrop-filter:blur(20px) saturate(140%);
-    -webkit-backdrop-filter:blur(20px) saturate(140%);
-    border:1px solid rgba(168,140,255,.2);
-    border-radius:24px;
-    box-shadow:0 10px 35px -5px rgba(99,43,204,.3), inset 0 1px 2px rgba(255,255,255,.08);
-  }
-  /* A faint concentric-ring motif (the mockup's "DreamcoreRipple" SVG,
-     redone as a plain CSS gradient so it needs no extra asset) peeking
-     from behind the sidebar's nav list — very low opacity, purely
-     decorative, never competing with the nav labels sitting on top. */
-  html[data-theme="dreamcore"] .dash-sidebar{
-    background-image:
-      repeating-radial-gradient(circle at 15% 25%, rgba(196,181,253,.12) 0 1px, transparent 1px 22px),
-      linear-gradient(rgba(22,17,38,.65),rgba(22,17,38,.65));
-  }
-  /* Primary gradient buttons/avatars/tags already re-color via --xt-
-     accent above; these are the handful the mockup gives a different
-     hue: nav active state and info pills read cyan, avatars get a
-     lavender glow ring, and "Following" reads lavender instead of pink
-     (an already-followed state, not a call to action). */
-  html[data-theme="dreamcore"] .dash-nav-item{border-radius:999px;border-left:0}
-  html[data-theme="dreamcore"] .dash-nav-item:hover{background:rgba(196,181,253,.08);color:#C4B5FD;border-left-color:transparent}
-  html[data-theme="dreamcore"] .dash-nav-item.active{
-    background:linear-gradient(90deg,#2A1B4E,#1E1638);
-    color:#F1F5F9;
-    border:1px solid rgba(103,232,249,.4);
-    box-shadow:0 0 15px rgba(103,232,249,.25), inset 0 1px 2px rgba(255,255,255,.1);
-  }
-  html[data-theme="dreamcore"] .dash-nav-item.active svg{stroke:#67E8F9}
-  html[data-theme="dreamcore"] .dash-nav-item.active::after{content:'\2726';margin-left:auto;color:#C4B5FD;font-size:11px}
-  html[data-theme="dreamcore"] .sidebar-profile-avatar,
-  html[data-theme="dreamcore"] .profile-avatar{
-    box-shadow:0 0 18px rgba(196,181,253,.5);
-    border:2px solid rgba(196,181,253,.7);
-  }
-  html[data-theme="dreamcore"] .follow-btn.following{
-    background:rgba(42,27,78,.6);
-    border-color:rgba(196,181,253,.35);
-    color:#C4B5FD;
-  }
-  html[data-theme="dreamcore"] .rail-row span:last-child:not(.rail-pill){
-    color:#67E8F9;
-    background:rgba(42,27,78,.6);
-    border:1px solid rgba(103,232,249,.2);
-    padding:3px 10px;
-    border-radius:999px;
-    font-weight:700;
-    font-size:11px;
-    max-width:150px;
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
-  }
-  html[data-theme="dreamcore"] .rail-pill{
-    background:rgba(110,231,183,.15);
-    color:#6EE7B7;
-    box-shadow:0 0 8px rgba(110,231,183,.3);
-  }
-  html[data-theme="dreamcore"] .event-poster-stage{background:linear-gradient(135deg,#1E1638,#0A0716)}
-  html[data-theme="dreamcore"] .event-poster-stage::before{
-    content:''; position:absolute; top:10px; right:10px; width:26px; height:26px; border-radius:50%;
-    background:#F1F5F9; box-shadow:0 0 15px #F1F5F9; opacity:.9; pointer-events:none;
-  }
-  /* The "now playing" pill, detached from its usual spot beside the
-     music bell (which stays put, top-right, as the search entry point)
-     and pinned as its own floating dock above the chat FAB — same
-     element/IDs/handlers, CSS position + skin only, per Andy's ask to
-     "put it below the page" in this theme. Unchanged in light/dark. */
-  html[data-theme="dreamcore"] .music-now-playing{
-    position:fixed; left:50%; bottom:92px; transform:translateX(-50%); z-index:140;
-    max-width:92vw;
-    padding:8px 18px 8px 10px;
-    background-color:rgba(22,17,38,.72);
-    backdrop-filter:blur(20px) saturate(140%);
-    -webkit-backdrop-filter:blur(20px) saturate(140%);
-    border:1px solid rgba(168,140,255,.25);
-    box-shadow:0 15px 40px -10px rgba(0,0,0,.6), 0 0 30px -8px rgba(103,232,249,.25);
-  }
-  html[data-theme="dreamcore"] .music-now-row1{gap:12px}
-  html[data-theme="dreamcore"] .music-viz i{border-color:#67E8F9}
-  html[data-theme="dreamcore"] .music-now-title{color:#F1F5F9;font-weight:700}
-  html[data-theme="dreamcore"] .music-now-controls{gap:2px;border-left:1px solid rgba(168,140,255,.2);padding-left:8px;margin-left:2px}
-  html[data-theme="dreamcore"] .music-now-controls button{width:30px;height:30px;border-radius:50%;color:#94A3B8}
-  html[data-theme="dreamcore"] .music-now-controls button:hover{background:rgba(196,181,253,.15);color:#C4B5FD}
-  html[data-theme="dreamcore"] .music-now-time{color:#94A3B8}
-  html[data-theme="dreamcore"] .music-now-seek{background:rgba(168,140,255,.25)}
-  html[data-theme="dreamcore"] .music-now-seek::-webkit-slider-thumb{background:#67E8F9}
-  html[data-theme="dreamcore"] .music-now-seek::-moz-range-thumb{background:#67E8F9}
-  html[data-theme="dreamcore"] .music-now-skip-btn{color:#94A3B8}
-  html[data-theme="dreamcore"] .music-now-skip-btn:hover{background:rgba(196,181,253,.15);color:#C4B5FD}
-  html[data-theme="dreamcore"] #musicPlayPauseBtn{
-    background:rgba(196,181,253,.2);
-    border:1px solid rgba(196,181,253,.4);
-    color:#C4B5FD;
-    box-shadow:0 0 12px rgba(196,181,253,.3);
-  }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;height:100%}
   /* "Molten Aurora — Ember Rose": the same slow diagonal drift, now deep
@@ -342,8 +172,6 @@
      profile card, later in the DOM, would otherwise paint on top of a
      z-index:auto sticky sidebar and silently swallow clicks meant for
      whatever dropdown is open over it. */
-  .dash-sidebar{position:sticky;top:28px;z-index:2;display:flex;flex-direction:column;gap:18px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px;padding:18px 14px;box-shadow:0 10px 30px -18px var(--dash-shadow)}
-  .dash-top-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .dash-brand{display:flex;align-items:center;gap:9px;padding:0 6px}
   .dash-brand img{width:24px;height:24px;object-fit:contain;display:block}
   .dash-brand span{font-family:var(--mono);font-size:10.5px;letter-spacing:1.6px;color:var(--dash-muted);font-weight:700}
@@ -445,8 +273,6 @@
   /* A compact "it's you" row above the nav — same idea as Facebook's own
      sidebar profile shortcut. Clicking it jumps to the Profile tab;
      populated by renderProfile() alongside the full profile card. */
-  .sidebar-profile{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:10px;padding:8px;margin:2px 0 6px;cursor:pointer;text-align:left;transition:background .15s}
-  .sidebar-profile:hover{background:rgba(var(--xt-accent-rgb),.08)}
   .sidebar-profile-avatar{width:40px;height:40px;border-radius:50%;flex:none;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:var(--display);font-weight:700;font-size:13px;color:#fff}
   .sidebar-profile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
   .sidebar-profile-info{min-width:0}
@@ -570,10 +396,10 @@
   .sc-band.good{background:rgba(59,111,214,.13);color:#3460B8}
   .sc-band.watch{background:rgba(212,140,20,.15);color:#A86A00}
   .sc-band.risk{background:rgba(209,67,67,.13);color:#C0392B}
-  html[data-theme="dark"] .sc-band.great,html[data-theme="dreamcore"] .sc-band.great{color:#4ADE95}
-  html[data-theme="dark"] .sc-band.good,html[data-theme="dreamcore"] .sc-band.good{color:#86A8F5}
-  html[data-theme="dark"] .sc-band.watch,html[data-theme="dreamcore"] .sc-band.watch{color:#F2B84B}
-  html[data-theme="dark"] .sc-band.risk,html[data-theme="dreamcore"] .sc-band.risk{color:#FF8080}
+  html[data-theme="dark"] .sc-band.great{color:#4ADE95}
+  html[data-theme="dark"] .sc-band.good{color:#86A8F5}
+  html[data-theme="dark"] .sc-band.watch{color:#F2B84B}
+  html[data-theme="dark"] .sc-band.risk{color:#FF8080}
   .sc-chart{background:var(--dash-bg);border:1px solid var(--dash-border);border-radius:14px;padding:14px 16px 10px;margin-bottom:16px}
   .sc-chart-title{font-size:12px;font-weight:600;color:var(--dash-muted);margin-bottom:10px}
   .sc-bars{position:relative;display:flex;align-items:flex-end;gap:2px;height:120px;padding-right:34px;border-bottom:1px solid var(--dash-border)}
@@ -617,7 +443,7 @@
   .lh-card-desc{font-size:12px;line-height:1.45;color:var(--dash-muted)}
   .lh-status{align-self:flex-start;margin-top:auto;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--dash-surface);border:1px solid var(--dash-border);color:var(--dash-muted)}
   .lh-status.done{background:rgba(29,158,98,.13);border-color:transparent;color:#178454}
-  html[data-theme="dark"] .lh-status.done,html[data-theme="dreamcore"] .lh-status.done{color:#4ADE95}
+  html[data-theme="dark"] .lh-status.done{color:#4ADE95}
   @media (max-width:600px){ .sc-summary{grid-template-columns:1fr} .profile-card.hub-panel{padding:18px} }
   .profile-card{position:relative;width:100%;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:20px;padding:0 24px 24px;box-shadow:0 10px 30px -18px var(--dash-shadow);text-align:center;overflow:hidden}
   .profile-cover{position:relative;height:128px;margin:0 -24px;overflow:hidden;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep))}
@@ -965,45 +791,16 @@
   .dash .signout-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;background:none;border:1px solid var(--dash-border);color:var(--dash-muted);font-family:var(--body);font-size:12.5px;font-weight:600;padding:10px 0;border-radius:10px;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .dash .signout-btn svg{width:16px;height:16px;stroke:currentColor;flex:none}
   .dash .signout-btn:hover{color:var(--dash-text);border-color:#cfc9da;background:var(--dash-bg)}
-  .quote-card{margin-top:10px;padding:12px 14px;border:1px solid var(--dash-border);border-radius:10px;background:var(--dash-surface);opacity:0;transition:opacity .4s ease}
-  .quote-text{margin:0 0 6px;font-size:12px;line-height:1.5;color:var(--dash-text);font-style:italic}
-  .quote-author{margin:0;font-size:11px;color:var(--dash-muted);text-align:right}
   /* Light/dark toggle — scoped to html[data-theme], not a system-wide
      setting, so flipping it never touches the login screen's own fixed
      dark animated background (a brand choice, not a theme). */
   .dash .theme-toggle-btn{margin-top:14px}
   .theme-toggle-btn .theme-icon-moon{display:none}
-  .theme-toggle-btn .theme-icon-dream{display:none}
   html[data-theme="dark"] .theme-toggle-btn .theme-icon-sun{display:none}
   html[data-theme="dark"] .theme-toggle-btn .theme-icon-moon{display:block}
-  html[data-theme="dreamcore"] .theme-toggle-btn .theme-icon-sun{display:none}
-  html[data-theme="dreamcore"] .theme-toggle-btn .theme-icon-dream{display:block}
   @media (max-width:980px){
     .dash{grid-template-columns:1fr;max-width:560px;margin:0 auto;padding:16px}
     .dash-rail{display:none}
-    /* Phones/tablets: the sidebar becomes a fixed bottom tab bar (Home,
-       My Scorecard, Learning Hub, Profile, More). "More" opens the full
-       sidebar as a bottom sheet — same markup, no duplicated nav. */
-    .dash{padding:64px 16px calc(96px + env(safe-area-inset-bottom))}
-    .dash-sidebar{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:130;flex-direction:row;align-items:stretch;gap:0;border-radius:20px 20px 0 0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-bottom:0;box-shadow:0 -12px 32px -20px var(--dash-shadow)}
-    .dash-sidebar > :not(.dash-nav){display:none}
-    .dash-nav{flex-direction:row;gap:2px;width:100%}
-    .dash-nav > :not(.tab-primary):not(.nav-molten){display:none}
-    .dash-nav > .tab-primary{display:flex;flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:8px 2px;font-size:10.5px;text-align:center}
-    .dash-nav > .tab-primary span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .dash-nav > .tab-primary svg{width:20px;height:20px}
-    .dash-nav > .tab-primary span[data-short]{font-size:0}
-    .dash-nav > .tab-primary span[data-short]::after{content:attr(data-short);font-size:10.5px}
-    .dash-sidebar.more-open .dash-nav > .tab-primary span[data-short]{font-size:inherit}
-    .dash-sidebar.more-open .dash-nav > .tab-primary span[data-short]::after{content:none}
-    .dash-sidebar.more-open{flex-direction:column;align-items:stretch;gap:14px;max-height:84vh;overflow-y:auto;padding:18px 14px calc(18px + env(safe-area-inset-bottom))}
-    .dash-sidebar.more-open > .dash-top-row{display:flex}
-    .dash-sidebar.more-open > .signout-btn{display:flex;width:100%;margin:0}
-    .dash-sidebar.more-open .dash-nav{flex-direction:column}
-    .dash-sidebar.more-open .dash-nav > :not(.nav-molten):not(.dash-nav-subgroup){display:flex}
-    .dash-sidebar.more-open .dash-nav > .dash-nav-subgroup.open{display:flex;flex-direction:column}
-    .dash-sidebar.more-open .dash-nav > .tab-primary{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;font-size:14px;text-align:left}
-    .dash-sidebar.more-open .dash-nav > .tab-primary svg{width:19px;height:19px}
     body.dashboard-mode .chat-fab{bottom:calc(84px + env(safe-area-inset-bottom))}
     .chat-panel{bottom:calc(150px + env(safe-area-inset-bottom))}
   }
@@ -1017,61 +814,43 @@
      glowing red-to-ember nav indicator that slides to the active page),
      everything else quiet: Geologica throughout, hairline surfaces,
      boxless right-rail widgets, ember focus/press feedback. Scoped to
-     html:not([data-theme="dreamcore"]) so Dreamcore keeps its own look,
-     and to body.dashboard-mode so the login screen keeps its fonts. */
-  html:not([data-theme="dreamcore"]) body.dashboard-mode{
+     body.dashboard-mode where needed so the login screen keeps its fonts.
+     (html:root keeps the specificity these rules were tuned at back when
+     they had to exclude the since-removed Dreamcore theme.) */
+  html:root body.dashboard-mode{
     --display:'Geologica','Segoe UI',sans-serif; --body:'Geologica','Segoe UI',sans-serif;
     font-family:var(--body);
   }
-  html:not([data-theme="dreamcore"]) body.dashboard-mode :is(h1,h2,h3,.feed-post-author,.dash-nav-item span,.lh-card-name,.sc-tile-val,.profile-card h2){
+  html:root body.dashboard-mode :is(h1,h2,h3,.feed-post-author,.dash-nav-item span,.lh-card-name,.sc-tile-val,.profile-card h2){
     font-variation-settings:"SHRP" 60;letter-spacing:-.01em;
   }
-  html:not([data-theme="dreamcore"]) .dash-sidebar{border-radius:22px;padding:20px 14px;box-shadow:0 24px 48px -32px var(--dash-shadow)}
   .dash-nav{position:relative}
-  .nav-molten{position:absolute;left:0;top:0;width:0;height:0;border-radius:12px;pointer-events:none;z-index:0;opacity:0;
-    background:linear-gradient(120deg,var(--xt-accent) 0%,var(--xt-accent) 35%,var(--ember) 100%);
-    box-shadow:0 10px 24px -10px rgba(var(--ember-rgb),.75), inset 0 1px 0 rgba(255,255,255,.25);
-    transition:transform .38s cubic-bezier(.3,.85,.25,1),width .38s cubic-bezier(.3,.85,.25,1),height .38s cubic-bezier(.3,.85,.25,1),opacity .2s}
-  .nav-molten.ready{opacity:1}
-  html[data-theme="dreamcore"] .nav-molten{display:none}
-  html:not([data-theme="dreamcore"]) .dash-nav-item{position:relative;z-index:1;border-left:0;border-radius:12px;transition:background .18s,color .18s}
-  html:not([data-theme="dreamcore"]) .dash-nav-item:hover{background:var(--dash-surface-2);transform:none}
-  html:not([data-theme="dreamcore"]) .dash-nav-item.active,
-  html:not([data-theme="dreamcore"]) .dash-nav-item.active:hover{background:transparent;color:#fff}
-  html:not([data-theme="dreamcore"]) .dash-nav.no-molten .dash-nav-item.active{background:linear-gradient(120deg,var(--xt-accent),var(--ember))}
-  html:not([data-theme="dreamcore"]) .feed-post{box-shadow:none;border-radius:16px;transition:border-color .2s}
-  html:not([data-theme="dreamcore"]) .feed-post:hover{border-color:rgba(var(--xt-accent-rgb),.28)}
-  html:not([data-theme="dreamcore"]) .feed-post + .feed-post{margin-top:12px}
-  html:not([data-theme="dreamcore"]) :is(.profile-card,.coming-soon,.view-profile-head,.mini-browser){box-shadow:0 24px 48px -36px var(--dash-shadow);border-radius:20px}
-  html:not([data-theme="dreamcore"]) .status-composer{box-shadow:none;transition:border-color .2s,box-shadow .2s}
-  html:not([data-theme="dreamcore"]) .status-composer:focus-within{border-color:rgba(var(--ember-rgb),.55);box-shadow:0 0 0 4px rgba(var(--ember-rgb),.12)}
-  html:not([data-theme="dreamcore"]) .status-input:focus{outline:none}
-  html:not([data-theme="dreamcore"]) .dash-rail{gap:0}
-  html:not([data-theme="dreamcore"]) .dash-rail > .rail-card{background:transparent;border:0;border-top:1px solid var(--dash-border);border-radius:0;box-shadow:none;padding:20px 6px}
-  html:not([data-theme="dreamcore"]) .dash-rail > .rail-card:first-child{border-top:0;padding-top:4px}
-  html:not([data-theme="dreamcore"]) :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.btn-primary,.hub-tab-btn.active,.budget-tab-btn.active){background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember))}
-  html:not([data-theme="dreamcore"]) :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.budget-tab-btn,.lh-card,.signout-btn,.theme-toggle-btn,.dash-nav-item){transition-property:transform,background,color,border-color,box-shadow,opacity}
-  html:not([data-theme="dreamcore"]) :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.budget-tab-btn,.signout-btn,.theme-toggle-btn,.dash-nav-item):active{transform:scale(.97)}
-  html:not([data-theme="dreamcore"]) body.dashboard-mode :is(button,input,textarea,select,a,[tabindex]):focus-visible{outline:2px solid var(--ember);outline-offset:2px}
-  html:not([data-theme="dreamcore"]) .feed-heart-btn.active{color:var(--xt-accent)}
-  @media (prefers-reduced-motion:reduce){ .nav-molten{transition:opacity .2s} }
+  html:root .feed-post{box-shadow:none;border-radius:16px;transition:border-color .2s}
+  html:root .feed-post:hover{border-color:rgba(var(--xt-accent-rgb),.28)}
+  html:root .feed-post + .feed-post{margin-top:12px}
+  html:root :is(.profile-card,.coming-soon,.view-profile-head,.mini-browser){box-shadow:0 24px 48px -36px var(--dash-shadow);border-radius:20px}
+  html:root .status-composer{box-shadow:none;transition:border-color .2s,box-shadow .2s}
+  html:root .status-composer:focus-within{border-color:rgba(var(--ember-rgb),.55);box-shadow:0 0 0 4px rgba(var(--ember-rgb),.12)}
+  html:root .status-input:focus{outline:none}
+  html:root .dash-rail{gap:0}
+  html:root .dash-rail > .rail-card{background:transparent;border:0;border-top:1px solid var(--dash-border);border-radius:0;box-shadow:none;padding:20px 6px}
+  html:root .dash-rail > .rail-card:first-child{border-top:0;padding-top:4px}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.btn-primary,.hub-tab-btn.active,.budget-tab-btn.active){background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember))}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.budget-tab-btn,.lh-card,.signout-btn,.theme-toggle-btn){transition-property:transform,background,color,border-color,box-shadow,opacity}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.budget-tab-btn,.signout-btn,.theme-toggle-btn):active{transform:scale(.97)}
+  html:root body.dashboard-mode :is(button,input,textarea,select,a,[tabindex]):focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+  html:root .feed-heart-btn.active{color:var(--xt-accent)}
   /* ===== Structure pass (Today strip, slimmer nav, rail, phone tabs) ===== */
   /* Games and simulators are reached through the Learning Hub only; their
      old sidebar groups stay in the DOM (GAMES wiring, hub labels/icons)
      but are never shown. */
   .dash-nav .nav-retired{display:none!important}
-  .dash-nav > .nav-more-btn{display:none}
-  .more-backdrop{display:none}
   @media (max-width:980px){
-    .dash-nav > .nav-more-btn{display:flex}
     /* The entrance animation leaves a transform on .dash, which would make it the containing block for the fixed tab bar/backdrop. */
     .dash{animation:none}
-    body.more-sheet-open .chat-fab,body.more-sheet-open .music-widget{display:none}
-    body.more-sheet-open .more-backdrop{display:block;position:fixed;inset:0;z-index:125;background:rgba(10,8,14,.45)}
   }
   .nav-soon{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--dash-surface-2);color:var(--dash-muted)}
   .dash-nav-item.active .nav-soon{background:rgba(255,255,255,.22);color:#fff}
-  .nav-more-btn.has-active{color:var(--xt-accent)}
   /* Home: a personal "today" strip above the composer, and a readable
      measure (~640px) for the feed column. */
   .today-strip{order:-2;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;margin:0;padding:18px 8px 18px 22px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:18px}
@@ -1100,7 +879,7 @@
   .event-poster-empty-note{display:none}
   #eventPosterCard.is-empty .event-poster-stage,#eventPosterCard.is-empty .event-poster-dots,#eventPosterCard.is-empty .event-poster-caption{display:none}
   #eventPosterCard.is-empty .event-poster-empty-note{display:block;margin:0 0 10px}
-  html:not([data-theme="dreamcore"]) .dash-rail > .rail-card[hidden] + .rail-card{border-top:0;padding-top:4px}
+  html:root .dash-rail > .rail-card[hidden] + .rail-card{border-top:0;padding-top:4px}
   /* World Clock: your own time first, then client time with an
      office-hours dot. */
   .clock-you{display:flex;align-items:center;gap:12px;margin:0 0 14px}
@@ -1119,11 +898,11 @@
   .clock-row.is-open .clock-dot,.clock-dot.is-on{background:#1E9A5B;border-color:#1E9A5B;opacity:1}
   .rail-card p.clock-key{display:flex;align-items:center;gap:7px;margin:8px 0 0;font-size:11.5px}
   /* Profile: a real banner, and labels in the dashboard's own type. */
-  html:not([data-theme="dreamcore"]) .profile-cover{height:150px;border-bottom:1px solid var(--dash-border);background:#fff}
+  html:root .profile-cover{height:150px;border-bottom:1px solid var(--dash-border);background:#fff}
   html[data-theme="dark"] .profile-cover{background:#000}
   html[data-theme="dark"] .profile-cover-video{filter:invert(1) hue-rotate(180deg) brightness(.92)}
-  html:not([data-theme="dreamcore"]) .profile-own-posts-label{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:-.01em;text-transform:none;color:var(--dash-text);margin:22px 0 12px 4px}
-  html:not([data-theme="dreamcore"]) .profile-chip-label{font-family:var(--body);font-size:11px;letter-spacing:0;text-transform:none}
+  html:root .profile-own-posts-label{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:-.01em;text-transform:none;color:var(--dash-text);margin:22px 0 12px 4px}
+  html:root .profile-chip-label{font-family:var(--body);font-size:11px;letter-spacing:0;text-transform:none}
   /* ==== Login backdrop: drifting teal low-poly shards ======================
      From a CodePen Andy supplied: a black page with a cluster of teal
      low-poly triangles on the left whose loose shards slowly drift off to
@@ -1179,6 +958,126 @@
   body:not(.dashboard-mode) .hero::before{background:radial-gradient(ellipse 100% 95% at 50% 38%, rgba(0,0,0,.6), transparent 72%)}
   body:not(.dashboard-mode) .glow{background:radial-gradient(circle,rgba(70,193,198,.22),transparent 70%)}
   @media (prefers-reduced-motion:reduce){ .va-poly polygon,.va-poly polyline,.va-poly path{animation:none} }
+  /* ===== Top bar + neon nav (replaced the left sidebar) =====================
+     Layout: the bar spans the grid's full width and sticks to the top; the
+     page below is main content + the right rail (Event Posters, World
+     Clock). The music launcher stays position:fixed but is lined up inside
+     the bar's right end, which the bar keeps clear with its right padding.
+     Neon tiles: each section has its own --clr. At rest a 45deg-rotated
+     square in the bar's own colour (--bg) masks a pair of neon rings so
+     only their four corners peek out; on hover/focus/active the mask turns
+     square, the rings close in to a neon outline, the icon lifts and the
+     label rises in under it. Light theme uses deeper versions of each hue
+     so yellow/cyan stay readable on white. */
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .dash{grid-template-columns:minmax(0,1fr) 280px;padding:0 24px 28px;column-gap:28px;row-gap:24px}
+  @media (min-width:981px){ .dash.wide-main{grid-template-columns:minmax(0,1fr) 280px} }
+  .dash-rail{top:100px}
+  .dash-topnav{--bg:var(--dash-surface);grid-column:1/-1;position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:20px;margin:0 -24px;padding:10px 92px 10px 24px;min-height:76px;box-sizing:border-box;background:var(--bg);border-bottom:1px solid var(--dash-border);box-shadow:0 12px 30px -26px var(--dash-shadow)}
+  .dash-topnav .dash-brand{flex:none}
+  body.dashboard-mode .music-widget{top:18px;right:24px}
+  body.dashboard-mode .music-now-playing{position:absolute;top:calc(100% + 14px);right:0}
+  .music-widget:has(.music-panel.open) .music-now-playing{visibility:hidden}
+
+  .dash-nav.neon-nav{position:relative;flex:1 1 auto;min-width:0;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:18px}
+  .neon-sop{position:relative;flex:none}
+  .dash-nav.neon-nav .neon-item{position:relative;flex:none;width:52px;height:52px;padding:0;margin:0;display:flex;align-items:center;justify-content:center;gap:0;background:none;border:0;border-radius:0;color:var(--clr);cursor:pointer;transform:none;transition:.5s}
+  .dash-nav.neon-nav .neon-item::before{content:'';position:absolute;inset:19px;box-shadow:0 0 0 7px var(--clr),0 0 0 13px var(--bg),0 0 0 15px var(--clr);transition:.5s;pointer-events:none}
+  .dash-nav.neon-nav .neon-item::after{content:'';position:absolute;inset:0;background:var(--bg);transform:rotate(45deg);transition:.5s;pointer-events:none}
+  .dash-nav.neon-nav .neon-item svg{position:relative;z-index:2;width:24px;height:24px;stroke:currentColor;transition:.5s}
+  .dash-nav.neon-nav .neon-item > span{position:absolute;z-index:2;left:50%;top:50%;font-family:var(--body);font-size:9.5px;font-weight:700;line-height:12px;letter-spacing:.02em;white-space:nowrap;color:var(--clr);opacity:0;transform:translate(-50%,-50%) translateY(200%) scale(0);transition:.5s;pointer-events:none}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open){background:none;color:var(--clr);transform:none}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open)::before{inset:10px}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open)::after{transform:rotate(0deg)}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open) svg{transform:translateY(-34%)}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open) > span{opacity:1;transform:translate(-50%,-50%) translateY(115%) scale(1)}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open) svg,
+  .dash-nav.neon-nav .neon-item > span{filter:drop-shadow(0 0 6px var(--clr)) drop-shadow(0 0 14px var(--clr))}
+  body.dashboard-mode .dash-nav.neon-nav .neon-item:focus-visible{outline:none}
+  .dash-nav.neon-nav .neon-item:active{transform:scale(.94)}
+  .neon-nav [data-nav="home"]{--clr:#2483ff}
+  .neon-nav [data-nav="profile"]{--clr:#fff200}
+  .neon-nav [data-nav="my-scorecard"]{--clr:#ff253f}
+  .neon-nav [data-nav="schedule"]{--clr:#25d366}
+  .neon-nav [data-nav="learning"]{--clr:#f32ec8}
+  .neon-nav #sopToggleBtn{--clr:#00e5ff}
+  .neon-nav [data-nav="pto"]{--clr:#ff9f1a}
+  .neon-nav [data-nav="budgeting"]{--clr:#a66bff}
+  html[data-theme="light"] .neon-nav [data-nav="home"]{--clr:#1d6fe8}
+  html[data-theme="light"] .neon-nav [data-nav="profile"]{--clr:#c49a00}
+  html[data-theme="light"] .neon-nav [data-nav="my-scorecard"]{--clr:#e8173a}
+  html[data-theme="light"] .neon-nav [data-nav="schedule"]{--clr:#109a4b}
+  html[data-theme="light"] .neon-nav [data-nav="learning"]{--clr:#cf1aa6}
+  html[data-theme="light"] .neon-nav #sopToggleBtn{--clr:#0091ad}
+  html[data-theme="light"] .neon-nav [data-nav="pto"]{--clr:#de7200}
+  html[data-theme="light"] .neon-nav [data-nav="budgeting"]{--clr:#7a3fe0}
+  html[data-theme="light"] .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open) svg,
+  html[data-theme="light"] .dash-nav.neon-nav .neon-item > span{filter:drop-shadow(0 0 3px var(--clr))}
+
+  /* SOP dropdown (Submit an SOP / SOP submitted) */
+  .neon-sop .dash-nav-subgroup{position:absolute;top:calc(100% + 18px);left:50%;transform:translateX(-50%);z-index:30;min-width:210px;padding:6px;flex-direction:column;gap:2px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:14px;box-shadow:0 22px 50px -20px var(--dash-shadow)}
+  .neon-sop .dash-nav-subgroup.open{display:flex;animation:topMenuIn .18s ease-out}
+  .neon-sop .dash-nav-item.dash-nav-sub{padding:9px 12px;gap:10px;font-size:13px;white-space:nowrap}
+  @keyframes topMenuIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+
+  /* Right-hand actions: search, notifications, theme, account */
+  .dash-topnav .dash-top-actions{flex:none;display:flex;align-items:center;gap:6px}
+  .dash-topnav .notif-panel,.dash-topnav .search-panel{left:auto;right:0}
+  .top-icon-btn{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:10px;background:none;border:1px solid transparent;color:var(--dash-muted);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+  .top-icon-btn:hover{color:var(--dash-text);border-color:var(--dash-border);background:var(--dash-bg)}
+  .top-icon-btn svg{width:18px;height:18px;stroke:currentColor}
+  .dash-topnav .theme-toggle-btn{margin:0}
+  .acct-wrap{position:relative;flex:none;margin-left:4px}
+  .acct-btn{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border-radius:999px;background:none;border:1px solid var(--dash-border);color:var(--dash-muted);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+  .acct-btn:hover,.acct-btn[aria-expanded="true"]{border-color:var(--xt-accent);color:var(--dash-text);background:var(--dash-bg)}
+  .acct-btn .sidebar-profile-avatar{width:32px;height:32px;font-size:12px}
+  .acct-chev{width:14px;height:14px;transition:transform .2s}
+  .acct-btn[aria-expanded="true"] .acct-chev{transform:rotate(180deg)}
+  .acct-menu{position:absolute;top:calc(100% + 12px);right:0;z-index:40;width:290px;max-width:calc(100vw - 24px);display:none;overflow:hidden;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:16px;box-shadow:0 24px 60px -24px var(--dash-shadow)}
+  .acct-menu.open{display:block;animation:acctIn .18s ease-out}
+  @keyframes acctIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .acct-head{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:14px 16px;background:none;border:0;border-bottom:1px solid var(--dash-border);cursor:pointer;text-align:left;font-family:var(--body);color:var(--dash-text)}
+  .acct-head:hover{background:var(--dash-surface-2)}
+  .acct-head .sidebar-profile-name{max-width:100%;font-size:14px}
+  .acct-head .sidebar-profile-role{max-width:100%}
+  .acct-head-link{margin-top:5px;font-size:12px;font-weight:600;color:var(--xt-accent)}
+  .acct-section{padding:8px 16px;border-bottom:1px solid var(--dash-border)}
+  .acct-section .rail-row{padding:6px 0}
+  .acct-section .rail-row span:last-child{min-width:0}
+  .acct-help b{display:block;margin:4px 0 3px;font-size:12.5px;color:var(--dash-text)}
+  .acct-help p{margin:0 0 6px;font-size:12px;line-height:1.55;color:var(--dash-muted)}
+  .acct-signout{display:flex;align-items:center;gap:10px;width:100%;padding:12px 16px;background:none;border:0;cursor:pointer;text-align:left;font:600 13.5px var(--body);color:var(--dash-text);transition:background .15s,color .15s}
+  .acct-signout:hover{background:var(--dash-surface-2);color:var(--xt-accent)}
+  .acct-signout svg{width:17px;height:17px;stroke:currentColor;flex:none}
+
+  /* Narrower desktops: tighten the tiles so the bar still fits on one row */
+  @media (min-width:981px) and (max-width:1220px){
+    .dash-topnav{gap:12px;padding-left:18px}
+    .dash-topnav .dash-brand span{display:none}
+    .dash.dash .neon-nav{gap:10px}
+  }
+  /* Phones/tablets: the bar keeps brand + actions; the 8 neon tiles move
+     to a fixed bottom bar (icons only, the label still rises on the
+     active one). The SOP dropdown opens upward from there. */
+  @media (max-width:980px){
+    .dash{grid-template-columns:minmax(0,1fr);max-width:none;margin:0;padding:0 16px calc(92px + env(safe-area-inset-bottom))}
+    .dash-main{width:100%;max-width:600px;margin:0 auto}
+    .dash-topnav{margin:0 -16px;padding:8px 72px 8px 16px;min-height:58px;gap:10px;justify-content:space-between}
+    body.dashboard-mode .music-widget{top:9px;right:16px}
+    .dash-nav.neon-nav{position:fixed;left:0;right:0;bottom:0;z-index:130;justify-content:space-around;gap:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--dash-border);box-shadow:0 -12px 32px -20px var(--dash-shadow)}
+    .dash-nav.neon-nav .neon-item{width:40px;height:40px}
+    .dash-nav.neon-nav .neon-item::before{inset:15px;box-shadow:0 0 0 5px var(--clr),0 0 0 10px var(--bg),0 0 0 12px var(--clr)}
+    .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open)::before{inset:7px}
+    .dash-nav.neon-nav .neon-item svg{width:20px;height:20px}
+    .dash-nav.neon-nav .neon-item > span{font-size:8.5px;line-height:10px}
+    .neon-sop .dash-nav-subgroup{top:auto;bottom:calc(100% + 18px);left:auto;right:-40px;transform:none}
+    @keyframes topMenuIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  }
+  @media (max-width:480px){ .dash-topnav .dash-brand span{display:none} }
+  @media (prefers-reduced-motion:reduce){
+    .dash-nav.neon-nav .neon-item,.dash-nav.neon-nav .neon-item::before,.dash-nav.neon-nav .neon-item::after,.dash-nav.neon-nav .neon-item svg,.dash-nav.neon-nav .neon-item > span{transition:none}
+    .neon-sop .dash-nav-subgroup.open,.acct-menu.open{animation:none}
+  }
 </style>
 <!-- Floating messenger only — client-side Realtime Broadcast subscribe,
      never a direct table read/write (see api/va-session.js's chat*
@@ -1376,48 +1275,35 @@
 </div>
 
 <div class="dash" id="dashView">
-  <aside class="dash-sidebar">
-    <div class="dash-top-row">
-      <div class="dash-brand">
-        <img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'">
-        <span>LAVA AUTOMATION</span>
-      </div>
-      <div class="dash-top-actions">
-        <div class="search-bell-wrap">
-          <button type="button" class="notif-bell-btn" id="searchBtn" title="Find people" aria-label="Find people">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          </button>
-          <div class="search-panel" id="searchPanel">
-            <div class="search-panel-head"><input type="text" id="searchInput" class="search-panel-input" placeholder="Find a VA Dashboard user..." maxlength="60" autocomplete="off"></div>
-            <div id="searchResults"></div>
-          </div>
-        </div>
-        <div class="notif-bell-wrap">
-          <button type="button" class="notif-bell-btn" id="notifBellBtn" title="Notifications" aria-label="Notifications">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
-            <span class="notif-badge" id="notifBadge" style="display:none">0</span>
-          </button>
-          <div class="notif-panel" id="notifPanel">
-            <div class="notif-panel-head">Notifications</div>
-            <div id="notifList"></div>
-          </div>
-        </div>
-      </div>
+  <!-- Top bar (replaced the left sidebar). The 8 sections are neon icon
+       tiles (effect adapted from a CodePen Andy supplied: a rotated mask
+       over neon rings that squares up on hover/active, icon lifts, label
+       rises in). Still .dash-nav-item buttons, so setActiveNav() and the
+       games/sims label lookups work unchanged. Account, Need help and
+       Sign out live in the avatar menu on the right. -->
+  <header class="dash-topnav" id="dashTopnav">
+    <div class="dash-brand">
+      <img src="LAVA Icon (2).png" alt="" onerror="this.style.display='none'">
+      <span>LAVA AUTOMATION</span>
     </div>
-    <button type="button" class="sidebar-profile" id="sidebarProfileBtn">
-      <div class="sidebar-profile-avatar" id="sidebarProfileAvatar">VA</div>
-      <div class="sidebar-profile-info">
-        <div class="sidebar-profile-name" id="sidebarProfileName">—</div>
-        <div class="sidebar-profile-role" id="sidebarProfileRole"></div>
+    <nav class="dash-nav neon-nav" aria-label="Dashboard sections">
+      <button type="button" class="dash-nav-item neon-item active" data-nav="home" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg><span aria-hidden="true">Home</span></button>
+      <button type="button" class="dash-nav-item neon-item" data-nav="profile" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span aria-hidden="true">Profile</span></button>
+      <button type="button" class="dash-nav-item neon-item" data-nav="my-scorecard" title="My Scorecard" aria-label="My Scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 15v2M12 12v5M15 9v8"/></svg><span aria-hidden="true">Scorecard</span></button>
+      <button type="button" class="dash-nav-item neon-item" data-nav="schedule" title="Schedule" aria-label="Schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg><span aria-hidden="true">Schedule</span></button>
+      <button type="button" class="dash-nav-item neon-item" data-nav="learning" title="Learning Hub" aria-label="Learning Hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 9v6"/></svg><span aria-hidden="true">Learning</span></button>
+      <div class="neon-sop">
+        <button type="button" class="dash-nav-item dash-nav-toggle neon-item" id="sopToggleBtn" title="SOP" aria-label="SOP" aria-expanded="false" aria-controls="sopSubgroup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span aria-hidden="true">SOP</span></button>
+        <div class="dash-nav-subgroup" id="sopSubgroup">
+        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span>Submit an SOP</span></button>
+        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submitted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>SOP submitted</span><em class="nav-soon">Soon</em></button>
+        </div>
       </div>
-    </button>
-    <nav class="dash-nav">
-      <span class="nav-molten" id="navMolten" aria-hidden="true"></span>
-      <button type="button" class="dash-nav-item tab-primary active" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg><span>Home</span></button>
-      <button type="button" class="dash-nav-item tab-primary" data-nav="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Profile</span></button>
-      <button type="button" class="dash-nav-item tab-primary" data-nav="my-scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 15v2M12 12v5M15 9v8"/></svg><span data-short="Scorecard">My Scorecard</span></button>
-      <button type="button" class="dash-nav-item" data-nav="schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg><span>Schedule</span><em class="nav-soon">Soon</em></button>
-      <button type="button" class="dash-nav-item tab-primary" data-nav="learning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 9v6"/></svg><span data-short="Learning">Learning Hub</span></button>
+      <button type="button" class="dash-nav-item neon-item" data-nav="pto" title="PTO" aria-label="PTO"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 019 9H3a9 9 0 019-9z"/><path d="M12 12v7a2 2 0 01-4 0"/></svg><span aria-hidden="true">PTO</span></button>
+      <button type="button" class="dash-nav-item neon-item" data-nav="budgeting" title="Budget" aria-label="Budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.3" fill="currentColor" stroke="none"/></svg><span aria-hidden="true">Budget</span></button>
+      <!-- Games and simulators are reached through the Learning Hub only;
+           these stay in the DOM for their labels, icons and GAMES wiring. -->
+      <div class="nav-retired-store" hidden>
       <button type="button" class="dash-nav-item dash-nav-toggle nav-retired" id="gamesToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13.5" r="1" fill="currentColor" stroke="none"/></svg><span>Insurance Games</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="dash-nav-subgroup nav-retired" id="gamesSubgroup">
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-fraud-buster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Fraud Buster</span></button>
@@ -1445,33 +1331,57 @@
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-teams-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M14.5 14.3c2.6.4 4.5 2.4 4.5 5.7"/></svg><span>Teams Training</span></button>
         <button type="button" class="dash-nav-item dash-nav-sub" data-nav="game-linkedin-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 11v5M8 8v.01M12 16v-3a2 2 0 0 1 4 0v3M12 13v3"/></svg><span>LinkedIn Training</span></button>
       </div>
-      <button type="button" class="dash-nav-item dash-nav-toggle" id="sopToggleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>SOP</span><svg class="dash-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="dash-nav-subgroup" id="sopSubgroup">
-        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span>Submit an SOP</span></button>
-        <button type="button" class="dash-nav-item dash-nav-sub" data-nav="sop-submitted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>SOP submitted</span><em class="nav-soon">Soon</em></button>
       </div>
-      <button type="button" class="dash-nav-item" data-nav="pto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 019 9H3a9 9 0 019-9z"/><path d="M12 12v7a2 2 0 01-4 0"/></svg><span>PTO</span><em class="nav-soon">Soon</em></button>
-      <button type="button" class="dash-nav-item" data-nav="budgeting"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.3" fill="currentColor" stroke="none"/></svg><span>Budget</span></button>
-      <button type="button" class="dash-nav-item tab-primary nav-more-btn" id="navMoreBtn" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/></svg><span id="navMoreLabel">More</span></button>
     </nav>
-    <button type="button" class="signout-btn theme-toggle-btn" id="themeToggleBtn">
-      <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
-      <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></svg>
-      <svg class="theme-icon theme-icon-dream" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z"/></svg>
-      <span id="themeToggleLabel">Dark mode</span>
-    </button>
-    <button type="button" class="signout-btn" id="signOutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Sign out</span></button>
-    <!-- Inspirational quote of the day — api-ninjas.com's Quotes API,
-         proxied server-side (see api/va-session.js's 'inspirationalQuote'
-         action) so API_NINJAS_KEY never reaches the browser, even though
-         that API itself supports CORS for direct browser calls. Stays
-         hidden if the fetch fails for any reason (down, rate-limited, key
-         not configured yet) rather than showing an empty/broken card. -->
-    <div class="quote-card" id="quoteCard" style="display:none">
-      <p class="quote-text" id="quoteText"></p>
-      <p class="quote-author" id="quoteAuthor"></p>
+    <div class="dash-top-actions">
+        <div class="search-bell-wrap">
+          <button type="button" class="notif-bell-btn" id="searchBtn" title="Find people" aria-label="Find people">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          </button>
+          <div class="search-panel" id="searchPanel">
+            <div class="search-panel-head"><input type="text" id="searchInput" class="search-panel-input" placeholder="Find a VA Dashboard user..." maxlength="60" autocomplete="off"></div>
+            <div id="searchResults"></div>
+          </div>
+        </div>
+        <div class="notif-bell-wrap">
+          <button type="button" class="notif-bell-btn" id="notifBellBtn" title="Notifications" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+            <span class="notif-badge" id="notifBadge" style="display:none">0</span>
+          </button>
+          <div class="notif-panel" id="notifPanel">
+            <div class="notif-panel-head">Notifications</div>
+            <div id="notifList"></div>
+          </div>
+        </div>
+      <button type="button" class="top-icon-btn theme-toggle-btn" id="themeToggleBtn" title="Switch theme">
+        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
+        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></svg>
+        <span class="sr-only" id="themeToggleLabel">Dark mode</span>
+      </button>
+      <div class="acct-wrap">
+        <button type="button" class="acct-btn" id="sidebarProfileBtn" title="Account" aria-haspopup="true" aria-expanded="false" aria-controls="acctMenu">
+          <span class="sidebar-profile-avatar" id="sidebarProfileAvatar">VA</span>
+          <svg class="acct-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="acct-menu" id="acctMenu">
+          <button type="button" class="acct-head" id="acctProfileLink">
+            <span class="sidebar-profile-name" id="sidebarProfileName">&mdash;</span>
+            <span class="sidebar-profile-role" id="sidebarProfileRole"></span>
+            <span class="acct-head-link">View profile</span>
+          </button>
+          <div class="acct-section">
+            <div class="rail-row"><span>Status</span><span class="rail-pill" id="accountStatusPill">Active</span></div>
+            <div class="rail-row"><span>Signed in as</span><span id="railEmail">&mdash;</span></div>
+          </div>
+          <div class="acct-section acct-help">
+            <b>Need help?</b>
+            <p>Contact your LAVA Automation admin for anything about your account or check-ins.</p>
+          </div>
+          <button type="button" class="acct-signout" id="signOutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Sign out</span></button>
+        </div>
+      </div>
     </div>
-  </aside>
+  </header>
 
   <main class="dash-main">
     <section class="today-strip" id="todayStrip" aria-label="Your day" style="display:none">
@@ -1700,15 +1610,6 @@
       <div class="rail-row clock-row"><span>Pacific</span><span><i class="clock-dot"></i><b id="clockPT">—</b></span></div>
       <p class="clock-key"><i class="clock-dot is-on"></i>Office hours (9 to 5, weekdays)</p>
     </div>
-    <div class="rail-card">
-      <h3>Account</h3>
-      <div class="rail-row"><span>Status</span><span class="rail-pill" id="accountStatusPill">Active</span></div>
-      <div class="rail-row"><span>Signed in as</span><span id="railEmail">—</span></div>
-    </div>
-    <div class="rail-card">
-      <h3>Need help?</h3>
-      <p>Contact your LAVA Automation admin for anything about your account or check-ins.</p>
-    </div>
   </aside>
 </div>
 <!-- Floating VA-to-VA messenger — see initChat()/handleIncomingChat() near
@@ -1718,7 +1619,6 @@
      always read/written through api/va-session.js's chat* actions
      (verifyVaToken), same zero-client-trust posture as the rest of this
      dashboard. -->
-<div class="more-backdrop" id="moreBackdrop"></div>
 <button type="button" class="chat-fab" id="chatFab" title="Messages" aria-label="Messages">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>
   <span class="chat-fab-badge" id="chatFabBadge" style="display:none">0</span>
@@ -2151,23 +2051,19 @@
   // Theme toggle for the signed-in dashboard only — the login screen's
   // own dark animated background is a fixed brand choice, not part of
   // this theme, so it's untouched regardless of this setting. Cycles
-  // light -> dark -> dreamcore -> light via the one sidebar button;
+  // light <-> dark via the sun/moon button in the top bar;
   // the label always names the NEXT theme a click lands on, the icon
   // shows the CURRENT one (see the .theme-icon-* display rules in CSS).
   // Defaults to the OS preference the first time, then remembers
   // whatever the person actually picked.
   const THEME_KEY = 'lava_va_theme';
-  const THEME_ORDER = ['light','dark','dreamcore'];
-  const THEME_NEXT_LABEL = { light:'Dark mode', dark:'Dreamcore', dreamcore:'Light mode' };
+  const THEME_ORDER = ['light','dark'];
+  const THEME_NEXT_LABEL = { light:'Dark mode', dark:'Light mode' };
   function applyTheme(theme){
     if(!THEME_ORDER.includes(theme)) theme = 'light';
     document.documentElement.setAttribute('data-theme', theme);
     const label = $('themeToggleLabel'); if(label) label.textContent = THEME_NEXT_LABEL[theme];
-    // Dreamcore-only flavor copy on the composer placeholder — reverts to
-    // the normal placeholder on every other theme, so this is purely a
-    // cosmetic touch, not a content change persisted anywhere.
-    const statusInput = $('statusInput');
-    if(statusInput) statusInput.placeholder = theme === 'dreamcore' ? "What's on your mind in this dream? ✦" : "What's on your mind?";
+    const tbtn = $('themeToggleBtn'); if(tbtn) tbtn.title = 'Switch to ' + THEME_NEXT_LABEL[theme].toLowerCase();
     try{ localStorage.setItem(THEME_KEY, theme); }catch(e){}
   }
   function initTheme(){
@@ -2671,38 +2567,6 @@
         $('notifList').innerHTML = notifications.length ? notifications.map(notifItemHTML).join('') : '<div class="notif-empty">No notifications yet.</div>';
       }
     }catch(e){ console.error('VA notifications fetch failed', e); }
-  }
-  // Inspirational quote card, below the Sign out button — see this file's
-  // quote-card markup and api/va-session.js's 'inspirationalQuote' action.
-  // Refreshes itself on a timer (see showDashboard()) with a fade
-  // out/in rather than a hard swap. A failed fetch fails silently: on
-  // the very first load the card just stays hidden; on a later refresh
-  // it fades back in showing whatever quote it already had, rather than
-  // blanking a working card over a transient error (rate limit, blip).
-  let quoteRefreshTimer = null;
-  const QUOTE_REFRESH_MS = 5 * 60 * 1000; // 5 minutes — ambient, not a ticker
-  async function loadInspirationalQuote(token, isRefresh){
-    if(!token) return;
-    const card = $('quoteCard');
-    const wasVisible = card.style.display !== 'none';
-    if(wasVisible) card.style.opacity = '0';
-    if(isRefresh) await new Promise(r => setTimeout(r, 400)); // let the fade-out finish before swapping the text underneath it
-    try{
-      const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'inspirationalQuote', token }) });
-      const data = await r.json().catch(() => ({}));
-      if(!data || !data.ok || !data.quote || !data.quote.text){
-        if(wasVisible) card.style.opacity = '1'; // fade the existing quote back in rather than leaving it blanked
-        return;
-      }
-      $('quoteText').textContent = '“' + data.quote.text + '”';
-      $('quoteAuthor').textContent = '— ' + (data.quote.author || 'Unknown');
-      card.style.display = '';
-      void card.offsetWidth; // force a reflow so the opacity:0 -> 1 transition below actually animates on first show
-      card.style.opacity = '1';
-    }catch(e){
-      console.error('VA inspirational quote fetch failed', e);
-      if(wasVisible) card.style.opacity = '1';
-    }
   }
   $('notifBellBtn').onclick = async (e) => {
     e.stopPropagation();
@@ -4188,9 +4052,10 @@
     // while one is open.
     const inLearning = key.indexOf('game-')===0 || key.indexOf('sim-')===0;
     if(inLearning){ const l = document.querySelector('.dash-nav-item[data-nav="learning"]'); if(l) l.classList.add('active'); }
-    const moreBtn = $('navMoreBtn');
-    if(moreBtn) moreBtn.classList.toggle('has-active', !inLearning && ['home','profile','my-scorecard','learning'].indexOf(key) === -1);
-    closeMoreSheet();
+    // SOP is a dropdown in the top bar: its tile stays lit while one of
+    // its pages is open, and picking anything closes the open menus.
+    $('sopToggleBtn').classList.toggle('active', key.indexOf('sop-')===0);
+    closeTopMenus();
     const isHome = key==='home';
     const isProfile = key==='profile';
     const isSopSubmit = key==='sop-submit';
@@ -4248,64 +4113,51 @@
     if(gameSlug) loadGame(gameSlug);
     if(isProgressive) ensureProgressiveEmbeddable();
     if(isEzlynx) ensureEzlynxEmbeddable();
-    positionMolten();
     if(!isNative){
       const copy = COMING_SOON_COPY[key] || ['Coming soon', 'This section isn\'t built yet.'];
       $('comingSoonTitle').textContent = copy[0] + ' is coming soon';
       $('comingSoonText').textContent = copy[1];
     }
   }
-  // Molten nav indicator: one absolutely-positioned pill inside .dash-nav,
-  // moved onto whichever item is active. When the active item is hidden
-  // (its sub-group collapsed) the pill fades out instead of pointing at
-  // nothing; works for the vertical sidebar and the mobile row alike.
-  function positionMolten(){
-    const pill = $('navMolten');
-    if(!pill) return;
-    const active = document.querySelector('.dash-nav .dash-nav-item.active');
-    if(!active || active.offsetParent === null){ pill.classList.remove('ready'); return; }
-    pill.style.width = active.offsetWidth + 'px';
-    pill.style.height = active.offsetHeight + 'px';
-    pill.style.transform = 'translate(' + active.offsetLeft + 'px,' + active.offsetTop + 'px)';
-    pill.classList.add('ready');
-  }
-  window.addEventListener('resize', positionMolten);
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(positionMolten);
   document.querySelectorAll('.dash-nav-item:not(.dash-nav-toggle):not(.nav-more-btn)').forEach(b => b.onclick = () => setActiveNav(b.dataset.nav));
-  // Phone-only "More" tab: opens the full sidebar as a bottom sheet.
-  function setMoreSheet(open){
-    const sb = document.querySelector('.dash-sidebar');
-    if(!sb) return;
-    sb.classList.toggle('more-open', open);
-    document.body.classList.toggle('more-sheet-open', open);
-    $('navMoreBtn').setAttribute('aria-expanded', String(open));
-    $('navMoreLabel').textContent = open ? 'Close' : 'More';
-    requestAnimationFrame(positionMolten);
+  // Top-bar menus: the avatar menu (Account, Need help, Sign out) and the
+  // SOP dropdown. One open at a time; outside click or Escape closes both.
+  function setAcctMenu(open){
+    $('acctMenu').classList.toggle('open', open);
+    $('sidebarProfileBtn').setAttribute('aria-expanded', String(open));
   }
-  function closeMoreSheet(){ const sb = document.querySelector('.dash-sidebar'); if(sb && sb.classList.contains('more-open')) setMoreSheet(false); }
-  $('navMoreBtn').onclick = () => setMoreSheet(!document.querySelector('.dash-sidebar').classList.contains('more-open'));
-  $('moreBackdrop').onclick = closeMoreSheet;
-  document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeMoreSheet(); });
-  // The sidebar's own compact profile shortcut jumps straight to Profile
-  // — same idea as clicking your own name/photo in Facebook's sidebar.
-  $('sidebarProfileBtn').onclick = () => setActiveNav('profile');
+  function setSopMenu(open){
+    $('sopSubgroup').classList.toggle('open', open);
+    $('sopToggleBtn').classList.toggle('open', open);
+    $('sopToggleBtn').setAttribute('aria-expanded', String(open));
+  }
+  function closeTopMenus(){ setAcctMenu(false); setSopMenu(false); }
+  $('sidebarProfileBtn').onclick = (e) => {
+    e.stopPropagation();
+    const open = !$('acctMenu').classList.contains('open');
+    setSopMenu(false);
+    setAcctMenu(open);
+  };
+  $('acctProfileLink').onclick = () => setActiveNav('profile');
+  document.addEventListener('click', (e) => {
+    if(!e.target.closest('.acct-wrap') && !e.target.closest('.neon-sop')) closeTopMenus();
+  });
+  document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeTopMenus(); });
   // "SOP", "Insurance Games", and "LAVA Simulators" aren't content
   // destinations themselves — they just expand/collapse their real
   // sub-sections, collapsed by default until clicked.
-  $('sopToggleBtn').onclick = () => {
-    const isOpen = $('sopSubgroup').classList.toggle('open');
-    $('sopToggleBtn').classList.toggle('open', isOpen);
-    positionMolten();
+  $('sopToggleBtn').onclick = (e) => {
+    e.stopPropagation();
+    setAcctMenu(false);
+    setSopMenu(!$('sopSubgroup').classList.contains('open'));
   };
   $('gamesToggleBtn').onclick = () => {
     const isOpen = $('gamesSubgroup').classList.toggle('open');
     $('gamesToggleBtn').classList.toggle('open', isOpen);
-    positionMolten();
   };
   $('simsToggleBtn').onclick = () => {
     const isOpen = $('simsSubgroup').classList.toggle('open');
     $('simsToggleBtn').classList.toggle('open', isOpen);
-    positionMolten();
   };
 
   // Posting is open to any signed-in VA (createPost no longer gates on
@@ -4557,7 +4409,6 @@
     $('loadingState').classList.remove('show');
     document.body.classList.add('dashboard-mode');
     $('dashView').classList.add('show');
-    requestAnimationFrame(positionMolten);
     // "Home" being the active sidebar item on a fresh load/refresh is
     // otherwise just the nav button's own hardcoded HTML class — nothing
     // actually ran setActiveNav()'s own side effects (the wide-layout
@@ -4569,9 +4420,6 @@
     loadHomeFeed(token);
     loadNotifications();
     loadEventPosters();
-    loadInspirationalQuote(token);
-    clearInterval(quoteRefreshTimer);
-    quoteRefreshTimer = token ? setInterval(() => loadInspirationalQuote(currentVaToken, true), QUOTE_REFRESH_MS) : null;
     if(!token) return;
     try{
       const r = await fetch('/api/va-session', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'profile', token }) });
@@ -4710,6 +4558,7 @@
   };
 
   $('signOutBtn').onclick = () => {
+    closeTopMenus();
     try{ localStorage.removeItem(VA_AUTH_FLAG); }catch(e){}
     document.body.classList.remove('dashboard-mode');
     $('dashView').classList.remove('show');
@@ -4718,9 +4567,6 @@
     setMode('login');
     currentVaIsAdmin = false;
     resetEventPosters();
-    clearInterval(quoteRefreshTimer);
-    quoteRefreshTimer = null;
-    const quoteCard = $('quoteCard'); quoteCard.style.display = 'none'; quoteCard.style.opacity = '0';
   };
 
   // Shared by authInit() (every page load) and the pending screen's
