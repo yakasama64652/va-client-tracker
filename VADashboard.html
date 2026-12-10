@@ -960,7 +960,7 @@
      Clock). The music launcher stays position:fixed but is lined up inside
      the bar's right end, which the bar keeps clear with its right padding.
      Neon tiles: each section has its own --clr. At rest a 45deg-rotated
-     square in the bar's own colour (--bg) masks a pair of neon rings so
+     square in the bar's own colour (--bg) masks a pair of rings so
      only their four corners peek out; on hover/focus/active the mask turns
      square, the rings close in to a neon outline, the icon lifts and the
      label rises in under it. Light theme uses deeper versions of each hue
@@ -991,24 +991,25 @@
   .dash-nav.neon-nav .neon-item > span{filter:drop-shadow(0 0 6px var(--clr)) drop-shadow(0 0 14px var(--clr))}
   body.dashboard-mode .dash-nav.neon-nav .neon-item:focus-visible{outline:none}
   .dash-nav.neon-nav .neon-item:active{transform:scale(.94)}
-  .neon-nav [data-nav="home"]{--clr:#2483ff}
-  .neon-nav [data-nav="profile"]{--clr:#fff200}
-  .neon-nav [data-nav="my-scorecard"]{--clr:#ff253f}
-  .neon-nav [data-nav="schedule"]{--clr:#25d366}
-  .neon-nav [data-nav="learning"]{--clr:#f32ec8}
-  .neon-nav #sopToggleBtn{--clr:#00e5ff}
-  .neon-nav [data-nav="pto"]{--clr:#ff9f1a}
-  .neon-nav [data-nav="budgeting"]{--clr:#a66bff}
-  html[data-theme="light"] .neon-nav [data-nav="home"]{--clr:#1d6fe8}
-  html[data-theme="light"] .neon-nav [data-nav="profile"]{--clr:#c49a00}
-  html[data-theme="light"] .neon-nav [data-nav="my-scorecard"]{--clr:#e8173a}
-  html[data-theme="light"] .neon-nav [data-nav="schedule"]{--clr:#109a4b}
-  html[data-theme="light"] .neon-nav [data-nav="learning"]{--clr:#cf1aa6}
-  html[data-theme="light"] .neon-nav #sopToggleBtn{--clr:#0091ad}
-  html[data-theme="light"] .neon-nav [data-nav="pto"]{--clr:#de7200}
-  html[data-theme="light"] .neon-nav [data-nav="budgeting"]{--clr:#7a3fe0}
-  html[data-theme="light"] .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open) svg,
-  html[data-theme="light"] .dash-nav.neon-nav .neon-item > span{filter:drop-shadow(0 0 3px var(--clr))}
+  /* Liquid-glass gray (Andy): one soft gray for every tile instead of a
+     neon colour per section. The motion is unchanged; in the hover/active
+     state the turning mask settles into a frosted glass tile (translucent
+     fill, bright top rim, soft sheen and drop shadow) and the outer ring
+     becomes a faint glass edge around it; the inner ring fades out. */
+  .dash-nav.neon-nav{--clr:rgba(214,217,226,.5);--ico:#d4d7df;--ico-hi:#f4f5f8;--glass-fill:rgba(255,255,255,.075);
+    --glass-rim:inset 0 1px 0 rgba(255,255,255,.42),inset 0 14px 16px -12px rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.07),inset 0 0 0 1px rgba(255,255,255,.12),0 12px 24px -14px rgba(0,0,0,.75);
+    --glow:drop-shadow(0 0 6px rgba(255,255,255,.35))}
+  html[data-theme="light"] .dash-nav.neon-nav{--clr:rgba(70,74,88,.32);--ico:#5a5e6b;--ico-hi:#2a2d36;--glass-fill:rgba(240,241,246,.85);
+    --glass-rim:inset 0 1px 0 #fff,inset 0 14px 16px -12px rgba(255,255,255,.9),inset 0 0 0 1px rgba(40,44,60,.10),0 12px 22px -14px rgba(20,22,30,.4);
+    --glow:drop-shadow(0 1px 0 rgba(255,255,255,.9))}
+  .dash-nav.neon-nav .neon-item,.dash-nav.neon-nav .neon-item > span{color:var(--ico)}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open),
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open) > span{color:var(--ico-hi)}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open)::before{border-radius:4px;box-shadow:0 0 0 7px transparent,0 0 0 13px var(--bg),0 0 0 15px var(--clr)}
+  .dash-nav.neon-nav .neon-item::after{box-shadow:0 0 0 0 transparent}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open)::after{border-radius:14px;background:var(--glass-fill);box-shadow:var(--glass-rim)}
+  .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open) svg,
+  .dash-nav.neon-nav .neon-item > span{filter:var(--glow)}
 
   /* SOP dropdown (Submit an SOP / SOP submitted) */
   .neon-sop .dash-nav-subgroup{position:absolute;top:calc(100% + 18px);left:50%;transform:translateX(-50%);z-index:30;min-width:210px;padding:6px;flex-direction:column;gap:2px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:14px;box-shadow:0 22px 50px -20px var(--dash-shadow)}
@@ -1167,7 +1168,8 @@
     .dash-nav.neon-nav{position:fixed;left:0;right:0;bottom:0;z-index:130;justify-content:space-around;gap:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--dash-border);box-shadow:0 -12px 32px -20px var(--dash-shadow)}
     .dash-nav.neon-nav .neon-item{width:40px;height:40px}
     .dash-nav.neon-nav .neon-item::before{inset:15px;box-shadow:0 0 0 5px var(--clr),0 0 0 10px var(--bg),0 0 0 12px var(--clr)}
-    .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open)::before{inset:7px}
+    .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open)::before{inset:7px;border-radius:3px;box-shadow:0 0 0 5px transparent,0 0 0 10px var(--bg),0 0 0 12px var(--clr)}
+    .dash-nav.neon-nav .neon-item:is(:hover,:focus-visible,.active,.open)::after{border-radius:11px}
     .dash-nav.neon-nav .neon-item svg{width:20px;height:20px}
     .dash-nav.neon-nav .neon-item > span{font-size:8.5px;line-height:10px}
     .neon-sop .dash-nav-subgroup{top:auto;bottom:calc(100% + 18px);left:auto;right:-40px;transform:none}
