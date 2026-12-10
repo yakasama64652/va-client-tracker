@@ -166,14 +166,6 @@
    when the notification bell's dropdown is opened, same pattern as a
    social feed's "seen" state.
 
-   POST body `{ action: 'inspirationalQuote', token }`: returns one random
-   inspirational quote (api.api-ninjas.com's /v2/randomquotes) for the
-   sidebar quote card below Sign out. Proxied here (API_NINJAS_KEY, a
-   Vercel env var) purely to keep that key off the client — the API
-   itself supports CORS and could be called directly from the browser,
-   but shipping the key in page source would let anyone lift it. Returns
-   `{ok:false}` on any failure (down, rate-limited, key not configured);
-   the client just hides the card rather than showing an error.
 
    POST body `{ action: 'gameLeaderboard', token, game }`: returns the
    top 10 scores for one of the Insurance Games (va_game_scores, one row
@@ -1932,37 +1924,6 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('VA markNotificationsRead failed', e);
       res.status(500).json({ ok: false, error: 'Could not update notifications right now.' });
-    }
-    return;
-  }
-
-  // Inspirational-quote sidebar card (below the Sign out button). Proxied
-  // server-side even though api-ninjas.com's free tier supports CORS for
-  // direct browser calls — the API key still has to stay off the client,
-  // same reasoning as YOUTUBE_API_KEY in youtube-search.js, or anyone
-  // could lift it from the page and burn the quota under Andy's key.
-  // /v2/randomquotes (not /v2/quotes, which is deterministic, or
-  // /v2/quoteoftheday, which can't be category-filtered) gives a genuinely
-  // random inspirational quote on every dashboard load. Fails to
-  // `{ok:false}` on any error — this is a decorative widget, so the client
-  // just hides the card rather than showing an error state.
-  if (body.action === 'inspirationalQuote') {
-    const apiKey = process.env.API_NINJAS_KEY;
-    if (!apiKey) { res.status(200).json({ ok: false }); return; }
-    const email = await verifyVaToken(body.token);
-    if (!email) { res.status(200).json({ ok: false }); return; }
-    try {
-      const r = await fetch('https://api.api-ninjas.com/v2/randomquotes?categories=inspirational', {
-        headers: { 'X-Api-Key': apiKey }
-      });
-      if (!r.ok) { res.status(200).json({ ok: false }); return; }
-      const data = await r.json();
-      const first = Array.isArray(data) ? data[0] : null;
-      if (!first || !first.quote) { res.status(200).json({ ok: false }); return; }
-      res.status(200).json({ ok: true, quote: { text: first.quote, author: first.author || '' } });
-    } catch (e) {
-      console.error('VA inspirationalQuote fetch failed', e);
-      res.status(200).json({ ok: false });
     }
     return;
   }
