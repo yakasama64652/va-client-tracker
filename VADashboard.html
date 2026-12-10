@@ -472,9 +472,8 @@
   .profile-info-row .lbl{color:var(--dash-muted);font-family:var(--mono);font-size:10px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
   .profile-info-row .val{color:var(--dash-text);font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* ---------- Budget tab ---------- */
-  .budget-tabs{display:flex;gap:6px;background:var(--dash-bg);border-radius:999px;padding:4px;margin-bottom:16px}
-  .budget-tab-btn{flex:1;background:none;border:0;border-radius:999px;padding:9px 0;font-family:var(--body);font-size:13px;font-weight:600;color:var(--dash-muted);cursor:pointer;transition:background .18s,color .18s}
-  .budget-tab-btn.active{background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));color:#fff}
+  /* Tab switcher styles live with the "Glowing Tabs" block further down. */
+  .budget-tab-btn{border:0;cursor:pointer}
   .budget-progress-track{width:100%;height:8px;border-radius:999px;background:var(--dash-bg);border:1px solid var(--dash-border);overflow:hidden}
   .budget-progress-fill{height:100%;border-radius:999px;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));transition:width .2s}
   .budget-progress-fill.over{background:linear-gradient(135deg,var(--red),#C9304A)}
@@ -831,9 +830,9 @@
   html:root .dash-rail{gap:0}
   html:root .dash-rail > .rail-card{background:transparent;border:0;border-top:1px solid var(--dash-border);border-radius:0;box-shadow:none;padding:20px 6px}
   html:root .dash-rail > .rail-card:first-child{border-top:0;padding-top:4px}
-  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.btn-primary,.hub-tab-btn.active,.budget-tab-btn.active){background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember))}
-  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.budget-tab-btn,.lh-card,.signout-btn,.theme-toggle-btn){transition-property:transform,background,color,border-color,box-shadow,opacity}
-  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.budget-tab-btn,.signout-btn,.theme-toggle-btn):active{transform:scale(.97)}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.btn-primary,.hub-tab-btn.active){background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember))}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.lh-card,.signout-btn,.theme-toggle-btn){transition-property:transform,background,color,border-color,box-shadow,opacity}
+  html:root :is(.status-post-btn,.nickname-save-btn,.feed-comment-send,.follow-btn,.feed-heart-btn,.feed-comment-btn,.hub-tab-btn,.signout-btn,.theme-toggle-btn):active{transform:scale(.97)}
   html:root body.dashboard-mode :is(button,input,textarea,select,a,[tabindex]):focus-visible{outline:2px solid var(--ember);outline-offset:2px}
   html:root .feed-heart-btn.active{color:var(--xt-accent)}
   /* ===== Structure pass (Today strip, slimmer nav, rail, phone tabs) ===== */
@@ -1061,6 +1060,51 @@
      dashboard's text tokens are re-pointed inside it so the existing clock
      rows pick up light-on-dark colours. #clockCard (id) so it wins over
      the rail's boxless-card rules. .lit = the switch is on. */
+  /* ===== Budget tabs: "Glowing Tabs" ======================================
+     From a CodePen Andy supplied, un-nested (no SCSS here). The registered
+     @property numbers are what let the pill, glow and lit edge glide to a
+     new tab instead of jumping; initGlowTabs() sets them in px. White glow
+     on the dark theme; on the light theme the same light is a soft
+     charcoal (--gt-rgb) so it still reads on a pale track. */
+  @property --after-bg-position{syntax:'<number>';inherits:true;initial-value:0}
+  @property --after-radial-bg-position{syntax:'<number>';inherits:true;initial-value:0}
+  @property --after-bg-width{syntax:'<number>';inherits:true;initial-value:100}
+  @property --after-bg-opacity{syntax:'<number>';inherits:true;initial-value:20}
+  @property --after-shadow-offset{syntax:'<number>';inherits:true;initial-value:15}
+  @property --after-scale{syntax:'<number>';inherits:true;initial-value:.85}
+  @property --li-before-opacity{syntax:'<number>';inherits:true;initial-value:0}
+  .budget-tabs.glow-tabs{--gt-rgb:255 255 255;--gt-bg:var(--dash-bg);--trs-easing:cubic-bezier(.41,-0.09,.55,1.09);--trs-timing:300ms;--trs-delay:80ms;--tilt-bg-x:0;--tilt-bg-y:0;
+    position:relative;display:block;gap:0;padding:0;margin:0 0 16px;border-radius:100px;background:var(--gt-bg);
+    transition:--after-bg-position var(--trs-timing) var(--trs-easing) .2s,--after-radial-bg-position var(--trs-timing) var(--trs-easing) .2s,--after-bg-width var(--trs-timing) var(--trs-easing) .2s,--after-bg-opacity var(--trs-timing) var(--trs-easing) .2s,--li-before-opacity var(--trs-timing) var(--trs-easing) .2s}
+  html[data-theme="light"] .budget-tabs.glow-tabs{--gt-rgb:34 36 46}
+  .glow-tabs::before{content:'';position:absolute;left:0;top:0;width:calc(var(--after-bg-width) * 1px - 8px);height:100%;border-radius:100px;pointer-events:none;
+    background:rgb(var(--gt-rgb) / calc(var(--after-shadow-offset) * 1%));filter:blur(20px);transform:translateX(calc(var(--after-bg-position) * 1px)) scale(1.1)}
+  .glow-tabs > ul{position:relative;display:flex;justify-content:space-between;height:56px;margin:0;padding:0;list-style:none;border-radius:100px;
+    background-position:center center;
+    background-image:radial-gradient(ellipse 150px 100px at calc(var(--after-radial-bg-position) * 1px) bottom,rgb(var(--gt-rgb) / 100%) 0%,rgb(var(--gt-rgb) / 20%) 100%)}
+  .glow-tabs > ul:active{--after-scale:.75}
+  .glow-tabs > ul::before{content:'';position:absolute;top:1px;left:1px;width:calc(100% - 2px);height:calc(100% - 2px);border-radius:100px;background:var(--gt-bg)}
+  .glow-tabs > ul::after{content:'';position:absolute;z-index:1;left:6px;top:6px;width:calc(var(--after-bg-width) * 1px - 12px);height:calc(100% - 12px);pointer-events:none;
+    background:linear-gradient(to bottom,rgb(var(--gt-rgb) / calc(var(--after-bg-opacity) / 10 * 1%)),rgb(var(--gt-rgb) / 10%));
+    box-shadow:inset 0 -6px calc(var(--after-shadow-offset) * 1px) rgb(var(--gt-rgb) / calc(var(--after-bg-opacity) * 1%));
+    transform:translate(calc(var(--after-bg-position) * 1px),0);border-radius:100px 12px 12px 100px;
+    transition:--after-bg-opacity var(--trs-timing) var(--trs-easing) var(--trs-delay),--after-shadow-offset var(--trs-timing) var(--trs-easing) var(--trs-delay),border-radius var(--trs-timing) var(--trs-easing) var(--trs-delay)}
+  .glow-tabs > ul:has(> li.active:first-of-type)::after{border-radius:100px 12px 12px 100px}
+  .glow-tabs > ul:has(> li.active:last-of-type)::after{border-radius:12px 100px 100px 12px}
+  .glow-tabs > ul:has(> li.active:nth-child(n+2):nth-child(-n+3))::after{border-radius:100px}
+  .glow-tabs > ul > li{position:relative;flex:1 1 0;min-width:0;height:100%;transform-style:preserve-3d;perspective:800px}
+  .glow-tabs > ul > li:not(.active):hover{--li-before-opacity:.3}
+  .glow-tabs > ul > li::before{content:'';position:absolute;z-index:1;top:0;left:0;width:100%;height:100%;border-radius:8px;pointer-events:none;user-select:none;
+    background:linear-gradient(to bottom,rgb(var(--gt-rgb) / 5%),rgb(var(--gt-rgb) / 35%));opacity:var(--li-before-opacity);
+    transform:scale(var(--after-scale)) rotateY(calc(var(--tilt-bg-y) * 3 * -1deg)) rotateX(calc(var(--tilt-bg-x) * 3 * 1deg)) translateZ(15px);
+    transition:--li-before-opacity var(--trs-timing) var(--trs-easing),--after-scale calc(var(--trs-timing) / 2) var(--trs-easing) calc(var(--trs-delay) / 2)}
+  .glow-tabs > ul > li:first-of-type::before{border-radius:100px 12px 12px 100px}
+  .glow-tabs > ul > li:last-of-type::before{border-radius:12px 100px 100px 12px}
+  .glow-tabs .budget-tab-btn,.glow-tabs .budget-tab-btn.active{position:relative;z-index:10;display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:0 .6em;
+    background:none;border-radius:100px;font:600 13.5px var(--body);color:var(--dash-muted);white-space:nowrap;transition:color .3s ease}
+  .glow-tabs .budget-tab-btn:hover,.glow-tabs .budget-tab-btn.active{color:var(--dash-text)}
+  @media (max-width:520px){ .glow-tabs > ul{height:48px} .glow-tabs .budget-tab-btn,.glow-tabs .budget-tab-btn.active{font-size:11px;padding:0 .2em} }
+  @media (prefers-reduced-motion:reduce){ .budget-tabs.glow-tabs,.glow-tabs > ul::after,.glow-tabs > ul > li::before{transition:none} }
   #clockCard.lumen-card{--dash-text:#d9d9d9;--dash-muted:#8c8c8c;--dash-border:rgba(255,255,255,.07);--dash-surface-2:#2b2b2b;
     position:relative;box-sizing:border-box;font-size:15.5px;width:100%;max-width:18em;height:26em;margin:26px auto 22px;padding:1.1em 1.15em 1em;
     display:flex;flex-direction:column;border:0;border-radius:1.8em;color:#fff;
@@ -1668,12 +1712,19 @@
     </div>
     <div class="profile-card budget-panel" id="budgetingPanel" style="display:none">
       <h2 style="margin:0 0 16px">Budget</h2>
-      <div class="budget-tabs">
-        <button type="button" class="budget-tab-btn active" data-budget-tab="overview">Overview</button>
-        <button type="button" class="budget-tab-btn" data-budget-tab="transactions">Transactions</button>
-        <button type="button" class="budget-tab-btn" data-budget-tab="categories">Categories</button>
-        <button type="button" class="budget-tab-btn" data-budget-tab="goals">Goals</button>
-      </div>
+      <!-- "Glowing Tabs" (CodePen Andy supplied): a glass pill and a soft
+           glow slide under the active tab, the track's bottom edge lights
+           up beneath it, and hovering a tab tilts a faint plate toward the
+           cursor. Still .budget-tab-btn buttons, so the existing switcher
+           is untouched; initGlowTabs() only drives the visuals. -->
+      <nav class="budget-tabs glow-tabs" id="budgetGlowTabs" aria-label="Budget sections">
+        <ul>
+          <li class="active"><button type="button" class="budget-tab-btn active" data-budget-tab="overview">Overview</button></li>
+          <li><button type="button" class="budget-tab-btn" data-budget-tab="transactions">Transactions</button></li>
+          <li><button type="button" class="budget-tab-btn" data-budget-tab="categories">Categories</button></li>
+          <li><button type="button" class="budget-tab-btn" data-budget-tab="goals">Goals</button></li>
+        </ul>
+      </nav>
       <div id="budgetOverviewView"></div>
       <div id="budgetTransactionsView" style="display:none"></div>
       <div id="budgetCategoriesView" style="display:none"></div>
@@ -4022,6 +4073,42 @@
     });
     renderBudgetActiveTab();
   });
+  // Glowing Tabs visuals for the Budget switcher (from Andy's CodePen):
+  // moves the pill/glow (--after-bg-position/-width) and the lit edge
+  // (--after-radial-bg-position) under the active tab, and tilts the hover
+  // plate toward the cursor (--tilt-bg-x/y). The registered @property
+  // values are what make those moves animate. Re-syncs on resize and when
+  // the hidden Budget panel first gets a size.
+  function initGlowTabs(nav){
+    if(!nav) return;
+    const items = [...nav.querySelectorAll(':scope > ul > li')];
+    function place(li){
+      if(!li) return;
+      const navBox = nav.getBoundingClientRect(), box = li.getBoundingClientRect();
+      if(!box.width) return;
+      const left = box.left - navBox.left;
+      nav.style.setProperty('--after-bg-position', left);
+      nav.style.setProperty('--after-radial-bg-position', left + box.width / 2);
+      nav.style.setProperty('--after-bg-width', box.width);
+    }
+    items.forEach(li => {
+      const btn = li.querySelector('button');
+      btn.addEventListener('click', () => {
+        items.forEach(x => x.classList.toggle('active', x === li));
+        place(li);
+      });
+      btn.addEventListener('mousemove', (e) => {
+        const r = btn.getBoundingClientRect();
+        nav.style.setProperty('--tilt-bg-y', -(e.clientX - r.left - r.width / 2) / 10);
+        nav.style.setProperty('--tilt-bg-x', -(e.clientY - r.top - r.height / 2) / 10);
+      });
+    });
+    const sync = () => place(nav.querySelector(':scope > ul > li.active') || items[0]);
+    window.addEventListener('resize', sync);
+    if('ResizeObserver' in window) new ResizeObserver(sync).observe(nav);
+    sync();
+  }
+  initGlowTabs($('budgetGlowTabs'));
   // Delegated handler for every dynamically-rendered Budget row button
   // (edit/delete/cancel/contribute) — the rows themselves are rewritten on
   // every render, so binding per-element onclick handlers would need
