@@ -1109,6 +1109,71 @@
      dashboard's text tokens are re-pointed inside it so the existing clock
      rows pick up light-on-dark colours. #clockCard (id) so it wins over
      the rail's boxless-card rules. .lit = the switch is on. */
+  /* ===== Home: three columns on wide screens ==============================
+     Left column (You / Learning / Latest score / Trending / Who to follow),
+     the feed, and the Event Posters + World Clock rail, centred as one
+     group between flexible outer gutters (so the sticky top bar, which
+     spans every track, stays full width). Below 1280px the left column
+     hides and Home falls back to the two-column layout, with Latest score
+     and Up next back in the greeting card. Flat sections with hairline
+     dividers, same as the right rail. */
+  .dash-left{display:none}
+  @media (min-width:1280px){
+    .dash.wide-main.home-3col{grid-template-columns:minmax(0,1fr) 250px minmax(0,640px) 280px minmax(0,1fr)}
+    .dash.home-3col > .dash-left{display:flex;grid-column:2;grid-row:2}
+    .dash.home-3col > .dash-main{grid-column:3;grid-row:2}
+    .dash.home-3col > .dash-rail{grid-column:4;grid-row:2}
+    .dash.home-3col .today-slot{display:none}
+  }
+  .dash-left{position:sticky;top:100px;align-self:start;flex-direction:column;min-width:0;max-height:calc(100vh - 116px);overflow-y:auto;scrollbar-width:none}
+  .dash-left::-webkit-scrollbar{display:none}
+  .hl-sec{padding:20px 6px;border-top:1px solid var(--dash-border)}
+  .hl-sec:first-child{border-top:0;padding-top:4px}
+  .hl-sec[hidden]{display:none}
+  .hl-sec h3{font-family:var(--display);font-size:13.5px;margin:0 0 12px;color:var(--dash-text)}
+  .hl-you{display:flex;align-items:center;gap:12px;width:100%;padding:0;background:none;border:0;text-align:left;cursor:pointer;color:var(--dash-text);font-family:var(--body)}
+  .hl-avatar{flex:none;width:48px;height:48px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--xt-accent),var(--xt-accent-deep));color:#fff;font-weight:800;font-size:15px}
+  .hl-avatar img{width:100%;height:100%;object-fit:cover}
+  .hl-you-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .hl-you-name{font-family:var(--display);font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hl-you:hover .hl-you-name{color:var(--xt-accent)}
+  .hl-you-role{font-size:12px;color:var(--dash-muted);line-height:1.35}
+  .hl-you .rail-pill{align-self:flex-start;margin-top:4px;font-size:10.5px;padding:2px 8px}
+  .hl-links{display:flex;flex-direction:column;gap:2px;margin-top:14px}
+  .hl-link{display:flex;align-items:center;gap:10px;padding:7px 8px;margin:0 -8px;border:0;border-radius:9px;background:none;font-family:var(--body);font-size:13px;font-weight:600;color:var(--dash-text);text-align:left;cursor:pointer;transition:background .15s,color .15s}
+  .hl-link:hover{background:var(--dash-bg);color:var(--xt-accent)}
+  .hl-link svg{flex:none;width:16px;height:16px;color:var(--dash-muted)}
+  .hl-link:hover svg{color:inherit}
+  .hl-progress{display:flex;align-items:center;gap:10px}
+  .hl-progress-track{flex:1;height:6px;border-radius:999px;background:var(--dash-bg);border:1px solid var(--dash-border);overflow:hidden}
+  .hl-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--xt-accent),var(--xt-accent-deep));transition:width .4s ease}
+  .hl-progress-label{flex:none;font-size:12px;font-weight:700;color:var(--dash-text);font-variant-numeric:tabular-nums}
+  .hl-next{display:flex;align-items:center;gap:10px;margin-top:14px}
+  .hl-next-text{flex:1;min-width:0}
+  .hl-kicker{font-size:11.5px;color:var(--dash-muted)}
+  .hl-next-name{font-size:13.5px;font-weight:700;color:var(--dash-text);line-height:1.3}
+  .hl-start{flex:none;padding:6px 14px;border:0;border-radius:999px;background:linear-gradient(120deg,var(--xt-accent) 35%,var(--ember));color:#fff;font-family:var(--body);font-size:12px;font-weight:700;cursor:pointer;transition:transform .15s,filter .15s}
+  .hl-start:hover{filter:brightness(1.08)}
+  .hl-start:active{transform:scale(.96)}
+  .hl-score{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:0;background:none;border:0;text-align:left;cursor:pointer;font-family:var(--body);color:var(--dash-text)}
+  .hl-score-val{display:flex;align-items:center;gap:10px;font-family:var(--display);font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .hl-score-val .today-muted{font-family:var(--body);font-size:13.5px}
+  .hl-score:hover .hl-more{color:var(--xt-accent)}
+  .hl-more{font-size:12px;font-weight:600;color:var(--dash-muted);transition:color .15s}
+  .hl-tags{display:flex;flex-wrap:wrap;gap:6px}
+  .hl-tag{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--dash-border);background:var(--dash-bg);font-family:var(--body);font-size:12px;font-weight:700;color:var(--dash-text);cursor:pointer;transition:border-color .15s,color .15s}
+  .hl-tag:hover,.hl-tag.on{border-color:var(--xt-accent);color:var(--xt-accent)}
+  .hl-tag small{font-size:11px;font-weight:600;color:var(--dash-muted)}
+  .hl-empty{margin:0;font-size:12.5px;line-height:1.5;color:var(--dash-muted)}
+  .hl-people{display:flex;flex-direction:column;gap:12px}
+  .hl-person{display:flex;align-items:center;gap:10px}
+  .hl-person-id{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0;background:none;border:0;text-align:left;cursor:pointer;font-family:var(--body);color:var(--dash-text)}
+  .hl-person-id .hl-avatar{width:34px;height:34px;font-size:12px}
+  .hl-person-name{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hl-person-id:hover .hl-person-name{color:var(--xt-accent)}
+  .feed-tag-filter{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:rgba(var(--xt-accent-rgb),.07);border:1px solid rgba(var(--xt-accent-rgb),.25);font-size:13px;color:var(--dash-text)}
+  .feed-tag-filter b{color:var(--xt-accent)}
+  .feed-tag-filter button{margin-left:auto;padding:4px 12px;border-radius:999px;border:1px solid var(--dash-border);background:var(--dash-surface);font-family:var(--body);font-size:12px;font-weight:700;color:var(--dash-text);cursor:pointer}
   /* ===== Budget tabs: "Glowing Tabs" ======================================
      From a CodePen Andy supplied, un-nested (no SCSS here). The registered
      @property numbers are what let the pill, glow and lit edge glide to a
@@ -1607,6 +1672,49 @@
     </div>
   </header>
 
+  <aside class="dash-left" id="homeLeft" aria-label="Your shortcuts">
+    <section class="hl-sec">
+      <button type="button" class="hl-you" data-today-go="profile" title="View your profile">
+        <span class="hl-avatar" id="hlAvatar">VA</span>
+        <span class="hl-you-text">
+          <span class="hl-you-name" id="hlName">&mdash;</span>
+          <span class="hl-you-role" id="hlRole"></span>
+          <span class="rail-pill" id="hlStatus">Active</span>
+        </span>
+      </button>
+      <div class="hl-links">
+        <button type="button" class="hl-link" data-today-go="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>My profile</button>
+        <button type="button" class="hl-link" data-today-go="my-scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>My scorecard</button>
+        <button type="button" class="hl-link" data-today-go="schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Schedule</button>
+      </div>
+    </section>
+    <section class="hl-sec">
+      <h3>Learning progress</h3>
+      <div class="hl-progress">
+        <div class="hl-progress-track" role="progressbar" aria-valuemin="0" id="hlProgressBar" aria-label="Learning progress"><div class="hl-progress-fill" id="hlProgressFill" style="width:0%"></div></div>
+        <span class="hl-progress-label" id="hlProgressLabel">&hellip;</span>
+      </div>
+      <div class="hl-next">
+        <div class="hl-next-text"><div class="hl-kicker" id="hlNextKicker">Up next</div><div class="hl-next-name" id="hlNextName">&hellip;</div></div>
+        <button type="button" class="hl-start" id="hlNextBtn" data-today-go="learning">Start</button>
+      </div>
+    </section>
+    <section class="hl-sec">
+      <h3 id="hlScoreTitle">Latest score</h3>
+      <button type="button" class="hl-score" data-today-go="my-scorecard">
+        <span class="hl-score-val" id="hlScoreVal"><span class="today-muted">Loading&hellip;</span></span>
+        <span class="hl-more">View scorecard</span>
+      </button>
+    </section>
+    <section class="hl-sec">
+      <h3>Trending</h3>
+      <div id="hlTags"></div>
+    </section>
+    <section class="hl-sec" id="hlPeopleSec" hidden>
+      <h3>Who to follow</h3>
+      <div class="hl-people" id="hlPeople"></div>
+    </section>
+  </aside>
   <main class="dash-main">
     <section class="today-strip" id="todayStrip" aria-label="Your day" style="display:none">
       <div class="today-greet">
@@ -2643,8 +2751,12 @@
   // after every load, edit, delete, and reaction, so Home and Profile's
   // "Your posts" never drift out of sync with each other.
   function renderFeedLists(){
-    $('feedPostsDynamic').innerHTML = homeFeedPosts.map(feedPostHTML).join('');
+    const tag = typeof feedTagFilter === 'string' ? feedTagFilter : '';
+    const posts = tag ? homeFeedPosts.filter(p => postTags(p).some(t => t.toLowerCase() === tag)) : homeFeedPosts;
+    const chip = tag ? `<div class="feed-tag-filter">Showing posts tagged <b>#${escHtml(tag)}</b><button type="button" data-clear-tag>Show all posts</button></div>` : '';
+    $('feedPostsDynamic').innerHTML = chip + posts.map(feedPostHTML).join('');
     renderOwnPosts();
+    renderHomeLeft();
   }
   async function loadHomeFeed(token){
     if(!token) return;
@@ -3365,7 +3477,7 @@
     revealPanel($('progressivePortalPanel'), false);
     revealPanel($('ezlynxPortalPanel'), false);
     $('comingSoonPanel').style.display = 'none';
-    document.querySelector('.dash').classList.remove('wide-main');
+    document.querySelector('.dash').classList.remove('wide-main', 'home-3col');
     const panel = $('viewedProfilePanel');
     panel.style.display = '';
     panel.innerHTML = viewProfileBackHTML() + '<div class="coming-soon"><h3>Loading…</h3></div>';
@@ -3418,6 +3530,7 @@
     const statusPill = $('accountStatusPill');
     statusPill.textContent = isInactive ? 'Inactive' : 'Active';
     statusPill.classList.toggle('inactive', isInactive);
+    renderTodayStrip(); // also refreshes the Home left column
 
     const subEl = $('profileSub');
     const roleEl = $('profileRole');
@@ -3707,7 +3820,84 @@
     $('todayNext').dataset.todayGo = nextKey || 'learning';
     $('todayNextLabel').textContent = nextKey ? 'Up next in training' : 'Training';
     $('todayNextVal').textContent = nextKey ? learningItemLabel(nextKey) : 'All started, go for a best score';
+    renderHomeLeft();
   }
+  // ===== Home left column =====
+  // Built only from data the page already has (profile, scorecards,
+  // Learning Hub progress, the loaded feed) - no new API calls. Each part
+  // only rewrites its DOM when its HTML actually changes, since this runs
+  // on every World Clock minute tick and feed refresh.
+  var feedTagFilter = '';
+  function hlSet(el, html){ if(el && el._hl !== html){ el.innerHTML = html; el._hl = html; } }
+  function postTags(post){
+    const seen = new Set(), out = [];
+    String(post.body || '').replace(/(^|[\s(])#([a-zA-Z0-9_]+)/g, (m, pre, tag) => { const k = tag.toLowerCase(); if(!seen.has(k)){ seen.add(k); out.push(tag); } return m; });
+    return out;
+  }
+  function renderHomeLeft(){
+    if(!todayReady || !$('homeLeft')) return;
+    // You
+    hlSet($('hlAvatar'), $('sidebarProfileAvatar').innerHTML);
+    $('hlName').textContent = $('sidebarProfileName').textContent;
+    $('hlRole').textContent = $('sidebarProfileRole').textContent;
+    const pill = $('accountStatusPill');
+    $('hlStatus').textContent = pill.textContent;
+    $('hlStatus').className = pill.className;
+    // Learning progress (same rules as the Learning Hub's own bar)
+    const visited = learningVisited();
+    const done = key => { const slug = key.indexOf('game-') === 0 ? key.slice(5) : null; return (slug && myGameScores[slug] != null) || visited.has(key); };
+    const all = LEARNING_SECTIONS.flatMap(sec => sec.items).filter(it => !it[2]);
+    const started = all.filter(it => done(it[0])).length;
+    const next = all.find(it => !done(it[0]));
+    $('hlProgressFill').style.width = Math.round(started / Math.max(1, all.length) * 100) + '%';
+    $('hlProgressBar').setAttribute('aria-valuemax', all.length);
+    $('hlProgressBar').setAttribute('aria-valuenow', started);
+    $('hlProgressLabel').textContent = started + ' of ' + all.length;
+    $('hlNextKicker').textContent = next ? 'Up next' : 'All started';
+    $('hlNextName').textContent = next ? learningItemLabel(next[0]) : 'Go for a better best score';
+    $('hlNextBtn').dataset.todayGo = next ? next[0] : 'learning';
+    $('hlNextBtn').textContent = next ? 'Start' : 'Open';
+    // Latest score (mirrors the greeting card's slot)
+    let title = 'Latest score', val;
+    if(myScorecards === null) val = '<span class="today-muted">' + (todayScoreFailed ? 'Open your scorecard' : 'Loading\u2026') + '</span>';
+    else {
+      const sorted = myScorecards.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const latest = sorted.find(r => r.type === 'weekly') || sorted[0];
+      if(!latest) val = '<span class="today-muted">No check-ins yet</span>';
+      else { title = 'Latest ' + (latest.type === 'monthly' ? 'monthly' : 'weekly') + ' score'; val = latest.totalPct == null ? '\u2014' : escHtml(String(latest.totalPct)) + '% ' + scBandHTML(latest.totalPct); }
+    }
+    $('hlScoreTitle').textContent = title;
+    hlSet($('hlScoreVal'), val);
+    // Trending hashtags: how many loaded posts use each tag
+    const counts = new Map();
+    homeFeedPosts.forEach(p => postTags(p).forEach(t => { const k = t.toLowerCase(); const c = counts.get(k) || { tag:t, n:0 }; c.n++; counts.set(k, c); }));
+    const top = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 8);
+    hlSet($('hlTags'), top.length
+      ? '<div class="hl-tags">' + top.map(t => `<button type="button" class="hl-tag${feedTagFilter === t.tag.toLowerCase() ? ' on' : ''}" data-home-tag="${escHtml(t.tag.toLowerCase())}" aria-pressed="${feedTagFilter === t.tag.toLowerCase()}">#${escHtml(t.tag)} <small>${t.n}</small></button>`).join('') + '</div>'
+      : '<p class="hl-empty">No hashtags yet. Add one like #wins to your next post.</p>');
+    // Who to follow: people posting in the feed you don't follow yet
+    const seen = new Set(), people = [];
+    homeFeedPosts.forEach(p => {
+      const em = (p.authorEmail || '').toLowerCase();
+      if(!em || p.authorFollowing || seen.has(em) || (currentVaEmail && em === currentVaEmail.toLowerCase())) return;
+      seen.add(em); people.push(p);
+    });
+    $('hlPeopleSec').hidden = !people.length;
+    hlSet($('hlPeople'), people.slice(0, 4).map(p => {
+      const av = p.authorPhoto ? `<img src="${escHtml(p.authorPhoto)}" alt="">` : escHtml(initialsOf(p.authorName || 'LAVA'));
+      return `<div class="hl-person"><button type="button" class="hl-person-id" data-action="view-author-profile" data-email="${escHtml(p.authorEmail)}"><span class="hl-avatar">${av}</span><span class="hl-person-name">${escHtml(p.authorName || p.authorEmail)}</span></button><button type="button" class="follow-btn" data-action="toggle-follow" data-email="${escHtml(p.authorEmail)}">Follow</button></div>`;
+    }).join(''));
+  }
+  // Trending tag click filters the Home feed to posts using that tag; the
+  // same tag again (or Clear) shows everything.
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-home-tag],[data-clear-tag]');
+    if(!t) return;
+    const tag = t.dataset.homeTag || '';
+    feedTagFilter = (t.dataset.clearTag != null || feedTagFilter === tag) ? '' : tag;
+    renderFeedLists();
+    if(feedTagFilter) $('feedPanel').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-today-go]');
     if(go) setActiveNav(go.dataset.todayGo);
@@ -4432,6 +4622,7 @@
     $('feedPanel').style.display = isHome ? '' : 'none';
     $('todayStrip').style.display = isHome ? '' : 'none';
     document.querySelector('.dash-main').classList.toggle('home-view', isHome);
+    document.querySelector('.dash').classList.toggle('home-3col', isHome);
     if(isHome){ ensureTodayData(); renderTodayStrip(); }
     $('learnCrumb').style.display = inLearning ? '' : 'none';
     if(inLearning) $('learnCrumbName').textContent = learningItemLabel(key);
