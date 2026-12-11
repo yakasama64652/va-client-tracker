@@ -2850,6 +2850,33 @@
   .search.lb-topbar-search:not(:focus-within):hover svg{color:var(--snow)}
   html:not([data-theme]) .lb-topbar .search.lb-topbar-search:not(:focus-within):hover input{background:var(--lg-clear-hi);border-color:rgba(255,255,255,.24)}
   @media (prefers-reduced-motion:reduce){ .search.lb-topbar-search{transition:none!important} }
+  /* Agency Accountability: frozen header (Andy). The top bar, the title +
+     ticker row and the Filters / All Details toolbar stay put; only the
+     panel below them scrolls. Done by turning .lb-main into a column that
+     fits the screen and letting #mainPanel (then its .tbl-scroll) take the
+     rest, rather than sticky rows: the top bar is transparent by design, so
+     sticky rows let the title slide up behind it and garble. Scoped with
+     :has() to the Agency tab while its toolbar + panel are showing (every
+     other view hides them with an inline display:none), desktop only --
+     at <=980px the page scrolls as a whole. The panel keeps a 360px floor,
+     so on a very short window .lb-main scrolls as before. */
+  @media (min-width:981px){
+    .lb-main:has(> #mainPanel[data-tab="agency"]:not([style*="display: none"])):has(> #mainToolbar:not([style*="display: none"])){display:flex;flex-direction:column;padding-bottom:22px}
+    .lb-main:has(> #mainPanel[data-tab="agency"]:not([style*="display: none"])):has(> #mainToolbar:not([style*="display: none"])) > :not(#mainPanel){flex:none}
+    .lb-main > #mainPanel[data-tab="agency"]:not([style*="display: none"]){flex:1 1 0;min-height:360px;display:flex!important;flex-direction:column}
+    #mainPanel[data-tab="agency"] > *{flex:none}
+    #mainPanel[data-tab="agency"] > .tbl-scroll{flex:1 1 0;min-height:0;overflow:auto}
+    /* All Details renders its list + detail pane inside one table cell; make that
+       table chain block-level so the pane can fill the panel and keep its own
+       independent list scroll. */
+    #mainPanel[data-tab="agency"] .tbl-scroll:has(.amd-wrap){overflow:hidden}
+    #mainPanel[data-tab="agency"] .tbl-scroll > table:has(.amd-wrap),
+    #mainPanel[data-tab="agency"] .tbl-scroll > table:has(.amd-wrap) > tbody,
+    #mainPanel[data-tab="agency"] .tbl-scroll > table:has(.amd-wrap) > tbody > tr,
+    #mainPanel[data-tab="agency"] .tbl-scroll > table:has(.amd-wrap) > tbody > tr > td{display:block;width:100%;height:100%}
+    #mainPanel[data-tab="agency"] .tbl-scroll > table:has(.amd-wrap) > thead{display:none}
+    #mainPanel[data-tab="agency"] .amd-wrap{height:100%;min-height:0}
+  }
 </style>
 </head>
 <body>
@@ -5740,6 +5767,7 @@ function setTab(t){
   document.getElementById('mainToolbar').style.display = hideMain ? 'none' : 'flex';
   document.getElementById('stats').style.display = (hideMain || t==='agency') ? 'none' : 'flex';
   document.getElementById('mainPanel').style.display = hideMain ? 'none' : 'block';
+  document.getElementById('mainPanel').dataset.tab = t; // drives the frozen header (.lb-main:has(#mainPanel[data-tab="agency"]))
   // Accounts Hub now lives under the top-level "Reports" view, not a Main
   // Dashboard tab, but always force it closed here so switching to any
   // Main Dashboard tab reliably hides it regardless of how it was opened.
