@@ -2766,6 +2766,10 @@
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.4),inset 3px 3px 8px -4px rgba(255,255,255,.28),
       inset 0 -1px 0 rgba(255,255,255,.06),0 6px 16px -8px rgba(0,0,0,.9);
   }
+  /* Accounts Hub tab row uses the same sliding toggle: one joined control
+     (no gaps) that still wraps on narrow screens. */
+  .amhub-nav.amhub-seg{display:inline-flex;flex-wrap:wrap;gap:0;max-width:100%;margin-bottom:18px}
+  .amhub-nav.amhub-seg .amhub-tab{border:0;font-size:12.5px;padding:7px 14px}
   @media (prefers-reduced-motion:reduce){ .lg-seg-ind{transition:none} }
   /* ==== Login: triangle mesh lit by a cursor glow ===========================
      Effect and palette copied from a CodePen Andy supplied ("Move your
@@ -3242,14 +3246,14 @@
        visibility is just a display:block/none toggle either way. -->
   <div class="panel" id="agencyDetailsPanel" style="display:none; padding:24px 20px; min-height: 400px;">
     <div class="amhub" id="amHub" style="margin-top:0;padding-top:0;border-top:none;">
-      <div class="amhub-nav" id="amHubNav">
-        <button class="amhub-tab active" data-am="accounts">Accounts</button>
-        <button class="amhub-tab" data-am="dashboard">Dashboard</button>
-        <button class="amhub-tab" data-am="health">Health</button>
-        <button class="amhub-tab" data-am="quality">Data Quality</button>
-        <button class="amhub-tab" data-am="reports">Team Reports</button>
-        <button class="amhub-tab" data-am="concerns">Concerns</button>
-        <button class="amhub-tab" data-am="cancelled">Cancelled</button>
+      <div class="amhub-nav amhub-seg" id="amHubNav">
+        <button type="button" class="amhub-tab active on" data-am="accounts">Accounts</button>
+        <button type="button" class="amhub-tab" data-am="dashboard">Dashboard</button>
+        <button type="button" class="amhub-tab" data-am="health">Health</button>
+        <button type="button" class="amhub-tab" data-am="quality">Data Quality</button>
+        <button type="button" class="amhub-tab" data-am="reports">Team Reports</button>
+        <button type="button" class="amhub-tab" data-am="concerns">Concerns</button>
+        <button type="button" class="amhub-tab" data-am="cancelled">Cancelled</button>
       </div>
       <div id="amHubBody"></div>
     </div>
@@ -7077,11 +7081,11 @@ function amhCancelledHTML(){
 }
 function amhWireCancelled(){
   const viewSeg=document.getElementById('amHubCancelledViewSeg');
-  if(viewSeg) viewSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledViewMode=b.dataset.v; amHubSearch=''; renderAmHubBody(); });
+  if(viewSeg){ viewSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledViewMode=b.dataset.v; amHubSearch=''; renderAmHubBody(); }); lgSegInit(viewSeg,'amhCancelledView'); }
   if(amhCancelledViewMode==='vas'){
     wireDebouncedSearch('amHubSearchInput', v=>{ amHubSearch=v; renderAmHubBody(); });
     const sortSeg=document.getElementById('amHubCancelledSortSeg');
-    if(sortSeg) sortSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledVaSort=b.dataset.s; renderAmHubBody(); });
+    if(sortSeg){ sortSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ amhCancelledVaSort=b.dataset.s; renderAmHubBody(); }); lgSegInit(sortSeg,'amhCancelledSort'); }
     document.querySelectorAll('#amHubBody [data-agency]').forEach(el=>{
       el.onclick=()=>goToAgencyRecord(el.dataset.agency);
     });
@@ -7100,9 +7104,11 @@ function renderAmHubBody(){
   else { body.innerHTML=amhCancelledHTML(); amhWireCancelled(); }
 }
 function renderAmHub(){
-  document.querySelectorAll('#amHubNav .amhub-tab').forEach(b=>b.classList.toggle('active', b.dataset.am===amHubMode));
+  document.querySelectorAll('#amHubNav .amhub-tab').forEach(b=>{ const on=b.dataset.am===amHubMode; b.classList.toggle('active', on); b.classList.toggle('on', on); });
+  const nav=document.getElementById('amHubNav'); if(nav && nav.lgSync) nav.lgSync();
   renderAmHubBody();
 }
+lgSegInit(document.getElementById('amHubNav'),'amHubNav');
 document.getElementById('amHubNav').querySelectorAll('.amhub-tab').forEach(b=>b.onclick=()=>{ amHubMode=b.dataset.am; amHubSearch=''; amHubPocFilter=''; amhDueSoonPage=1; amHubConcernSeverityFilter=''; amHubConcernResolvedFilter=''; amHubConcernPocFilter=''; amHubConcernDateFrom=''; amHubConcernDateTo=''; renderAmHub(); });
 function distinct(key){
   const s=new Set();
@@ -7201,6 +7207,8 @@ if(!window.__weekFilterOutsideWired){
    where the pills are under `key`, and the rebuilt toggle starts them
    there and slides them to the new spot instead of jumping. */
 function lgSegInit(seg, key){
+  if(!seg) return;
+  lgSegInit._prev=lgSegInit._prev||{}; // may run before the line below that sets it
   seg.classList.add('lg-seg');
   const hov=document.createElement('span'); hov.className='lg-seg-ind lg-seg-hover'; hov.setAttribute('aria-hidden','true');
   const act=document.createElement('span'); act.className='lg-seg-ind lg-seg-active'; act.setAttribute('aria-hidden','true');
@@ -7217,6 +7225,9 @@ function lgSegInit(seg, key){
     if(instant){ void ind.offsetWidth; ind.style.transition=''; }
   };
   const activeBtn=()=>seg.querySelector('button.on');
+  // For a toggle whose DOM stays put (the Accounts Hub tab row): call
+  // seg.lgSync() after moving .on and the pills slide to it.
+  seg.lgSync=()=>{ put(act,box(activeBtn())); const h=seg.querySelector('button:hover'); put(hov,h?box(h):box(null)); };
   const prev=lgSegInit._prev[key]; delete lgSegInit._prev[key];
   requestAnimationFrame(()=>{
     if(!seg.isConnected) return;
@@ -7244,7 +7255,7 @@ function lgSegInit(seg, key){
     new ResizeObserver(()=>{ if(first){ first=false; return; } put(act,box(activeBtn()),true); if(!seg.matches(':hover')) put(hov,box(null),true); }).observe(seg);
   }
 }
-lgSegInit._prev={};
+lgSegInit._prev=lgSegInit._prev||{};
 function buildFilters(){
   const box=$('#filters'); box.innerHTML='';
   if(tab==='notes'){
