@@ -2310,6 +2310,17 @@
   .ofc-va{font:inherit;font-weight:700;color:var(--snow);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--fissure);text-underline-offset:3px}
   .ofc-va:hover{text-decoration-color:currentColor}
   .ofc-va:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  /* by id: outranks the glass theme's html:not([data-theme]) :is(.panel,…) (clear background, position:relative) */
+  #officePop{position:absolute;top:12px;z-index:2;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);width:min(340px,44%);max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain;padding:14px 16px 12px;font-size:13px;background:var(--basalt-2);background:color-mix(in srgb,var(--basalt-2) 94%,transparent);box-shadow:0 18px 44px -14px rgba(0,0,0,.65)}
+  html:not([data-theme]) #officePop{background:rgba(16,16,22,.93)}
+  .ofc-pop.right{right:12px}
+  .ofc-pop.left{left:12px}
+  .ofc-pop h4{margin-top:0;padding-right:30px}
+  .ofc-pop-x{position:absolute;top:8px;right:8px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--fissure);background:transparent;color:var(--ash);font-size:18px;line-height:1;cursor:pointer}
+  .ofc-pop-x:hover{color:var(--snow);border-color:var(--ash-dim)}
+  .ofc-pop-x:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .ofc-tv .ofc-pop{display:none}
+  @media (max-width:720px){ .ofc-pop{display:none} }
   .ofc-act{margin-left:auto;font:600 11px/1 var(--body);padding:5px 10px;border-radius:999px;border:1px solid var(--fissure);background:transparent;color:var(--snow);cursor:pointer;white-space:nowrap}
   .ofc-act:hover{border-color:var(--magma);color:var(--magma)}
   .ofc-act:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -14700,7 +14711,28 @@ function officeAsk(p){
   if(p.state==='desk' && p.role!=='ai') p.face='down';
   p.nextIdle=Math.max(p.nextIdle||0,performance.now()+12000);
 }
-function officeRenderSide(){
+/* Desk card: the same Desk details, floated over the office the moment a
+   bot (or its name tag) is clicked, so nobody has to scroll down to read
+   it. It docks on the side of the stage away from that bot (picked once,
+   in officeSelect, so it doesn't jump while the bot walks), scrolls on its
+   own, keeps its scroll position across live re-renders, and closes with
+   its X, Escape, a click on empty floor, or clicking the bot again.
+   Hidden in TV mode and on narrow screens, where Desk details below the
+   office is still there. */
+function officeRenderSide(){ officeRenderSideBody(); officeRenderPop(); }
+function officeRenderPop(){
+  const pop=document.getElementById('officePop'), det=document.getElementById('officeDetail');
+  if(!pop || !det || !office) return;
+  const p=office.people.find(q=>q.key===office.selected);
+  if(!p){ pop.hidden=true; pop.innerHTML=''; return; }
+  const keep=pop.hidden?0:pop.scrollTop;
+  pop.className='panel ofc-pop '+(office.popSide||'right');
+  pop.innerHTML='<button type="button" class="ofc-pop-x" aria-label="Close desk details" title="Close">&times;</button>'+det.innerHTML;
+  pop.hidden=false; pop.scrollTop=keep;
+  officeBindDetail(pop,p);
+  pop.querySelector('.ofc-pop-x').onclick=()=>officeSelect(p.key);
+}
+function officeRenderSideBody(){
   const logEl=document.getElementById('officeLog'), detEl=document.getElementById('officeDetail');
   const d=office.data; if(!logEl||!detEl) return;
   const todays=d.todayNotes.slice().reverse().sort((a,b)=>(office.live.has(officeNoteId(b))?1:0)-(office.live.has(officeNoteId(a))?1:0));
@@ -14766,6 +14798,8 @@ function officeOpenNote(vaId,concern){
 }
 function officeSelect(key){
   office.selected=office.selected===key?null:key;
+  const sp=office.people.find(q=>q.key===office.selected);
+  if(sp){ const at=oIso(sp.x,sp.y); office.popSide=at.x<OFFICE_W*0.5?'right':'left'; }
   officeRenderOverlay(); officeRenderSide();
 }
 /* ---------- Replay today ----------
@@ -15188,7 +15222,7 @@ function renderOfficeView(){
   if(office && office.tv) officeTv(false);
   host.innerHTML=`
     <div class="scr-header">
-      <p>A live view of the team's check-in work. When a check-in is logged in Client Notes/Records, that Account Manager's bot walks to the Zoom room, phone booth or mail room to match the note's Channel. Click a bot to ask what's on its plate, and log a check-in for any VA on its desk right from Desk details. Leave this open on a spare screen, or use TV mode, and it updates on its own.</p>
+      <p>A live view of the team's check-in work. When a check-in is logged in Client Notes/Records, that Account Manager's bot walks to the Zoom room, phone booth or mail room to match the note's Channel. Click a bot to open its desk card right on the office: ask what's on its plate, and log a check-in for any VA on its desk. Leave this open on a spare screen, or use TV mode, and it updates on its own.</p>
     </div>
     <div class="ofc-wrap" id="officeWrap">
       <div class="ofc-toolbar">
@@ -15206,6 +15240,7 @@ function renderOfficeView(){
       <div class="ofc-stage">
         <canvas id="officeCanvas" width="${OFFICE_W}" height="${OFFICE_H}" aria-label="Animated office of robots, one for each Account Manager and Team Lead, plus three AI helper bots"></canvas>
         <div class="ofc-overlay" id="officeOverlay"></div>
+        <div class="panel ofc-pop" id="officePop" role="dialog" aria-label="Desk details" hidden></div>
         <div class="ofc-closed" id="officeClosed" hidden>After hours. The team has gone home; the AI helpers keep working.</div>
         <div class="ofc-banner" id="officeBanner" role="status" aria-live="polite" hidden></div>
         <button type="button" class="ofc-tv-exit" id="officeTvExit">Exit TV mode</button>
@@ -15234,7 +15269,17 @@ function renderOfficeView(){
     office.people.forEach(p=>{ if(p.vacant||p.state==='out') return; const s=oIso(p.x,p.y); if(x>s.x-8 && x<s.x+8 && y>s.y-26 && y<s.y+3){ const dd=Math.abs(x-s.x)+Math.abs(y-s.y+11); if(dd<bd){ bd=dd; best=p; } } });
     return best;
   };
-  canvas.addEventListener('click',ev=>{ const p=hit(ev); if(p){ office.selected=null; officeSelect(p.key); if(office.tv) officeAsk(p); } });
+  canvas.addEventListener('click',ev=>{ const p=hit(ev); if(p){ office.selected=null; officeSelect(p.key); if(office.tv) officeAsk(p); } else if(office.selected && !office.tv) officeSelect(office.selected); });
+  if(!window._officePopEsc){
+    window._officePopEsc=true;
+    document.addEventListener('keydown',e=>{
+      if(e.key!=='Escape' || !office || !office.selected || office.tv) return;
+      if(document.querySelector('.drawer.open, #drawer.open')) return;
+      const pop=document.getElementById('officePop'), dr=document.getElementById('drawer');
+      if(!pop || pop.hidden || (dr && dr.classList.contains('open'))) return;
+      officeSelect(office.selected);
+    }, true);
+  }
   canvas.addEventListener('mousemove',ev=>{ canvas.style.cursor=hit(ev)?'pointer':''; });
   const wrap=document.getElementById('officeWrap');
   wrap.addEventListener('mousemove',officeTvIdle);
