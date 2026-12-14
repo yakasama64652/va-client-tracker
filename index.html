@@ -2310,6 +2310,9 @@
   .ofc-va{font:inherit;font-weight:700;color:var(--snow);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--fissure);text-underline-offset:3px}
   .ofc-va:hover{text-decoration-color:currentColor}
   .ofc-va:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .ofc-act{margin-left:auto;font:600 11px/1 var(--body);padding:5px 10px;border-radius:999px;border:1px solid var(--fissure);background:transparent;color:var(--snow);cursor:pointer;white-space:nowrap}
+  .ofc-act:hover{border-color:var(--magma);color:var(--magma)}
+  .ofc-act:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   .ofc-settings{padding:12px 18px;display:grid;gap:10px;font-size:13px;color:var(--snow)}
   .ofc-settings[hidden]{display:none}
   .ofc-set-row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
@@ -13490,7 +13493,17 @@ function renderShowRateBody(){
      Claude via /api/write op:'ai' if ANTHROPIC_API_KEY is ever set on the
      server; they cache results in this browser (reminders/risk once a day,
      the summary once a week from Friday) and walk their results over to
-     the mail room or the right desk. */
+     the mail room or the right desk.
+   - Bots are smooth vector robots (oRR/oDot) whose faces read their desk:
+     happy when caught up, worried with a sweat drop at 3+ overdue / 2+
+     flagged. They swing their arms, type at the desk, and carry what their
+     trip needs (mug, envelope, phone, tablet, clipboard); a coffee run
+     leaves a steaming mug on the desk for two minutes.
+   - Extras: the mail room printer stacks one page per check-in
+     logged today and prints a new one live; a water cooler, a fish tank,
+     scrolling monitors and a robot vacuum making rounds.
+   - Desk details: every overdue / due-today VA has "Log check-in" and every
+     flagged VA "Add concern note" (officeOpenNote). */
 const OFFICE_W=400, OFFICE_H=250, OFFICE_OX=176, OFFICE_OY=46;
 const OFFICE_ATTENTION_RETENTION=['Red Flag','VA Concern','Client Concern'];
 const OFFICE_GONE_RETENTION=['Resigned','Terminated','AWOL'];
@@ -13847,6 +13860,49 @@ function officeBuildProps(){
     }
   });
   add(14.1+20.3,c=>{ if(office && officeSeason()==='autumn'){ const p=oIso(14.1,20.3); c.fillStyle='#E07A1F'; c.beginPath(); c.ellipse(p.x,p.y-2,3.5,2.3,0,0,Math.PI*2); c.fill(); oPx(c,p.x,p.y-5,1,2,'#4A6B1F'); } });
+  /* Mail room printer: one page in the out-tray per check-in
+     logged today (up to 8), and it prints a fresh page, green light
+     blinking, the moment a new one comes in (office.printUntil, set in
+     officeSync). */
+  add(1.7+9.8,c=>{
+    oBox(c,1.2,9.4,1.0,0.8,0,5,'#5C6476','#7C8496');
+    oBox(c,1.25,9.43,0.9,0.45,5,3.4,'#DDE2EC','#F4F6FB');
+    oBox(c,1.35,9.45,0.7,0.16,8.4,0.9,'#2B2F3A','#3A3F55');
+    const now=performance.now(), busy=!!(office && office.printUntil>now);
+    const n=office && office.data ? Math.min(8,(office.data.todayNotes||[]).length) : 0;
+    for(let i=0;i<n;i++) oBox(c,1.4,9.91,0.6,0.26,5+i*0.32,0.32,i%2?'#E9E4D6':'#FFFFFF');
+    if(busy){ const k=Math.min(1,1-(office.printUntil-now)/4000); oBox(c,1.4,9.75,0.6,0.1+0.3*k,5.3+n*0.32,0.25,'#FFFFFF'); }
+    const lp=oIso(2.11,9.88,7.4); oDot(c,lp.x,lp.y,0.55,busy?(Math.floor(now/140)%2?'#3ED598':'#1B2030'):'#2F9E6E');
+    if(busy) oGlow(lp.x,lp.y,4,'62,213,152',0.35);
+  });
+  // water cooler beside the AI helpers' rack
+  add(11.25+17.6,c=>{
+    oBox(c,11.0,17.35,0.5,0.5,0,9,'#C9CFDC','#E4E7EE');
+    const p=oIso(11.25,17.6,9);
+    oRR(c,p.x-2.4,p.y-8.2,4.8,7.4,2,'rgba(110,180,250,.82)');
+    oRR(c,p.x-1.6,p.y-9.4,3.2,1.6,0.7,'rgba(150,205,255,.92)');
+    c.fillStyle='rgba(255,255,255,.55)'; c.fillRect(p.x-1.6,p.y-7.4,0.8,5);
+    const t=performance.now()/1000;
+    for(let k=0;k<2;k++){ const u=(t*0.5+k*0.5)%1; c.fillStyle='rgba(255,255,255,'+(0.7*(1-u)).toFixed(2)+')'; c.beginPath(); c.arc(p.x+0.6-k,p.y-1.5-u*6,0.45,0,Math.PI*2); c.fill(); }
+    const tp=oIso(11.25,17.85,6.5); oDot(c,tp.x-1,tp.y,0.5,'#5BA4FF'); oDot(c,tp.x+1,tp.y,0.5,'#E5484D');
+  });
+  // fish tank at the edge of the lounge
+  add(26.45+15.9,c=>{
+    oBox(c,26.05,15.1,0.8,1.6,0,6,'#2B3577','#3D4AA0');
+    oBoxC(c,26.1,15.15,0.7,1.5,6,9,'rgba(160,220,255,.35)','rgba(60,150,220,.55)','rgba(40,120,200,.62)');
+    oWallY(c,15.2,16.6,6,7.2,'#E8D19A',26.81);
+    const t=performance.now()/1000;
+    [[15.5,'#3ED598'],[16.35,'#2F9E6E']].forEach(([g,col])=>{ const b=oIso(26.81,g,7); for(let i=0;i<5;i++){ c.fillStyle=col; c.fillRect(b.x+Math.sin(t*2+i+g)*0.6,b.y-i*1.2-1.2,1,1.2); } });
+    [['#FF7A33',0],['#FFD24A',1.7],['#FF5C8A',3.1]].forEach(([col,o],k)=>{
+      const u=(Math.sin(t*0.6+o)+1)/2, g=15.3+u*1.2, z=9.4+k*1.7+Math.sin(t*1.3+o)*0.5, fp=oIso(26.81,g,z);
+      const left=Math.cos(t*0.6+o)>0; // swimming toward the viewer's left
+      c.fillStyle=col; c.beginPath(); c.ellipse(fp.x,fp.y,1.3,0.75,0,0,Math.PI*2); c.fill();
+      const tx=fp.x+(left?1.3:-1.3); c.beginPath(); c.moveTo(tx,fp.y); c.lineTo(tx+(left?1:-1),fp.y-0.8); c.lineTo(tx+(left?1:-1),fp.y+0.8); c.closePath(); c.fill();
+    });
+    for(let k=0;k<3;k++){ const u=(t*0.4+k/3)%1, b=oIso(26.81,16.45,7.5+u*7); c.fillStyle='rgba(255,255,255,'+(0.75*(1-u)).toFixed(2)+')'; c.beginPath(); c.arc(b.x+Math.sin(u*9)*0.4,b.y,0.4,0,Math.PI*2); c.fill(); }
+    oBox(c,26.05,15.1,0.8,1.6,15,0.8,'#2B3577','#3D4AA0');
+    const g=oIso(26.81,15.9,11); oGlow(g.x,g.y,12,'90,180,255',0.22);
+  });
   // plants
   plant(13.3,0.9,true); plant(26.3,0.9,true); plant(0.7,7.9,false); plant(26.3,8.6,false); plant(26.3,20.2,true); plant(12.2,20.3,false); plant(0.7,15.9,false);
   return props;
@@ -13862,6 +13918,17 @@ function officeDrawDesk(c,p,now){
   const flick=Math.floor(now/900+officeHash(p.name))%7===0;
   oWallX(c,dx+1.09,dx+1.43,10.5,16,off?'#1B1D27':flick?'#B8ECFF':'#7FD8FF',dy+0.36);
   if(!off){ const sp=oIso(dx+1.26,dy+0.36,13); oGlow(sp.x,sp.y,10,'120,210,255',0.22); }
+  // text scrolling up the screen while the bot is at its desk
+  if(!off && p.state==='desk'){
+    const sc=now/700+officeHash(p.name)%5;
+    for(let k=0;k<4;k++){ const z=11.4+((k+sc)%4)*1.1; const len=0.12+((k*7+Math.floor(sc))%3)*0.06; oWallX(c,dx+1.14,dx+1.14+len,z,z+0.35,'rgba(20,60,90,.55)',dy+0.365); }
+  }
+  // the mug it brought back from the coffee bar
+  if(!off && p.mugUntil>performance.now()){
+    oBox(c,dx+0.95,dy+0.55,0.22,0.22,9,2.6,'#E4E7EE','#FFFFFF');
+    const m=oIso(dx+1.06,dy+0.66,11.8);
+    for(let i=0;i<2;i++){ const u=((now/1200)+i*0.5)%1; c.fillStyle='rgba(255,255,255,'+(0.5*(1-u)).toFixed(2)+')'; c.beginPath(); c.arc(m.x+Math.sin(u*6+i)*0.6,m.y-1-u*4,0.5,0,Math.PI*2); c.fill(); }
+  }
   // gold cup: best show rate this week
   if(p.role==='am' && office.data && office.data.bestAm===p.name){
     const t=oIso(dx+1.35,dy+0.62,9);
@@ -13871,7 +13938,7 @@ function officeDrawDesk(c,p,now){
   }
   // green star: nothing overdue (Account Managers) / nothing flagged (Team Leads)
   if(s.caughtUp){
-    const t=oIso(dx+1.26,dy+0.36,19.5), g='#3ED598';
+    const t=oIso(dx+0.12,dy+0.66,13), g='#3ED598';
     oPx(c,t.x,t.y-3,1,1,g); oPx(c,t.x-1,t.y-2,3,1,g); oPx(c,t.x-3,t.y-1,7,1,g); oPx(c,t.x-2,t.y,5,1,g); oPx(c,t.x-2,t.y+1,2,1,g); oPx(c,t.x+1,t.y+1,2,1,g);
   }
   if(p.role==='am'){
@@ -13886,38 +13953,164 @@ function officeDrawChair(c,p){
   const s=p.seatT.approach[p.seatT.approach.length-1];
   oBox(c,s.x-0.3,s.y-0.42,0.6,0.12,4,9,'#4A5288'); oBox(c,s.x-0.3,s.y-0.3,0.6,0.6,0,4,'#3B4270','#4A5288');
 }
+/* Rounded vector shapes (the canvas is drawn at the screen's own
+   resolution, so these stay smooth at any size). */
+function oRR(c,x,y,w,h,r,fill){
+  r=Math.max(0,Math.min(r,w/2,h/2));
+  c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+  c.fillStyle=fill; c.fill();
+}
+function oDot(c,x,y,r,fill){ c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fillStyle=fill; c.fill(); }
+const OFFICE_BOT_OUT='rgba(22,16,44,.82)';
+/* A bot's face reads its desk: happy eyes when it is all caught up (or
+   celebrating), a worried face and a sweat drop at 3+ overdue check-ins
+   (Account Managers) or 2+ flagged VAs (Team Leads). */
+function officeBotMood(p){
+  const s=p.stats||{};
+  if(p.bubble && p.bubble.tone==='party') return 'happy';
+  if(p.role==='am' && (s.overdue||[]).length>=3) return 'worried';
+  if(p.role==='tl' && (s.flagged||[]).length>=2) return 'worried';
+  if(s.caughtUp) return 'happy';
+  return '';
+}
+/* What a bot carries for the trip it is on: a mug to the coffee bar (and
+   back to the desk), an envelope to the mail room, a phone at its ear in
+   the booth, a tablet for a Zoom check-in, a clipboard for a desk visit. */
+function officeBotCarry(p){
+  if(p.role==='ai') return p.job && p.state!=='desk' ? (p.key==='ai:reminders'?'mail':'clip') : '';
+  if(p.job && (p.state==='away' || (p.state==='walk' && p.dest==='trip'))){
+    const t=p.job.target||{};
+    if(t.room==='coffee') return 'mug';
+    if(t.room==='mail') return 'mail';
+    if(t.room==='phone') return p.state==='away'?'phone':'';
+    if(t.room==='zoom') return t.meeting?'':'tablet';
+    if(t.room==='visit') return 'clip';
+    return '';
+  }
+  if(p.state==='walk' && p.dest==='home' && p.lastRoom==='coffee') return 'mug';
+  return '';
+}
+function officeDrawCarry(c,k,h,now){
+  const x=h.x, y=h.y, OUT=OFFICE_BOT_OUT;
+  if(k==='mug'){
+    oRR(c,x-1.6,y-3.4,3.2,3.6,0.7,OUT); oRR(c,x-1.15,y-3,2.3,2.9,0.5,'#FFFFFF');
+    c.strokeStyle='#FFFFFF'; c.lineWidth=0.6; c.beginPath(); c.arc(x+1.45,y-1.6,0.8,-Math.PI/2,Math.PI/2); c.stroke();
+    c.fillStyle='#7A4520'; c.fillRect(x-1.05,y-2.95,2.1,0.5);
+    for(let i=0;i<2;i++){ const u=((now/1100)+i*0.5)%1; c.fillStyle='rgba(255,255,255,'+(0.55*(1-u)).toFixed(2)+')'; c.beginPath(); c.arc(x-0.4+i*0.9+Math.sin(u*6+i)*0.5,y-3.8-u*3.5,0.5,0,Math.PI*2); c.fill(); }
+  } else if(k==='mail'){
+    oRR(c,x-2.6,y-3.4,5.2,3.6,0.5,OUT); oRR(c,x-2.2,y-3,4.4,2.8,0.3,'#FFFDF6');
+    c.strokeStyle='#C9B98F'; c.lineWidth=0.45; c.beginPath(); c.moveTo(x-2.2,y-3); c.lineTo(x,y-1.5); c.lineTo(x+2.2,y-3); c.stroke();
+    oDot(c,x,y-1.6,0.45,'#E5484D');
+  } else if(k==='tablet'){
+    oRR(c,x-2.6,y-4,5.2,4,0.7,OUT); oRR(c,x-2.2,y-3.6,4.4,3.2,0.4,'#7FD8FF');
+    c.fillStyle='rgba(255,255,255,.55)'; c.fillRect(x-1.6,y-3,2.4,0.4); c.fillRect(x-1.6,y-2.2,3,0.4);
+    oGlow(x,y-2,6,'120,210,255',0.25);
+  } else if(k==='clip'){
+    oRR(c,x-2.2,y-4.6,4.4,5,0.6,OUT); oRR(c,x-1.8,y-4.2,3.6,4.3,0.4,'#B9773C'); oRR(c,x-1.4,y-3.6,2.8,3.4,0.2,'#FFFFFF');
+    oRR(c,x-0.8,y-4.7,1.6,0.9,0.3,'#9AA1B2'); c.fillStyle='#9AA1B2'; c.fillRect(x-1,y-2.6,2,0.35); c.fillRect(x-1,y-1.7,1.5,0.35);
+  } else if(k==='phone'){
+    oRR(c,x-0.95,y-2.6,1.9,4.6,0.95,OUT); oRR(c,x-0.55,y-2.2,1.1,3.8,0.55,'#2B2F3A');
+  }
+}
 function officeDrawBot(c,p,now){
-  const s=oIso(p.x,p.y), L=p.look;
+  const s=oIso(p.x,p.y), L=p.look, OUT=OFFICE_BOT_OUT;
   const walking=p.state==='walk';
   const sit=p.state==='desk' ? (p.role==='ai'?0:2) : (p.state==='away' && p.job && p.job.target.sit) ? p.job.target.sit : 0;
-  const bob=walking && Math.floor(now/160)%2 ? 1 : 0;
-  const x=Math.round(s.x), y=Math.round(s.y)+sit-bob;
-  c.fillStyle='rgba(20,10,40,.28)'; c.beginPath(); c.ellipse(s.x,s.y,5,2,0,0,Math.PI*2); c.fill();
-  // legs (wheels when sitting)
-  const step=walking?Math.floor(now/160)%2:0;
-  oPx(c,x-3,y-3+(step?1:0),2,3-(step?1:0),'#3A3F55'); oPx(c,x+1,y-3+(step?0:1),2,3-(step?0:1),'#3A3F55');
+  const t=(now+L.blink)/1000;
+  const stride=walking?Math.sin(t*Math.PI*5.4):0;
+  const bob=walking?Math.abs(stride)*1.1:Math.sin(t*1.7)*0.3;
+  const x=s.x, gy=s.y+sit, y=gy-bob;
+  const dir=p.face==='left'?-1:p.face==='right'?1:0, back=p.face==='up';
+  const mood=officeBotMood(p), carry=officeBotCarry(p);
+  const party=!!(p.bubble && p.bubble.tone==='party'), talking=!!p.bubble;
+  // shadow + feet
+  c.fillStyle='rgba(20,10,40,.28)'; c.beginPath(); c.ellipse(s.x,s.y,5.6,2.1,0,0,Math.PI*2); c.fill();
+  const lift=v=>Math.max(0,v)*1.4;
+  oRR(c,x-3.9,gy-2.5-lift(stride),3,2.2,1,'#3A3F55'); oRR(c,x+0.9,gy-2.5-lift(-stride),3,2.2,1,'#3A3F55');
+  // arms: swing while walking, type at the desk, wave at a party, hold what they carry
+  const atDesk=p.state==='desk' && p.role!=='ai';
+  const typing=atDesk && Math.floor(now/(170+L.blink%80))%2;
+  let lh, rh;
+  if(party){ lh={x:x-5.8,y:y-5}; rh={x:x+6.4+Math.sin(now/120)*1.2,y:y-13.5}; }
+  else if(carry==='phone'){ lh={x:x-5.6,y:y-4.6}; rh={x:x+6.6,y:y-14.2}; }
+  else if(carry){ lh={x:x-5.6,y:y-4.6+stride*0.8}; rh={x:x+2.6,y:y-5.2}; }
+  else if(atDesk && !back){ lh={x:x-2.8,y:y-4.4-(typing?0.9:0)}; rh={x:x+2.8,y:y-4.4-(typing?0:0.9)}; }
+  else { lh={x:x-5.7,y:y-4.6+stride*1.3}; rh={x:x+5.7,y:y-4.6-stride*1.3}; }
+  const shL={x:x-4.3,y:y-8}, shR={x:x+4.3,y:y-8};
+  const arm=(sh,h)=>{
+    c.lineCap='round';
+    c.strokeStyle=OUT; c.lineWidth=2.5; c.beginPath(); c.moveTo(sh.x,sh.y); c.lineTo(h.x,h.y); c.stroke();
+    c.strokeStyle='#A9B1C3'; c.lineWidth=1.5; c.beginPath(); c.moveTo(sh.x,sh.y); c.lineTo(h.x,h.y); c.stroke();
+    oDot(c,h.x,h.y,1.45,OUT); oDot(c,h.x,h.y,1.05,'#D5DAE6');
+  };
+  const front=h=>!back && Math.abs(h.x-x)<4.6;
+  if(!front(lh)) arm(shL,lh); if(!front(rh)) arm(shR,rh);
   // body
-  oPx(c,x-4,y-8,8,5,'#C9CFDC'); oPx(c,x-4,y-4,8,1,'#9AA1B2'); oPx(c,x-1,y-7,2,2,L.accent);
-  const typing=p.state==='desk' && Math.floor(now/(170+L.blink%80))%2;
-  oPx(c,x-5,y-7+(typing?1:0),1,3,'#AEB5C6'); oPx(c,x+4,y-7+(typing?0:1),1,3,'#AEB5C6');
-  oPx(c,x-1,y-9,2,1,'#5A6078');
-  // head
-  oPx(c,x-6,y-18,12,9,L.head); oPx(c,x-6,y-10,12,1,oShade(L.head,-0.25)); oPx(c,x-5,y-18,10,1,oShade(L.head,0.4));
-  if(p.face==='up'){
-    oPx(c,x-3,y-15,6,1,oShade(L.head,-0.2)); oPx(c,x-3,y-13,6,1,oShade(L.head,-0.2));
-  } else {
-    oPx(c,x-4,y-16,8,5,'#1B2233');
-    const shift=p.face==='left'?-1:p.face==='right'?1:0;
-    const blink=((now+L.blink)%3600)<140;
-    if(blink){ oPx(c,x-3+shift,y-14,2,1,'#7CF3FF'); oPx(c,x+1+shift,y-14,2,1,'#7CF3FF'); }
-    else { oPx(c,x-3+shift,y-15,2,2,'#7CF3FF'); oPx(c,x+1+shift,y-15,2,2,'#7CF3FF'); }
-    oPx(c,x-1+shift,y-12,2,1,'#3E5A80');
-  }
-  // antenna: amber for Account Managers, pink for Team Leads
-  oPx(c,x,y-21,1,3,'#5A6078');
+  oRR(c,x-5,y-10,10,8.2,3.2,OUT);
+  const bg=c.createLinearGradient(0,y-9.4,0,y-2.4); bg.addColorStop(0,'#F3F5FA'); bg.addColorStop(1,'#A9B1C3');
+  oRR(c,x-4.4,y-9.4,8.8,7,2.7,bg);
+  if(!back){
+    oRR(c,x-2.4,y-7.8,4.8,3.2,1.2,'#2B3045'); oDot(c,x,y-6.2,1.05,L.accent);
+    if(Math.floor(t*1.3)%2) oGlow(x,y-6.2,5,officeHexRgb(L.accent),0.3);
+  } else oRR(c,x-2.6,y-8.6,5.2,4.6,1.2,oShade('#A9B1C3',-0.12));
+  if(front(lh)) arm(shL,lh); if(front(rh)) arm(shR,rh);
+  // ear pods + antenna (amber: Account Managers, pink: Team Leads, own colour: AI helpers)
+  const hy=y-10, ear=oShade(L.accent,-0.15);
+  oDot(c,x-7.1,hy-5.4,2.1,OUT); oDot(c,x+7.1,hy-5.4,2.1,OUT); oDot(c,x-7.1,hy-5.4,1.5,ear); oDot(c,x+7.1,hy-5.4,1.5,ear);
+  c.lineCap='round'; c.strokeStyle=OUT; c.lineWidth=1.7; c.beginPath(); c.moveTo(x,hy-10.5); c.lineTo(x,hy-13.8); c.stroke();
+  c.strokeStyle='#7A819C'; c.lineWidth=0.8; c.beginPath(); c.moveTo(x,hy-10.5); c.lineTo(x,hy-13.8); c.stroke();
   const bulb=p.role==='ai'?L.accent:p.role==='am'?'#FFC15E':'#FF7AB6';
-  oPx(c,x-1,y-23,3,2,bulb);
-  if(Math.floor((now+L.blink)/700)%2) oGlow(x,y-22,6,p.role==='ai'?officeHexRgb(L.accent):p.role==='am'?'255,193,94':'255,122,182',0.35);
+  oDot(c,x,hy-14.6,1.95,OUT); oDot(c,x,hy-14.6,1.4,bulb); oDot(c,x-0.45,hy-15.05,0.45,'rgba(255,255,255,.85)');
+  if(Math.floor((now+L.blink)/700)%2) oGlow(x,hy-14.6,6,p.role==='ai'?officeHexRgb(L.accent):p.role==='am'?'255,193,94':'255,122,182',0.38);
+  // head shell with a soft top light and a gloss highlight
+  oRR(c,x-7,hy-11.4,14,12,5,OUT);
+  const hg=c.createLinearGradient(0,hy-10.8,0,hy); hg.addColorStop(0,oShade(L.head,0.35)); hg.addColorStop(0.55,L.head); hg.addColorStop(1,oShade(L.head,-0.2));
+  oRR(c,x-6.4,hy-10.8,12.8,10.8,4.5,hg);
+  c.fillStyle='rgba(255,255,255,.5)'; c.beginPath(); c.ellipse(x-2.6,hy-9.4,2.6,0.85,-0.12,0,Math.PI*2); c.fill();
+  if(back){
+    [hy-6.8,hy-4.8].forEach(yy=>oRR(c,x-3.6,yy,7.2,0.9,0.45,oShade(L.head,-0.28)));
+  } else {
+    const vx=x+dir*0.7;
+    oRR(c,vx-5.2,hy-8.6,10.4,6.8,2.9,'#121726');
+    c.fillStyle='rgba(255,255,255,.1)'; c.beginPath(); c.moveTo(vx-4.6,hy-3); c.lineTo(vx-1.4,hy-8.2); c.lineTo(vx+0.2,hy-8.2); c.lineTo(vx-3,hy-3); c.closePath(); c.fill();
+    const eyeC=p.role==='ai'?L.accent:'#7CF3FF', eyeRgb=p.role==='ai'?officeHexRgb(L.accent):'124,243,255';
+    const ex=x+dir*1.5, ey=hy-5.4, blink=((now+L.blink)%3600)<140;
+    [ex-2.4,ex+2.4].forEach((cx,i)=>{
+      if(blink){ oRR(c,cx-1,ey-0.2,2,0.6,0.3,eyeC); return; }
+      if(mood==='happy'){ c.strokeStyle=eyeC; c.lineWidth=0.95; c.lineCap='round'; c.beginPath(); c.arc(cx,ey+0.6,1.15,Math.PI*1.15,Math.PI*1.85); c.stroke(); return; }
+      oRR(c,cx-0.85,ey-1.2,1.7,2.4,0.85,eyeC); oDot(c,cx-0.3,ey-0.6,0.35,'rgba(255,255,255,.85)');
+      if(mood==='worried'){ c.strokeStyle=eyeC; c.lineWidth=0.55; c.lineCap='round'; c.beginPath(); if(i){ c.moveTo(cx-1,ey-2.4); c.lineTo(cx+1.1,ey-1.8); } else { c.moveTo(cx-1.1,ey-1.8); c.lineTo(cx+1,ey-2.4); } c.stroke(); }
+    });
+    oGlow(ex,ey,7,eyeRgb,0.16);
+    // mouth: moves while the bot is talking
+    if(talking && Math.floor(now/130)%2) oRR(c,ex-0.9,hy-3.4,1.8,1.1,0.55,eyeC);
+    else { c.strokeStyle=eyeC; c.lineWidth=0.6; c.lineCap='round'; c.beginPath(); if(mood==='worried'){ c.moveTo(ex-0.8,hy-2.7); c.quadraticCurveTo(ex,hy-3.3,ex+0.8,hy-2.7); } else c.arc(ex,hy-3.6,0.9,Math.PI*0.2,Math.PI*0.8); c.stroke(); }
+    c.fillStyle='rgba(255,122,170,.32)'; c.beginPath(); c.ellipse(ex-4,hy-3.3,1,0.55,0,0,Math.PI*2); c.ellipse(ex+4,hy-3.3,1,0.55,0,0,Math.PI*2); c.fill();
+    if(mood==='worried'){
+      const u=(now/900)%1, sx=x+6.3, sy=hy-9.2+u*3;
+      c.globalAlpha=1-u; c.fillStyle='#8FD3FF'; c.beginPath(); c.moveTo(sx,sy-1.4); c.quadraticCurveTo(sx+1,sy,sx,sy+0.6); c.quadraticCurveTo(sx-1,sy,sx,sy-1.4); c.fill(); c.globalAlpha=1;
+    }
+  }
+  if(carry) officeDrawCarry(c,carry,rh,now);
+}
+/* Robot vacuum: makes slow rounds of the open floor between the Team Lead
+   desks and the lounge, blinking as it goes. Purely ambient. */
+const OFFICE_VAC_PATH=[{x:10.6,y:12.4},{x:25.4,y:12.4},{x:25.4,y:14.2},{x:10.6,y:14.2}];
+function officeVacuumPos(now){
+  const P=OFFICE_VAC_PATH, segs=P.map((a,i)=>{ const b=P[(i+1)%P.length]; return {a,b,len:Math.hypot(b.x-a.x,b.y-a.y)}; });
+  const total=segs.reduce((n,q)=>n+q.len,0);
+  let d=officeReducedMotion()?0:(now/1000*0.45)%total;
+  for(const q of segs){ if(d<=q.len){ const k=d/q.len; return {x:q.a.x+(q.b.x-q.a.x)*k, y:q.a.y+(q.b.y-q.a.y)*k, dx:q.b.x-q.a.x, dy:q.b.y-q.a.y}; } d-=q.len; }
+  return {x:P[0].x, y:P[0].y, dx:1, dy:0};
+}
+function officeDrawVacuum(c,v,now){
+  const p=oIso(v.x,v.y);
+  c.fillStyle='rgba(20,10,40,.25)'; c.beginPath(); c.ellipse(p.x,p.y+0.3,4.3,2.1,0,0,Math.PI*2); c.fill();
+  c.fillStyle='#2B2F45'; c.beginPath(); c.ellipse(p.x,p.y-0.4,3.8,1.9,0,0,Math.PI*2); c.fill(); c.fillRect(p.x-3.8,p.y-1.8,7.6,1.4);
+  c.fillStyle='#5A6078'; c.beginPath(); c.ellipse(p.x,p.y-1.8,3.8,1.9,0,0,Math.PI*2); c.fill();
+  c.fillStyle='#7A8199'; c.beginPath(); c.ellipse(p.x-0.5,p.y-2.1,2.1,0.95,0,0,Math.PI*2); c.fill();
+  const f=oIso(v.x+Math.sign(v.dx)*0.3, v.y+Math.sign(v.dy)*0.3, 1.9), on=Math.floor(now/500)%2;
+  oDot(c,f.x,f.y,0.65,on?'#3ED598':'#1F7A55'); if(on) oGlow(f.x,f.y,4,'62,213,152',0.35);
 }
 function officeDrawDynamicWall(c,now){
   // clock with real hands
@@ -13995,6 +14188,7 @@ function officeDraw(now){
     }
     if(!p.vacant && p.state!=='out') items.push({d:p.x+p.y+0.06, draw:cc=>officeDrawBot(cc,p,now)});
   });
+  const vac=officeVacuumPos(now); items.push({d:vac.x+vac.y, draw:cc=>officeDrawVacuum(cc,vac,now)});
   items.sort((a,b)=>a.d-b.d).forEach(i=>i.draw(c));
   officeDrawPendants(c);
   // confetti
@@ -14068,12 +14262,12 @@ function officeWalk(p,to,dest){
   p.path=officeRoute(p.loc,to); p.loc=to; p.dest=dest; p.state='walk';
   if(officeReducedMotion()){ const e=p.path[p.path.length-1]; p.x=e.x; p.y=e.y; p.path=[]; officeArrive(p); }
 }
-function officeStartTrip(p,job){ p.job=job; officeWalk(p,job.target,'trip'); }
-function officeGoHome(p){ p.job=null; officeWalk(p,p.seatT,'home'); }
+function officeStartTrip(p,job){ p.job=job; p.lastRoom=null; officeWalk(p,job.target,'trip'); }
+function officeGoHome(p){ p.lastRoom=p.job && p.job.target ? p.job.target.room : null; p.job=null; officeWalk(p,p.seatT,'home'); }
 function officeArrive(p){
   if(p.dest==='leave'){ p.state='out'; p.leaving=false; p.job=null; p.bubble=null; p.queue=[]; officeRenderOverlay(); return; }
   if(p.leaveAfter){ p.leaveAfter=false; p.state='desk'; officeLeave(p); return; }
-  if(p.dest==='home'){ p.state='desk'; p.face=p.seatT.face||'down'; p.rush=false; return; }
+  if(p.dest==='home'){ p.state='desk'; p.face=p.seatT.face||'down'; p.rush=false; if(p.lastRoom==='coffee') p.mugUntil=performance.now()+120000; p.lastRoom=null; return; }
   if(p.rush && p.queue.length){ p.rush=false; officeStartTrip(p,p.queue.shift()); return; }
   p.rush=false; p.state='away'; p.face=p.job.target.face||'down'; p.awayUntil=performance.now()+p.job.stayMs;
   if(p.job.bubbleHtml) officeSay(p,p.job.bubbleHtml,p.job.tone,p.job.stayMs+1200);
@@ -14532,21 +14726,22 @@ function officeRenderSide(){
     officeBindDetail(detEl,p); return;
   }
   const agName=v=>{ const a=d.agById.get(v.agency_id); return a?a.agency:'—'; };
-  const vaList=(list,mode)=>`<ul class="ofc-log">${list.slice(0,12).map(v=>`<li class="ofc-log-row"><div class="ofc-log-main"><button type="button" class="ofc-va" data-ofc-va="${esc(v.id||'')}" title="Open ${esc(v.name||'this VA')}'s profile">${esc(v.name||'(unnamed VA)')}</button> <span class="ofc-dim">${esc(agName(v))}</span></div>${mode==='next'?`<div class="ofc-log-meta">Next check-in ${fmtDisp(v.nextCheckin)}</div>`:mode==='retention'&&v.retention?`<div class="ofc-log-meta"><span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span></div>`:''}</li>`).join('')}${list.length>12?`<li class="ofc-dim" style="padding:6px 0">+${list.length-12} more</li>`:''}</ul>`;
+  const vaAct=(v,act)=>act && v.id ? `<button type="button" class="ofc-act" data-ofc-act="${act}" data-ofc-act-va="${esc(v.id)}">${act==='log'?'Log check-in':'Add concern note'}</button>` : '';
+  const vaList=(list,mode,act)=>`<ul class="ofc-log">${list.slice(0,12).map(v=>{ const meta=(mode==='next'?`<span>Next check-in ${fmtDisp(v.nextCheckin)}</span>`:mode==='retention'&&v.retention?`<span class="badge ${badgeClass.retention[v.retention]||'b-ash'}">${esc(v.retention)}</span>`:'')+vaAct(v,act); return `<li class="ofc-log-row"><div class="ofc-log-main"><button type="button" class="ofc-va" data-ofc-va="${esc(v.id||'')}" title="Open ${esc(v.name||'this VA')}'s profile">${esc(v.name||'(unnamed VA)')}</button> <span class="ofc-dim">${esc(agName(v))}</span></div>${meta?`<div class="ofc-log-meta">${meta}</div>`:''}</li>`; }).join('')}${list.length>12?`<li class="ofc-dim" style="padding:6px 0">+${list.length-12} more</li>`:''}</ul>`;
   const where=p.state==='out'?' <span class="ofc-dim">(gone home)</span>':'';
   if(p.role==='am'){
     const best=d.bestAm===p.name?`<div class="ofc-award">${OFFICE_ICON_CUP}<span>Best show rate this week: ${d.bestRate}%</span></div>`:'';
     detEl.innerHTML=`<h4>${esc(p.name)} <span class="ofc-dim">Account Manager</span>${where}</h4>${best}
       <div class="ofc-kpis"><div><b>${(s.today||[]).length}</b><span>Logged today</span></div><div><b>${(s.week||[]).length}</b><span>This week</span></div><div class="${(s.overdue||[]).length?'warn':''}"><b>${(s.overdue||[]).length}</b><span>Overdue</span></div><div><b>${(s.dueToday||[]).length}</b><span>Due today</span></div></div>
       <div class="ofc-detail-actions">${askBtn}</div>
-      ${(s.overdue||[]).length?`<h5>Overdue check-ins</h5>${vaList(s.overdue,'next')}`:''}
-      ${(s.dueToday||[]).length?`<h5>Due today</h5>${vaList(s.dueToday,'')}`:''}
+      ${(s.overdue||[]).length?`<h5>Overdue check-ins</h5>${vaList(s.overdue,'next','log')}`:''}
+      ${(s.dueToday||[]).length?`<h5>Due today</h5>${vaList(s.dueToday,'','log')}`:''}
       ${!(s.overdue||[]).length && !(s.dueToday||[]).length?`<div class="ofc-hint">No overdue or due-today check-ins on this desk.</div>`:''}`;
   } else {
     detEl.innerHTML=`<h4>${esc(p.name)} <span class="ofc-dim">Team Lead</span>${where}</h4>
       <div class="ofc-kpis"><div><b>${(s.vas||[]).length}</b><span>Working VAs</span></div><div class="${(s.flagged||[]).length?'warn':''}"><b>${(s.flagged||[]).length}</b><span>Flagged</span></div></div>
       <div class="ofc-detail-actions">${askBtn}</div>
-      ${(s.flagged||[]).length?`<h5>Flagged VAs</h5>${vaList(s.flagged,'retention')}`:`<div class="ofc-hint">No Red Flag, VA Concern or Client Concern VAs on this team.</div>`}`;
+      ${(s.flagged||[]).length?`<h5>Flagged VAs</h5>${vaList(s.flagged,'retention','concern')}`:`<div class="ofc-hint">No Red Flag, VA Concern or Client Concern VAs on this team.</div>`}`;
   }
   officeBindDetail(detEl,p);
 }
@@ -14554,6 +14749,20 @@ function officeBindDetail(detEl,p){
   const ask=detEl.querySelector('[data-ofc-ask]'); if(ask) ask.onclick=()=>officeAsk(p);
   detEl.querySelectorAll('[data-ofc-va]').forEach(b=>b.onclick=()=>{ if(b.dataset.ofcVa) openVaProfile(b.dataset.ofcVa); });
   detEl.querySelectorAll('[data-ai-run]').forEach(b=>b.onclick=()=>officeAiRun(b.dataset.aiRun,false));
+  detEl.querySelectorAll('[data-ofc-act]').forEach(b=>b.onclick=()=>officeOpenNote(b.dataset.ofcActVa,b.dataset.ofcAct==='concern'));
+}
+/* "Log check-in" / "Add concern note" from a desk: opens the normal Client
+   Notes/Records drawer pre-filled with that VA, its agency and its POC, the
+   same borrowed-tab pattern as openAddConcernFromAmHub(), so saving goes
+   through the usual saveDrawer()/Supabase path. Once it's saved, the new
+   note reaches officeSync() like any other and the bot acts it out. */
+function officeOpenNote(vaId,concern){
+  const v=(store.vas||[]).find(x=>String(x.id)===String(vaId)); if(!v) return;
+  const ag=agencyById(v.agency_id)||{};
+  _quickNoteReturnTab=tab; tab='notes';
+  const prefill={date:scTodayISO(), agency:ag.agency||'', va:v.name||'', accountManager:ag.poc||''};
+  if(concern) prefill.isConcern='Yes';
+  openDrawer(null,prefill);
 }
 function officeSelect(key){
   office.selected=office.selected===key?null:key;
@@ -14888,6 +15097,7 @@ function officeSync(){
       if(p && !p.vacant){ p.nextIdle=now+40000; p.bubble=null; officeTrip(p,officeNoteTarget(n),9000,officeNoteBubble(n,true)+(office.hours.open?'':'<span>Working late</span>'),'live',true); }
       officeAlert('live','<b>'+esc(am||'Someone')+'</b> logged '+(ch?'a '+esc(ch)+' ':'a ')+'check-in with '+esc(n.agency||'a client')+(st?' ('+esc(st)+')':'')+'.');
       officeChime('live');
+      office.printUntil=now+4000;
     });
     d.flaggedVas.forEach(v=>{ const k=String(v.id||v.name); if(office.prevFlags && office.prevFlags.get(k)!==flags.get(k)) officeFlagAlert(v); });
     over.forEach((n,name)=>{
@@ -14978,7 +15188,7 @@ function renderOfficeView(){
   if(office && office.tv) officeTv(false);
   host.innerHTML=`
     <div class="scr-header">
-      <p>A live view of the team's check-in work. When a check-in is logged in Client Notes/Records, that Account Manager's bot walks to the Zoom room, phone booth or mail room to match the note's Channel. Click a bot to ask what's on its plate. Leave this open on a spare screen, or use TV mode, and it updates on its own.</p>
+      <p>A live view of the team's check-in work. When a check-in is logged in Client Notes/Records, that Account Manager's bot walks to the Zoom room, phone booth or mail room to match the note's Channel. Click a bot to ask what's on its plate, and log a check-in for any VA on its desk right from Desk details. Leave this open on a spare screen, or use TV mode, and it updates on its own.</p>
     </div>
     <div class="ofc-wrap" id="officeWrap">
       <div class="ofc-toolbar">
