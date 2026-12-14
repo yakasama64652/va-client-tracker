@@ -9600,13 +9600,13 @@ const ACTIVITY_PAGE_SIZE=10;
 const ACTIVITY_TYPE_LABELS={
   'account-status':'Account status','va-retention':'VA retention','note-added':'Note added',
   'account-added':'Account added','va-added':'VA added','account-deleted':'Account deleted',
-  'va-deleted':'VA deleted','note-deleted':'Note deleted',
+  'va-deleted':'VA deleted','note-deleted':'Note deleted','activity-cleared':'History cleared',
   'account-updated':'Account updated','va-updated':'VA updated','note-updated':'Note updated','client-updated':'Record updated'
 };
 const ACTIVITY_TYPE_BADGE={
   'account-status':'b-amber','va-retention':'b-orange','note-added':'b-green',
   'account-added':'b-general','va-added':'b-general','account-deleted':'b-red',
-  'va-deleted':'b-red','note-deleted':'b-ash',
+  'va-deleted':'b-red','note-deleted':'b-ash','activity-cleared':'b-ash',
   'account-updated':'b-amber','va-updated':'b-orange','note-updated':'b-general','client-updated':'b-general'
 };
 /* ============ "Time travel" restore ============
@@ -9701,6 +9701,7 @@ function renderActivity(){
   const todayStr=z(now.getMonth()+1)+'/'+z(now.getDate())+'/'+now.getFullYear();
   const todayCount=all.filter(r=>(r.date||'').indexOf(todayStr)===0).length;
   const typesPresent=[...new Set(all.map(r=>r.type))];
+  const oldCount=activityOldEntries().length;
   const typeOpts=`<option value="">Type: All</option>`+typesPresent.map(t=>`<option value="${esc(t)}"${activityTypeFilter===t?' selected':''}>${esc(ACTIVITY_TYPE_LABELS[t]||t)}</option>`).join('');
   /* Pagination: show ACTIVITY_PAGE_SIZE (10) rows per page. */
   const totalPages=Math.max(1, Math.ceil(list.length/ACTIVITY_PAGE_SIZE));
@@ -9744,6 +9745,9 @@ function renderActivity(){
         <input type="text" id="activitySearch" placeholder="Search activity, item, or type…" value="${esc(activitySearch)}">
       </div>
       <select class="filter" id="activityTypeFilter">${typeOpts}</select>
+      <button type="button" class="btn ghost" id="activityPruneBtn" style="margin-left:auto"${oldCount?'':' disabled'} title="${oldCount?'Delete the '+oldCount+' Activity History entr'+(oldCount===1?'y':'ies')+' logged more than '+ACTIVITY_PRUNE_DAYS+' days ago. Your accounts, VAs and notes are not touched.':'Nothing older than '+ACTIVITY_PRUNE_DAYS+' days to clear.'}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>
+        Clear entries older than ${ACTIVITY_PRUNE_DAYS} days${oldCount?' ('+oldCount+')':''}</button>
     </div>
     <div class="tbl-scroll">
       <table style="min-width:940px">
@@ -9768,6 +9772,40 @@ function renderActivity(){
   const pv=document.getElementById('actPrev'); if(pv) pv.onclick=()=>{ if(activityPage>1){ activityPage--; renderActivity(); } };
   const nx=document.getElementById('actNext'); if(nx) nx.onclick=()=>{ if(activityPage<totalPages){ activityPage++; renderActivity(); } };
   host.querySelectorAll('[data-restore-id]').forEach(b=>{ b.onclick=()=>restoreActivityEntry(b.dataset.restoreId); });
+  const pb=document.getElementById('activityPruneBtn'); if(pb) pb.onclick=e=>pruneOldActivity(e);
+}
+/* "Clear entries older than 90 days" (Andy). Deletes Activity History
+   (activity_log) rows only -- never the accounts, VAs, notes or anything
+   else those entries describe. Age is the entry's own ts (ms); an entry
+   with no ts is always kept. The cloud delete is ts NOT >= cutoff, which
+   in Postgres also leaves NULL-ts rows alone, so cloud and local agree.
+   Local copy only changes after the cloud delete succeeds. The cleanup
+   itself is logged as one "History cleared" entry. */
+var ACTIVITY_PRUNE_DAYS=90;
+function activityPruneCutoff(){ return Date.now()-ACTIVITY_PRUNE_DAYS*864e5; }
+function activityOldEntries(cutoff){
+  const c=cutoff||activityPruneCutoff();
+  return (store.activity||[]).filter(r=>{ const t=Number(r.ts); return r.ts!=null && r.ts!=='' && isFinite(t) && t<c; });
+}
+function pruneOldActivity(e){
+  const cutoff=activityPruneCutoff();
+  const n=activityOldEntries(cutoff).length;
+  if(!n){ toast('Nothing older than '+ACTIVITY_PRUNE_DAYS+' days to clear.'); return; }
+  const label=n+' entr'+(n===1?'y':'ies');
+  showConfirm(e, 'Permanently delete '+label+' older than '+ACTIVITY_PRUNE_DAYS+' days from Activity History? Your accounts, VAs and notes are not affected.', async ()=>{
+    const pb=document.getElementById('activityPruneBtn'); if(pb) pb.disabled=true;
+    if(CLOUD && supa){
+      try{ await dbFrom(TABLES.activity).delete().not('ts','gte',cutoff); }
+      catch(err){ console.error('activity prune failed', err); toast('Could not clear old entries right now. Nothing was deleted.'); if(pb) pb.disabled=false; return; }
+    }
+    store.activity=(store.activity||[]).filter(r=>{ const t=Number(r.ts); return !(r.ts!=null && r.ts!=='' && isFinite(t) && t<cutoff); });
+    saveActivityLocal(); save();
+    activityPage=1;
+    logActivity({type:'activity-cleared', entity:'Activity History', detail:'Cleared '+label+' older than '+ACTIVITY_PRUNE_DAYS+' days'});
+    const ca=document.getElementById('cnt-activity'); if(ca) ca.textContent=(store.activity||[]).length;
+    if(tab==='activity') renderActivity();
+    toast('Cleared '+label+' older than '+ACTIVITY_PRUNE_DAYS+' days');
+  }, {confirmLabel:'Clear '+label});
 }
 /* scorecard modal wiring */
 document.getElementById('scClose').onclick=closeScorecard;
