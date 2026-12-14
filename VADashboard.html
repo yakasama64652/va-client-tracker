@@ -2179,6 +2179,9 @@
   const INACTIVE_RETENTION = ['Terminated', 'Resigned', 'AWOL'];
   function vaIsInactive(va){
     if(!va) return false;
+    // Another VA's profile (viewProfile) arrives with only an inactive
+    // flag, not the retention/status value itself.
+    if(typeof va.inactive === 'boolean') return va.inactive;
     return va.kind === 'internal' ? va.status === 'inactive' : INACTIVE_RETENTION.includes(va.retention);
   }
 
