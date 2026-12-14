@@ -298,6 +298,56 @@ function isValidCode(email, submitted) {
     return buf.length === sub.length && crypto.timingSafeEqual(buf, sub);
   });
 }
+
+// Wrong-code lockout for verifyCode. A sign-in code is only 6 digits, so
+// without a limit someone could keep guessing a VA's code until one hit.
+// After LOGIN_MAX_FAILS wrong codes within LOGIN_FAIL_WINDOW_MIN minutes,
+// that e-mail is locked for LOGIN_LOCK_MIN minutes (even a correct code
+// is refused while locked). A successful sign-in clears the counter.
+// Counts live in Supabase (va_login_attempts table + va_login_fail()
+// function, service-role only), not in memory, because each serverless
+// instance has its own memory; the increment is one atomic upsert in
+// va_login_fail() so parallel guesses can't slip past the limit.
+// If that table/function is missing or Supabase errors, these fail open
+// (log and allow) so a database hiccup can never lock every VA out.
+const LOGIN_MAX_FAILS = 5;
+const LOGIN_FAIL_WINDOW_MIN = 15;
+const LOGIN_LOCK_MIN = 15;
+async function loginLockedMinutes(serviceKey, email) {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/va_login_attempts?email=eq.${encodeURIComponent(email)}&select=locked_until&limit=1`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
+    });
+    if (!r.ok) { console.error('va_login_attempts read failed', r.status); return 0; }
+    const rows = await r.json();
+    const until = Array.isArray(rows) && rows[0] && rows[0].locked_until ? Date.parse(rows[0].locked_until) : 0;
+    return until > Date.now() ? Math.ceil((until - Date.now()) / 60000) : 0;
+  } catch (e) { console.error('va_login_attempts read failed', e); return 0; }
+}
+async function recordLoginFail(serviceKey, email) {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/va_login_fail`, {
+      method: 'POST',
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_email: email, p_max: LOGIN_MAX_FAILS, p_window_minutes: LOGIN_FAIL_WINDOW_MIN, p_lock_minutes: LOGIN_LOCK_MIN })
+    });
+    if (!r.ok) { console.error('va_login_fail rpc failed', r.status); return 0; }
+    const rows = await r.json();
+    const until = Array.isArray(rows) && rows[0] && rows[0].lock_until ? Date.parse(rows[0].lock_until) : 0;
+    return until > Date.now() ? Math.ceil((until - Date.now()) / 60000) : 0;
+  } catch (e) { console.error('va_login_fail rpc failed', e); return 0; }
+}
+async function clearLoginFails(serviceKey, email) {
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/va_login_attempts?email=eq.${encodeURIComponent(email)}`, {
+      method: 'DELETE',
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=minimal' }
+    });
+  } catch (e) { console.error('va_login_attempts clear failed', e); }
+}
+function lockedMessage(mins) {
+  return `Too many incorrect codes. For your security, sign-in for this e-mail is paused for ${mins} minute${mins === 1 ? '' : 's'}. Please try again then.`;
+}
 // Cross-app single sign-on bridge into the separately owned/hosted SOP
 // portal (lava-insurance-sop-portal.vercel.app — its own Supabase
 // project, its own Vercel account, a real Supabase Auth login, nothing
@@ -2340,8 +2390,18 @@ module.exports = async function handler(req, res) {
           ? { options: r.poll_options, ...(tallies[r.id] || { counts: {}, total: 0, myVote: null }) }
           : null
       }));
+      // HR fields (check-in status, VA type, start date, next check-in,
+      // the exact retention reason) are only for the account itself and
+      // for LAVA staff/admins. Any other signed-in VA gets just what the
+      // profile page shows: name, nickname, photo, agency/position, and a
+      // plain inactive flag (for the "Inactive" badge) in place of the
+      // retention value itself.
+      const canSeeHr = isSelf || viewerIsAdmin || viewerIsInternal;
+      const vaOut = canSeeHr ? va : (va.kind === 'internal'
+        ? { kind: 'internal', name: va.name || '', nickname: va.nickname || '', photoUrl: va.photoUrl || '', position: va.position || '', inactive: va.status === 'inactive' }
+        : { kind: 'va', name: va.name || '', nickname: va.nickname || '', photoUrl: va.photoUrl || '', agencyName: va.agencyName || '', inactive: INACTIVE_RETENTION.has(va.retention) });
       res.status(200).json({
-        ok: true, email: targetEmail, va, isAdmin: targetIsAdmin, isSelf,
+        ok: true, email: targetEmail, va: vaOut, isAdmin: targetIsAdmin, isSelf,
         followers, following: targetFollowing.size,
         isFollowing, followsYou,
         morePostsHidden: !canSeeAll && visiblePosts.length < rawPosts.length,
@@ -2580,10 +2640,15 @@ module.exports = async function handler(req, res) {
   }
 
   if (body.action === 'verifyCode') {
+    const lockedMins = await loginLockedMinutes(serviceKey, email);
+    if (lockedMins) { res.status(200).json({ ok: false, locked: true, error: lockedMessage(lockedMins) }); return; }
     if (!isValidCode(email, body.code)) {
+      const nowLocked = await recordLoginFail(serviceKey, email);
+      if (nowLocked) { res.status(200).json({ ok: false, locked: true, error: lockedMessage(nowLocked) }); return; }
       res.status(200).json({ ok: false, error: 'That code is incorrect or has expired. Please request a new one.' });
       return;
     }
+    await clearLoginFails(serviceKey, email);
 
     try {
       const existing = await findVaAccount(serviceKey, email);
