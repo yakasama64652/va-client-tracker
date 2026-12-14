@@ -693,21 +693,6 @@
   .lb-page-title{margin-bottom:18px;display:flex;align-items:center;gap:24px;min-width:0}
   .lb-page-title h2{font-family:var(--display);font-weight:700;font-size:24px;color:var(--snow);margin:0;letter-spacing:-.3px;white-space:nowrap;flex:0 0 auto}
   .lb-page-title h2 span{font-weight:400;color:var(--ash-dim);margin-left:10px;font-size:18px}
-  /* Scrolling ticker beside the Agency Accountability title — announces
-     upcoming check-ins and flagged VAs (Floating/Concern/low scorecard
-     health) without anyone having to open the sidebar widgets to notice.
-     Two identical copies of the text sit side by side in the track and the
-     animation moves exactly 50% of the track's width, so the loop point is
-     invisible — a standard seamless-marquee technique. */
-  .lb-ticker{flex:1 1 auto;min-width:0;overflow:hidden;position:relative;height:22px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
-  .lb-ticker-track{position:absolute;top:0;left:0;display:flex;white-space:nowrap;animation:lbTickerScroll linear infinite;will-change:transform}
-  .lb-ticker-track span{padding-right:56px;font-size:13px;color:var(--ash);font-weight:500;letter-spacing:.1px}
-  .lb-ticker:hover .lb-ticker-track{animation-play-state:paused}
-  @keyframes lbTickerScroll{ from{transform:translateX(0)} to{transform:translateX(-50%)} }
-  @media (prefers-reduced-motion: reduce){
-    .lb-ticker-track{animation:none}
-    .lb-ticker-track span:nth-child(2){display:none}
-  }
   @media (max-width:980px){
     /* Stacked mobile layout reverts to plain whole-page scroll — there's
        no side-by-side row left for .lb-main to independently scroll
@@ -2866,8 +2851,8 @@
   .search.lb-topbar-search:not(:focus-within):hover svg{color:var(--snow)}
   html:not([data-theme]) .lb-topbar .search.lb-topbar-search:not(:focus-within):hover input{background:var(--lg-clear-hi);border-color:rgba(255,255,255,.24)}
   @media (prefers-reduced-motion:reduce){ .search.lb-topbar-search{transition:none!important} }
-  /* Agency Accountability: frozen header (Andy). The top bar, the title +
-     ticker row and the Filters / All Details toolbar stay put; only the
+  /* Agency Accountability: frozen header (Andy). The top bar, the title
+     row and the Filters / All Details toolbar stay put; only the
      panel below them scrolls. Done by turning .lb-main into a column that
      fits the screen and letting #mainPanel (then its .tbl-scroll) take the
      rest, rather than sticky rows: the top bar is transparent by design, so
@@ -5129,7 +5114,7 @@ function refreshUI(){
   const ca=document.getElementById('cnt-activity'); if(ca) ca.textContent=(store.activity||[]).length;
   if (tab === 'va-scorecard') { renderVaScorecard(); }
   else if (tab === 'activity') { renderActivity(); }
-  else { buildFilters(); renderStats(); render(); if(tab==='agency'){ renderLbWidgets(); renderAgencyTicker(); } }
+  else { buildFilters(); renderStats(); render(); if(tab==='agency'){ renderLbWidgets(); } }
   if(typeof appView!=='undefined' && appView==='reports'){
     // Must branch on all three Reports sub-views, not just Accounts Hub vs.
     // "everything else" — a live update used to always re-render Overview
@@ -5373,61 +5358,7 @@ const LB_TAB_TITLES = {
 function renderLbPageTitle(t){
   const el=document.getElementById('lbPageTitle'); if(!el) return;
   const pair = LB_TAB_TITLES[t] || ['Tracker Console', ''];
-  el.innerHTML = `<h2>${pair[0]} <span>${pair[1]}</span></h2><div class="lb-ticker" id="lbTicker" style="display:none"><div class="lb-ticker-track" id="lbTickerTrack"></div></div>`;
-  if(t==='agency') renderAgencyTicker();
-}
-/* Builds the scrolling "heads-up" segments for the Agency Accountability
-   ticker: check-ins coming up in the next week (not yet overdue — the
-   sidebar's "Check-ins Due" widget already covers overdue ones), Floating
-   VAs, VAs flagged as a Client/VA Concern, and anyone whose latest
-   scorecard landed in the "Risk" health band. Pure read of existing store
-   data/helpers (urgency math, retention flags, vaScBandFor) — no new state. */
-function agencyTickerSegments(){
-  const segs=[];
-  /* Terminated/Resigned VAs are off the active roster — they shouldn't
-     announce upcoming check-ins, retention flags, or score alerts here
-     any more than they show up in the Scorecard report's list. */
-  const agMap=agencyMap();
-  const activeVas=(store.vas||[]).filter(v=>!isRetiredRetention(v.retention));
-  const upcoming=activeVas.map(v=>{
-    const d=parseAnyDate(v.nextCheckin); if(!d) return null;
-    const days=Math.round((d.getTime()-TODAY)/86400000);
-    if(days<0 || days>7) return null;
-    const ag=agMap.get(v.agency_id);
-    return {days, text:`⏰ ${v.name||'VA'}${ag?' ('+ag.agency+')':''} check-in ${whenLabel(days)}`};
-  }).filter(Boolean).sort((a,b)=>a.days-b.days);
-  upcoming.forEach(u=>segs.push(u.text));
-  activeVas.filter(v=>(v.retention||'').trim()==='Floating').forEach(v=>{
-    const ag=agMap.get(v.agency_id);
-    segs.push(`🟡 Floating: ${v.name||'VA'}${ag?' ('+ag.agency+')':''}`);
-  });
-  activeVas.filter(v=>['VA Concern','Client Concern'].includes((v.retention||'').trim())).forEach(v=>{
-    const ag=agMap.get(v.agency_id);
-    segs.push(`🔴 ${v.retention}: ${v.name||'VA'}${ag?' ('+ag.agency+')':''}`);
-  });
-  const activeVaIds=new Set(activeVas.map(v=>v.id));
-  const byVa=new Map();
-  (store.scorecards||[]).forEach(c=>{ if(!activeVaIds.has(c.vaId)) return; if(!byVa.has(c.vaId)) byVa.set(c.vaId,[]); byVa.get(c.vaId).push(c); });
-  byVa.forEach((recs,vaId)=>{
-    const sorted=recs.slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
-    const h=healthFromRecs(sorted);
-    if(h && h.band==='Risk'){
-      const v=activeVas.find(x=>x.id===vaId);
-      const ag=v?agMap.get(v.agency_id):null;
-      segs.push(`⚠️ Low score: ${v?v.name:'VA'}${ag?' ('+ag.agency+')':''} — ${h.pct}%`);
-    }
-  });
-  return segs;
-}
-function renderAgencyTicker(){
-  const wrap=document.getElementById('lbTicker'), track=document.getElementById('lbTickerTrack');
-  if(!wrap || !track) return;
-  const segs=agencyTickerSegments();
-  if(!segs.length){ wrap.style.display='none'; track.innerHTML=''; return; }
-  const joined=segs.join('     •     ');
-  track.innerHTML = `<span>${esc(joined)}</span><span aria-hidden="true">${esc(joined)}</span>`;
-  track.style.animationDuration = Math.max(18, joined.length*0.09)+'s';
-  wrap.style.display='block';
+  el.innerHTML = `<h2>${pair[0]} <span>${pair[1]}</span></h2>`;
 }
 function setTab(t){
   _viewTransitionGen++; // invalidates any still-pending Ember Beam transition — see runEmberBeamTransition()
@@ -10719,7 +10650,7 @@ function noNextCheckinList(){
   const agMap=agencyMap();
   const out=[];
   (store.vas||[]).forEach(v=>{
-    if(isRetiredRetention(v.retention)) return; // off the active roster, same convention as agencyTickerSegments()
+    if(isRetiredRetention(v.retention)) return; // off the active roster, same convention as the Scorecard report's list
     const days=vaNoNextCheckinDaysStale(v, v.agency_id);
     if(days==null || days<NO_NEXT_CHECKIN_STALE_DAYS) return;
     const ag=agMap.get(v.agency_id);
