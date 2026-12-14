@@ -818,49 +818,6 @@
   .ul-empty{color:var(--ash-dim);font-size:12px;padding:4px 0}
   .ul-link{display:block;color:var(--snow);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ul-link:hover{color:var(--magma);text-decoration:underline}
-  .ac-empty{color:var(--ash-dim);font-size:12px;padding:4px 0}
-  .ac-event-time{font-size:11px;color:var(--ash-dim);text-transform:uppercase;letter-spacing:.03em}
-  .ac-event-title{font-size:13px;font-weight:600;color:var(--snow)}
-  /* ---- Activity Calendar (full tab, month grid) ---- */
-  .ac-cal-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;flex-wrap:wrap}
-  .ac-cal-nav{display:flex;align-items:center;gap:10px}
-  .ac-cal-month{margin:0;font-size:18px;min-width:170px;text-align:center}
-  .ac-cal-empty-state{padding:60px 24px;text-align:center;color:var(--ash-dim)}
-  .ac-cal-empty-state p{margin:0 0 16px;font-size:14px}
-  /* grid-template-columns must be minmax(0,1fr), NOT a bare 1fr — a bare
-     1fr still lets a column grow past its equal share to fit a long
-     event title (nowrap text's *min-content* width becomes the track's
-     implicit minimum), which is exactly what pushed Friday/Saturday off
-     the visible panel with real event data. minmax(0,1fr) overrides
-     that implicit minimum back to 0, so every column truncates its own
-     chip text instead of stealing space from the columns after it. */
-  .ac-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--glass-border);border-left:1px solid var(--glass-border)}
-  .ac-cal-grid--week .ac-day-cell{min-height:360px}
-  .ac-weekday-head{padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ash-dim);border-right:1px solid var(--glass-border);border-bottom:1px solid var(--glass-border)}
-  .ac-day-cell{min-height:104px;min-width:0;padding:6px;border-right:1px solid var(--glass-border);border-bottom:1px solid var(--glass-border);display:flex;flex-direction:column;gap:4px}
-  .ac-day-outside{opacity:.35}
-  .ac-day-today .ac-day-num{background:var(--magma);color:#181008;border-radius:999px}
-  .ac-day-num{align-self:flex-start;font-size:12px;font-weight:700;min-width:22px;height:22px;padding:0 6px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
-  .ac-day-events{display:flex;flex-direction:column;gap:3px;overflow:hidden;min-width:0}
-  /* "Arctic Aurora" — a teal-to-violet gradient chip, chosen from 20
-     previews, replacing the plain gray glass chip so the calendar reads
-     as its own themed feature rather than borrowing the app-wide pink
-     accent everywhere. */
-  .ac-event-chip{font-size:11px;padding:2px 6px;border-radius:5px;background:linear-gradient(90deg, rgba(45,190,190,.16), rgba(167,90,255,.16));border:1px solid rgba(100,180,220,.4);color:#A0E0E0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;min-width:0;transition:border-color .15s,background .15s}
-  .ac-event-chip:hover{border-color:rgba(160,220,220,.75);background:linear-gradient(90deg, rgba(45,190,190,.26), rgba(167,90,255,.26))}
-  .ac-day-more{font-size:11px;color:var(--ash-dim);cursor:pointer;padding:0 2px}
-  .ac-day-more:hover{color:var(--magma)}
-  .ac-day-list-row{display:flex;flex-direction:column;gap:2px;padding:8px 0 8px 12px;border-bottom:1px solid var(--glass-border);border-left:2px solid rgba(100,180,220,.4);cursor:pointer;transition:border-color .15s}
-  .ac-day-list-row:last-child{border-bottom:none}
-  .ac-day-list-row:hover{border-left-color:rgba(160,220,220,.8)}
-  .ac-day-list-row:hover .ac-event-title{color:#B8E8E0}
-  .ac-event-detail-row{font-size:13px;color:var(--snow);padding:6px 0}
-  .ac-event-desc{white-space:pre-wrap;color:var(--ash-dim)}
-  .ac-day-agenda{padding:6px 18px 18px}
-  .ac-day-agenda-row{padding:12px 4px 12px 12px}
-  .ac-day-agenda-row .ac-event-time{font-size:11px;color:var(--ash-dim);text-transform:uppercase;letter-spacing:.04em}
-  .ac-day-agenda-row .ac-event-title{font-size:14px;color:var(--snow);font-weight:600}
-  @media (max-width:680px){ .ac-day-cell{min-height:60px;padding:3px} .ac-cal-grid--week .ac-day-cell{min-height:220px} .ac-cal-month{min-width:0;font-size:15px} .ac-event-chip{font-size:9.5px;padding:1px 4px} }
   .music-card{margin:14px 0}
   .music-card .lb-card-title{margin-bottom:10px}
   .music-search-row{display:flex;gap:6px}
@@ -2671,7 +2628,6 @@
   html:not([data-theme]) .lb-sidebar .tab[data-tab="agency"]{--glow:172,174,180}
   html:not([data-theme]) .lb-sidebar .tab[data-tab="notes"]{--glow:172,174,180}
   html:not([data-theme]) .lb-sidebar .tab[data-tab="activity"]{--glow:172,174,180}
-  html:not([data-theme]) .lb-sidebar .tab[data-tab="activity-calendar"]{--glow:172,174,180}
   html:not([data-theme]) .lb-sidebar .tab,
   html:not([data-theme]) .lb-sidebar .tab.curved,
   html:not([data-theme]) .lb-sidebar .tab.curved.active{
@@ -2746,8 +2702,8 @@
   }
   /* per-icon hover moves */
   html:not([data-theme]) .lb-sidebar .tab[data-tab="agency"]:hover svg{transform:scale(1.25)}
-  html:not([data-theme]) .lb-sidebar .tab:is([data-tab="agency"],[data-tab="activity-calendar"]) svg>*{stroke-dasharray:100;stroke-dashoffset:0}
-  html:not([data-theme]) .lb-sidebar .tab:is([data-tab="agency"],[data-tab="activity-calendar"]):hover svg>*{animation:orbDraw .7s cubic-bezier(.16,1,.3,1) forwards}
+  html:not([data-theme]) .lb-sidebar .tab[data-tab="agency"] svg>*{stroke-dasharray:100;stroke-dashoffset:0}
+  html:not([data-theme]) .lb-sidebar .tab[data-tab="agency"]:hover svg>*{animation:orbDraw .7s cubic-bezier(.16,1,.3,1) forwards}
   @keyframes orbDraw{0%{stroke-dashoffset:100}100%{stroke-dashoffset:0}}
   html:not([data-theme]) .lb-sidebar .tab[data-tab="notes"]:hover svg{animation:orbFly .6s cubic-bezier(.16,1,.3,1) forwards}
   @keyframes orbFly{
@@ -2757,7 +2713,6 @@
     100%{transform:translate(1px,-1px);opacity:1}
   }
   html:not([data-theme]) .lb-sidebar .tab[data-tab="activity"]:hover svg{transform:scale(1.15) rotate(360deg)}
-  html:not([data-theme]) .lb-sidebar .tab[data-tab="activity-calendar"]:hover svg{transform:scale(1.15)}
   /* collapsed icon rail: just the orb, centered */
   @media (min-width:981px){
     html:not([data-theme]) body.sidebar-collapsed .lb-sidebar .tab{padding:3px;width:38px;justify-content:center}
@@ -3149,7 +3104,6 @@
         <button class="tab curved active" data-tab="agency" title="Agency Accountability"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></i><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
         <button class="tab curved" data-tab="notes" title="Client Notes/Records"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></i><span>Client Notes/Records</span><span class="count" id="cnt-notes">0</span></button>
         <button class="tab curved" data-tab="activity" title="Activity History"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></i><span>Activity History</span><span class="count" id="cnt-activity">0</span></button>
-        <button class="tab curved" data-tab="activity-calendar" title="Activity Calendar"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></i><span>Activity Calendar</span><span class="count" id="cnt-activity-calendar">0</span></button>
         <div class="seam" id="seam"></div>
       </div>
       <div class="lb-sidebar-foot">
@@ -3365,7 +3319,6 @@
     <div id="vaScPerf" style="padding:0 16px 20px;"></div>
   </div>
   <div class="panel" id="activityPanel" style="display:none;"></div>
-  <div class="panel" id="activityCalendarPanel" style="display:none;"></div>
   <div id="reportsView" style="display:none;"></div>
   <div id="sopView" style="display:none;"></div>
   <div id="sopPortalView" style="display:none;">
@@ -3524,18 +3477,6 @@
       <button class="btn ghost" id="cancelModalCloseBtn">Don't cancel</button>
       <button class="btn primary" id="cancelModalSaveBtn">Save</button>
     </div>
-  </div>
-</div>
-<div class="sc-overlay" id="acEventOverlay" role="dialog" aria-modal="true" aria-hidden="true">
-  <div class="sc-panel" style="width:min(420px,100%)">
-    <div class="sc-head">
-      <div>
-        <div class="sc-sub" id="acEventSub">Event</div>
-        <h2 id="acEventTitle">—</h2>
-      </div>
-      <button class="icon-btn" id="acEventClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-    </div>
-    <div class="sc-body" id="acEventBody"></div>
   </div>
 </div>
 <div class="sc-overlay" id="picklistOverlay" role="dialog" aria-modal="true" aria-hidden="true">
@@ -4463,13 +4404,7 @@ function dbRpc(fn, args){ return dbRequest(null,'rpc',{fn,args}); }
      5. Copy the Client ID (ends in .apps.googleusercontent.com) into
         GOOGLE_CLIENT_ID below.
    Until that's filled in, gmailConfigured() is false and the compose panel
-   just shows "Gmail sending isn't configured yet" instead of failing.
-
-   The "Activity Calendar" tab (see CALENDAR_SCOPES below) reuses this
-   SAME GOOGLE_CLIENT_ID and project, but additionally needs,
-   in that same Google Cloud project: the "Google Calendar API" enabled
-   (step 2, alongside Gmail API) and its scope added in step 3:
-   https://www.googleapis.com/auth/calendar.readonly */
+   just shows "Gmail sending isn't configured yet" instead of failing. */
 const GOOGLE_CLIENT_ID = '19332665965-4la6j8r45uvdrnitglc6bodr3bo7fcnc.apps.googleusercontent.com';
 const GMAIL_SCOPES = 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email';
 function gmailConfigured(){ return !!GOOGLE_CLIENT_ID && !/YOUR-/.test(GOOGLE_CLIENT_ID); }
@@ -4508,329 +4443,6 @@ function connectGmail(promptConsent){
 function b64urlEncodeUnicode(str){
   const utf8 = unescape(encodeURIComponent(str));
   return btoa(utf8).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-}
-/* ============ Activity Calendar (full tab, month view) ============ */
-/* A dedicated tab (alongside Agency Accountability, Client Notes/Records,
-   Activity History) showing the signed-in user's own Google Calendar as
-   a real month grid — everything, including an event's details, opens
-   in-app; nothing ever opens a new tab. Same client-side Google Identity
-   Services token flow as Gmail compose above (separate token client,
-   separate scope, no server or stored secret involved), so it needs its
-   own one-time consent even though it reuses the same GOOGLE_CLIENT_ID
-   and Google Cloud project — see the Gmail compose setup notes above;
-   this additionally needs the "Google Calendar API" enabled in that
-   project and its read-only scope added to the OAuth consent screen.
-   Read-only on purpose: this only ever displays events, never
-   creates/edits/deletes anything on the user's calendar. The connection
-   is per browser session (an access token, not a persisted refresh
-   token) — reconnecting after a reload is one click, matching how Gmail
-   compose already behaves here. */
-const CALENDAR_SCOPES = 'https://www.googleapis.com/auth/calendar.readonly';
-let calendarAccessToken=null, calendarTokenExpiry=0;
-let _calendarTokenClient=null;
-function calendarTokenValid(){ return !!calendarAccessToken && Date.now() < calendarTokenExpiry-5000; }
-function ensureCalendarTokenClient(){
-  if(_calendarTokenClient) return _calendarTokenClient;
-  if(!(window.google && google.accounts && google.accounts.oauth2)) return null;
-  _calendarTokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: GOOGLE_CLIENT_ID,
-    scope: CALENDAR_SCOPES,
-    callback: onCalendarToken
-  });
-  return _calendarTokenClient;
-}
-function onCalendarToken(resp){
-  if(!resp || resp.error){ acCalStatus='error'; acCalErrorMsg='Could not connect to Google Calendar'+(resp&&resp.error?': '+resp.error:'')+'.'; renderActivityCalendarView(); return; }
-  calendarAccessToken = resp.access_token;
-  calendarTokenExpiry = Date.now() + (resp.expires_in||3600)*1000;
-  loadActivityCalendarPeriod();
-}
-function connectActivityCalendar(promptConsent){
-  if(!GOOGLE_CLIENT_ID || /YOUR-/.test(GOOGLE_CLIENT_ID)){ toast('Google sign-in isn’t configured yet — see GOOGLE_CLIENT_ID setup notes'); return; }
-  const client = ensureCalendarTokenClient();
-  if(!client){ toast('Google Calendar isn’t ready yet — try again in a moment'); return; }
-  client.requestAccessToken({ prompt: promptConsent?'consent':'' });
-}
-let acCalViewMode = 'month'; // 'day' | 'week' | 'month' — the Today/Weekly/Monthly toggle
-let acCalCursor = (()=>{ const d=new Date(); d.setHours(0,0,0,0); return d; })(); // any date within the period currently shown
-let acCalStatus = 'disconnected'; // 'disconnected' | 'loading' | 'ready' | 'error'
-let acCalErrorMsg = '';
-let acCalEventsByDay = new Map(); // 'YYYY-MM-DD' -> events[], for the currently loaded period
-function acCalDayKey(y,m,d){ return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
-// All-day events already carry a plain Y-M-D date with no time zone to
-// convert; timed events carry a real instant, so it's converted to the
-// viewer's own local calendar day rather than whatever day it fell on in
-// UTC (the classic "meeting shows up on the wrong day" bug near midnight).
-function acCalEventDayKey(ev){
-  if(ev.start && ev.start.date) return ev.start.date;
-  const raw = ev.start && ev.start.dateTime; if(!raw) return null;
-  const d = new Date(raw); return acCalDayKey(d.getFullYear(), d.getMonth(), d.getDate());
-}
-function acCalGridStart(cursor){
-  const d = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
-  d.setDate(d.getDate() - d.getDay());
-  return d;
-}
-function acCalGridEnd(cursor){
-  const lastDay = new Date(cursor.getFullYear(), cursor.getMonth()+1, 0);
-  const d = new Date(lastDay);
-  d.setDate(d.getDate() + (6 - d.getDay()));
-  return d;
-}
-function acCalWeekStart(cursor){
-  const d=new Date(cursor); d.setDate(d.getDate()-d.getDay()); d.setHours(0,0,0,0); return d;
-}
-// The date range actually fetched from Google — wider than the visible
-// period for month view (it also covers the leading/trailing days of
-// adjacent months the grid shows), exact for week/day.
-function acCalFetchRange(){
-  if(acCalViewMode==='day'){
-    const s=new Date(acCalCursor); s.setHours(0,0,0,0);
-    const e=new Date(acCalCursor); e.setHours(23,59,59,999);
-    return {start:s, end:e};
-  }
-  if(acCalViewMode==='week'){
-    const s=acCalWeekStart(acCalCursor);
-    const e=new Date(s); e.setDate(e.getDate()+6); e.setHours(23,59,59,999);
-    return {start:s, end:e};
-  }
-  const s=acCalGridStart(acCalCursor); s.setHours(0,0,0,0);
-  const e=acCalGridEnd(acCalCursor); e.setHours(23,59,59,999);
-  return {start:s, end:e};
-}
-async function loadActivityCalendarPeriod(){
-  acCalStatus='loading'; renderActivityCalendarView();
-  try{
-    const {start,end}=acCalFetchRange();
-    const params=new URLSearchParams({ timeMin:start.toISOString(), timeMax:end.toISOString(), maxResults:'250', singleEvents:'true', orderBy:'startTime' });
-    const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params.toString(), { headers:{ Authorization:'Bearer '+calendarAccessToken } });
-    if(!r.ok){
-      if(r.status===401){ calendarAccessToken=null; acCalStatus='error'; acCalErrorMsg='Your Google Calendar session expired — connect again.'; renderActivityCalendarView(); return; }
-      throw new Error('HTTP '+r.status);
-    }
-    const data=await r.json();
-    const byDay=new Map();
-    (data.items||[]).forEach(ev=>{
-      const key=acCalEventDayKey(ev); if(!key) return;
-      if(!byDay.has(key)) byDay.set(key, []);
-      byDay.get(key).push(ev);
-    });
-    acCalEventsByDay=byDay; acCalStatus='ready'; renderActivityCalendarView();
-  }catch(e){ console.error('Activity Calendar load failed', e); acCalStatus='error'; acCalErrorMsg='Could not load your calendar events.'; renderActivityCalendarView(); }
-}
-// Month steps by month, week steps by 7 days; "Today" (day mode) has
-// nothing to step through — it always means today, not a browsable day.
-function acCalChangePeriod(delta){
-  if(acCalViewMode==='week') acCalCursor=new Date(acCalCursor.getFullYear(), acCalCursor.getMonth(), acCalCursor.getDate()+7*delta);
-  else if(acCalViewMode==='month') acCalCursor=new Date(acCalCursor.getFullYear(), acCalCursor.getMonth()+delta, 1);
-  if(calendarTokenValid()) loadActivityCalendarPeriod(); else renderActivityCalendarView();
-}
-function acCalGoToday(){
-  const d=new Date(); d.setHours(0,0,0,0);
-  acCalCursor = acCalViewMode==='month' ? new Date(d.getFullYear(), d.getMonth(), 1) : d;
-  if(calendarTokenValid()) loadActivityCalendarPeriod(); else renderActivityCalendarView();
-}
-function acCalSetViewMode(mode){
-  if(acCalViewMode===mode) return;
-  acCalViewMode=mode;
-  if(mode==='day'){ const d=new Date(); d.setHours(0,0,0,0); acCalCursor=d; }
-  if(calendarTokenValid()) loadActivityCalendarPeriod(); else renderActivityCalendarView();
-}
-function acCalFormatEventTime(ev){
-  if(ev.start && ev.start.date && !ev.start.dateTime) return 'All day';
-  const raw=ev.start && ev.start.dateTime; if(!raw) return '';
-  return new Date(raw).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
-}
-function acCalEventsForDaySorted(key){
-  return (acCalEventsByDay.get(key)||[]).slice().sort((a,b)=>{
-    const at=(a.start&&(a.start.dateTime||a.start.date))||'', bt=(b.start&&(b.start.dateTime||b.start.date))||'';
-    return at<bt?-1:at>bt?1:0;
-  });
-}
-// Opens the shared event overlay showing one event's full details — the
-// only way any event's information is shown; there is deliberately no
-// link out to calendar.google.com, so nothing ever leaves this app.
-function acCalOpenEvent(ev){
-  const sub=document.getElementById('acEventSub'), title=document.getElementById('acEventTitle'), body=document.getElementById('acEventBody');
-  if(!sub||!title||!body) return;
-  const isAllDay=!!(ev.start && ev.start.date && !ev.start.dateTime);
-  let whenTxt;
-  if(isAllDay){
-    whenTxt = new Date(ev.start.date+'T00:00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}) + ' · All day';
-  } else {
-    const s=new Date(ev.start.dateTime), en=ev.end&&ev.end.dateTime?new Date(ev.end.dateTime):null;
-    whenTxt = s.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}) + ' · ' + s.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}) + (en?(' – '+en.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})):'');
-  }
-  sub.textContent = whenTxt;
-  title.textContent = ev.summary || '(No title)';
-  const parts=[];
-  if(ev.location) parts.push('<div class="ac-event-detail-row"><b>Location:</b> '+esc(ev.location)+'</div>');
-  if(ev.description) parts.push('<div class="ac-event-detail-row ac-event-desc">'+esc(ev.description)+'</div>');
-  body.innerHTML = parts.join('') || '<div class="ac-empty">No further details for this event.</div>';
-  const ov=document.getElementById('acEventOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
-  a11yModalOpened(ov);
-}
-// "+N more" on a crowded day — a plain in-app list, tapping any row opens
-// that event's own details via acCalOpenEvent() above.
-function acCalOpenDayList(key){
-  const events=acCalEventsForDaySorted(key);
-  const sub=document.getElementById('acEventSub'), title=document.getElementById('acEventTitle'), body=document.getElementById('acEventBody');
-  if(!sub||!title||!body) return;
-  sub.textContent = new Date(key+'T00:00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
-  title.textContent = events.length+' event'+(events.length===1?'':'s');
-  body.innerHTML = events.map((ev,idx)=>
-    '<div class="ac-day-list-row" data-ac-day-list-event="'+idx+'">'
-      + '<span class="ac-event-time">'+esc(acCalFormatEventTime(ev))+'</span>'
-      + '<span class="ac-event-title">'+esc(ev.summary||'(No title)')+'</span>'
-    + '</div>'
-  ).join('') || '<div class="ac-empty">No events.</div>';
-  body.querySelectorAll('[data-ac-day-list-event]').forEach(el=>{
-    el.onclick=()=>{ const idx=Number(el.dataset.acDayListEvent); if(events[idx]) acCalOpenEvent(events[idx]); };
-  });
-  const ov=document.getElementById('acEventOverlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
-  a11yModalOpened(ov);
-}
-function acCalCloseEvent(){
-  const ov=document.getElementById('acEventOverlay'); if(!ov) return;
-  ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
-  a11yModalClosed();
-}
-const AC_CAL_WEEKDAY_LABELS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const AC_CAL_MAX_CHIPS=3;
-const AC_CAL_WEEK_MAX_CHIPS=8; // week cells are much taller, so more fit before "+N more"
-function acCalDayChipsHtml(key, maxChips){
-  const events=acCalEventsForDaySorted(key);
-  const shown=events.slice(0,maxChips);
-  const overflow=events.length-shown.length;
-  const chips=shown.map((ev,idx)=>{
-    const isAllDay=!!(ev.start&&ev.start.date&&!ev.start.dateTime);
-    const timeTxt=isAllDay?'':(acCalFormatEventTime(ev)+' ');
-    return '<div class="ac-event-chip" data-ac-event="'+idx+'" title="'+esc(ev.summary||'(No title)')+'">'+esc(timeTxt)+esc(ev.summary||'(No title)')+'</div>';
-  }).join('');
-  const moreLink = overflow>0 ? '<div class="ac-day-more" data-ac-day-more>+'+overflow+' more</div>' : '';
-  return { html: chips+moreLink, count: events.length };
-}
-function acCalRenderMonthGrid(){
-  const gridStart=acCalGridStart(acCalCursor);
-  const today=new Date(); const todayKey=acCalDayKey(today.getFullYear(), today.getMonth(), today.getDate());
-  const cursorMonth=acCalCursor.getMonth();
-  let totalEvents=0;
-  const cells=[];
-  for(let i=0;i<42;i++){
-    const d=new Date(gridStart); d.setDate(gridStart.getDate()+i);
-    const key=acCalDayKey(d.getFullYear(), d.getMonth(), d.getDate());
-    const inMonth = d.getMonth()===cursorMonth;
-    const isToday = key===todayKey;
-    const {html, count}=acCalDayChipsHtml(key, AC_CAL_MAX_CHIPS);
-    if(inMonth) totalEvents+=count;
-    cells.push('<div class="ac-day-cell'+(inMonth?'':' ac-day-outside')+(isToday?' ac-day-today':'')+'" data-ac-day="'+key+'">'
-      + '<div class="ac-day-num">'+d.getDate()+'</div>'
-      + '<div class="ac-day-events">'+html+'</div>'
-    + '</div>');
-  }
-  const cnt=document.getElementById('cnt-activity-calendar'); if(cnt) cnt.textContent=String(totalEvents);
-  return '<div class="ac-cal-grid">'
-    + AC_CAL_WEEKDAY_LABELS.map(w=>'<div class="ac-weekday-head">'+w+'</div>').join('')
-    + cells.join('')
-  + '</div>';
-}
-function acCalRenderWeekGrid(){
-  const weekStart=acCalWeekStart(acCalCursor);
-  const today=new Date(); const todayKey=acCalDayKey(today.getFullYear(), today.getMonth(), today.getDate());
-  let totalEvents=0;
-  const cells=[];
-  for(let i=0;i<7;i++){
-    const d=new Date(weekStart); d.setDate(weekStart.getDate()+i);
-    const key=acCalDayKey(d.getFullYear(), d.getMonth(), d.getDate());
-    const isToday=key===todayKey;
-    const {html, count}=acCalDayChipsHtml(key, AC_CAL_WEEK_MAX_CHIPS);
-    totalEvents+=count;
-    cells.push('<div class="ac-day-cell'+(isToday?' ac-day-today':'')+'" data-ac-day="'+key+'">'
-      + '<div class="ac-day-num">'+d.getDate()+' '+esc(d.toLocaleDateString(undefined,{month:'short'}))+'</div>'
-      + '<div class="ac-day-events">'+html+'</div>'
-    + '</div>');
-  }
-  const cnt=document.getElementById('cnt-activity-calendar'); if(cnt) cnt.textContent=String(totalEvents);
-  return '<div class="ac-cal-grid ac-cal-grid--week">'
-    + AC_CAL_WEEKDAY_LABELS.map(w=>'<div class="ac-weekday-head">'+w+'</div>').join('')
-    + cells.join('')
-  + '</div>';
-}
-function acCalRenderDayAgenda(){
-  const key=acCalDayKey(acCalCursor.getFullYear(), acCalCursor.getMonth(), acCalCursor.getDate());
-  const events=acCalEventsForDaySorted(key);
-  const cnt=document.getElementById('cnt-activity-calendar'); if(cnt) cnt.textContent=String(events.length);
-  if(!events.length) return '<div class="ac-cal-empty-state"><p>No events today.</p></div>';
-  return '<div class="ac-day-agenda">' + events.map((ev,idx)=>{
-    const isAllDay=!!(ev.start&&ev.start.date&&!ev.start.dateTime);
-    return '<div class="ac-day-list-row ac-day-agenda-row" data-ac-agenda-event="'+idx+'">'
-      + '<span class="ac-event-time">'+esc(isAllDay?'All day':acCalFormatEventTime(ev))+'</span>'
-      + '<span class="ac-event-title">'+esc(ev.summary||'(No title)')+'</span>'
-    + '</div>';
-  }).join('') + '</div>';
-}
-function renderActivityCalendarView(){
-  const host=document.getElementById('activityCalendarPanel'); if(!host) return;
-  let periodLabel;
-  if(acCalViewMode==='day'){
-    periodLabel = acCalCursor.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
-  } else if(acCalViewMode==='week'){
-    const ws=acCalWeekStart(acCalCursor), we=new Date(ws); we.setDate(we.getDate()+6);
-    periodLabel = ws.toLocaleDateString(undefined,{month:'short',day:'numeric'}) + ' – ' + we.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
-  } else {
-    periodLabel = acCalCursor.toLocaleDateString(undefined,{month:'long',year:'numeric'});
-  }
-  const modeSeg = '<div class="amhub-seg">'
-    + '<button type="button" data-ac-mode="day"'+(acCalViewMode==='day'?' class="on"':'')+'>Today</button>'
-    + '<button type="button" data-ac-mode="week"'+(acCalViewMode==='week'?' class="on"':'')+'>Weekly</button>'
-    + '<button type="button" data-ac-mode="month"'+(acCalViewMode==='month'?' class="on"':'')+'>Monthly</button>'
-  + '</div>';
-  const navHtml = acCalViewMode==='day'
-    ? '<h2 class="ac-cal-month">'+esc(periodLabel)+'</h2>'
-    : '<button type="button" class="icon-btn" id="acCalPrevBtn" title="Previous">&lsaquo;</button>'
-      + '<h2 class="ac-cal-month">'+esc(periodLabel)+'</h2>'
-      + '<button type="button" class="icon-btn" id="acCalNextBtn" title="Next">&rsaquo;</button>'
-      + '<button type="button" class="btn ghost" id="acCalTodayBtn">Today</button>';
-  const header='<div class="ac-cal-toolbar">'
-    + modeSeg
-    + '<div class="ac-cal-nav">' + navHtml + '</div>'
-    + (calendarTokenValid() ? '<button type="button" class="btn ghost" id="acCalRefreshBtn">Refresh</button>' : '')
-  + '</div>';
-  let body;
-  if(acCalStatus==='loading'){
-    body='<div class="ac-cal-empty-state"><p>Loading your calendar…</p></div>';
-  } else if(acCalStatus==='error'){
-    body='<div class="ac-cal-empty-state"><p>'+esc(acCalErrorMsg||'Something went wrong.')+'</p><button type="button" class="btn ghost" id="acCalRetryBtn">Try again</button></div>';
-  } else if(acCalStatus==='ready'){
-    body = acCalViewMode==='day' ? acCalRenderDayAgenda() : acCalViewMode==='week' ? acCalRenderWeekGrid() : acCalRenderMonthGrid();
-  } else {
-    body='<div class="ac-cal-empty-state"><p>Connect your Google Calendar to see your events here, laid out like a real calendar — everything stays in this app, nothing opens a new tab.</p>'
-      + '<button type="button" class="btn primary" id="acCalConnectBtn">Connect Google Calendar</button></div>';
-  }
-  host.innerHTML = header + body;
-  host.querySelectorAll('[data-ac-mode]').forEach(b=>b.onclick=()=>acCalSetViewMode(b.dataset.acMode));
-  const prevBtn=document.getElementById('acCalPrevBtn'); if(prevBtn) prevBtn.onclick=()=>acCalChangePeriod(-1);
-  const nextBtn=document.getElementById('acCalNextBtn'); if(nextBtn) nextBtn.onclick=()=>acCalChangePeriod(1);
-  const todayBtn=document.getElementById('acCalTodayBtn'); if(todayBtn) todayBtn.onclick=acCalGoToday;
-  const refreshBtn=document.getElementById('acCalRefreshBtn'); if(refreshBtn) refreshBtn.onclick=loadActivityCalendarPeriod;
-  const connectBtn=document.getElementById('acCalConnectBtn'); if(connectBtn) connectBtn.onclick=()=>connectActivityCalendar(false);
-  const retryBtn=document.getElementById('acCalRetryBtn'); if(retryBtn) retryBtn.onclick=()=>connectActivityCalendar(false);
-  host.querySelectorAll('[data-ac-day]').forEach(dayEl=>{
-    const key=dayEl.dataset.acDay;
-    dayEl.querySelectorAll('[data-ac-event]').forEach(chipEl=>{
-      chipEl.onclick=()=>{ const events=acCalEventsForDaySorted(key); const idx=Number(chipEl.dataset.acEvent); if(events[idx]) acCalOpenEvent(events[idx]); };
-    });
-    const moreEl=dayEl.querySelector('[data-ac-day-more]');
-    if(moreEl) moreEl.onclick=()=>acCalOpenDayList(key);
-  });
-  host.querySelectorAll('[data-ac-agenda-event]').forEach(el=>{
-    el.onclick=()=>{
-      const key=acCalDayKey(acCalCursor.getFullYear(), acCalCursor.getMonth(), acCalCursor.getDate());
-      const events=acCalEventsForDaySorted(key);
-      const idx=Number(el.dataset.acAgendaEvent);
-      if(events[idx]) acCalOpenEvent(events[idx]);
-    };
-  });
 }
 /* Shared focus management for every modal/overlay/drawer in the app:
    remembers what had focus right before a modal opened — as a stack, so
@@ -5826,8 +5438,7 @@ function setTab(t){
   moveSeam();
   const isVaSc = (t === 'va-scorecard');
   const isActivity = (t === 'activity');
-  const isActivityCalendar = (t === 'activity-calendar');
-  const hideMain = (isVaSc||isActivity||isActivityCalendar);
+  const hideMain = (isVaSc||isActivity);
   document.getElementById('mainToolbar').style.display = hideMain ? 'none' : 'flex';
   document.getElementById('stats').style.display = (hideMain || t==='agency') ? 'none' : 'flex';
   document.getElementById('mainPanel').style.display = hideMain ? 'none' : 'block';
@@ -5838,15 +5449,12 @@ function setTab(t){
   const _adp=document.getElementById('agencyDetailsPanel'); if(_adp) _adp.style.display='none';
   document.getElementById('vaScorecardPanel').style.display = isVaSc ? 'block' : 'none';
   const _ap=document.getElementById('activityPanel'); if(_ap) _ap.style.display = isActivity ? 'block' : 'none';
-  const _acp=document.getElementById('activityCalendarPanel'); if(_acp) _acp.style.display = isActivityCalendar ? 'block' : 'none';
-  if(isActivityCalendar) renderActivityCalendarView();
   renderLbPageTitle(t);
   const showWidgets = (t === 'agency');
   const _lbw=document.getElementById('lbWidgets'); if(_lbw) _lbw.style.display = showWidgets ? 'grid' : 'none';
   if(showWidgets) renderLbWidgets();
   if (isVaSc) { buildVaScFilters(); renderVaScorecard(); }
   else if (isActivity) { renderActivity(); }
-  else if (isActivityCalendar) { /* already rendered above */ }
   else {
     $('#search').value='';
     $('#search').placeholder = t==='agency' ? 'Search agencies, contacts, or VA names…' : t==='notes' ? 'Search notes, agencies, or meeting types…' : 'Search clients, companies, or VA names…';
@@ -10880,7 +10488,6 @@ function cmdPaletteItems(){
   items.push({cat:'Reports', label:'Data Quality', hint:'Jump to tab', action:cmdPaletteGoToAccountsHub('quality')});
   items.push({cat:'Reports', label:'Accounts Hub', hint:'Jump to tab', action:cmdPaletteGoToAccountsHub('accounts')});
   items.push({cat:'Reports', label:'Activity History', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>setTab('activity'))});
-  items.push({cat:'Reports', label:'Activity Calendar', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>setTab('activity-calendar'))});
   items.push({cat:'Reports', label:'Client Notes/Records', hint:'Jump to tab', action:cmdPaletteGoToTab(()=>setTab('notes'))});
   return items;
 }
@@ -12463,20 +12070,20 @@ function setView(v){
   const tlv=document.getElementById('teamLeadView'); if(tlv) tlv.style.display=isTeamLead?'block':'none';
   const tlsn=document.getElementById('teamLeadSubnav'); if(tlsn) tlsn.style.display=isTeamLead?'flex':'none';
   if(isRep){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     reportsSubView='overview';
     scrDetailVaId=null;
     updateReportsSubnav();
     renderLbPageTitle('reports');
     renderReportsArea();
   } else if(isSop){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     sopSubView='tracker';
     updateSopSubnav();
     renderLbPageTitle('sop');
     renderSopArea();
   } else if(isTeamLead){
-    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','activityCalendarPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
     teamLeadSubView='overview';
     updateTeamLeadSubnav();
     renderLbPageTitle('team-lead');
@@ -15546,7 +15153,7 @@ const _viewSelEl=document.getElementById('viewSelect');
 /* Shared Ember Beam transition — runs `apply` (the actual view/tab swap)
    after a brief fade-out, then fades back in. Used by both the view-select
    dropdown and the Main Dashboard tab buttons (Agency/Notes/Activity
-   History/Activity Calendar) below, so both feel the same when switching
+   History) below, so both feel the same when switching
    sections. Neither setView() nor setTab() themselves are touched — both
    stay synchronous, since other call sites (cmdPaletteGoToTab, "View full
    history", openDrawer right after setTab, etc.) call them and immediately
@@ -16531,16 +16138,6 @@ function cancelCarrierModal(){
   }
   closeCarrierModal();
 }
-/* Activity Calendar event overlay wiring (self-contained: close button, click-outside, Escape) */
-(function(){
-  const closeBtn=document.getElementById('acEventClose');
-  if(closeBtn) closeBtn.onclick=acCalCloseEvent;
-  const ov=document.getElementById('acEventOverlay');
-  if(ov) ov.addEventListener('click', e=>{ if(e.target.id==='acEventOverlay') acCalCloseEvent(); });
-  document.addEventListener('keydown', e=>{
-    if(e.key==='Escape'){ const o=document.getElementById('acEventOverlay'); if(o && o.classList.contains('open')) acCalCloseEvent(); }
-  });
-})();
 /* carrier modal wiring (self-contained: close button, click-outside, Escape) */
 (function(){
   const closeBtn=document.getElementById('carClose');
@@ -16610,7 +16207,7 @@ const GUIDE_SECTIONS = [
     <ul>
       <li><span class="guide-btn">☰</span> in the top bar shows/hides the whole sidebar.</li>
       <li>The <b>Main Dashboard</b> dropdown switches between the main tracker, <b>Reports</b>, <b>SOP</b>, and <b>Team Lead Performance</b> — see their own sections in this guide.</li>
-      <li>The four record tabs (<b>Agency Accountability</b>, <b>Client Notes/Records</b>, <b>Activity History</b>, <b>Activity Calendar</b>) only show while you're on Main Dashboard. Each tab's red badge is its record count.</li>
+      <li>The three record tabs (<b>Agency Accountability</b>, <b>Client Notes/Records</b>, <b>Activity History</b>) only show while you're on Main Dashboard. Each tab's red badge is its record count.</li>
       <li><b>Useful links/templates</b> — a shared list your whole team can add to (folders, links, HubSpot/spreadsheet shortcuts). Click the folder to expand it, <span class="guide-btn">+</span> to add a link inside it.</li>
       <li><b>Music</b> — a shared YouTube-search mini player, mostly background/ambience while working.</li>
       <li><b>Check-ins Due</b> — how many VA check-ins are overdue or due soon; the bell in the top bar (beside the theme picker) opens the same list as a panel on the right.</li>
@@ -16663,11 +16260,6 @@ const GUIDE_SECTIONS = [
     <div class="guide-kicker">Main Dashboard</div>
     <h2>Activity History</h2>
     <p>An audit trail — every account/VA/note change anyone makes, newest first, with what changed and who's affected. Where a change touched a specific field, a <b>Restore</b> action lets you time-travel that one field back to its previous value.</p>
-  `},
-  { key:'calendar', group:'Main Dashboard', title:'Activity Calendar', icon:'calendar', keywords:['today','weekly','monthly','schedule'], html:`
-    <div class="guide-kicker">Main Dashboard</div>
-    <h2>Activity Calendar</h2>
-    <p>The same check-ins and activity, laid out on a calendar instead of a list. Switch between <b>Today</b>, <b>Weekly</b>, and <b>Monthly</b> views to see what's coming up at a glance.</p>
   `},
   { key:'reports', group:'Reports', title:'Reports Overview', icon:'reports', keywords:['scorecard','show rate','overview'], html:`
     <div class="guide-kicker">Reports</div>
