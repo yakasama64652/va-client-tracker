@@ -20,18 +20,22 @@ module.exports = async function run() {
     await page.evaluate(() => { const ov = document.getElementById('loginOverlay'); if (ov) ov.style.display = 'none'; });
 
     await page.evaluate(() => {
+      // Relative to today, not fixed dates: the 90-day rule is measured from
+      // now, so hardcoded 'recent' dates (Sept 2026) aged past 90 days and
+      // started failing this test in December even though the app was right.
+      const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
       store.agency = [
         { id: 'ag1', agency: 'Stale Insurance Co', status: 'Active', poc: 'Alicia' },
         { id: 'ag2', agency: 'Fresh Insurance Co', status: 'Active', poc: 'Karla' },
         { id: 'ag3', agency: 'Contacted Insurance Co', status: 'Active', poc: 'Alicia' },
       ];
       store.vas = [
-        // Genuinely stale: no nextCheckin, started 623 days ago, never contacted.
+        // Genuinely stale: no nextCheckin, started well over 90 days ago, never contacted.
         { id: 'va1', agency_id: 'ag1', name: 'Stale VA', startDate: '2025-01-01', nextCheckin: '' },
         // Has a nextCheckin scheduled — must NOT count, no matter how old.
         { id: 'va2', agency_id: 'ag2', name: 'Has Next Checkin VA', startDate: '2024-01-01', nextCheckin: '2026-09-25' },
         // Onboarded recently — under 90 days, must NOT count yet.
-        { id: 'va3', agency_id: 'ag2', name: 'Recently Onboarded VA', startDate: '2026-09-01', nextCheckin: '' },
+        { id: 'va3', agency_id: 'ag2', name: 'Recently Onboarded VA', startDate: daysAgo(30), nextCheckin: '' },
         // No nextCheckin, started long ago, but Terminated — off the active roster, must NOT count.
         { id: 'va4', agency_id: 'ag1', name: 'Terminated VA', startDate: '2024-01-01', nextCheckin: '', retention: 'Terminated' },
         // No nextCheckin, started long ago, but contacted 10 days ago (Client Notes/Records) — must NOT count, recently active.
@@ -40,7 +44,7 @@ module.exports = async function run() {
         { id: 'va6', agency_id: 'ag3', name: 'Also Stale VA', startDate: '2024-01-01', nextCheckin: '' },
       ];
       store.notes = [
-        { id: 'n1', agency: 'Contacted Insurance Co', va: 'Recently Contacted VA', date: '2026-09-06', checkinType: 'Other Meetings', status: '' },
+        { id: 'n1', agency: 'Contacted Insurance Co', va: 'Recently Contacted VA', date: daysAgo(10), checkinType: 'Other Meetings', status: '' },
       ];
       tab = 'agency';
       refreshUI();

@@ -3897,11 +3897,16 @@
        one SOP-link <a href> below runs the URL through this first: only
        http(s)/mailto pass through untouched, anything else (no scheme
        at all is fine) collapses to a dead '#' link instead of executing. */
+    /* Only http(s)/mailto links (or relative ones) are let through. The scheme
+       is read with the browser's own URL parser, not a regex: browsers silently
+       drop tabs/newlines anywhere in a URL and control characters at its start,
+       so "java<TAB>script:" or "\x01javascript:" used to slip past the old
+       regex check and still open as javascript:. */
     function safeHref(url){
       const s=String(url||'').trim();
       if(!s) return '';
-      const m=/^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(s);
-      if(m && !['http','https','mailto'].includes(m[1].toLowerCase())) return '#';
+      let u; try{ u=new URL(s, location.href); }catch(e){ return '#'; }
+      if(!['http:','https:','mailto:'].includes(u.protocol)) return '#';
       return s;
     }
     function esc(str=''){
@@ -5539,17 +5544,17 @@ Hint: ${error.hint}` : ''}`);
         <div style="color:#555;font-family:Arial;margin-bottom:18px">Generated ${new Date().toLocaleString()}</div>
         <h2 style="font-family:Arial">Summary</h2>
         <table border="1" cellspacing="0" cellpadding="8" style="border-collapse:collapse;width:100%;font-family:Arial;font-size:13px;margin-bottom:20px">
-          ${kpis.map(k=>`<tr><td>${k[0]}</td><td><b>${k[1]}</b></td></tr>`).join('')}
+          ${kpis.map(k=>`<tr><td>${esc(k[0])}</td><td><b>${esc(k[1])}</b></td></tr>`).join('')}
         </table>
         <h2 style="font-family:Arial">Trainer Productivity</h2>
         <table border="1" cellspacing="0" cellpadding="8" style="border-collapse:collapse;width:100%;font-family:Arial;font-size:13px;margin-bottom:20px">
           <tr style="background:#eee"><th align="left">Trainer</th><th>Total</th><th>Completed</th><th>Completion</th><th>Active Projects</th></tr>
-          ${prod.map(p=>`<tr><td>${p.name}</td><td align="center">${p.total}</td><td align="center">${p.done}</td><td align="center">${p.pct}</td><td align="center">${p.proj}</td></tr>`).join('')}
+          ${prod.map(p=>`<tr><td>${esc(p.name)}</td><td align="center">${esc(p.total)}</td><td align="center">${esc(p.done)}</td><td align="center">${esc(p.pct)}</td><td align="center">${esc(p.proj)}</td></tr>`).join('')}
         </table>
         <h2 style="font-family:Arial">Workload Summary</h2>
         <table border="1" cellspacing="0" cellpadding="8" style="border-collapse:collapse;width:100%;font-family:Arial;font-size:13px">
           <tr style="background:#eee"><th align="left">Trainer</th><th>Active Tasks</th><th>Active Projects</th><th>Workload</th></tr>
-          ${workload.map(w=>`<tr><td>${w.name}</td><td align="center">${w.active}</td><td align="center">${w.proj}</td><td align="center">${w.status}</td></tr>`).join('')}
+          ${workload.map(w=>`<tr><td>${esc(w.name)}</td><td align="center">${esc(w.active)}</td><td align="center">${esc(w.proj)}</td><td align="center">${esc(w.status)}</td></tr>`).join('')}
         </table>`;
       window.print();
     }
