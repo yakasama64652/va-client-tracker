@@ -13653,7 +13653,18 @@ const KPI_DEFS=[
 const KPI_OP_TEXT={'>=':'≥','<=':'≤','=':'='};
 const kpiNow=new Date();
 let kpiFilters={year:kpiNow.getFullYear(), range:'q'+(Math.floor(kpiNow.getMonth()/3)+1), am:''};
-let kpiMailStatus='noreply', kpiEditing=false;
+let kpiMailStatus='noreply', kpiEditing=false, kpiAmChosen=false;
+/* The Account Manager the signed-in person is, so the page opens on their
+   own column: their Internal Data record (matched by email) has that full
+   or first name, or, if they aren't in Internal Data, their address starts
+   with it (karla@…, karla.x@…). Same rule api/_gmail.js uses to refuse
+   connecting someone else's inbox. '' for anyone who isn't an AM. */
+function kpiMyAm(){
+  const me=String(myEmail||'').trim().toLowerCase(); if(!me) return '';
+  let mem=null; try{ mem=(internalTeamMembers||[]).find(m=>String(m.email||'').trim().toLowerCase()===me)||null; }catch(e){}
+  const full=mem?String(mem.name||'').trim().toLowerCase():'', first=full.split(/\s+/)[0]||'', local=me.split('@')[0];
+  return showRateAmNames().find(a=>{ const n=a.trim().toLowerCase(); return mem ? (full===n || first===n) : (local===n || local.startsWith(n+'.') || local.startsWith(n+'_')); })||'';
+}
 const kpiState={data:null, loading:false, error:'', loadedAt:0, loadedSince:'', syncing:false, autoSynced:false, connecting:''};
 const kIso=d=>d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
 // Gmail timestamps are bucketed and shown in Philippine time (UTC+8), the
@@ -13807,6 +13818,7 @@ async function kpiSaveTargets(){
 }
 function renderKpiPage(){
   const host=document.getElementById('reportsView'); if(!host) return;
+  if(!kpiAmChosen){ const mine=kpiMyAm(); if(mine){ kpiFilters.am=mine; kpiAmChosen=true; } }
   const thisYear=new Date().getFullYear(), years=[];
   for(let y=2026; y<=Math.max(thisYear+1, 2027); y++) years.push(y);
   const opt=(v,t,cur)=>`<option value="${esc(String(v))}"${String(v)===String(cur)?' selected':''}>${esc(t)}</option>`;
@@ -13828,7 +13840,7 @@ function renderKpiPage(){
     <div id="kpiBody"></div>`;
   document.getElementById('kpiYear').onchange=e=>{ kpiFilters.year=+e.target.value; renderKpiBody(); kpiEnsureLoaded(); };
   document.getElementById('kpiRange').onchange=e=>{ kpiFilters.range=e.target.value; renderKpiBody(); };
-  document.getElementById('kpiAm').onchange=e=>{ kpiFilters.am=e.target.value; renderKpiBody(); };
+  document.getElementById('kpiAm').onchange=e=>{ kpiFilters.am=e.target.value; kpiAmChosen=true; renderKpiBody(); };
   renderKpiBody();
   kpiEnsureLoaded();
 }

@@ -293,8 +293,27 @@ async function syncAll(url, key, onlyAm) {
   return results;
 }
 
+/* Does this Gmail address belong to this Account Manager? AM names are the
+   short names in the dashboard's Account Manager list ("Alicia"); Internal
+   Data (internal_team_members) has each person's full name and email.
+   - Address found in Internal Data: that person's full name or first name
+     must be the AM name. A different person's inbox is refused even if
+     the address happens to start with the name.
+   - Not in Internal Data: the address itself must be the name, or start
+     with it followed by "." or "_" (alicia@…, alicia.reyes@…). */
+const firstWord = s => String(s || '').trim().toLowerCase().split(/\s+/)[0] || '';
+function mailboxBelongsTo(am, email, members) {
+  const n = String(am || '').trim().toLowerCase(), e = String(email || '').trim().toLowerCase();
+  if (!n || !e) return false;
+  const mem = (members || []).find(m => String(m.email || '').trim().toLowerCase() === e);
+  if (mem) return String(mem.name || '').trim().toLowerCase() === n || firstWord(mem.name) === n;
+  const local = e.split('@')[0];
+  return local === n || local.startsWith(n + '.') || local.startsWith(n + '_');
+}
+
 /* Popup code flow: the browser got `code` from Google; swap it for tokens,
-   check it's really read-only Gmail access, store the refresh token. */
+   check it's really read-only Gmail access and really that Account
+   Manager's own inbox, store the refresh token. */
 async function connect(url, key, code, am, connectedBy) {
   if (!process.env.GOOGLE_CLIENT_SECRET) return { error: 'not_configured' };
   if (!process.env.SESSION_SECRET) return { error: 'SESSION_SECRET is not set on the server.' };
@@ -305,6 +324,11 @@ async function connect(url, key, code, am, connectedBy) {
   if (!String(tok.scope || '').split(' ').includes(GMAIL_SCOPE)) return { error: 'Read access to Gmail was not granted. Tick the Gmail box in the Google popup and try again.' };
   const profile = await gmailGet(tok.access_token, 'profile');
   const email = String(profile.emailAddress || '').toLowerCase();
+  const members = await db.select('internal_team_members?select=name,email');
+  if (!mailboxBelongsTo(am, email, members)) {
+    try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(tok.refresh_token || tok.access_token), { method: 'POST' }); } catch (e) {}
+    return { error: 'That Google account (' + email + ') isn\'t ' + am + '\'s. ' + am + ' needs to sign in with their own Gmail. If it is theirs, set this address as their email in Internal Data.' };
+  }
   const existing = (await db.select('gmail_links?select=am,email,refresh_token_enc&am=eq.' + encodeURIComponent(am)))[0];
   let refreshEnc = tok.refresh_token ? encrypt(tok.refresh_token) : null;
   if (!refreshEnc && existing && existing.email === email) refreshEnc = existing.refresh_token_enc;
@@ -355,5 +379,5 @@ async function saveSettings(url, key, settings, by) {
   return data;
 }
 
-module.exports = { GMAIL_SCOPE, normSubject, classify, cleanKeywords, periodOf, addrs, companyTest, agencyIndex, processThread, gmailQuery,
+module.exports = { GMAIL_SCOPE, mailboxBelongsTo, normSubject, classify, cleanKeywords, periodOf, addrs, companyTest, agencyIndex, processThread, gmailQuery,
   encrypt, decrypt, syncAll, connect, disconnect, load, saveSettings, cleanSettings };
