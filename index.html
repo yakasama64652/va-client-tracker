@@ -2404,6 +2404,29 @@
   .kpi-sum > div{border:1px solid var(--fissure-soft);border-radius:var(--r-sm);padding:10px 12px;font-size:12.5px;color:var(--ash);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
   .kpi-sum h4{margin:0;width:100%;font:600 13px var(--body);color:var(--snow)}
   .kpi-sum b{color:var(--snow);font-variant-numeric:tabular-nums}
+  .kpi-seg{display:inline-flex;border:1px solid var(--fissure);border-radius:var(--r-sm);overflow:hidden}
+  .kpi-seg button{background:transparent;border:0;color:var(--ash);font:600 12.5px var(--body);padding:9px 14px;cursor:pointer}
+  .kpi-seg button + button{border-left:1px solid var(--fissure)}
+  .kpi-seg button.on{background:var(--ember);color:#fff}
+  .kpi-seg button:focus-visible{outline:2px solid var(--snow);outline-offset:-2px}
+  .kw-scroll{overflow:auto;max-height:70vh}
+  .kw-table{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums}
+  .kw-table th,.kw-table td{padding:8px 10px;border-bottom:1px solid var(--fissure-soft);white-space:nowrap;text-align:center}
+  .kw-table thead th{position:sticky;top:0;z-index:2;background:var(--basalt);font-size:11px;font-weight:700;color:var(--ash);letter-spacing:.3px}
+  .kw-table .kw-s{position:sticky;z-index:1;background:var(--basalt);text-align:left}
+  .kw-table thead .kw-s{z-index:3}
+  .kw-table .kw-s1{left:0;min-width:84px;max-width:84px;overflow:hidden;text-overflow:ellipsis;color:var(--ash)}
+  .kw-table .kw-s2{left:84px;min-width:290px;max-width:290px;overflow:hidden;text-overflow:ellipsis;color:var(--snow);font-weight:600}
+  .kw-table .kw-s3{left:374px;min-width:64px;color:var(--ash);border-right:1px solid var(--fissure)}
+  .kw-table tr.kw-am td{border-top:2px solid var(--fissure)}
+  .kw-table td.kw-c{min-width:56px;color:var(--snow)}
+  .kw-table td.kw-c.met{background:rgba(54,211,153,.14);color:var(--green)}
+  .kw-table td.kw-c.miss{background:rgba(255,77,94,.14);color:var(--red)}
+  .kw-table th.kw-cur{color:var(--snow);box-shadow:inset 0 -2px 0 var(--ember)}
+  .kw-table td.kw-cur{box-shadow:inset 1px 0 0 var(--ember),inset -1px 0 0 var(--ember)}
+  .kw-table td.kw-f{min-width:56px}
+  /* the default glass theme's --basalt is see-through; pinned cells need a solid ground or the weeks scroll visibly behind them */
+  html:not([data-theme]) .kw-table .kw-s,html:not([data-theme]) .kw-table thead th{background:#141417}
   .kpi-mail-tbl td.subj{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ash)}
   .scr-period-quick{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px 0 6px;margin-bottom:4px;border-bottom:1px solid var(--fissure-soft)}
   .rep-filters input.filter{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13px;padding:10px 14px;min-width:170px}
@@ -13653,7 +13676,7 @@ const KPI_DEFS=[
 const KPI_OP_TEXT={'>=':'≥','<=':'≤','=':'='};
 const kpiNow=new Date();
 let kpiFilters={year:kpiNow.getFullYear(), range:'q'+(Math.floor(kpiNow.getMonth()/3)+1), am:''};
-let kpiMailStatus='noreply', kpiEditing=false, kpiAmChosen=false;
+let kpiMailStatus='noreply', kpiEditing=false, kpiAmChosen=false, kpiView='summary'; // kpiView: 'summary' | 'week'
 /* The Account Manager the signed-in person is, so the page opens on their
    own column: their Internal Data record (matched by email) has that full
    or first name, or, if they aren't in Internal Data, their address starts
@@ -13874,11 +13897,15 @@ function renderKpiBody(){
   const editBtns=kpiEditing
     ? `<button type="button" class="btn ghost" id="kpiCancelEdit">Cancel</button><button type="button" class="btn" id="kpiSaveEdit">Save targets</button>`
     : `<button type="button" class="btn ghost" id="kpiEdit"${canSave?'':' disabled title="Targets can be edited once the KPI data loads"'}>Edit targets</button>`;
-  body.innerHTML=`
+  const viewBtns=`<div class="kpi-seg" role="group" aria-label="KPI view">${[['summary','Summary'],['week','By week']].map(([v,t])=>`<button type="button" data-kpi-view="${v}" class="${kpiView===v?'on':''}" aria-pressed="${kpiView===v}">${t}</button>`).join('')}</div>`;
+  if(kpiView==='week'){
+    kpiEditing=false;
+    body.innerHTML=kpiWeekPanelHTML(R, viewBtns)+kpiMailPanelHTML(R, kw);
+  } else body.innerHTML=`
     <div class="panel kpi-panel">
       <div class="kpi-head">
         <div><h3>KPI: ${esc(kpiFilters.am||'All Account Managers')}</h3><p>${esc(R.label)}${R.inProgress?' so far':''}.${kpiFilters.range[0]==='q'?'':' Quarterly KPIs use '+esc(R.qLabel)+'.'}</p></div>
-        <div class="kpi-actions">${editBtns}</div>
+        <div class="kpi-actions">${viewBtns}${editBtns}</div>
       </div>
       <div class="tbl-scroll"><table class="kpi-table"><thead>${head}</thead><tbody>${rowsHtml}</tbody></table></div>
       ${kwEdit}
@@ -13888,10 +13915,73 @@ function renderKpiBody(){
   on('kpiEdit',()=>{ kpiEditing=true; renderKpiBody(); });
   on('kpiCancelEdit',()=>{ kpiEditing=false; renderKpiBody(); });
   on('kpiSaveEdit',kpiSaveTargets);
+  on('kpiCsvBtn',kpiDownloadWeekCsv);
+  body.querySelectorAll('[data-kpi-view]').forEach(b=>b.onclick=()=>{ kpiView=b.dataset.kpiView; kpiEditing=false; renderKpiBody(); });
+  const kwSc=body.querySelector('.kw-scroll'), kwCur=kwSc && kwSc.querySelector('th.kw-cur');
+  if(kwCur) kwSc.scrollLeft=Math.max(0, kwCur.offsetLeft-kwSc.clientWidth+kwCur.offsetWidth*4);
   on('kpiSyncBtn',()=>kpiSync(false));
   on('kpiConnectBtn',()=>kpiConnectGmail((document.getElementById('kpiConnectAm')||{}).value||''));
   body.querySelectorAll('[data-kpi-disconnect]').forEach(b=>b.onclick=()=>kpiDisconnect(b.dataset.kpiDisconnect));
   const ms=document.getElementById('kpiMailStatus'); if(ms) ms.onchange=()=>{ kpiMailStatus=ms.value; renderKpiBody(); };
+}
+/* ---- "By week" view: the KPI sheet's weekly columns (1/4, 1/11, …) ----
+   One column per week that starts (Monday) inside the chosen period;
+   weeks run Monday to Sunday, so a weekend note lands in the week before
+   it, like weekInfo(). Each cell is kpiCompute() for that week alone:
+   show rates, no-shows, scorecards, concerns and reply rates count only
+   that week; the quarterly KPIs are the quarter so far at the end of the
+   week (how the sheet tracks them week by week); Unresponsive is as of
+   the end of the week. Weeks that haven't started stay blank; the
+   current week is outlined. Download CSV gives the same grid for the
+   spreadsheet. */
+function kpiWeeks(R){
+  const s=new Date(R.s+'T00:00:00'), e=new Date(R.e+'T00:00:00'), now=new Date(), out=[];
+  const d=new Date(s); d.setDate(d.getDate()+((8-d.getDay())%7));
+  for(; d<e; d.setDate(d.getDate()+7)){
+    const mon=new Date(d), next=new Date(d); next.setDate(next.getDate()+7);
+    const qs=new Date(mon.getFullYear(), Math.floor(mon.getMonth()/3)*3, 1), qe=new Date(qs.getFullYear(), qs.getMonth()+3, 1);
+    out.push({label:(mon.getMonth()+1)+'/'+mon.getDate(), key:kIso(mon), future:mon>now, current:mon<=now && now<next,
+      R:{s:kIso(mon), e:kIso(next), asOf:next<=now ? next : now, qs:kIso(qs), qe:kIso(next<qe ? next : qe)}});
+  }
+  return out;
+}
+function kpiWeekData(R){
+  const weeks=kpiWeeks(R), ams=kpiFilters.am ? [kpiFilters.am] : showRateAmNames(), rows=[];
+  ams.forEach(am=>{
+    const per=weeks.map(w=>w.future ? null : kpiCompute(am, w.R));
+    KPI_DEFS.forEach(def=>{
+      const g=kpiGoal(def);
+      rows.push({am, def, g, cells:per.map((v,i)=>{ if(!v) return {future:true}; const c=v[def.id]; return {v:c.v, sub:c.sub, met:kpiMet(c.v,g), current:weeks[i].current}; })});
+    });
+  });
+  return {weeks, rows};
+}
+function kpiWeekPanelHTML(R, viewBtns){
+  const {weeks, rows}=kpiWeekData(R);
+  const fmt=(def,v)=>v==null ? '—' : v+(def.pct ? '%' : '');
+  const goal=(def,g)=>g.goal==null ? '—' : KPI_OP_TEXT[g.op]+' '+g.goal+(def.pct ? '%' : '');
+  const head=`<tr><th class="kw-s kw-s1">Owner</th><th class="kw-s kw-s2">KPI</th><th class="kw-s kw-s3">Target</th>${weeks.map(w=>`<th class="${w.current?'kw-cur':''}" title="Week of ${esc(w.key)}${w.current?' (this week)':''}">${esc(w.label)}</th>`).join('')}</tr>`;
+  const trs=rows.map((r,i)=>`<tr class="${i && rows[i-1].am!==r.am ? 'kw-am' : ''}"><td class="kw-s kw-s1" title="${esc(r.am)}">${esc(r.am)}</td><td class="kw-s kw-s2" title="${esc(r.def.label+': '+r.def.hint)}">${esc(r.def.label)}</td><td class="kw-s kw-s3">${goal(r.def,r.g)}</td>${r.cells.map(c=>c.future ? '<td class="kw-f"></td>' : `<td class="kw-c${c.met===true?' met':c.met===false?' miss':''}${c.current?' kw-cur':''}" title="${esc(c.sub||'')}">${fmt(r.def,c.v)}</td>`).join('')}</tr>`).join('');
+  return `<div class="panel kpi-panel">
+    <div class="kpi-head">
+      <div><h3>KPI by week: ${esc(kpiFilters.am||'All Account Managers')}</h3><p>${esc(R.label)}, one column per week (Monday to Sunday). Green meets the target, red misses it. Quarterly KPIs show the quarter so far at the end of each week. Hover a cell for the details.</p></div>
+      <div class="kpi-actions">${viewBtns}<button type="button" class="btn ghost" id="kpiCsvBtn"${weeks.length?'':' disabled'}>Download CSV</button></div>
+    </div>
+    ${weeks.length ? `<div class="kw-scroll"><table class="kw-table"><thead>${head}</thead><tbody>${trs}</tbody></table></div>` : '<div class="kpi-gm-sec"><span style="color:var(--ash);font-size:13px">No week starts in this period. Pick a longer period.</span></div>'}
+  </div>`;
+}
+function kpiDownloadWeekCsv(){
+  const R=kpiRange(), {weeks, rows}=kpiWeekData(R);
+  const OPS={'>=':'≥','<=':'≤','=':'＝'}; // a bare "=" would open as a broken formula in Sheets/Excel
+  const q=v=>{ const t=String(v==null ? '' : v); return /[",\r\n]/.test(t) ? '"'+t.replace(/"/g,'""')+'"' : t; };
+  const pct=(def,v)=>v==null ? '' : v+(def.pct ? '%' : '');
+  const lines=[['Owner','KPI','><=','Goal',...weeks.map(w=>w.label)].map(q).join(',')];
+  rows.forEach(r=>lines.push([r.am, r.def.label, r.g.goal==null ? '' : OPS[r.g.op], pct(r.def,r.g.goal), ...r.cells.map(c=>c.future ? '' : pct(r.def,c.v))].map(q).join(',')));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='KPI by week - '+(kpiFilters.am||'All Account Managers')+' - '+R.label+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
 function kpiMailPanelHTML(R, kw){
   const d=kpiState.data, links=(d && d.links)||[];
