@@ -2369,6 +2369,9 @@
   @media (prefers-reduced-motion:reduce){ .ofc-live i{animation:none} .ofc-tv-exit{transition:none} }
   .rep-filters-lbl{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ash-dim);font-weight:700;margin-right:2px}
   .rep-filters select.filter{min-width:132px}
+  .rep-filters .scr-period{width:auto}
+  .rep-filters .scr-period .week-filter-trigger{min-width:170px;white-space:nowrap}
+  .scr-period-quick{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px 0 6px;margin-bottom:4px;border-bottom:1px solid var(--fissure-soft)}
   .rep-filters input.filter{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-border);border-radius:20px;color:var(--snow);font-family:var(--body);font-size:13px;padding:10px 14px;min-width:170px}
   .rep-filters input.filter::placeholder{color:var(--ash-dim)}
   .rep-clickable{cursor:pointer}
@@ -13052,6 +13055,52 @@ function scrFilterValueLabel(k,v){
   if(k==='type') return v==='weekly'?'Weekly':'Monthly';
   return v;
 }
+/* Period picker: same collapsible month -> weeks dropdown as the Client
+   Notes week filter (and its .week-filter styles), instead of a native
+   <select> that listed every week on its own line. Top: All time plus
+   This/Last week and This/Last month; then one row per month that has
+   scorecards, which expands to "All of <month>" and that month's Mon-Fri
+   weeks (grouped by the week's Monday, like the Notes filter). */
+let scrPeriodOpen=false, scrPeriodExpanded=new Set();
+function scrQuickPeriods(){
+  const t=new Date(); t.setHours(0,0,0,0);
+  const z=n=>('0'+n).slice(-2), iso=d=>d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()), ym=d=>d.getFullYear()+'-'+z(d.getMonth()+1);
+  const lw=new Date(t); lw.setDate(t.getDate()-7);
+  return [['w:'+weekInfo(iso(t)).key,'This week'],['w:'+weekInfo(iso(lw)).key,'Last week'],['m:'+ym(t),'This month'],['m:'+ym(new Date(t.getFullYear(),t.getMonth()-1,1)),'Last month']];
+}
+function scrPeriodGroups(){
+  const months=new Map(), ensure=k=>{ if(!months.has(k)) months.set(k,new Set()); return months.get(k); };
+  (store.scorecards||[]).forEach(c=>{ const p=scrCardPeriod(c); if(p.month) ensure(p.month); if(p.week) ensure(p.week.slice(0,7)).add(p.week); });
+  return [...months.keys()].sort().reverse().map(k=>({ym:k, label:scrPeriodLabel('m:'+k), weeks:[...months.get(k)].sort().reverse()}));
+}
+function closeScrPeriod(){
+  scrPeriodOpen=false;
+  const panel=document.getElementById('scrPeriodPanel'); if(panel) panel.style.display='none';
+  const trig=document.getElementById('scrPeriodTrigger'); if(trig){ trig.classList.remove('open'); trig.setAttribute('aria-expanded','false'); }
+}
+function renderScrPeriodPanel(){
+  const panel=document.getElementById('scrPeriodPanel'); if(!panel) return;
+  const cur=scrFilters.period;
+  if(cur) scrPeriodExpanded.add(cur.slice(0,2)==='m:'?cur.slice(2):cur.slice(2,9));
+  const pick=(v,t,cls)=>`<button type="button" class="week-filter-week-opt${cls||''}${cur===v?' active':''}" data-scr-period="${esc(v)}">${esc(t)}</button>`;
+  const chev=ex=>`<svg class="week-filter-month-chevron" style="transform:rotate(${ex?90:0}deg)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>`;
+  panel.innerHTML=pick('','All time',' week-filter-all')
+    +`<div class="scr-period-quick">${scrQuickPeriods().map(([v,t])=>pick(v,t)).join('')}</div>`
+    +scrPeriodGroups().map(g=>{
+      const ex=scrPeriodExpanded.has(g.ym);
+      return `<div class="week-filter-month">
+        <button type="button" class="week-filter-month-head" data-scr-month="${g.ym}" aria-expanded="${ex}">${chev(ex)}<span>${esc(g.label)}</span><span class="week-filter-month-count">${g.weeks.length} wk</span></button>
+        ${ex?`<div class="week-filter-weeks">${pick('m:'+g.ym,'All of '+g.label)}${g.weeks.map(k=>pick('w:'+k,(weekInfo(k)||{}).label||k)).join('')}</div>`:''}
+      </div>`;
+    }).join('');
+  panel.querySelectorAll('[data-scr-month]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const k=b.dataset.scrMonth; if(scrPeriodExpanded.has(k)) scrPeriodExpanded.delete(k); else scrPeriodExpanded.add(k); renderScrPeriodPanel(); });
+  panel.querySelectorAll('[data-scr-period]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); scrFilters.period=b.dataset.scrPeriod||''; closeScrPeriod(); renderScorecardReportPage(); });
+}
+if(!window.__scrPeriodOutsideWired){
+  window.__scrPeriodOutsideWired=true;
+  document.addEventListener('click',e=>{ const w=document.getElementById('scrPeriodWrap'); if(w && scrPeriodOpen && !w.contains(e.target)) closeScrPeriod(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && scrPeriodOpen){ closeScrPeriod(); const t=document.getElementById('scrPeriodTrigger'); if(t) t.focus(); } });
+}
 function scrBuildSummaries(){
   const F=scrFilters;
   const retiredVaIds=new Set((store.vas||[]).filter(v=>isRetiredRetention(v.retention)).map(v=>v.id));
@@ -13097,16 +13146,9 @@ function scrFilterBarHTML(){
   // Account Managers: the picklist plus any other POC a scorecard's agency carries
   const vaById=new Map((store.vas||[]).map(v=>[v.id,v]));
   const amSet=new Set((picklists.accountManager||[]).map(x=>(x||'').trim()).filter(Boolean));
-  const weeks=new Set(), months=new Set();
-  (store.scorecards||[]).forEach(c=>{
-    const a=scrCardAm(c,vaById); if(a) amSet.add(a);
-    const p=scrCardPeriod(c); if(p.week) weeks.add(p.week); if(p.month) months.add(p.month);
-  });
+  (store.scorecards||[]).forEach(c=>{ const a=scrCardAm(c,vaById); if(a) amSet.add(a); });
   if(F.am && F.am!=='__none') amSet.add(F.am);
-  if(F.period){ (F.period.slice(0,2)==='w:'?weeks:months).add(F.period.slice(2)); }
   const amOpts=[...amSet].sort((a,b)=>a.localeCompare(b));
-  const weekOpts=[...weeks].sort().reverse().slice(0,26), monthOpts=[...months].sort().reverse();
-  if(F.period && F.period.slice(0,2)==='w:' && !weekOpts.includes(F.period.slice(2))) weekOpts.push(F.period.slice(2));
   const opt=(v,t,cur)=>`<option value="${esc(v)}"${cur===v?' selected':''}>${esc(t)}</option>`;
   /* The Clear-filters button is always in the DOM (just hidden via style
      when no filter is active) rather than conditionally included in this
@@ -13120,7 +13162,10 @@ function scrFilterBarHTML(){
     <select class="filter" data-scr-filter="am" aria-label="Account Manager"><option value="">Account Manager: All</option>${amOpts.map(a=>opt(a,a,F.am)).join('')}${opt('__none','No Account Manager',F.am)}</select>
     <input type="text" class="filter" id="scrNameFilter" placeholder="Search VA name…" value="${esc(F.name)}">
     <select class="filter" data-scr-filter="type" aria-label="Scorecard type"><option value="">Type: All</option><option value="weekly"${F.type==='weekly'?' selected':''}>Weekly</option><option value="monthly"${F.type==='monthly'?' selected':''}>Monthly</option></select>
-    <select class="filter" data-scr-filter="period" aria-label="Period"><option value="">Period: All time</option>${weekOpts.length?`<optgroup label="Per week">${weekOpts.map(k=>opt('w:'+k,scrPeriodLabel('w:'+k),F.period)).join('')}</optgroup>`:''}${monthOpts.length?`<optgroup label="Per month">${monthOpts.map(k=>opt('m:'+k,scrPeriodLabel('m:'+k),F.period)).join('')}</optgroup>`:''}</select>
+    <div class="week-filter scr-period" id="scrPeriodWrap">
+      <button type="button" class="week-filter-trigger" id="scrPeriodTrigger" aria-haspopup="true" aria-expanded="false"><span>${esc(F.period?'Period: '+scrPeriodLabel(F.period):'Period: All time')}</span><svg class="week-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="week-filter-panel" id="scrPeriodPanel" style="display:none"></div>
+    </div>
     <select class="filter" data-scr-filter="score" aria-label="Score"><option value="">Score: All</option>${opt('below','Below '+SCR_SCORE_CUTOFF+'%',F.score)}${opt('above',SCR_SCORE_CUTOFF+'% and above',F.score)}</select>
     <select class="filter" data-scr-filter="health"><option value="">Health: All</option>${healthOpts.map(h=>`<option value="${esc(h)}"${F.health===h?' selected':''}>${esc(h)}</option>`).join('')}</select>
     <button type="button" class="btn ghost" id="scrClearFilters" style="display:${scrAnyFilterActive()?'inline-flex':'none'}">Clear filters</button>
@@ -13137,6 +13182,15 @@ function renderScorecardReportPage(){
     <div id="scrResults"></div>`;
   document.getElementById('scrFilterBar').innerHTML = scrFilterBarHTML();
   document.querySelectorAll('#scrFilterBar [data-scr-filter]').forEach(sel=>sel.onchange=()=>{ scrFilters[sel.dataset.scrFilter]=sel.value; renderScorecardReportPage(); });
+  scrPeriodOpen=false;
+  const perTrig=document.getElementById('scrPeriodTrigger');
+  if(perTrig) perTrig.onclick=e=>{
+    e.stopPropagation();
+    if(scrPeriodOpen){ closeScrPeriod(); return; }
+    scrPeriodOpen=true; renderScrPeriodPanel();
+    const pp=document.getElementById('scrPeriodPanel'); pp.style.left=''; pp.style.right=''; pp.style.display='block'; if(pp.getBoundingClientRect().right>window.innerWidth-8){ pp.style.left='auto'; pp.style.right='0'; } /* open leftward when the trigger sits near the right edge, so the panel never runs off-screen */
+    perTrig.classList.add('open'); perTrig.setAttribute('aria-expanded','true');
+  };
   wireDebouncedSearch('scrNameFilter', v=>{
     scrFilters.name=v;
     renderScrResults();
