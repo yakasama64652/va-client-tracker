@@ -185,8 +185,55 @@ async function handleShowRateCron(req, res) {
   res.status(200).json({ weekKey, results });
 }
 
+/* ---------- Reports > KPI: Gmail check-in tracking (see _gmail.js) ----------
+   kpiLoad          -> connected mailboxes (no tokens), KPI settings, tracked check-ins
+   kpiSaveSettings  -> KPI targets + check-in subject keywords
+   gmailConnect     -> swap the Google popup's one-time code for read-only access, then sync
+   gmailSync        -> re-read the connected mailbox(es) now
+   gmailDisconnect  -> revoke Google access and forget the mailbox (its history stays)
+   Needs GOOGLE_CLIENT_SECRET (the OAuth client the sign-in already uses)
+   and the three tables from the setup SQL (gmail_links, gmail_checkins,
+   kpi_settings); until the tables exist every op answers 'tables_missing'
+   and the KPI page shows the setup note instead. */
+const gmail = require('./_gmail');
+const KPI_OPS = new Set(['kpiLoad', 'kpiSaveSettings', 'gmailConnect', 'gmailSync', 'gmailDisconnect']);
+async function handleKpi(op, body, me, serviceKey, res) {
+  const am = String(body.am || '').trim().slice(0, 80);
+  const send = (data, error) => res.status(200).json({ data: data == null ? null : data, error: error || null });
+  try {
+    if (op === 'kpiLoad') {
+      const since = /^\d{4}-\d{2}-\d{2}$/.test(String(body.since || '')) ? body.since : new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+      return send(await gmail.load(SUPABASE_URL, serviceKey, since));
+    }
+    if (op === 'kpiSaveSettings') return send(await gmail.saveSettings(SUPABASE_URL, serviceKey, body.settings, me));
+    if (op === 'gmailSync') return send({ results: await gmail.syncAll(SUPABASE_URL, serviceKey, am || null) });
+    if (!am) return send(null, 'Pick the Account Manager first.');
+    if (op === 'gmailDisconnect') return send(await gmail.disconnect(SUPABASE_URL, serviceKey, am));
+    const code = String(body.code || '');
+    if (!code || code.length > 2048) return send(null, 'Google did not return a sign-in code. Try Connect Gmail again.');
+    const r = await gmail.connect(SUPABASE_URL, serviceKey, code, am, me);
+    if (r.error) return send(null, r.error);
+    return send({ email: r.email, results: await gmail.syncAll(SUPABASE_URL, serviceKey, am) });
+  } catch (e) {
+    console.error('kpi op failed', op, e && e.message);
+    return send(null, /HTTP 404/.test(String(e && e.message)) ? 'tables_missing' : 'Could not reach the KPI data right now.');
+  }
+}
+/* Daily Gmail sync (vercel.json "crons"), so the KPI numbers are current
+   even if nobody opens the page. Same caller check as the Show Rate cron:
+   CRON_SECRET when it's set, otherwise Vercel's cron user agent. It can
+   only re-read mailboxes that were already connected. */
+async function handleGmailCron(req, res) {
+  const secret = process.env.CRON_SECRET;
+  if (secret ? req.headers.authorization !== `Bearer ${secret}` : !/vercel-cron/i.test(String(req.headers['user-agent'] || ''))) { res.status(401).json({ error: 'Unauthorized' }); return; }
+  if (!process.env.SUPABASE_SERVICE_KEY) { res.status(500).json({ error: 'SUPABASE_SERVICE_KEY is not configured yet on the server.' }); return; }
+  try { res.status(200).json({ results: await gmail.syncAll(SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, null) }); }
+  catch (e) { console.error('gmail cron failed', e && e.message); res.status(200).json({ error: 'sync failed' }); }
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'GET' && req.query && req.query.cron === 'showrate') { await handleShowRateCron(req, res); return; }
+  if (req.method === 'GET' && req.query && req.query.cron === 'gmail') { await handleGmailCron(req, res); return; }
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -233,6 +280,12 @@ module.exports = async function handler(req, res) {
       console.error('show rate email failed', e);
       res.status(200).json({ data: null, error: 'Could not build or send the report right now.' });
     }
+    return;
+  }
+  if (!isFt && KPI_OPS.has(op)) {
+    const me = await verifyToken(credentialHash);
+    if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
+    await handleKpi(op, body, me, serviceKey, res);
     return;
   }
   if (op === 'rpc') {
