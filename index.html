@@ -13019,12 +13019,52 @@ function repFilterBarHTML(){
    store.scorecards records — same data source and health/trend helpers as
    the VA Scorecard tab and the main Reports page, just summarized across
    every VA instead of one at a time. */
-let scrFilters={agency:'',name:'',type:'',health:''};
+/* Filters: Agency, Account Manager, VA name, Type (weekly/monthly form),
+   Period (one Mon–Fri week or one calendar month, by the scorecard's own
+   date), Score (below / at-or-above SCR_SCORE_CUTOFF) and Health. Type,
+   Account Manager, Period and Score narrow the scorecards themselves, so
+   each VA row (submission counts, latest score, trend) reflects only the
+   matching scorecards; Agency, name and Health then narrow the VA rows.
+   Scorecards don't store an Account Manager, so it's the POC of the VA's
+   current agency (falling back to the agency saved on the scorecard), the
+   same agency-POC join the Show Rate report uses for notes. */
+const SCR_FILTER_DEFAULTS={agency:'',am:'',name:'',type:'',period:'',score:'',health:''};
+const SCR_SCORE_CUTOFF=80;
+let scrFilters=Object.assign({},SCR_FILTER_DEFAULTS);
+function scrCardAgency(c,vaById){
+  const va=vaById ? vaById.get(c.vaId) : (store.vas||[]).find(v=>v.id===c.vaId);
+  return (va?agencyById(va.agency_id):null) || agencyById(c.agencyId);
+}
+function scrCardAm(c,vaById){ const ag=scrCardAgency(c,vaById); return ag?(ag.poc||'').trim():''; }
+function scrCardPeriod(c){
+  const w=weekInfo(c.date), d=parseAnyDate(c.date);
+  return {week:w?w.key:'', month:d?d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2):''};
+}
+function scrPeriodLabel(v){
+  if(!v) return '';
+  if(v.slice(0,2)==='w:'){ const w=weekInfo(v.slice(2)); return w?'Week of '+w.label:v; }
+  const p=v.slice(2).split('-'); return (WEEK_FILTER_MONTH_NAMES[+p[1]-1]||p[1])+' '+p[0];
+}
+function scrFilterValueLabel(k,v){
+  if(k==='period') return scrPeriodLabel(v);
+  if(k==='score') return v==='below'?'Below '+SCR_SCORE_CUTOFF+'%':SCR_SCORE_CUTOFF+'% and above';
+  if(k==='am' && v==='__none') return 'No Account Manager';
+  if(k==='type') return v==='weekly'?'Weekly':'Monthly';
+  return v;
+}
 function scrBuildSummaries(){
   const F=scrFilters;
   const retiredVaIds=new Set((store.vas||[]).filter(v=>isRetiredRetention(v.retention)).map(v=>v.id));
+  const vaById=new Map((store.vas||[]).map(v=>[v.id,v]));
   let cards=(store.scorecards||[]).filter(c=>!retiredVaIds.has(c.vaId));
   if(F.type) cards=cards.filter(c=>c.type===F.type);
+  if(F.am) cards=cards.filter(c=>{ const a=scrCardAm(c,vaById); return F.am==='__none' ? !a : a===F.am; });
+  if(F.period){
+    const byWeek=F.period.slice(0,2)==='w:', key=F.period.slice(2);
+    cards=cards.filter(c=>{ const p=scrCardPeriod(c); return byWeek ? p.week===key : p.month===key; });
+  }
+  if(F.score==='below') cards=cards.filter(c=>(c.totalPct||0)<SCR_SCORE_CUTOFF);
+  else if(F.score==='above') cards=cards.filter(c=>(c.totalPct||0)>=SCR_SCORE_CUTOFF);
   const byVa=new Map();
   cards.forEach(c=>{ if(!byVa.has(c.vaId)) byVa.set(c.vaId,[]); byVa.get(c.vaId).push(c); });
   let list=Array.from(byVa.entries()).map(([vaId,recs])=>{
@@ -13035,6 +13075,7 @@ function scrBuildSummaries(){
     return {
       vaId, vaName: latest.vaName || (va?va.name:'') || '(unnamed VA)',
       agencyName: ag?ag.agency:'—',
+      amName: ag?(ag.poc||'').trim():'',
       total: recs.length,
       weekly: recs.filter(r=>r.type==='weekly').length,
       monthly: recs.filter(r=>r.type==='monthly').length,
@@ -13053,6 +13094,20 @@ function scrAnyFilterActive(){ return Object.keys(scrFilters).some(k=>scrFilters
 function scrFilterBarHTML(){
   const F=scrFilters;
   const healthOpts=['Great','Good','Watch','Risk'];
+  // Account Managers: the picklist plus any other POC a scorecard's agency carries
+  const vaById=new Map((store.vas||[]).map(v=>[v.id,v]));
+  const amSet=new Set((picklists.accountManager||[]).map(x=>(x||'').trim()).filter(Boolean));
+  const weeks=new Set(), months=new Set();
+  (store.scorecards||[]).forEach(c=>{
+    const a=scrCardAm(c,vaById); if(a) amSet.add(a);
+    const p=scrCardPeriod(c); if(p.week) weeks.add(p.week); if(p.month) months.add(p.month);
+  });
+  if(F.am && F.am!=='__none') amSet.add(F.am);
+  if(F.period){ (F.period.slice(0,2)==='w:'?weeks:months).add(F.period.slice(2)); }
+  const amOpts=[...amSet].sort((a,b)=>a.localeCompare(b));
+  const weekOpts=[...weeks].sort().reverse().slice(0,26), monthOpts=[...months].sort().reverse();
+  if(F.period && F.period.slice(0,2)==='w:' && !weekOpts.includes(F.period.slice(2))) weekOpts.push(F.period.slice(2));
+  const opt=(v,t,cur)=>`<option value="${esc(v)}"${cur===v?' selected':''}>${esc(t)}</option>`;
   /* The Clear-filters button is always in the DOM (just hidden via style
      when no filter is active) rather than conditionally included in this
      template — the name search updates via renderScrResults() alone, to
@@ -13062,8 +13117,11 @@ function scrFilterBarHTML(){
   return `<div class="rep-filters">
     <span class="rep-filters-lbl">Filters</span>
     <select class="filter" data-scr-filter="agency"><option value="">Agency: All</option>${agencyNames().map(a=>`<option value="${esc(a)}"${F.agency===a?' selected':''}>${esc(a)}</option>`).join('')}</select>
+    <select class="filter" data-scr-filter="am" aria-label="Account Manager"><option value="">Account Manager: All</option>${amOpts.map(a=>opt(a,a,F.am)).join('')}${opt('__none','No Account Manager',F.am)}</select>
     <input type="text" class="filter" id="scrNameFilter" placeholder="Search VA name…" value="${esc(F.name)}">
-    <select class="filter" data-scr-filter="type"><option value="">Type: All</option><option value="weekly"${F.type==='weekly'?' selected':''}>Weekly</option><option value="monthly"${F.type==='monthly'?' selected':''}>Monthly</option></select>
+    <select class="filter" data-scr-filter="type" aria-label="Scorecard type"><option value="">Type: All</option><option value="weekly"${F.type==='weekly'?' selected':''}>Weekly</option><option value="monthly"${F.type==='monthly'?' selected':''}>Monthly</option></select>
+    <select class="filter" data-scr-filter="period" aria-label="Period"><option value="">Period: All time</option>${weekOpts.length?`<optgroup label="Per week">${weekOpts.map(k=>opt('w:'+k,scrPeriodLabel('w:'+k),F.period)).join('')}</optgroup>`:''}${monthOpts.length?`<optgroup label="Per month">${monthOpts.map(k=>opt('m:'+k,scrPeriodLabel('m:'+k),F.period)).join('')}</optgroup>`:''}</select>
+    <select class="filter" data-scr-filter="score" aria-label="Score"><option value="">Score: All</option>${opt('below','Below '+SCR_SCORE_CUTOFF+'%',F.score)}${opt('above',SCR_SCORE_CUTOFF+'% and above',F.score)}</select>
     <select class="filter" data-scr-filter="health"><option value="">Health: All</option>${healthOpts.map(h=>`<option value="${esc(h)}"${F.health===h?' selected':''}>${esc(h)}</option>`).join('')}</select>
     <button type="button" class="btn ghost" id="scrClearFilters" style="display:${scrAnyFilterActive()?'inline-flex':'none'}">Clear filters</button>
   </div>`;
@@ -13085,7 +13143,7 @@ function renderScorecardReportPage(){
     const clrBtn=document.getElementById('scrClearFilters'); if(clrBtn) clrBtn.style.display=scrAnyFilterActive()?'inline-flex':'none';
   });
   const clr=document.getElementById('scrClearFilters');
-  if(clr) clr.onclick=()=>{ scrFilters={agency:'',name:'',type:'',health:''}; renderScorecardReportPage(); };
+  if(clr) clr.onclick=()=>{ scrFilters=Object.assign({},SCR_FILTER_DEFAULTS); renderScorecardReportPage(); };
   const printBtn=document.getElementById('scrPrintBtn');
   if(printBtn) printBtn.onclick=()=>window.print();
   renderScrResults();
@@ -13206,15 +13264,17 @@ function renderScrResults(){
     return `<tr data-scr-va="${esc(x.vaId)}" style="cursor:pointer">
       <td class="primary">${esc(x.vaName)}</td>
       <td>${esc(x.agencyName)}</td>
+      <td>${x.amName?esc(x.amName):'<span style="color:var(--ash-dim)">—</span>'}</td>
       <td class="mono">${x.weekly} weekly / ${x.monthly} monthly</td>
       <td>${latestBadge}</td>
       <td>${vaScTrendBadge(x.trending)}</td>
       <td class="mono">${esc(x.latestDate||'—')}</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="6" class="va-empty">No scorecards match these filters.</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="va-empty">No scorecards match these filters.</td></tr>`;
   const today=new Date();
   const pad2=n=>String(n).padStart(2,'0');
-  const filterSummary=Object.entries(scrFilters).filter(([,v])=>v).map(([k,v])=>`${k}: ${v}`).join(', ') || 'None';
+  const SCR_FILTER_NAMES={agency:'Agency',am:'Account Manager',name:'VA name',type:'Type',period:'Period',score:'Score',health:'Health'};
+  const filterSummary=Object.entries(scrFilters).filter(([,v])=>v).map(([k,v])=>`${SCR_FILTER_NAMES[k]||k}: ${scrFilterValueLabel(k,v)}`).join(', ') || 'None';
   container.innerHTML = `<div id="scrPrintArea">
     <div class="scr-print-header">
       <h1>VA Scorecard Report</h1>
@@ -13223,7 +13283,7 @@ function renderScrResults(){
     ${kpiHtml}
     <div class="panel" style="margin-top:16px">
       <div class="tbl-meta"><span>VA scorecard summary — <b>${total}</b></span><span style="color:var(--ash-dim)">${filteredCards.length} submissions total</span></div>
-      <div class="tbl-scroll"><table style="min-width:760px"><thead><tr><th>VA</th><th>Agency</th><th>Submissions</th><th>Latest score</th><th>Trend</th><th>Last submitted</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tbl-scroll"><table style="min-width:880px"><thead><tr><th>VA</th><th>Agency</th><th>Account Manager</th><th>Submissions</th><th>Latest score</th><th>Trend</th><th>Last submitted</th></tr></thead><tbody>${rows}</tbody></table></div>
     </div>
   </div>`;
   container.querySelectorAll('[data-scr-va]').forEach(el=>el.onclick=()=>{
