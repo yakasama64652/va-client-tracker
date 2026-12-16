@@ -45,6 +45,10 @@ function weekLabelOf(key) {
     ? z(a.getUTCMonth() + 1) + '/' + z(a.getUTCDate()) + '-' + z(b.getUTCDate()) + '/' + a.getUTCFullYear()
     : z(a.getUTCMonth() + 1) + '/' + z(a.getUTCDate()) + '-' + z(b.getUTCMonth() + 1) + '/' + z(b.getUTCDate()) + '/' + b.getUTCFullYear();
 }
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function isMonthKey(k) { return /^\d{4}-\d{2}$/.test(String(k || '')); }
+function monthKeyOf(s) { const t = parseDay(s); return t == null ? null : isoOf(t).slice(0, 7); }
+function monthLabelOf(key) { const p = String(key).split('-'); return MONTHS[+p[1] - 1] + ' ' + p[0]; }
 // "Last week" as seen in the Philippines (UTC+8, no daylight saving).
 function lastWeekKeyPH(nowMs) {
   const ph = nowMs + 8 * 3600e3, d = new Date(ph);
@@ -74,9 +78,13 @@ function cadences(notes) { return { weekly: bucket(notes, /^week\s/i), monthly: 
 function buildReport(notes, agencies, weekKey, am, amNames) {
   const pocByName = new Map();
   (agencies || []).forEach(a => { const nm = String(a.agency || '').trim(); if (nm) pocByName.set(nm, String(a.poc || '').trim()); });
-  const inWeek = (notes || []).filter(n => weekKeyOf(n.date) === weekKey);
+  // weekKey is a week's Monday (YYYY-MM-DD) or, for the page's
+  // "View: By month", a calendar month (YYYY-MM) — same as index.html's
+  // srInPeriod()/srPeriodLabel().
+  const isMonth = isMonthKey(weekKey);
+  const inWeek = (notes || []).filter(n => isMonth ? monthKeyOf(n.date) === weekKey : weekKeyOf(n.date) === weekKey);
   const amOf = n => pocByName.get(String(n.agency || '').trim()) || '';
-  const base = { weekKey, weekLabel: weekLabelOf(weekKey), am: am || '' };
+  const base = { weekKey, weekLabel: isMonth ? monthLabelOf(weekKey) : weekLabelOf(weekKey), isMonth, am: am || '' };
   if (am) return Object.assign(base, cadences(inWeek.filter(n => amOf(n) === am)));
   const names = (amNames && amNames.length) ? amNames : [...new Set(inWeek.map(amOf).filter(Boolean))].sort();
   const perAm = names.map(name => Object.assign({ am: name }, cadences(inWeek.filter(n => amOf(n) === name))));
@@ -93,7 +101,7 @@ function buildReport(notes, agencies, weekKey, am, amNames) {
 function reportText(r) {
   const pct = v => v == null ? 'n/a (no check-ins)' : v + '%';
   const block = (title, b) => [title, 'Total check-ins: ' + b.total, 'Showed: ' + b.show, 'No show: ' + b.noShow, 'Average show rate: ' + pct(b.rate)].join('\n');
-  const lines = ['Show Rate Report: ' + (r.am || 'All Account Managers'), 'Week: ' + r.weekLabel, '',
+  const lines = ['Show Rate Report: ' + (r.am || 'All Account Managers'), (r.isMonth ? 'Month: ' : 'Week: ') + r.weekLabel, '',
     block('WEEKLY CHECK-INS', r.weekly), '', block('MONTHLY CHECK-INS', r.monthly)];
   if (!r.am && r.perAm && r.perAm.length) {
     lines.push('', 'BY ACCOUNT MANAGER (weekly / monthly show rate)');
@@ -125,4 +133,4 @@ async function loadReportData(supabaseUrl, serviceKey) {
   return { notes, agencies };
 }
 
-module.exports = { parseDay, weekKeyOf, weekLabelOf, lastWeekKeyPH, buildReport, reportText, loadReportData };
+module.exports = { parseDay, weekKeyOf, weekLabelOf, isMonthKey, monthKeyOf, monthLabelOf, lastWeekKeyPH, buildReport, reportText, loadReportData };

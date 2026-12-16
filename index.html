@@ -13196,6 +13196,28 @@ function renderScrResults(){
    attendance-neutral (mirrors renderLbWidgets()'s 8-week chart) and are
    excluded from both the show/no-show counts and the "total" figure. */
 let showRateWeekKey='', showRateAmFilter='', showRateCadenceFilter='', showRateAgencyQuery='';
+/* View: By week (Mon–Fri business week, key YYYY-MM-DD = its Monday) or
+   By month (calendar month of the note's date, key YYYY-MM). Every
+   function below takes a "period key" that can be either shape; a
+   7-character key means a month. api/_showrate.js reads keys the same
+   way, so Email to me sends the period on screen. */
+let showRatePeriod='week', showRateMonthKey='';
+function srIsMonthKey(k){ return /^\d{4}-\d{2}$/.test(k||''); }
+function srActiveKey(){ return showRatePeriod==='month' ? showRateMonthKey : showRateWeekKey; }
+function srInPeriod(n, key){
+  if(srIsMonthKey(key)) return (toISO(n.date)||'').slice(0,7)===key;
+  const w=weekInfo(n.date); return !!w && w.key===key;
+}
+function srPeriodLabel(key){
+  if(srIsMonthKey(key)){ const p=key.split('-'); return WEEK_FILTER_MONTH_NAMES[+p[1]-1]+' '+p[0]; }
+  return (weekInfo(key)||{}).label||key;
+}
+function distinctShowRateMonths(){
+  const s=new Set();
+  (store.notes||[]).forEach(n=>{ const iso=toISO(n.date); if(iso) s.add(iso.slice(0,7)); });
+  return [...s].sort((a,b)=>b.localeCompare(a)).map(key=>({key, label:srPeriodLabel(key)}));
+}
+function showRateLastMonthKey(){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2); }
 // Notes only store the agency's NAME (see SCHEMA.notes), not its POC, so
 // filtering by Account Manager means joining each note back to its agency
 // record by name to read that agency's own poc field.
@@ -13237,10 +13259,11 @@ function showRateBucket(rows, typeRe){
 function showRateAmNames(){ return (picklists.accountManager||[]).map(a=>(a||'').trim()).filter(Boolean); }
 function showRateReportData(weekKey, am){
   const pocByName=agencyPocByNameMap();
-  const inWeek=(store.notes||[]).filter(n=>{ const w=weekInfo(n.date); return w && w.key===weekKey; });
+  // weekKey may be a month key (YYYY-MM) too; see srInPeriod()
+  const inWeek=(store.notes||[]).filter(n=>srInPeriod(n, weekKey));
   const amOf=n=>(pocByName.get((n.agency||'').trim())||'').trim();
   const cad=list=>({ weekly:showRateAccountCounts(list.filter(n=>/^week\s/i.test((n.checkinType||'').trim()))), monthly:showRateAccountCounts(list.filter(n=>/^month\s/i.test((n.checkinType||'').trim()))) });
-  const base={weekKey, weekLabel:(weekInfo(weekKey)||{}).label||weekKey, am:am||''};
+  const base={weekKey, weekLabel:srPeriodLabel(weekKey), isMonth:srIsMonthKey(weekKey), am:am||''};
   if(am) return Object.assign(base, cad(inWeek.filter(n=>amOf(n)===am)));
   const perAm=showRateAmNames().map(name=>Object.assign({am:name}, cad(inWeek.filter(n=>amOf(n)===name))));
   const team=c=>{
@@ -13255,7 +13278,7 @@ function showRateReportData(weekKey, am){
 function showRateReportText(r){
   const pct=v=>v==null?'n/a (no check-ins)':v+'%';
   const block=(title,b)=>[title,'Total check-ins: '+b.total,'Showed: '+b.show,'No show: '+b.noShow,'Average show rate: '+pct(b.rate)].join('\n');
-  const lines=['Show Rate Report: '+(r.am||'All Account Managers'),'Week: '+r.weekLabel,'',block('WEEKLY CHECK-INS',r.weekly),'',block('MONTHLY CHECK-INS',r.monthly)];
+  const lines=['Show Rate Report: '+(r.am||'All Account Managers'),(r.isMonth?'Month: ':'Week: ')+r.weekLabel,'',block('WEEKLY CHECK-INS',r.weekly),'',block('MONTHLY CHECK-INS',r.monthly)];
   if(!r.am && r.perAm && r.perAm.length){
     lines.push('','BY ACCOUNT MANAGER (weekly / monthly show rate)');
     r.perAm.forEach(p=>lines.push(p.am+': '+pct(p.weekly.rate)+' / '+pct(p.monthly.rate)));
@@ -13274,11 +13297,12 @@ function showRateReportHTML(r){
     </dl></div>`;
   const amRate=b=>pct(b.rate)+(b.total?` <span class="sr-rep-dim">(${b.show} of ${b.total})</span>`:'');
   const perAm=!r.am && r.perAm && r.perAm.length ? `<div class="sr-rep-am"><h4>Each Account Manager's own rate</h4><ul>${r.perAm.map(p=>`<li><span class="sr-rep-am-name">${esc(p.am)}</span><span>Weekly ${amRate(p.weekly)}</span><span>Monthly ${amRate(p.monthly)}</span></li>`).join('')}</ul></div>` : '';
-  const lastKey=showRateLastWeekKey();
-  const lastBtn=r.weekKey!==lastKey ? `<button type="button" class="btn ghost" id="srLastWeekBtn">Use last week</button>` : '';
+  const unit=r.isMonth?'month':'week';
+  const lastKey=r.isMonth ? showRateLastMonthKey() : showRateLastWeekKey();
+  const lastBtn=r.weekKey!==lastKey ? `<button type="button" class="btn ghost" id="srLastWeekBtn">Use last ${unit}</button>` : '';
   return `<div class="panel sr-rep">
     <div class="sr-rep-head">
-      <div><h3>Show rate report: ${esc(r.am||'All Account Managers')}</h3><p>Week of ${esc(r.weekLabel)}${r.weekKey===lastKey?' (last week)':''}</p></div>
+      <div><h3>Show rate report: ${esc(r.am||'All Account Managers')}</h3><p>${r.isMonth?'':'Week of '}${esc(r.weekLabel)}${r.weekKey===lastKey?' (last '+unit+')':''}</p></div>
       <div class="sr-rep-actions">${lastBtn}<button type="button" class="btn ghost" id="srCopyBtn">Copy report</button><button type="button" class="btn" id="srEmailBtn"${myEmail?'':' disabled'}>Email to me</button></div>
     </div>
     <div class="sr-rep-grid">${col('Weekly check-ins',r.weekly)}${col('Monthly check-ins',r.monthly)}</div>
@@ -13289,6 +13313,12 @@ function showRateReportHTML(r){
 function bindShowRateReport(r){
   const last=document.getElementById('srLastWeekBtn');
   if(last) last.onclick=()=>{
+    if(r.isMonth){
+      const k=showRateLastMonthKey();
+      if(!distinctShowRateMonths().some(m=>m.key===k)){ toast('No check-ins were logged last month'); return; }
+      showRateMonthKey=k; const sel=document.getElementById('srMonthSel'); if(sel) sel.value=k; renderShowRateBody();
+      return;
+    }
     const k=showRateLastWeekKey();
     if(!distinctWeeks().some(w=>w.key===k)){ toast('No check-ins were logged last week'); return; }
     showRateWeekKey=k; const sel=document.getElementById('srWeekSel'); if(sel) sel.value=k; renderShowRateBody();
@@ -13318,14 +13348,15 @@ function showRateStatsFor(weekKey, amFilter, agencyQuery){
   const pocByName = amFilter ? agencyPocByNameMap() : null;
   const q=(agencyQuery||'').trim().toLowerCase();
   const rows=(store.notes||[]).filter(n=>{
-    const w=weekInfo(n.date); if(!w || w.key!==weekKey) return false;
+    if(!srInPeriod(n, weekKey)) return false;
     if(amFilter && pocByName.get((n.agency||'').trim())!==amFilter) return false;
     if(q && !(n.agency||'').toLowerCase().includes(q)) return false;
     return true;
   });
   return { weekly: showRateBucket(rows, /^week\s/i), monthly: showRateBucket(rows, /^month\s/i) };
 }
-function showRatePanelHTML(title, b){
+function showRatePanelHTML(title, b, unit){
+  unit=unit||'week';
   const rateTxt = b.rate==null ? '—' : b.rate+'%';
   return `<div class="panel" style="padding:20px 22px">
     <div class="tbl-meta"><span>${esc(title)}</span></div>
@@ -13336,7 +13367,7 @@ function showRatePanelHTML(title, b){
     </div>
     ${b.total
       ? repDonut([{label:'Show', count:b.show, color:'var(--green)'},{label:'No show', count:b.noShow, color:'var(--red)'}], b.total, 'check-ins')
-      : `<div class="empty" style="padding:18px 0"><div>No Show / No-show check-ins recorded for this week yet.</div></div>`}
+      : `<div class="empty" style="padding:18px 0"><div>No Show / No-show check-ins recorded for this ${unit} yet.</div></div>`}
   </div>`;
 }
 function showRateTableHTML(stats, cadenceFilter){
@@ -13347,7 +13378,8 @@ function showRateTableHTML(stats, cadenceFilter){
     .slice()
     .sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
   const q=showRateAgencyQuery.trim();
-  if(!rows.length) return `<div class="panel" style="margin-top:16px"><div class="empty"><div>${q?'No check-ins this week for agencies matching “'+esc(q)+'”.':'No check-in notes recorded for this week.'}</div></div></div>`;
+  const unit=showRatePeriod==='month'?'month':'week';
+  if(!rows.length) return `<div class="panel" style="margin-top:16px"><div class="empty"><div>${q?'No check-ins this '+unit+' for agencies matching “'+esc(q)+'”.':'No check-in notes recorded for this '+unit+'.'}</div></div></div>`;
   const trs=rows.map(n=>{
     const isWeekly=/^week\s/i.test((n.checkinType||'').trim());
     const st=(n.status||'').trim();
@@ -13363,21 +13395,30 @@ function showRateTableHTML(stats, cadenceFilter){
     </tr>`;
   }).join('');
   return `<div class="panel" style="margin-top:16px">
-    <div class="tbl-meta"><span>Check-ins this week — <b>${rows.length}</b></span></div>
+    <div class="tbl-meta"><span>Check-ins this ${unit} — <b>${rows.length}</b></span></div>
     <div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Agency</th><th>VA</th><th>Cadence</th><th>Check-in / Meeting</th><th>Channel</th><th>Score</th><th>Status</th></tr></thead><tbody>${trs}</tbody></table></div>
   </div>`;
 }
 function renderShowRateReportPage(){
   const host=document.getElementById('reportsView'); if(!host) return;
-  const weeks=distinctWeeks();
+  const weeks=distinctWeeks(), months=distinctShowRateMonths();
   if(!showRateWeekKey || !weeks.some(w=>w.key===showRateWeekKey)) showRateWeekKey = weeks.length ? weeks[0].key : '';
+  if(!showRateMonthKey || !months.some(m=>m.key===showRateMonthKey)) showRateMonthKey = months.length ? months[0].key : '';
+  const byMonth=showRatePeriod==='month';
+  const periodOpts=(list,cur)=>list.length ? list.map(p=>`<option value="${esc(p.key)}"${p.key===cur?' selected':''}>${esc(p.label)}</option>`).join('') : '<option value="">No check-in notes yet</option>';
   host.innerHTML = `
     <div class="scr-header">
-      <p>Show / no-show attendance for check-in meetings from Client Notes/Records, split by Weekly vs. Monthly cadence and counted once per account per day. Pick a week and an Account Manager; the report card at the top is ready to copy or email.</p>
+      <p>Show / no-show attendance for check-in meetings from Client Notes/Records, split by Weekly vs. Monthly cadence and counted once per account per day. View it by week or by month, pick an Account Manager, or search for one agency; the report card at the top is ready to copy or email.</p>
     </div>
     <div class="rep-filters">
-      <span class="rep-filters-lbl">Week</span>
-      <select class="filter" id="srWeekSel">${weeks.length ? weeks.map(w=>`<option value="${esc(w.key)}"${w.key===showRateWeekKey?' selected':''}>${esc(w.label)}</option>`).join('') : '<option value="">No check-in notes yet</option>'}</select>
+      <select class="filter" id="srPeriodSel" aria-label="View by week or month">
+        <option value="week"${byMonth?'':' selected'}>View: By week</option>
+        <option value="month"${byMonth?' selected':''}>View: By month</option>
+      </select>
+      <span class="rep-filters-lbl">${byMonth?'Month':'Week'}</span>
+      ${byMonth
+        ? `<select class="filter" id="srMonthSel">${periodOpts(months, showRateMonthKey)}</select>`
+        : `<select class="filter" id="srWeekSel">${periodOpts(weeks, showRateWeekKey)}</select>`}
       <select class="filter" id="srAmSel"><option value="">AM: All</option>${picklists.accountManager.map(a=>`<option value="${esc(a)}"${a===showRateAmFilter?' selected':''}>AM: ${esc(a)}</option>`).join('')}</select>
       <select class="filter" id="srCadenceSel">
         <option value=""${showRateCadenceFilter===''?' selected':''}>Cadence: All</option>
@@ -13390,6 +13431,12 @@ function renderShowRateReportPage(){
     <div id="srBody"></div>`;
   const sel=document.getElementById('srWeekSel');
   if(sel) sel.onchange=()=>{ showRateWeekKey=sel.value; renderShowRateBody(); };
+  const monthSel=document.getElementById('srMonthSel');
+  if(monthSel) monthSel.onchange=()=>{ showRateMonthKey=monthSel.value; renderShowRateBody(); };
+  // switching week/month swaps the picker, so redraw the whole page (the
+  // agency search keeps its text through showRateAgencyQuery)
+  const periodSel=document.getElementById('srPeriodSel');
+  if(periodSel) periodSel.onchange=()=>{ showRatePeriod=periodSel.value==='month'?'month':'week'; renderShowRateReportPage(); };
   const amSel=document.getElementById('srAmSel');
   if(amSel) amSel.onchange=()=>{ showRateAmFilter=amSel.value; renderShowRateBody(); };
   const cadenceSel=document.getElementById('srCadenceSel');
@@ -13401,13 +13448,14 @@ function renderShowRateReportPage(){
 }
 function renderShowRateBody(){
   const body=document.getElementById('srBody'); if(!body) return;
-  if(!showRateWeekKey){ body.innerHTML=`<div class="panel"><div class="empty"><div>No check-in notes on record yet — add some in Client Notes/Records first.</div></div></div>`; return; }
-  const stats=showRateStatsFor(showRateWeekKey, showRateAmFilter, showRateAgencyQuery);
+  const key=srActiveKey(), unit=showRatePeriod==='month'?'month':'week';
+  if(!key){ body.innerHTML=`<div class="panel"><div class="empty"><div>No check-in notes on record yet — add some in Client Notes/Records first.</div></div></div>`; return; }
+  const stats=showRateStatsFor(key, showRateAmFilter, showRateAgencyQuery);
   const panels=[
-    showRateCadenceFilter==='monthly' ? '' : showRatePanelHTML('Weekly check-ins', stats.weekly),
-    showRateCadenceFilter==='weekly' ? '' : showRatePanelHTML('Monthly check-ins', stats.monthly),
+    showRateCadenceFilter==='monthly' ? '' : showRatePanelHTML('Weekly check-ins', stats.weekly, unit),
+    showRateCadenceFilter==='weekly' ? '' : showRatePanelHTML('Monthly check-ins', stats.monthly, unit),
   ].filter(Boolean);
-  const report=showRateReportData(showRateWeekKey, showRateAmFilter);
+  const report=showRateReportData(key, showRateAmFilter);
   body.innerHTML = `
     ${showRateReportHTML(report)}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">

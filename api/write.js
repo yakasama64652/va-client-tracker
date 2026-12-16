@@ -155,7 +155,7 @@ function showRateAutoRecipients() {
 async function sendShowRateEmail(to, am, weekKey, amNames) {
   const { notes, agencies } = await showRate.loadReportData(SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
   const report = showRate.buildReport(notes, agencies, weekKey, am, amNames);
-  const subject = 'Show Rate Report: ' + (am || 'All Account Managers') + ', week of ' + report.weekLabel;
+  const subject = 'Show Rate Report: ' + (am || 'All Account Managers') + ', ' + (report.isMonth ? '' : 'week of ') + report.weekLabel;
   const sent = await sendMail(to, subject, showRate.reportText(report));
   return { sent, report };
 }
@@ -269,7 +269,8 @@ module.exports = async function handler(req, res) {
     const me = await verifyToken(credentialHash);
     if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
     const weekKey = String(body.weekKey || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(weekKey)) { res.status(400).json({ error: 'Pick a week first.' }); return; }
+    // a week (its Monday, YYYY-MM-DD) or a month (YYYY-MM) from "View: By month"
+    if (!/^\d{4}-\d{2}(-\d{2})?$/.test(weekKey)) { res.status(400).json({ error: 'Pick a week or month first.' }); return; }
     const am = String(body.am || '').slice(0, 80);
     const amNames = Array.isArray(body.amNames) ? body.amNames.slice(0, 40).map(s => String(s).slice(0, 80)) : null;
     try {
