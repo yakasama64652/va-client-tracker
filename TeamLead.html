@@ -952,6 +952,10 @@ document.getElementById('refreshBtn').onclick=async ()=>{
 (function(){
   const sel=document.getElementById('themeSelect');
   let saved='dark'; try{ saved=localStorage.getItem('lava_theme')||'dark'; }catch(e){}
+  /* a theme this page's menu doesn't offer (e.g. the main dashboard's
+     Liquid Glass) shows as Dark here; the saved choice is left alone so
+     the main dashboard still opens in it */
+  if(sel && !Array.from(sel.options).some(o=>o.value===saved)) saved='dark';
   if(saved==='dark') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme',saved);
   if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; if(v==='dark') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',v); try{ localStorage.setItem('lava_theme',v); }catch(e){} }; }

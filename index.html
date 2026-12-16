@@ -13195,7 +13195,7 @@ function renderScrResults(){
    all that week (no divide-by-zero). Skip/Rescheduled notes are
    attendance-neutral (mirrors renderLbWidgets()'s 8-week chart) and are
    excluded from both the show/no-show counts and the "total" figure. */
-let showRateWeekKey='', showRateAmFilter='', showRateCadenceFilter='';
+let showRateWeekKey='', showRateAmFilter='', showRateCadenceFilter='', showRateAgencyQuery='';
 // Notes only store the agency's NAME (see SCHEMA.notes), not its POC, so
 // filtering by Account Manager means joining each note back to its agency
 // record by name to read that agency's own poc field.
@@ -13310,11 +13310,17 @@ function bindShowRateReport(r){
     em.disabled=!myEmail; em.textContent=label;
   };
 }
-function showRateStatsFor(weekKey, amFilter){
+/* agencyQuery: the "Search agency" box — a case-insensitive part of the
+   agency name. It narrows the Weekly/Monthly panels and the check-in
+   table; the report card above them stays per Account Manager, since
+   that's what Copy report / Email to me send. */
+function showRateStatsFor(weekKey, amFilter, agencyQuery){
   const pocByName = amFilter ? agencyPocByNameMap() : null;
+  const q=(agencyQuery||'').trim().toLowerCase();
   const rows=(store.notes||[]).filter(n=>{
     const w=weekInfo(n.date); if(!w || w.key!==weekKey) return false;
     if(amFilter && pocByName.get((n.agency||'').trim())!==amFilter) return false;
+    if(q && !(n.agency||'').toLowerCase().includes(q)) return false;
     return true;
   });
   return { weekly: showRateBucket(rows, /^week\s/i), monthly: showRateBucket(rows, /^month\s/i) };
@@ -13340,7 +13346,8 @@ function showRateTableHTML(stats, cadenceFilter){
     ]
     .slice()
     .sort((a,b)=>(a.agency||'').localeCompare(b.agency||''));
-  if(!rows.length) return `<div class="panel" style="margin-top:16px"><div class="empty"><div>No check-in notes recorded for this week.</div></div></div>`;
+  const q=showRateAgencyQuery.trim();
+  if(!rows.length) return `<div class="panel" style="margin-top:16px"><div class="empty"><div>${q?'No check-ins this week for agencies matching “'+esc(q)+'”.':'No check-in notes recorded for this week.'}</div></div></div>`;
   const trs=rows.map(n=>{
     const isWeekly=/^week\s/i.test((n.checkinType||'').trim());
     const st=(n.status||'').trim();
@@ -13377,6 +13384,8 @@ function renderShowRateReportPage(){
         <option value="weekly"${showRateCadenceFilter==='weekly'?' selected':''}>Cadence: Weekly</option>
         <option value="monthly"${showRateCadenceFilter==='monthly'?' selected':''}>Cadence: Monthly</option>
       </select>
+      <input type="search" class="filter" id="srAgencySearch" placeholder="Search agency…" aria-label="Search by agency" list="srAgencyList" autocomplete="off" value="${esc(showRateAgencyQuery)}">
+      <datalist id="srAgencyList">${[...new Set((store.agency||[]).map(a=>(a.agency||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).map(nm=>`<option value="${esc(nm)}"></option>`).join('')}</datalist>
     </div>
     <div id="srBody"></div>`;
   const sel=document.getElementById('srWeekSel');
@@ -13385,12 +13394,15 @@ function renderShowRateReportPage(){
   if(amSel) amSel.onchange=()=>{ showRateAmFilter=amSel.value; renderShowRateBody(); };
   const cadenceSel=document.getElementById('srCadenceSel');
   if(cadenceSel) cadenceSel.onchange=()=>{ showRateCadenceFilter=cadenceSel.value; renderShowRateBody(); };
+  // the box lives outside #srBody, so re-rendering the body keeps focus and caret
+  const agSearch=document.getElementById('srAgencySearch');
+  if(agSearch) agSearch.oninput=()=>{ clearTimeout(agSearch._t); agSearch._t=setTimeout(()=>{ showRateAgencyQuery=agSearch.value; renderShowRateBody(); },150); };
   renderShowRateBody();
 }
 function renderShowRateBody(){
   const body=document.getElementById('srBody'); if(!body) return;
   if(!showRateWeekKey){ body.innerHTML=`<div class="panel"><div class="empty"><div>No check-in notes on record yet — add some in Client Notes/Records first.</div></div></div>`; return; }
-  const stats=showRateStatsFor(showRateWeekKey, showRateAmFilter);
+  const stats=showRateStatsFor(showRateWeekKey, showRateAmFilter, showRateAgencyQuery);
   const panels=[
     showRateCadenceFilter==='monthly' ? '' : showRatePanelHTML('Weekly check-ins', stats.weekly),
     showRateCadenceFilter==='weekly' ? '' : showRatePanelHTML('Monthly check-ins', stats.monthly),
