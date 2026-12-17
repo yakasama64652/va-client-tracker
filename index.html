@@ -5445,7 +5445,7 @@ function amhDashboardHTML(){
   const flagged=all.filter(a=>a.flaggedCount>0).length;
   const totalVas=all.reduce((s,a)=>s+a.vaCount,0);
   let overdue=0, dueSoon=0;
-  all.forEach(a=>amhVasFor(a.id).forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; }));
+  all.forEach(a=>amhVasFor(a.id).forEach(v=>{ if(isRetiredRetention(v.retention)) return; const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days<=7) dueSoon++; }));
   const stats=`<div class="amh-stats">
     <div class="amh-stat"><div class="n">${all.length}</div><div class="l">Accounts</div></div>
     <div class="amh-stat"><div class="n">${active}</div><div class="l">Active</div></div>
@@ -5921,6 +5921,7 @@ function amhHealthHTML(){
   const watch=scored.filter(x=>x.h.score>=60 && x.h.score<75).length;
   let overdueRows=[], dueSoonRows=[];
   all.forEach(a=>amhVasFor(a.id).forEach(v=>{
+    if(isRetiredRetention(v.retention)) return; // off the roster: no overdue/due-soon alert
     const d=parseAnyDate(v.nextCheckin); if(!d) return;
     const days=Math.round((d-TODAY)/86400000);
     if(days<0) overdueRows.push({v,a,days});
@@ -10461,7 +10462,7 @@ function renderLbWidgets(){
   if(noStatus) statusGroups.push({label:'No status', count:noStatus});
   const flagged=vas.filter(v=>isFlaggedRetention(v)).length;
   let overdue=0, dueToday=0, dueSoon=0;
-  vas.forEach(v=>{ const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days===0) dueToday++; else if(days<=7) dueSoon++; });
+  vas.forEach(v=>{ if(isRetiredRetention(v.retention)) return; const d=parseAnyDate(v.nextCheckin); if(!d) return; const days=Math.round((d-TODAY)/86400000); if(days<0) overdue++; else if(days===0) dueToday++; else if(days<=7) dueSoon++; });
   const weeklyVas=vas.filter(v=>/^Week/.test(v.checkinStatus||''));
   const monthlyVas=vas.filter(v=>/^Month/.test(v.checkinStatus||''));
   const onTrackPct=list=>{ if(!list.length) return null; const ontrack=list.filter(v=>{ const d=parseAnyDate(v.nextCheckin); return !d || d>=TODAY; }).length; return Math.round(ontrack/list.length*100); };
@@ -10544,6 +10545,9 @@ function renderAlerts(){
   const items=[];
   const agMap=agencyMap();
   (store.vas||[]).forEach(v=>{
+    // Terminated/Resigned VAs are off the roster: no check-in alert even if
+    // a stale Next Check-in date is still on the record.
+    if(isRetiredRetention(v.retention)) return;
     const d=parseAnyDate(v.nextCheckin); if(!d) return;
     const ag=agMap.get(v.agency_id); const poc=ag?ag.poc:'';
     if(alertPoc!=='all' && poc!==alertPoc) return;
