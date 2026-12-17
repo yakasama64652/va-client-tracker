@@ -2436,55 +2436,75 @@
     html:not([data-theme]){--lg-blur:none;--lg-blur-sm:none;--lg-clear:#141417;--lg-clear-hi:#1C1C21;--lg-pop:#18181C;--basalt:#141417;--basalt-2:#1A1A1E;--basalt-3:#222227}
     html:not([data-theme]) body::before{display:none}
   }
-  /* ==== Liquid Glass theme (water wallpaper) =============================
+  /* ==== Liquid Glass theme (clear water) =================================
      "Liquid Glass" in the theme menu. It IS the Dark theme's glass system
      above (data-theme stays unset, so every html:not([data-theme]) rule
      still applies) plus data-wall="water" on <html>, which swaps the black
-     wallpaper for liquid-glass-bg.jpg (a flowing-water photo Andy supplied)
-     and retints the glass navy so white text holds up over the photo's
-     bright peach corner. The photo isn't pre-blurred like the Dark
-     wallpaper, so in-page tiles frost what's behind them. */
+     wallpaper for liquid-glass-bg.jpg (a sunlit underwater photo Andy
+     supplied) shown at full clarity, no darkening wash. The tiles are clear
+     water-glass: almost no tint of their own, a light refraction blur, and
+     a bright meniscus rim. White text holds up because the backdrop-filter
+     dims only what's directly behind each tile (brightness), not the whole
+     wallpaper, plus a soft shadow on the text itself. */
   html[data-wall="water"]:not([data-theme]){
-    --magma:#FF9C86;--ember:#E8708C;--gold:#FFD3A8;--blue:#7CC8FF;
-    --basalt:rgba(18,24,58,.84);
-    --basalt-2:rgba(255,255,255,.07);
-    --basalt-3:rgba(255,255,255,.12);
-    --glass:rgba(14,20,52,.40);
-    --glass-border:rgba(255,255,255,.2);
-    --lg-clear:radial-gradient(140% 100% at 0% 0%,rgba(255,255,255,.14),rgba(255,255,255,0) 50%),rgba(14,20,52,.42);
-    --lg-clear-hi:radial-gradient(140% 100% at 0% 0%,rgba(255,255,255,.2),rgba(255,255,255,0) 54%),rgba(22,30,70,.52);
-    --lg-pop:rgba(16,22,54,.66);
-    --lg-solid:#16204A;
-    --lg-edge:rgba(255,255,255,.22);
-    --lg-drop:0 1px 1px rgba(5,8,30,.35),0 22px 44px -22px rgba(5,8,30,.75);
+    --magma:#FF8E7A;--ember:#F2708A;--gold:#FFE3A6;--blue:#9AF0FF;
+    /* secondary/muted text brightened: grey reads as mud on bright water */
+    --ash:#F2FBFF;--ash-dim:#D6EEF5;
+    --basalt:rgba(6,62,82,.82);
+    --basalt-2:rgba(255,255,255,.10);
+    --basalt-3:rgba(255,255,255,.16);
+    --glass:rgba(255,255,255,.08);
+    --glass-border:rgba(255,255,255,.34);
+    --lg-clear:linear-gradient(165deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 38%,rgba(255,255,255,0) 62%,rgba(170,240,255,.06));
+    --lg-clear-hi:linear-gradient(165deg,rgba(255,255,255,.28),rgba(255,255,255,.10) 40%,rgba(170,240,255,.12));
+    --lg-pop:rgba(6,62,82,.70);
+    --lg-solid:#0B4558;
+    --lg-edge:rgba(255,255,255,.38);
+    --lg-rim:inset 0 1.5px 0 rgba(255,255,255,.65),inset 1px 0 0 rgba(255,255,255,.22),
+      inset 0 -1px 0 rgba(255,255,255,.22),inset -1px 0 0 rgba(255,255,255,.12),
+      inset 10px 12px 26px -18px rgba(255,255,255,.55),inset -10px -14px 30px -22px rgba(150,235,255,.40);
+    --lg-drop:0 1px 1px rgba(0,50,70,.18),0 26px 50px -26px rgba(0,50,70,.55);
+    --lg-water:blur(8px) saturate(175%) brightness(.70);
   }
-  html[data-wall="water"]:not([data-theme]) body{background:#1B2A6B}
+  html[data-wall="water"]:not([data-theme]) body{background:#3FB6C6}
   html[data-wall="water"]:not([data-theme]) body::before{
-    inset:0;filter:none;
-    background:linear-gradient(180deg,rgba(8,12,40,.30),rgba(8,12,40,.40)),
-      url("liquid-glass-bg.jpg") center 42% / cover no-repeat,#1B2A6B;
+    inset:0;filter:saturate(1.08) contrast(1.03);
+    background:url("liquid-glass-bg.jpg") center top / cover no-repeat,#3FB6C6;
   }
   html[data-wall="water"]:not([data-theme]) :is(.panel,.lb-card,.stat,.amhub-card,.amh-stat,.amh-panel,.rep-kpi,.rep-filters,.tlp-lead-card,.sop-portal-frame-wrap,.lb-sidebar .tabs){
-    -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+    -webkit-backdrop-filter:var(--lg-water);backdrop-filter:var(--lg-water);
+    text-shadow:0 1px 2px rgba(0,45,62,.35);
   }
-  html[data-wall="water"]:not([data-theme]) .lb-topbar :is(.lb-icon-btn,select.theme-select,.search input,.topbar-music,.who-chip){background:rgba(16,22,54,.5)}
+  html[data-wall="water"]:not([data-theme]) .amd-list{background:rgba(255,255,255,.03)}
+  html[data-wall="water"]:not([data-theme]) .lb-topbar :is(.lb-icon-btn,select.theme-select,.search input,.topbar-music,.who-chip){
+    background:linear-gradient(165deg,rgba(255,255,255,.22),rgba(255,255,255,.06));
+    -webkit-backdrop-filter:var(--lg-water);backdrop-filter:var(--lg-water);
+    border-color:rgba(255,255,255,.42);text-shadow:0 1px 2px rgba(0,45,62,.35);
+  }
   html[data-wall="water"]:not([data-theme]) .btn.primary{
     background:linear-gradient(180deg,rgba(255,126,115,.95),rgba(214,84,126,.95));
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 3px 3px 8px -4px rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.2),0 10px 26px -10px rgba(255,126,115,.6)}
-  html[data-wall="water"]:not([data-theme]) .drawer{background:rgba(16,22,54,.76)}
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 3px 3px 8px -4px rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.18),0 10px 26px -10px rgba(214,84,126,.55)}
+  html[data-wall="water"]:not([data-theme]) .drawer{background:rgba(6,62,82,.80)}
   /* text that sits straight on the photo (no glass under it) */
-  html[data-wall="water"]:not([data-theme]) .lb-page-title{text-shadow:0 1px 2px rgba(8,12,40,.55),0 0 18px rgba(8,12,40,.45)}
-  html[data-wall="water"]:not([data-theme]) .lb-page-title h2 span{color:rgba(234,238,255,.78)}
-  html[data-wall="water"]:not([data-theme]) .scout-bubble::after{background:rgba(24,32,74,.95)}
-  html[data-wall="water"]:not([data-theme]) select option,html[data-wall="water"]:not([data-theme]) select optgroup{background:#18224F}
-  html[data-wall="water"]:not([data-theme]) thead th,html[data-wall="water"]:not([data-theme]) .tbl-scroll>table>thead>tr>th:last-child{background:#18224F}
-  html[data-wall="water"]:not([data-theme]) .tbl-scroll>table>tbody>tr:hover>td.actions{background:#1F2A5C}
-  html[data-wall="water"]:not([data-theme]) .rep-donut::after{background:#141C45}
-  html[data-wall="water"]:not([data-theme]) .alert .mark{background:#18224F}
-  html[data-wall="water"]:not([data-theme]) .tp-dot{border-color:#18224F}
-  html[data-wall="water"]:not([data-theme]) .va-photo-upload-btn{border-color:#18224F}
+  html[data-wall="water"]:not([data-theme]) .lb-page-title{text-shadow:0 1px 3px rgba(0,40,58,.75),0 0 14px rgba(0,40,58,.6),0 0 30px rgba(0,40,58,.45)}
+  html[data-wall="water"]:not([data-theme]) .lb-topbar .lb-icon-btn{color:#fff}
+  /* capsule controls that float straight on the photo (filter rows) get the
+     same water-glass frost as the tiles, or they vanish over the sun */
+  html[data-wall="water"]:not([data-theme]) :is(.amhub-seg,.btn:not(.primary):not(.danger),.week-filter-trigger,select.filter,select.view-select){
+    -webkit-backdrop-filter:var(--lg-water);backdrop-filter:var(--lg-water);text-shadow:0 1px 2px rgba(0,45,62,.35);
+  }
+  html[data-wall="water"]:not([data-theme]) :is(input,textarea)::placeholder{color:rgba(225,245,250,.72)}
+  html[data-wall="water"]:not([data-theme]) .lb-page-title h2 span{color:rgba(240,252,255,.85)}
+  html[data-wall="water"]:not([data-theme]) .scout-bubble::after{background:rgba(8,70,92,.95)}
+  html[data-wall="water"]:not([data-theme]) select option,html[data-wall="water"]:not([data-theme]) select optgroup{background:#0B4558}
+  html[data-wall="water"]:not([data-theme]) thead th,html[data-wall="water"]:not([data-theme]) .tbl-scroll>table>thead>tr>th:last-child{background:#0E5468}
+  html[data-wall="water"]:not([data-theme]) .tbl-scroll>table>tbody>tr:hover>td.actions{background:#126176}
+  html[data-wall="water"]:not([data-theme]) .rep-donut::after{background:#0B4558}
+  html[data-wall="water"]:not([data-theme]) .alert .mark{background:#0B4558}
+  html[data-wall="water"]:not([data-theme]) .tp-dot{border-color:#0B4558}
+  html[data-wall="water"]:not([data-theme]) .va-photo-upload-btn{border-color:#0B4558}
   @media (prefers-reduced-transparency:reduce){
-    html[data-wall="water"]:not([data-theme]){--lg-clear:#16204A;--lg-clear-hi:#1D2858;--lg-pop:#18224F;--basalt:#16204A;--basalt-2:#1B2552;--basalt-3:#222D5E;--glass:#16204A}
+    html[data-wall="water"]:not([data-theme]){--lg-clear:#0B4558;--lg-clear-hi:#0E5468;--lg-pop:#0B4558;--basalt:#0B4558;--basalt-2:#0E5066;--basalt-3:#135A70;--glass:#0B4558}
     html[data-wall="water"]:not([data-theme]) :is(.panel,.lb-card,.stat,.amhub-card,.amh-stat,.amh-panel,.rep-kpi,.rep-filters,.tlp-lead-card,.sop-portal-frame-wrap,.lb-sidebar .tabs){-webkit-backdrop-filter:none;backdrop-filter:none}
   }
   /* ==== Sidebar section tabs as glowing glass orbs (Dark theme) ===========
