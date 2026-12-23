@@ -2472,6 +2472,132 @@
     html:not([data-theme]){--lg-blur:none;--lg-blur-sm:none;--lg-clear:#141417;--lg-clear-hi:#1C1C21;--lg-pop:#18181C;--basalt:#141417;--basalt-2:#1A1A1E;--basalt-3:#222227}
     html:not([data-theme]) body::before{display:none}
   }
+  /* ==== Ledger theme =====================================================
+     "Ledger" in the theme menu: a quiet, flat working surface for long days
+     of scanning agencies, VAs and check-ins, closer to a well-kept policy
+     file than a showpiece. It rides on the Light theme (data-theme="light",
+     so every light-surface fix above still applies) plus data-skin="ledger".
+     - One solid ink rail for navigation, paper-white work area beside it.
+       The rail is painted on body::before (a full-height strip whose width
+       tracks the sidebar, collapsed rail included), so it runs edge to edge
+       instead of floating as a card.
+     - No glass, glows, blobs or gradients: 1px hairlines and 8px corners.
+     - IBM Plex Sans / Plex Mono (loaded only when Ledger is picked, see
+       applyTheme) in place of the app's Space Grotesk / Inter; numbers use
+       tabular figures so columns of counts line up.
+     - LAVA red, deepened to #C8102E, only where something is primary or
+       current: the main button and the active nav marker. Counts and
+       chrome stay neutral. Keyboard focus is a blue ring, distinct from
+       the red. */
+  html[data-skin="ledger"]{
+    --obsidian:#F2F4F6; --basalt:#FFFFFF; --basalt-2:#F7F8FA; --basalt-3:#EEF1F4;
+    --fissure:#D3D9DF; --fissure-soft:#E3E7EB;
+    --snow:#14212D; --ash:#3C4A57; --ash-dim:#687582;
+    --magma:#C8102E; --ember:#A30D26; --gold:#A86A12;
+    --red:#C62828; --amber:#B7791F; --green:#1E7A55; --blue:#2F5D8C; --orange:#C2571A;
+    --glass:#FFFFFF; --glass-border:#E3E7EB; --shadow:none;
+    --r:8px; --r-sm:6px;
+    --display:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+    --body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+    --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+    --ledger-ink:#16212C;
+    --ledger-focus:#2F5D8C;
+  }
+  html[data-skin="ledger"] body{font-variant-numeric:tabular-nums;--ledger-rail:calc((100vw - min(96vw,2400px)) / 2 + 22px + 250px)}
+  html[data-skin="ledger"] body.sidebar-collapsed{--ledger-rail:calc((100vw - min(96vw,2400px)) / 2 + 22px + 64px)}
+  html[data-skin="ledger"] body::before{
+    animation:none;filter:none;inset:0;
+    background:linear-gradient(90deg,var(--ledger-ink) 0,var(--ledger-ink) var(--ledger-rail),var(--obsidian) var(--ledger-rail));
+  }
+  html[data-skin="ledger"] :focus-visible{outline:2px solid var(--ledger-focus);outline-offset:2px}
+
+  /* --- the ink rail: dark tokens scoped to the sidebar only --- */
+  html[data-skin="ledger"] .lb-sidebar{
+    --basalt:#1E2B37; --basalt-2:#1B2733; --basalt-3:#253441;
+    --fissure:#304150; --fissure-soft:#273541;
+    --snow:#EEF2F5; --ash:#B9C4CE; --ash-dim:#8796A4;
+    --glass:rgba(255,255,255,.04); --glass-border:rgba(255,255,255,.10);
+    --red:#F28B8B; --amber:#E8B35A; --green:#5CC596; /* status text readable on ink */
+    color:var(--snow);padding-right:18px;
+  }
+  html[data-skin="ledger"] .lb-sidebar select{color-scheme:dark}
+  html[data-skin="ledger"] .lb-main{padding-left:32px}
+  html[data-skin="ledger"] .logo{box-shadow:none;border:0;border-radius:8px}
+  html[data-skin="ledger"] .lb-sidebar .brand-txt span,
+  html[data-skin="ledger"] .lb-sidebar .brand--video .brand-txt span{color:#8796A4}
+  html[data-skin="ledger"] .lb-sidebar select.view-select{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:6px;color:var(--snow)}
+  html[data-skin="ledger"] .lb-sidebar .tabs{background:transparent;border-radius:0;padding:0;gap:1px}
+  html[data-skin="ledger"] .lb-sidebar .tab,
+  html[data-skin="ledger"] .lb-sidebar .tab.curved{border:0;border-radius:6px;margin:0;padding:8px 10px;color:var(--ash);font-weight:500;font-size:13px}
+  html[data-skin="ledger"] .lb-sidebar .tab:hover,
+  html[data-skin="ledger"] .lb-sidebar .tab.curved:hover{background:rgba(255,255,255,.05);color:var(--snow)}
+  html[data-skin="ledger"] .lb-sidebar .tab.active,
+  html[data-skin="ledger"] .lb-sidebar .tab.curved.active{background:rgba(255,255,255,.08);color:#fff;margin:0;border-radius:6px;box-shadow:inset 2px 0 0 var(--magma)}
+  html[data-skin="ledger"] .lb-sidebar .tab .count{background:rgba(255,255,255,.10);color:var(--ash);font-family:var(--mono);font-weight:500;border-radius:4px}
+  html[data-skin="ledger"] .lb-sidebar .tab.active .count{color:#fff}
+  html[data-skin="ledger"] :is(.reports-subnav,.sop-subnav) button{border-radius:6px;padding:8px 10px;font-size:13px;color:var(--ash)}
+  html[data-skin="ledger"] :is(.reports-subnav,.sop-subnav) button:hover{background:rgba(255,255,255,.05);color:var(--snow)}
+  html[data-skin="ledger"] :is(.reports-subnav,.sop-subnav) button.active{background:rgba(255,255,255,.08);color:#fff;box-shadow:inset 2px 0 0 var(--magma)}
+  html[data-skin="ledger"] :is(.reports-subnav,.sop-subnav) button.active svg{color:#fff}
+  html[data-skin="ledger"] .lb-sidebar .lb-card{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:8px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html[data-skin="ledger"] .lb-sidebar :is(input,.btn,.who-chip){background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12);color:var(--snow)}
+  html[data-skin="ledger"] .lb-sidebar .btn:hover{background:rgba(255,255,255,.09)}
+  html[data-skin="ledger"] .lb-sidebar-foot{border-top-color:rgba(255,255,255,.08)}
+  html[data-skin="ledger"] .lb-sidebar #usefulLinksBody.ul-stack{--ul-card-shadow:0 8px 18px -12px rgba(0,0,0,.6);--ul-card-sheen:rgba(255,255,255,.06);--ul-card-edge:rgba(255,255,255,.12)}
+  @media (max-width:980px){
+    html[data-skin="ledger"] body::before{background:var(--obsidian)}
+    html[data-skin="ledger"] .lb-sidebar{background:var(--ledger-ink);border-radius:8px;padding:14px;margin-bottom:16px}
+    html[data-skin="ledger"] .lb-main{padding-left:4px}
+  }
+
+  /* --- work area: flat white sheets on paper, hairline edges --- */
+  html[data-skin="ledger"] :is(.panel,.lb-card,.stat,.amhub-card,.amh-stat,.amh-panel,.rep-kpi,.rep-filters,.tlp-lead-card,.sop-portal-frame-wrap){
+    background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:8px;
+    box-shadow:0 1px 2px rgba(20,33,45,.04);-webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  html[data-skin="ledger"] .rep-kpi::after{display:none}
+  html[data-skin="ledger"] .stat::before{width:2px;opacity:1}
+  html[data-skin="ledger"] :is(.stat .num,.rep-kpi .rk-num,.lb-big-num){font-weight:600;letter-spacing:-.5px}
+  html[data-skin="ledger"] :is(.stat .lbl,.rep-kpi .rk-lbl){letter-spacing:.6px;font-weight:500;color:var(--ash-dim)}
+  html[data-skin="ledger"] .lb-page-title h2{font-weight:600;font-size:22px;letter-spacing:-.2px}
+  html[data-skin="ledger"] .lb-page-title h2 span{font-size:16px;color:var(--ash-dim)}
+  html[data-skin="ledger"] .lb-card-title{font-weight:600;letter-spacing:0}
+  html[data-skin="ledger"] .amd-list{background:var(--basalt-2)}
+  html[data-skin="ledger"] .amd-detail{background:var(--basalt)}
+  html[data-skin="ledger"] :is(.amd-list-item:hover,.amd-list-item.on){margin:0;border-radius:0}
+  html[data-skin="ledger"] .amd-list-item.on{background:#EEF2F6}
+
+  /* --- controls: squared, solid, quiet --- */
+  html[data-skin="ledger"] .btn{border-radius:6px;background:var(--basalt);border-color:var(--fissure);font-weight:500}
+  html[data-skin="ledger"] .btn:hover{background:var(--basalt-3);border-color:#B9C2CB}
+  html[data-skin="ledger"] .btn.ghost{background:transparent}
+  html[data-skin="ledger"] .btn.primary{background:var(--magma);border:1px solid var(--magma);color:#fff;box-shadow:none;filter:none}
+  html[data-skin="ledger"] .btn.primary:hover{background:var(--ember);border-color:var(--ember)}
+  html[data-skin="ledger"] :is(select.filter,select.theme-select,.search input,.week-filter-trigger){
+    background-color:var(--basalt);border:1px solid var(--fissure);border-radius:6px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--snow);font-weight:500
+  }
+  html[data-skin="ledger"] :is(select.filter,select.theme-select):hover{border-color:#B9C2CB}
+  html[data-skin="ledger"] .lb-icon-btn{border-radius:6px;background:var(--basalt);border:1px solid var(--fissure-soft);color:var(--ash)}
+  html[data-skin="ledger"] .lb-icon-btn:hover{background:var(--basalt-3);color:var(--snow)}
+  html[data-skin="ledger"] .amhub-seg{background:var(--basalt-3);border-radius:6px}
+  html[data-skin="ledger"] .amhub-seg button{border-radius:4px;font-weight:500}
+  html[data-skin="ledger"] .amhub-seg button.on{background:var(--basalt);color:var(--snow);box-shadow:0 0 0 1px var(--fissure-soft)}
+  html[data-skin="ledger"] .who-chip{border-radius:6px}
+
+  /* --- tables --- */
+  html[data-skin="ledger"] thead th{background:var(--basalt-2);font-family:var(--body);font-weight:600;font-size:11px;letter-spacing:.5px;color:var(--ash-dim);border-bottom:1px solid var(--fissure)}
+  html[data-skin="ledger"] tbody tr:hover{background:#F5F7F9}
+
+  /* --- report chrome: section markers and bars lose their glow/gradient --- */
+  html[data-skin="ledger"] .rep-h{font-weight:600}
+  html[data-skin="ledger"] .rep-h .rep-dot{width:3px;height:16px;border-radius:1px;background:var(--snow);box-shadow:none}
+  html[data-skin="ledger"] :is(.amh-bar-fill,.lb-bar-fill){background:#3E5A74 !important;border-radius:3px}
+  html[data-skin="ledger"] :is(.amh-bar-track,.lb-bar-track){border-radius:3px}
+  html[data-skin="ledger"] :is(.seam,.seam::after){background:var(--magma);box-shadow:none;animation:none}
+  /* the closed drawer parks just off-screen; its shadow shouldn't show */
+  html[data-skin="ledger"] .drawer{box-shadow:none}
+  html[data-skin="ledger"] .drawer.open{box-shadow:-12px 0 32px -12px rgba(20,33,45,.25)}
+
   /* ==== Liquid Glass theme (clear water) =================================
      "Liquid Glass" in the theme menu. It IS the Dark theme's glass system
      above (data-theme stays unset, so every html:not([data-theme]) rule
@@ -3122,6 +3248,7 @@
           <option value="dark">Dark (Default)</option>
           <option value="liquid-glass">Liquid Glass</option>
           <option value="light">Light</option>
+          <option value="ledger">Ledger</option>
           <option value="nebula">Nebula</option>
           <option value="galaxy">Galaxy (moving galaxy)</option>
         </select>
@@ -11811,12 +11938,23 @@ document.getElementById('arBody').addEventListener('keydown', e=>{ if(e.key==='E
   /* Liquid Glass is the Dark theme's glass system with a photo wallpaper,
      so it leaves data-theme unset (every html:not([data-theme]) rule still
      applies) and adds data-wall="water" for the wallpaper/tint overrides. */
+  /* Ledger rides on Light (data-theme="light") plus data-skin="ledger";
+     its IBM Plex fonts are only fetched the first time Ledger is picked. */
   function applyTheme(v){
     const root=document.documentElement;
     root.removeAttribute('data-wall');
+    root.removeAttribute('data-skin');
     if(v==='dark'||v==='liquid-glass') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme',v);
+    else root.setAttribute('data-theme',v==='ledger'?'light':v);
     if(v==='liquid-glass') root.setAttribute('data-wall','water');
+    if(v==='ledger'){
+      root.setAttribute('data-skin','ledger');
+      if(!document.getElementById('ledgerFonts')){
+        const l=document.createElement('link'); l.id='ledgerFonts'; l.rel='stylesheet';
+        l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap';
+        document.head.appendChild(l);
+      }
+    }
   }
   let saved='dark'; try{ saved=localStorage.getItem('lava_theme')||'dark'; }catch(e){}
   /* a theme that was retired from the menu falls back to Dark */
