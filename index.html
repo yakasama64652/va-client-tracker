@@ -2157,6 +2157,42 @@
   .rep-clickable{cursor:pointer}
   .scr-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   .scr-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:520px}
+  /* Reports > Email: thread list on the left, reading pane on the right */
+  .em-wrap{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:900px){.em-wrap{grid-template-columns:minmax(0,1fr)}}
+  .em-wrap>.panel{padding:0;overflow:hidden}
+  .em-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 16px;border-bottom:1px solid var(--fissure-soft);font-size:12.5px;color:var(--ash-dim)}
+  .em-head b{color:var(--snow);font-weight:600}
+  .em-threads{max-height:calc(100vh - 300px);min-height:260px;overflow-y:auto}
+  .em-row{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--fissure-soft);padding:11px 16px;cursor:pointer;color:var(--ash);font-family:var(--body)}
+  .em-row:hover{background:var(--basalt-2)}
+  .em-row:focus-visible{outline:2px solid var(--magma);outline-offset:-2px}
+  .em-row.on{background:var(--basalt-3);box-shadow:inset 3px 0 0 var(--magma)}
+  .em-row-top{display:flex;align-items:baseline;gap:8px}
+  .em-from{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--snow)}
+  .em-count{font-family:var(--mono);font-size:11px;color:var(--ash-dim)}
+  .em-date{font-family:var(--mono);font-size:11px;color:var(--ash-dim);white-space:nowrap}
+  .em-subj{font-size:12.5px;color:var(--snow);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .em-snip{font-size:12px;color:var(--ash-dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .em-row.unread .em-from,.em-row.unread .em-subj{font-weight:700}
+  .em-row.unread .em-from::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--magma);margin-right:6px;vertical-align:1px}
+  .em-more{display:flex;justify-content:center;padding:12px}
+  .em-empty{padding:28px 20px;font-size:13px;color:var(--ash-dim);line-height:1.6;max-width:640px}
+  .em-empty b{color:var(--snow)}
+  .em-read-body{padding:16px;max-height:calc(100vh - 256px);min-height:260px;overflow-y:auto}
+  .em-subject{margin:0 0 14px;font-family:var(--display);font-size:18px;font-weight:600;color:var(--snow);line-height:1.3;text-wrap:balance}
+  .em-msg{border:1px solid var(--fissure-soft);border-radius:12px;margin-bottom:10px;background:var(--basalt-2);overflow:hidden}
+  .em-msg-head{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left;background:transparent;border:0;padding:10px 14px;cursor:pointer;color:var(--ash);font-family:var(--body)}
+  .em-msg-head:focus-visible{outline:2px solid var(--magma);outline-offset:-2px}
+  .em-msg-who{flex:1;min-width:0;font-size:13px;color:var(--snow);font-weight:600}
+  .em-msg-who .addr{font-weight:400;color:var(--ash-dim);font-size:12px;margin-left:4px}
+  .em-msg-who .snip{display:block;font-weight:400;font-size:12px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+  .em-msg-meta{padding:0 14px 8px;font-size:12px;color:var(--ash-dim);overflow-wrap:anywhere}
+  .em-msg-tools{display:flex;gap:10px;align-items:center;padding:0 14px 10px;font-size:12px;color:var(--ash-dim);flex-wrap:wrap}
+  .em-frame{display:block;width:100%;height:120px;border:0;background:#fff}
+  .em-atts{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px}
+  .em-att{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:var(--basalt-3);color:var(--ash)}
+  .em-att svg{width:13px;height:13px}
   .sop-portal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   .sop-portal-header p{margin:0;font-size:13px;color:var(--ash-dim);max-width:560px}
   .sop-portal-frame-wrap{position:relative;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 260px);min-height:420px}
@@ -2495,6 +2531,7 @@
   }
   html[data-wall="water"]:not([data-theme]) :is(input,textarea)::placeholder{color:rgba(225,245,250,.72)}
   html[data-wall="water"]:not([data-theme]) .lb-page-title h2 span{color:rgba(240,252,255,.85)}
+  html[data-wall="water"]:not([data-theme]) .scr-header p{color:#F2FBFF;text-shadow:0 1px 3px rgba(0,40,58,.8),0 0 14px rgba(0,40,58,.6)}
   html[data-wall="water"]:not([data-theme]) .scout-bubble::after{background:rgba(8,70,92,.95)}
   html[data-wall="water"]:not([data-theme]) select option,html[data-wall="water"]:not([data-theme]) select optgroup{background:#0B4558}
   html[data-wall="water"]:not([data-theme]) thead th,html[data-wall="water"]:not([data-theme]) .tbl-scroll>table>thead>tr>th:last-child{background:#0E5468}
@@ -3041,6 +3078,7 @@
         <button type="button" data-repsub="scorecard" title="Scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Scorecard</span></button>
         <button type="button" data-repsub="accounts" title="Accounts Hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Accounts Hub</span></button>
         <button type="button" data-repsub="showrate" title="Show Rate Report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg><span>Show Rate Report</span></button>
+        <button type="button" data-repsub="email" title="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Email</span></button>
         <button type="button" data-repsub="office" title="Office View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="6" rx="1"/><path d="M5 17v4M19 17v4"/><rect x="8" y="4" width="8" height="5" rx="1"/><path d="M12 9v2"/></svg><span>Office View</span></button>
       </div>
       <div class="sop-subnav" id="sopSubnav" style="display:none">
@@ -5252,6 +5290,7 @@ const LB_TAB_TITLES = {
   reports: ['Reports', 'Company Performance'],
   'scorecard-report': ['Scorecard', 'VA Performance Overview'],
   'showrate-report': ['Show Rate Report', 'Weekly &amp; Monthly Check-in Attendance'],
+  'email-report': ['Email', 'Agency Mail from Gmail'],
   'kpi-report': ['KPI', 'Account Manager Targets'],
   'office-view': ['Office View', 'Live Check-in Activity'],
   sop: ['SOP', 'VA Documentation'],
@@ -11877,9 +11916,188 @@ document.addEventListener('click', e=>{
   if(_railFlyoutOpen && !e.target.closest('#sidebarRailFlyout') && !e.target.closest('.sidebar-rail-btn')) closeSidebarRailFlyout();
 });
 window.addEventListener('resize', closeSidebarRailFlyout);
+/* ===================== Reports > Email ===================== */
+/* An Account Manager's Gmail, filtered to one agency: pick an agency and
+   every thread with that agency's contact address or company domain
+   (Agency Contact e-mail) shows up, newest first, read in full on the
+   right. Server side is api/_mailview.js via kpiCall (mailBoxes / mailList
+   / mailThread). Who sees which mailbox is decided there, from Internal
+   Data: the Account Manager herself and the Executive Assistant whose
+   "Supports" names her. Gmail is read-only here (nothing is marked read,
+   sent or deleted) and nothing is stored; each list/email is fetched live.
+   Email HTML renders in a sandboxed iframe with no scripts, no forms and
+   remote images off until "Show images" (they can be tracking pixels). */
+let emailState={ boxes:null, configured:true, loading:false, error:'', am:'', agencyId:'',
+  threads:[], next:null, listLoading:false, listError:'', noContact:false,
+  openId:'', thread:null, threadLoading:false, threadError:'', expanded:{}, showImg:{}, seq:0, tseq:0 };
+const emOnPage=()=>appView==='reports' && reportsSubView==='email';
+function emFmtShort(ms){
+  if(!ms) return '';
+  const d=new Date(ms), n=new Date();
+  if(d.toDateString()===n.toDateString()) return d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  if(d.getFullYear()===n.getFullYear()) return d.toLocaleDateString([], {month:'short', day:'numeric'});
+  return d.toLocaleDateString([], {month:'2-digit', day:'2-digit', year:'numeric'});
+}
+function emFmtLong(ms){ return ms ? new Date(ms).toLocaleString([], {weekday:'short', month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'}) : ''; }
+function emSize(b){ return b>=1048576 ? (b/1048576).toFixed(1)+' MB' : Math.max(1,Math.round((b||0)/1024))+' KB'; }
+function emPerson(h){ const m=/^"?([^"<]*?)"?\s*<([^>]+)>$/.exec(String(h||'').trim()); return m ? {name:m[1].trim()||m[2], addr:m[2]} : {name:String(h||'').trim(), addr:''}; }
+const emBox=()=>(emailState.boxes||[]).find(b=>b.connected && b.am===emailState.am)||null;
+async function emEnsureBoxes(force){
+  if(emailState.loading || (emailState.boxes && !force)) return;
+  emailState.loading=true;
+  try{ const d=await kpiCall('mailBoxes',{}); emailState.boxes=(d&&d.boxes)||[]; emailState.configured=!d || d.configured!==false; emailState.error=''; }
+  catch(e){ emailState.error=e.message||'Could not load your mailboxes.'; }
+  emailState.loading=false;
+  const conn=(emailState.boxes||[]).filter(b=>b.connected);
+  if(!conn.some(b=>b.am===emailState.am)){ emailState.am=conn.length?conn[0].am:''; emailState.agencyId=''; emailState.threads=[]; emailState.openId=''; }
+  if(emOnPage()) renderEmailPage();
+}
+function renderEmailPage(){
+  const host=document.getElementById('reportsView'); if(!host) return;
+  const intro=`<div class="scr-header"><p>Every Gmail conversation with an agency, matched by the agency's contact email or company domain (Agency Contact e-mail). Only the Account Manager and her Executive Assistant can open her mailbox. Read-only: nothing is sent, deleted or marked as read.</p></div>`;
+  const note=html=>{ host.innerHTML=intro+`<div class="panel em-empty">${html}</div>`; };
+  if(!emailState.boxes && !emailState.error){ note('Loading your mailboxes…'); emEnsureBoxes(); return; }
+  if(emailState.error){ note(`${esc(emailState.error)} <button type="button" class="btn ghost" id="emRetry" style="margin-left:8px">Try again</button>`); const r=document.getElementById('emRetry'); if(r) r.onclick=()=>{ emailState.error=''; emailState.boxes=null; renderEmailPage(); }; return; }
+  const boxes=emailState.boxes;
+  if(!boxes.length){ note(`Email is only open to an <b>Account Manager</b> and her <b>Executive Assistant</b>, and your Internal Data record isn't set up as either. Ask an admin to set your designation in Internal Data to Account Manager (POC), or to Executive Assistant with "Supports" set to your Account Manager.`); return; }
+  if(!emailState.configured){ note(`Gmail isn't set up on the server yet (GOOGLE_CLIENT_SECRET).`); return; }
+  const conn=boxes.filter(b=>b.connected);
+  if(!conn.length){ note(boxes.map(b=>`<b>${esc(b.amName)}</b>'s Gmail isn't connected yet. ${esc(b.amName.split(' ')[0])} can connect it once on <b>Reports &gt; KPI</b> (Connect Gmail), and her mail shows up here.`).join('<br>')); return; }
+  const box=emBox();
+  const mine=box && String(myEmail||'').toLowerCase()===String(box.email||'').toLowerCase();
+  // the AM's own accounts first, then everyone else's (a client can email any AM)
+  const ags=(store.agency||[]).filter(a=>(a.agency||'').trim()).slice().sort((x,y)=>String(x.agency).localeCompare(String(y.agency)));
+  const optFor=a=>`<option value="${esc(a.id)}"${String(a.id)===String(emailState.agencyId)?' selected':''}>${esc(a.agency)}${/@/.test(a.mustContact||'')?'':' (no contact email)'}</option>`;
+  const own=ags.filter(a=>box && (a.poc||'').trim()===box.am), rest=ags.filter(a=>!(box && (a.poc||'').trim()===box.am));
+  host.innerHTML=intro+`
+    <div class="rep-filters">
+      ${conn.length>1
+        ? `<select class="filter" id="emBoxSel" aria-label="Mailbox">${conn.map(b=>`<option value="${esc(b.am)}"${b.am===emailState.am?' selected':''}>Mailbox: ${esc(b.amName)}</option>`).join('')}</select>`
+        : `<span class="rep-filters-lbl">Mailbox</span><span style="font-size:13px;color:var(--snow)">${esc(box.amName)}${mine?' (you)':''}</span>`}
+      <span class="rep-filters-lbl">Agency</span>
+      <select class="filter" id="emAgencySel" aria-label="Agency">
+        <option value="">Pick an agency…</option>
+        ${own.length?`<optgroup label="${esc(box.am)}'s accounts">${own.map(optFor).join('')}</optgroup>`:''}
+        ${rest.length?`<optgroup label="${own.length?'Other accounts':'All accounts'}">${rest.map(optFor).join('')}</optgroup>`:''}
+      </select>
+      <button type="button" class="btn ghost" id="emRefresh"${emailState.agencyId?'':' disabled'}>Refresh</button>
+      ${box.error?`<span style="font-size:12px;color:var(--amber)">${esc(box.error)}</span>`:''}
+    </div>
+    <div class="em-wrap">
+      <div class="panel" id="emList"></div>
+      <div class="panel" id="emRead"></div>
+    </div>`;
+  const bs=document.getElementById('emBoxSel');
+  if(bs) bs.onchange=()=>{ emailState.am=bs.value; emailState.seq++; emailState.tseq++; emailState.threads=[]; emailState.openId=''; emailState.thread=null; renderEmailPage(); if(emailState.agencyId) emLoadList(false); };
+  const as=document.getElementById('emAgencySel');
+  as.onchange=()=>{ emailState.agencyId=as.value; document.getElementById('emRefresh').disabled=!as.value; emLoadList(false); };
+  document.getElementById('emRefresh').onclick=()=>emLoadList(false);
+  emRenderList(); emRenderRead();
+}
+async function emLoadList(more){
+  const seq=++emailState.seq;
+  if(!more){ emailState.threads=[]; emailState.next=null; emailState.openId=''; emailState.thread=null; emailState.noContact=false; emailState.tseq++; emRenderRead(); }
+  if(!emailState.agencyId){ emailState.listLoading=false; emRenderList(); return; }
+  emailState.listLoading=true; emailState.listError=''; emRenderList();
+  try{
+    const d=await kpiCall('mailList',{am:emailState.am, agencyId:emailState.agencyId, pageToken:more?emailState.next:''});
+    if(seq!==emailState.seq) return;
+    emailState.threads=emailState.threads.concat((d&&d.threads)||[]);
+    emailState.next=(d&&d.nextPageToken)||null; emailState.noContact=!!(d&&d.noContact);
+    // a page can come back empty after the server's exact agency re-check
+    // while older pages remain; keep going so the list isn't blank
+    if(!((d&&d.threads)||[]).length && emailState.next && emailState.threads.length<20){ emailState.listLoading=false; return emLoadList(true); }
+  }catch(e){ if(seq!==emailState.seq) return; emailState.listError=e.message==='not_configured'?'Gmail isn\'t set up on the server yet.':e.message; }
+  emailState.listLoading=false; emRenderList();
+}
+function emRenderList(){
+  const box=document.getElementById('emList'); if(!box) return;
+  const ag=(store.agency||[]).find(a=>String(a.id)===String(emailState.agencyId));
+  const st=emailState, n=st.threads.length;
+  const head=`<div class="em-head"><span>${ag?`<b>${esc(ag.agency)}</b>`:'Agency mail'}</span><span>${n?n+(st.next?'+':'')+' conversation'+(n===1&&!st.next?'':'s'):''}</span></div>`;
+  let body;
+  if(!st.agencyId) body=`<div class="em-empty">Pick an agency above to see every email with them.</div>`;
+  else if(st.noContact) body=`<div class="em-empty">This agency has no contact email yet. Add one in <b>Agency Accountability</b> (Agency Contact e-mail) and its mail will show up here.</div>`;
+  else if(st.listError && !n) body=`<div class="em-empty">${esc(st.listError)}</div>`;
+  else if(!n && st.listLoading) body=`<div class="em-empty">Searching ${esc((emBox()||{}).amName||'the')} mailbox…</div>`;
+  else if(!n) body=`<div class="em-empty">No emails with ${esc(ag?ag.agency:'this agency')} in this mailbox.</div>`;
+  else body=st.threads.map(t=>`<button type="button" class="em-row${t.unread?' unread':''}${t.id===st.openId?' on':''}" data-emthread="${esc(t.id)}">
+      <div class="em-row-top"><span class="em-from">${esc((t.from||[]).join(', ')||'(unknown)')}</span>${t.count>1?`<span class="em-count">${t.count}</span>`:''}<span class="em-date">${esc(emFmtShort(t.date))}</span></div>
+      <div class="em-subj">${esc(t.subject)}</div>
+      <div class="em-snip">${esc(t.snippet)}</div>
+    </button>`).join('')
+    + (st.next||st.listLoading||st.listError ? `<div class="em-more">${st.listError?`<span style="font-size:12px;color:var(--amber);margin-right:10px">${esc(st.listError)}</span>`:''}<button type="button" class="btn ghost" id="emMore"${st.listLoading?' disabled':''}>${st.listLoading?'Loading…':'Load more'}</button></div>` : `<div class="em-more" style="font-size:12px;color:var(--ash-dim)">That's every email with this agency.</div>`);
+  const sc=box.querySelector('.em-threads'), top=sc?sc.scrollTop:0;
+  box.innerHTML=head+`<div class="em-threads">${body}</div>`;
+  const sc2=box.querySelector('.em-threads'); if(sc2) sc2.scrollTop=top;
+  box.querySelectorAll('[data-emthread]').forEach(b=>b.onclick=()=>emOpen(b.dataset.emthread));
+  const more=document.getElementById('emMore'); if(more) more.onclick=()=>emLoadList(true);
+}
+async function emOpen(id){
+  const st=emailState;
+  st.openId=id; st.thread=null; st.threadError=''; st.threadLoading=true; st.expanded={};
+  emRenderList(); emRenderRead();
+  const seq=++st.tseq;
+  try{
+    const d=await kpiCall('mailThread',{am:st.am, agencyId:st.agencyId, threadId:id});
+    if(seq!==st.tseq) return;
+    st.thread=d; const ms=(d&&d.messages)||[];
+    if(ms.length) st.expanded[ms[ms.length-1].id]=true;   // newest open, older ones folded, like Gmail
+  }catch(e){ if(seq!==st.tseq) return; st.threadError=e.message; }
+  st.threadLoading=false; emRenderRead();
+  if(window.matchMedia('(max-width:900px)').matches){ const r=document.getElementById('emRead'); if(r) r.scrollIntoView({behavior:'smooth', block:'start'}); }
+}
+function emHasRemoteImages(html){ return /<img\b[^>]*\bsrc\s*=\s*["']?\s*(https?:)?\/\//i.test(html||'') || /url\(\s*["']?\s*https?:/i.test(html||''); }
+function emDoc(m){
+  const img=emailState.showImg[m.id] ? ' https: http:' : '';
+  const csp=`default-src 'none'; style-src 'unsafe-inline'; img-src data:${img}; font-src data:${img}`;
+  const body=m.html!=null
+    ? String(m.html).replace(/<meta[^>]+http-equiv\s*=\s*["']?refresh[^>]*>/gi,'')
+    : `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0">${esc(m.text!=null?m.text:m.snippet)}</pre>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html{background:#fff}body{margin:0;padding:14px 16px;color:#202124;font:13.5px/1.55 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}blockquote{margin:0 0 0 6px;padding-left:10px;border-left:2px solid #dadce0;color:#5f6368}a{color:#1a73e8}${img?'':'img[src^="http"],img[src^="//"]{display:none}'}</style></head><body>${body}</body></html>`;
+}
+function emFit(f){
+  try{ const d=f.contentDocument; if(!d||!d.documentElement) return; f.style.height=(Math.max(d.documentElement.scrollHeight, d.body?d.body.scrollHeight:0)+2)+'px'; }
+  catch(e){ f.style.height='640px'; }
+}
+function emRenderRead(){
+  const box=document.getElementById('emRead'); if(!box) return;
+  const st=emailState;
+  if(!st.openId){ box.innerHTML=`<div class="em-head"><span>Reading pane</span></div><div class="em-empty">Pick an email on the left to read the whole conversation here.</div>`; return; }
+  if(st.threadLoading){ box.innerHTML=`<div class="em-head"><span>Opening…</span></div><div class="em-empty">Opening the conversation…</div>`; return; }
+  if(st.threadError || !st.thread){ box.innerHTML=`<div class="em-head"><span>Reading pane</span></div><div class="em-empty">${esc(st.threadError||'That email couldn\'t be opened.')}</div>`; return; }
+  const t=st.thread, msgs=t.messages||[];
+  const mine=String(myEmail||'').toLowerCase()===String(t.mailbox||'').toLowerCase();
+  const gmailLink=mine ? `<a class="btn ghost" href="https://mail.google.com/mail/?authuser=${encodeURIComponent(t.mailbox)}#all/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Open in Gmail</a>` : '';
+  const prev=box.querySelector('.em-read-body'), top=prev && prev.dataset.id===t.id ? prev.scrollTop : 0;
+  const attIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.4 11.1l-8.5 8.5a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8"/></svg>';
+  box.innerHTML=`<div class="em-head"><span>${msgs.length} message${msgs.length===1?'':'s'}</span>${gmailLink}</div>
+    <div class="em-read-body" data-id="${esc(t.id)}"><h3 class="em-subject">${esc(t.subject)}</h3>${msgs.map(m=>{
+      const p=emPerson(m.from), open=!!st.expanded[m.id];
+      return `<div class="em-msg">
+        <button type="button" class="em-msg-head" data-emmsg="${esc(m.id)}" aria-expanded="${open}">
+          <span class="em-msg-who">${esc(p.name)}${p.addr?`<span class="addr">&lt;${esc(p.addr)}&gt;</span>`:''}${open?'':`<span class="snip">${esc(m.snippet)}</span>`}</span>
+          <span class="em-date">${esc(emFmtLong(m.date))}</span>
+        </button>
+        ${open?`<div class="em-msg-meta">To: ${esc(m.to||'—')}${m.cc?`<br>Cc: ${esc(m.cc)}`:''}</div>
+          ${(m.html!=null && emHasRemoteImages(m.html) && !st.showImg[m.id]) || m.truncated ? `<div class="em-msg-tools">${m.html!=null && emHasRemoteImages(m.html) && !st.showImg[m.id]?`<span>Images are hidden.</span><button type="button" class="btn ghost" data-emimg="${esc(m.id)}">Show images</button>`:''}${m.truncated?`<span>This email is very long, so only the first part is shown.</span>`:''}</div>`:''}
+          <iframe class="em-frame" data-id="${esc(m.id)}" title="Email from ${esc(p.name)}" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+          ${(m.attachments||[]).length?`<div class="em-atts">${m.attachments.map(a=>`<span class="em-att" title="${esc(a.type)}">${attIcon}${esc(a.name)} · ${esc(emSize(a.size))}</span>`).join('')}</div>`:''}`:''}
+      </div>`;
+    }).join('')}</div>`;
+  const body=box.querySelector('.em-read-body'); if(body) body.scrollTop=top;
+  box.querySelectorAll('[data-emmsg]').forEach(b=>b.onclick=()=>{ st.expanded[b.dataset.emmsg]=!st.expanded[b.dataset.emmsg]; emRenderRead(); });
+  box.querySelectorAll('[data-emimg]').forEach(b=>b.onclick=()=>{ st.showImg[b.dataset.emimg]=true; emRenderRead(); });
+  box.querySelectorAll('iframe.em-frame').forEach(f=>{
+    const m=msgs.find(x=>x.id===f.dataset.id); if(!m) return;
+    f.onload=()=>{ emFit(f); try{ f.contentDocument.querySelectorAll('img').forEach(i=>i.addEventListener('load',()=>emFit(f))); }catch(e){} setTimeout(()=>emFit(f),400); };
+    f.srcdoc=emDoc(m);
+  });
+}
+
 /* ===================== Reports view (Main Dashboard <-> Reports) ===================== */
 let appView='dashboard';
-let reportsSubView='overview'; // 'kpi' | 'overview' | 'scorecard' | 'accounts' | 'showrate' | 'office' — only meaningful while appView==='reports'
+let reportsSubView='overview'; // 'kpi' | 'overview' | 'scorecard' | 'accounts' | 'showrate' | 'office' | 'email' — only meaningful while appView==='reports'
 function updateReportsSubnav(){
   document.querySelectorAll('#reportsSubnav button').forEach(b=>b.classList.toggle('active', b.dataset.repsub===reportsSubView));
 }
@@ -11900,6 +12118,7 @@ function renderReportsArea(){
     else if(reportsSubView==='scorecard') renderScorecardReportPage();
     else if(reportsSubView==='showrate') renderShowRateReportPage();
     else if(reportsSubView==='office') renderOfficeView();
+    else if(reportsSubView==='email') renderEmailPage();
     else renderReports();
   }
 }
@@ -15903,7 +16122,7 @@ document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=(
   reportsSubView=b.dataset.repsub;
   scrDetailVaId=null;
   updateReportsSubnav();
-  renderLbPageTitle(reportsSubView==='kpi' ? 'kpi-report' : reportsSubView==='scorecard' ? 'scorecard-report' : reportsSubView==='accounts' ? 'accounts-hub' : reportsSubView==='showrate' ? 'showrate-report' : reportsSubView==='office' ? 'office-view' : 'reports');
+  renderLbPageTitle(reportsSubView==='kpi' ? 'kpi-report' : reportsSubView==='scorecard' ? 'scorecard-report' : reportsSubView==='accounts' ? 'accounts-hub' : reportsSubView==='showrate' ? 'showrate-report' : reportsSubView==='office' ? 'office-view' : reportsSubView==='email' ? 'email-report' : 'reports');
   renderReportsArea();
 }));
 document.querySelectorAll('#sopSubnav [data-sopsub]').forEach(b=>b.onclick=()=>runEmberBeamTransition(()=>{

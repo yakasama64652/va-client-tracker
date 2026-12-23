@@ -219,6 +219,34 @@ async function handleKpi(op, body, me, serviceKey, res) {
     return send(null, /HTTP 404/.test(String(e && e.message)) ? 'tables_missing' : 'Could not reach the KPI data right now.');
   }
 }
+/* ---------- Reports > Email: read an AM's Gmail by agency (see _mailview.js) ----------
+   mailBoxes  -> the connected mailboxes the signed-in person may open
+                 (an AM's own, or her Executive Assistant's; from Internal Data)
+   mailList   -> one page of that agency's threads, newest first
+   mailThread -> one thread, every message with its full body
+   Access is decided in _mailview.js from the verified sign-in email on
+   every call; the browser only says which mailbox/agency/thread it wants. */
+const mailview = require('./_mailview');
+const MAIL_OPS = new Set(['mailBoxes', 'mailList', 'mailThread']);
+async function handleMail(op, body, me, serviceKey, res) {
+  const send = (data, error) => res.status(200).json({ data: data == null ? null : data, error: error || null });
+  const am = String(body.am || '').trim().slice(0, 80);
+  const agencyId = String(body.agencyId || '').slice(0, 80);
+  try {
+    if (op === 'mailBoxes') return send(await mailview.mailboxes(SUPABASE_URL, serviceKey, me));
+    if (!process.env.GOOGLE_CLIENT_SECRET) return send(null, 'not_configured');
+    if (!am || !agencyId) return send(null, 'Pick a mailbox and an agency first.');
+    const r = op === 'mailList'
+      ? await mailview.list(SUPABASE_URL, serviceKey, me, am, agencyId, String(body.pageToken || '').slice(0, 200))
+      : await mailview.thread(SUPABASE_URL, serviceKey, me, am, agencyId, body.threadId);
+    if (r && r.error) return send(null, r.error);
+    return send(r);
+  } catch (e) {
+    console.error('mail op failed', op, e && e.message);
+    return send(null, mailview.friendly(e));
+  }
+}
+
 /* Daily Gmail sync (vercel.json "crons"), so the KPI numbers are current
    even if nobody opens the page. Same caller check as the Show Rate cron:
    CRON_SECRET when it's set, otherwise Vercel's cron user agent. It can
@@ -287,6 +315,12 @@ module.exports = async function handler(req, res) {
     const me = await verifyToken(credentialHash);
     if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
     await handleKpi(op, body, me, serviceKey, res);
+    return;
+  }
+  if (!isFt && MAIL_OPS.has(op)) {
+    const me = await verifyToken(credentialHash);
+    if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
+    await handleMail(op, body, me, serviceKey, res);
     return;
   }
   if (op === 'rpc') {

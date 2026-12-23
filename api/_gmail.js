@@ -380,4 +380,6 @@ async function saveSettings(url, key, settings, by) {
 }
 
 module.exports = { GMAIL_SCOPE, mailboxBelongsTo, normSubject, classify, cleanKeywords, periodOf, addrs, companyTest, agencyIndex, processThread, gmailQuery,
-  encrypt, decrypt, syncAll, connect, disconnect, load, saveSettings, cleanSettings };
+  encrypt, decrypt, syncAll, connect, disconnect, load, saveSettings, cleanSettings,
+  // shared with _mailview.js (Reports > Email)
+  GOOGLE_CLIENT_ID, FREE_MAIL, sb, tokenRequest, gmailGet };
