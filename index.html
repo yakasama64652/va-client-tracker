@@ -13,7 +13,7 @@
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Exo+2:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Bruno+Ace&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Exo+2:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Bruno+Ace&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     /* Dark navy / hot-pink default — matched to the SOP Portal embed's
@@ -2901,6 +2901,163 @@
   .lg-unlock.xt-btn-primary{box-shadow:0 16px 34px -14px rgba(255,105,120,.6)}
   .lg-unlock.xt-btn-primary:hover{background:linear-gradient(135deg,#FF8A96,#8E3247)}
   @media (prefers-reduced-motion:reduce){ .lgt-bg,.lgt-glow{animation:none} }
+  /* ---------- Robot login (Andy's "Volt" design, LAVA-logo face) ----------
+     Paper scene, a chunky ink-outlined card and the LAVA bot sitting on
+     it. Everything is scoped to #loginOverlay.vlt so none of it (the
+     user's code used plain .btn/.card/.field names) touches the app. The
+     head frame is an SVG trace of "LAVA Icon (2).png"; eye positions below
+     are that logo's eye centers as a % of the 475x372 head box. */
+  #loginOverlay.vlt{
+    --v-paper:#f4efe5; --v-ink:#23252d; --v-red:#E23B36; --v-red-deep:#C02A26; --v-teal:#2ec4b6; --v-yellow:#ffc53d;
+    --v-shell:#fffdf8; --v-muted:#77716a; --v-field:#faf7f0; --v-line:2px solid var(--v-ink);
+    --v-turn:.65s cubic-bezier(.5,-.3,.25,1.35);
+    display:block;padding:0;overflow-x:hidden;overflow-y:auto;color:var(--v-ink);
+    font-family:'Sora','Segoe UI',system-ui,sans-serif;
+    background:radial-gradient(rgba(35,37,45,.07) 1.2px,transparent 1.3px) 0 0/24px 24px,var(--v-paper);
+  }
+  #loginOverlay.vlt.hidden{display:none}
+  #loginOverlay.vlt::before{content:none;display:none}
+  #loginOverlay.vlt *{box-sizing:border-box}
+  #loginOverlay .v-topbar{position:absolute;top:0;left:0;right:0;z-index:3;padding:24px 30px;pointer-events:none}
+  #loginOverlay .v-wordmark{display:block;height:22px;width:auto}
+  #loginOverlay .v-scene{position:relative;min-height:100%;display:grid;place-items:center;padding:150px 20px 48px}
+  #loginOverlay .v-stage{position:relative;display:flex;flex-direction:column;align-items:center}
+  #loginOverlay .v-robot{position:relative;z-index:1;margin-bottom:-6px;perspective:800px;animation:vFloat 4s ease-in-out infinite alternate}
+  @keyframes vFloat{from{transform:translateY(0)}to{transform:translateY(-5px)}}
+  #loginOverlay .v-antenna{position:absolute;left:66px;top:-40px;z-index:2;width:41.5px;height:54px;overflow:visible}
+  #loginOverlay .v-stem{fill:var(--v-red)}
+  #loginOverlay .v-tip{fill:var(--v-red);transform-box:fill-box;transform-origin:center;animation:vBob 2.4s ease-in-out infinite;transition:fill .25s ease}
+  @keyframes vBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  #loginOverlay .v-robot[data-mood="excited"] .v-tip{animation-duration:.4s;fill:var(--v-yellow)}
+  #loginOverlay .v-robot[data-mood="success"] .v-tip{fill:var(--v-teal)}
+  #loginOverlay .v-head3d{width:176px;height:138px;perspective:700px;transform-style:preserve-3d;will-change:transform;
+    transform:translateY(var(--hy,0px)) scale(var(--hsc,1)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out}
+  #loginOverlay .is-hyped .v-head3d{--hy:5px;--hsc:1.04}
+  #loginOverlay .is-pressed .v-head3d{--hy:9px;--hsc:.94}
+  #loginOverlay .v-head{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform var(--v-turn)}
+  #loginOverlay .is-turned .v-head{transform:rotateY(180deg)}
+  #loginOverlay .is-spinning .v-head{animation:vVictory .9s ease-in-out}
+  @keyframes vVictory{to{transform:rotateY(360deg)}}
+  #loginOverlay .v-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;filter:drop-shadow(4px 5px 0 rgba(35,37,45,.16))}
+  #loginOverlay .v-face--back{transform:rotateY(180deg)}
+  #loginOverlay .v-frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  #loginOverlay .v-frame .v-line{fill:var(--v-red)}
+  #loginOverlay .v-frame .v-fill{fill:#fff}
+  #loginOverlay .v-face--back .v-fill{fill:var(--v-ink)}
+  #loginOverlay .v-eyes{position:absolute;left:50.4%;top:48.7%;display:flex;align-items:center;gap:28px;
+    transform:translate(calc(-50% + var(--lx,0px)),calc(-50% + var(--ly,0px)));transition:transform .18s ease-out}
+  #loginOverlay .v-eye{width:29px;height:22px;border-radius:50%;background:var(--v-red);transition:all .22s ease}
+  #loginOverlay .v-robot[data-mood="happy"] .v-eye,#loginOverlay .v-robot[data-mood="success"] .v-eye{width:30px;height:15px;background:transparent;border:6px solid var(--v-red);border-bottom:none;border-radius:30px 30px 0 0}
+  #loginOverlay .v-robot[data-mood="excited"] .v-eye{width:27px;height:27px;transform:scale(1.1)}
+  #loginOverlay .v-robot[data-mood="pressed"] .v-eye{width:28px;height:14px;background:transparent;border:6px solid var(--v-red);border-top:none;border-radius:0 0 28px 28px}
+  #loginOverlay .v-robot[data-mood="worried"] .v-eye{height:13px;border-radius:14px 14px 50% 50%}
+  #loginOverlay .v-eyes.blink .v-eye{transform:scaleY(.08)}
+  #loginOverlay .v-cheek{position:absolute;top:62%;width:20px;height:10px;border-radius:50%;background:rgba(226,59,54,.28);opacity:0;transition:opacity .3s ease}
+  #loginOverlay .v-cheek--l{left:19%}
+  #loginOverlay .v-cheek--r{right:19%}
+  #loginOverlay .v-robot:is([data-mood="happy"],[data-mood="excited"],[data-mood="pressed"],[data-mood="success"]) .v-cheek{opacity:1}
+  #loginOverlay .v-mouth{position:absolute;left:50.4%;top:68%;width:16px;height:5px;border-radius:4px;background:var(--v-red);transform:translateX(-50%);opacity:0;transition:all .25s ease}
+  #loginOverlay .v-robot[data-mood="watching"] .v-mouth{opacity:1;width:9px;height:9px;border-radius:50%}
+  #loginOverlay .v-robot[data-mood="happy"] .v-mouth{opacity:1;width:30px;height:12px;border-radius:0 0 16px 16px}
+  #loginOverlay .v-robot[data-mood="excited"] .v-mouth{opacity:1;width:22px;height:15px;border-radius:0 0 13px 13px}
+  #loginOverlay .v-robot[data-mood="pressed"] .v-mouth{opacity:1;width:26px;height:14px;border-radius:0 0 14px 14px}
+  #loginOverlay .v-robot[data-mood="success"] .v-mouth{opacity:1;width:36px;height:16px;border-radius:0 0 20px 20px}
+  #loginOverlay .v-robot[data-mood="worried"] .v-mouth{opacity:1;width:18px;height:4px;border-radius:3px}
+  #loginOverlay .v-panel{position:absolute;left:50.4%;top:49.5%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:9px}
+  #loginOverlay .v-lights{display:flex;gap:6px}
+  #loginOverlay .v-lights i{width:7px;height:7px;border-radius:50%;background:var(--v-red);animation:vBobPx 1.8s ease-in-out infinite}
+  #loginOverlay .v-lights i:nth-child(2){background:var(--v-yellow);animation-delay:.3s}
+  #loginOverlay .v-lights i:nth-child(3){background:var(--v-teal);animation-delay:.6s}
+  @keyframes vBobPx{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+  #loginOverlay .v-panel-label{margin:0;font-size:9px;font-weight:800;letter-spacing:1.5px;white-space:nowrap;color:var(--v-paper)}
+  #loginOverlay .v-bubble{position:absolute;bottom:calc(100% + 52px);left:50%;z-index:3;transform:translateX(-50%);width:max-content;max-width:300px;
+    padding:9px 14px;border:var(--v-line);border-radius:12px;background:var(--v-shell);box-shadow:3px 3px 0 rgba(35,37,45,.9);
+    color:var(--v-ink);font-size:13px;font-weight:600;line-height:1.35;text-align:center}
+  #loginOverlay .v-bubble::after{content:"";position:absolute;top:calc(100% - 5px);left:50%;width:10px;height:10px;background:var(--v-shell);border-right:var(--v-line);border-bottom:var(--v-line);transform:translateX(-50%) rotate(45deg)}
+  #loginOverlay .v-bubble.pop{animation:vPop .3s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes vPop{from{transform:translateX(-50%) scale(.8)}to{transform:translateX(-50%) scale(1)}}
+  #loginOverlay .v-card{position:relative;z-index:2;width:min(360px,calc(100vw - 40px));padding:34px 26px 28px;border:var(--v-line);border-radius:20px;
+    background:linear-gradient(165deg,#fffefb 0%,#fdfaf3 45%,#f7f1e4 100%);box-shadow:8px 9px 0 rgba(35,37,45,.9)}
+  #loginOverlay .v-card.shake{animation:vShake .4s ease}
+  @keyframes vShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+  #loginOverlay .v-hand{position:absolute;top:-16px;z-index:3;width:44px;height:32px;border-radius:9px 9px 14px 14px;transition:transform .25s ease;
+    background:linear-gradient(90deg,transparent 31%,rgba(0,0,0,.2) 32%,rgba(0,0,0,.2) 36%,transparent 37%,transparent 63%,rgba(0,0,0,.2) 64%,rgba(0,0,0,.2) 68%,transparent 69%) 0 12px/100% calc(100% - 12px) no-repeat,var(--v-red)}
+  #loginOverlay .v-hand--l{left:36px}
+  #loginOverlay .v-hand--r{right:36px}
+  #loginOverlay .v-robot.is-hyped ~ .v-card .v-hand{transform:translateY(-3px) scaleY(1.08)}
+  #loginOverlay .v-foot{position:absolute;bottom:-24px;z-index:-1;width:54px;height:32px;border-radius:9px 9px 14px 14px;background:var(--v-red);box-shadow:inset 0 -9px 0 rgba(0,0,0,.16)}
+  #loginOverlay .v-foot--l{left:62px}
+  #loginOverlay .v-foot--r{right:62px}
+  #loginOverlay .v-title{margin:0 0 22px;font-family:inherit;font-size:19px;font-weight:800;letter-spacing:-.2px;line-height:1.3;text-align:center;color:var(--v-ink)}
+  #loginOverlay .v-field{position:relative;display:flex;align-items:center;gap:10px;height:52px;margin:0 0 14px;padding:0 14px;cursor:pointer;
+    background:var(--v-field);border:2px solid rgba(35,37,45,.22);border-radius:12px;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+  #loginOverlay .v-field:focus-within{border-color:var(--v-ink);box-shadow:3px 3px 0 var(--v-red);transform:translate(-1px,-1px)}
+  #loginOverlay .v-field-icon{flex:none;width:19px;height:19px;fill:var(--v-muted);transition:fill .18s ease}
+  #loginOverlay .v-field:focus-within .v-field-icon{fill:var(--v-ink)}
+  #loginOverlay .v-field select{flex:1;min-width:0;height:100%;margin:0;padding:0 24px 0 0;border:none;outline:none;background:transparent;box-shadow:none;
+    appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;font-size:14.5px;font-weight:600;color:var(--v-ink)}
+  #loginOverlay .v-field select:has(option[value=""]:checked){color:var(--v-muted);font-weight:500}
+  #loginOverlay .v-field select option{color:#23252d;background:#fff;font-weight:500}
+  #loginOverlay .v-chev{position:absolute;right:14px;width:18px;height:18px;pointer-events:none;fill:none;stroke:var(--v-muted);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  #loginOverlay .v-google{margin:2px 0 4px;text-align:center}
+  #loginOverlay .v-google-lbl{margin:0 0 10px;font-size:12.5px;font-weight:600;line-height:1.4;color:var(--v-muted)}
+  #loginOverlay #googleSignInBtn{display:flex;justify-content:center;min-height:44px}
+  #loginOverlay .login-err{margin:6px 0 12px;padding:10px 12px;border:2px solid var(--v-red);border-radius:12px;background:#fff1ee;color:#8f1d1a;font-size:12.5px;font-weight:600;line-height:1.45;text-align:left}
+  #loginOverlay .login-err.show{animation:none}
+  #loginOverlay .v-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;margin-top:6px;cursor:pointer;
+    border:var(--v-line);border-radius:12px;background:var(--v-red);box-shadow:4px 5px 0 rgba(35,37,45,.9);color:#fff;
+    font:inherit;font-size:15px;font-weight:800;letter-spacing:1px;text-transform:uppercase;
+    transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s ease,background .25s ease}
+  #loginOverlay .v-btn:hover,#loginOverlay .v-btn:focus-visible{transform:translate(-2px,-2px);background:var(--v-red-deep);box-shadow:7px 8px 0 rgba(35,37,45,.9)}
+  #loginOverlay .v-btn:active{transform:translate(3px,4px);box-shadow:0 0 0 rgba(35,37,45,.9)}
+  #loginOverlay .v-btn:focus-visible{outline:3px solid var(--v-ink);outline-offset:3px}
+  #loginOverlay .v-btn:disabled{cursor:progress;opacity:.85}
+  #loginOverlay .v-bolt{flex:none;width:18px;height:18px;margin-left:-26px;fill:var(--v-yellow);opacity:0;transform:translateX(-10px) scale(.4) rotate(-30deg);transition:all .3s cubic-bezier(.34,1.56,.64,1)}
+  #loginOverlay .v-btn:hover .v-bolt,#loginOverlay .v-btn:focus-visible .v-bolt{margin-left:0;opacity:1;transform:none;animation:vJitter .4s ease-in-out infinite}
+  @keyframes vJitter{0%,100%{transform:rotate(-7deg) scale(1)}50%{transform:rotate(7deg) scale(1.2)}}
+  #loginOverlay .v-links{display:flex;justify-content:space-between;gap:12px;margin-top:18px}
+  #loginOverlay .v-link{padding:2px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;color:var(--v-ink);
+    text-decoration:underline;text-decoration-color:rgba(35,37,45,.3);text-underline-offset:3px;transition:color .15s ease,text-decoration-color .15s ease}
+  #loginOverlay .v-link:hover,#loginOverlay .v-link:focus-visible{color:var(--v-red-deep);text-decoration-color:currentColor}
+  #loginOverlay .v-link:focus-visible{outline:2px solid var(--v-ink);outline-offset:3px;border-radius:4px}
+  #loginOverlay .v-note{max-width:340px;margin:46px 0 0;font-size:12px;line-height:1.5;text-align:center;color:var(--v-muted)}
+  #loginOverlay .v-confetti{position:absolute;top:0;left:0;z-index:10;width:10px;height:10px;border-radius:2px;pointer-events:none}
+  /* Request-access drawer, restyled to match the paper card */
+  #loginOverlay .ar-scrim{background:rgba(35,37,45,.32);backdrop-filter:none;-webkit-backdrop-filter:none}
+  #loginOverlay .ar-panel{background:var(--v-shell);border-left:var(--v-line);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--v-ink);font-family:inherit}
+  #loginOverlay .ar-panel.open{box-shadow:-8px 0 0 rgba(35,37,45,.12)}
+  #loginOverlay .ar-head h3{font-family:inherit;font-size:19px;font-weight:800;color:var(--v-ink)}
+  #loginOverlay .ar-head .icon-btn{color:var(--v-ink);background:none}
+  #loginOverlay .ar-head .icon-btn:hover{background:rgba(35,37,45,.08)}
+  #loginOverlay .ar-sub{color:var(--v-muted)}
+  #loginOverlay .ar-panel .lg-field label{font-family:inherit;font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--v-ink)}
+  #loginOverlay .ar-panel .lg-field label b{color:var(--v-red)}
+  #loginOverlay .ar-panel .lg-field input,#loginOverlay .ar-panel .lg-field select{padding:11px 12px;border:2px solid rgba(35,37,45,.22);border-radius:12px;background:var(--v-field);color:var(--v-ink);font-family:inherit;font-size:14px;font-weight:600}
+  #loginOverlay .ar-panel .lg-field input::placeholder{color:var(--v-muted);font-weight:500}
+  #loginOverlay .ar-panel .lg-field input:hover,#loginOverlay .ar-panel .lg-field select:hover{background:var(--v-field);border-color:rgba(35,37,45,.4)}
+  #loginOverlay .ar-panel .lg-field input:focus,#loginOverlay .ar-panel .lg-field select:focus{background:var(--v-field);border-color:var(--v-ink);box-shadow:3px 3px 0 var(--v-red);outline:none}
+  #loginOverlay .ar-panel .ar-submit{border:var(--v-line);border-radius:12px;background:var(--v-red);box-shadow:4px 5px 0 rgba(35,37,45,.9);font-family:inherit;font-weight:800;letter-spacing:1px}
+  #loginOverlay .ar-panel .ar-submit:hover{background:var(--v-red-deep)}
+  #loginOverlay .ar-success svg{color:var(--v-teal)}
+  #loginOverlay .ar-success h4{font-family:inherit;color:var(--v-ink)}
+  #loginOverlay .ar-success p{color:var(--v-muted)}
+  #loginOverlay .ar-success .btn{border:var(--v-line);border-radius:12px;background:var(--v-shell);box-shadow:3px 3px 0 rgba(35,37,45,.9);color:var(--v-ink);font-family:inherit;font-weight:700}
+  @media (max-width:560px){
+    #loginOverlay .v-topbar{padding:18px 20px}
+    #loginOverlay .v-scene{padding:132px 16px 36px}
+    #loginOverlay .v-bubble{max-width:210px;font-size:12.5px}
+    #loginOverlay .v-card{padding:30px 20px 24px}
+    #loginOverlay .v-hand--l{left:24px}
+    #loginOverlay .v-hand--r{right:24px}
+    #loginOverlay .v-foot--l{left:44px}
+    #loginOverlay .v-foot--r{right:44px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #loginOverlay .v-robot,#loginOverlay .v-tip,#loginOverlay .v-lights i,#loginOverlay .v-btn:hover .v-bolt,
+    #loginOverlay .is-spinning .v-head,#loginOverlay .v-bubble.pop,#loginOverlay .v-card.shake{animation:none}
+    #loginOverlay .v-head{transition-duration:.01s}
+    #loginOverlay .v-eyes{transition:none}
+  }
   /* ==== Top-bar search: collapses to a glass circle, springs open ============
      Motion from a CodePen Andy supplied: the search sits as a 40px circle
      with just the magnifier, and on click/focus it stretches open with the
@@ -2992,94 +3149,105 @@
   </div>
   <div class="sb-list" id="alertList"></div>
 </aside>
-<div class="login-overlay xt-overlay" id="loginOverlay">
-  <div class="lgt-bg" aria-hidden="true"><div class="lgt-glow-pos" id="lgtGlowPos"><div class="lgt-glow"></div></div><div class="lgt-grid" id="lgtGrid"></div></div>
-  <div class="xt-stars"></div>
-  <div class="lg-embers" id="lgEmbers" style="display:none"></div>
-  <div class="xt-topbar">
-    <div class="xt-brand">
-      <img src="LAVA Icon (2).png" alt="LAVA Automation"
-           onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'">
-      <svg class="xt-brand-fallback" style="display:none" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12 0C12 0 22 13 22 20a10 10 0 11-20 0C2 13 12 0 12 0z" fill="url(#lg)"/>
-        <defs><linearGradient id="lg" x1="2" y1="0" x2="22" y2="30" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#FFC15E"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
-      </svg>
-      <span>LAVA AUTOMATION</span>
-    </div>
-  </div>
-  <div class="xt-hero">
-    <div class="xt-glow"></div>
-    <div class="lg-status-row">
-      <div class="xt-badge"><span class="xt-badge-tag"><span class="lg-led"></span></span><span id="loginStatusTxt">System armed · select your portal</span></div>
-      <div class="xt-badge xt-badge-clock" id="loginClock" aria-hidden="true">&#8211;&#8211;:&#8211;&#8211;:&#8211;&#8211;</div>
-    </div>
-    <h1 class="xt-headline">We Automate the Repetitive<br>and Staff You for the Rest.</h1>
-    <p class="xt-sub" id="loginFootTxt">Access is limited to approved LAVA Automation team members.</p>
-    <div class="lg-trust-row">
-      <span class="lg-trust-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 11V7a7 7 0 0114 0"/><rect x="3" y="11" width="18" height="11" rx="2"/></svg>TLS Encrypted</span>
-      <span class="lg-trust-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15 10"/></svg>Google-Verified Sign-In</span>
-      <span class="lg-trust-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg>Staff-Only Access</span>
-    </div>
-    <div class="xt-card">
-      <span class="xt-corner xt-corner-tl" aria-hidden="true"></span>
-      <span class="xt-corner xt-corner-tr" aria-hidden="true"></span>
-      <span class="xt-corner xt-corner-bl" aria-hidden="true"></span>
-      <span class="xt-corner xt-corner-br" aria-hidden="true"></span>
-      <!-- Collapsed by default (see .lg-fields below) — hidden until the
-           card is hovered/focus-within, so at rest the card shows only
-           the LOGIN button per the "hover expanding login" request.
-           The button itself sits outside this wrapper (always visible,
-           it's what triggers the reveal), and the error box also sits
-           outside it so a message typed while hovering doesn't vanish
-           the instant the mouse leaves. -->
-      <div class="lg-fields" id="lgFields">
-        <div class="lg-role-select">
-          <select id="loginRole" aria-label="Select your portal">
-            <option value="" disabled selected>Select your portal...</option>
-            <option value="account-directors">Customer Success Team</option>
-            <option value="training">Training department</option>
-            <option value="fst">Fulfillment Service Team</option>
-            <option value="accounting">Accounting and Finance</option>
-            <option value="rd">R&amp;D</option>
-            <option value="sales">Sales</option>
-            <option value="it">IT</option>
-            <option value="phd">PH Director</option>
-            <option value="ft">Fulfillment Team</option>
-            <option value="hr">HR</option>
-            <option value="marketing">Marketing Team</option>
-            <option value="aatd">Agency Automate/TD</option>
-            <option value="dd">Department Directors</option>
-          </select>
-        </div>
-        <button type="button" class="lg-request-access" id="requestAccessBtn">Request for an Access</button>
-        <a href="VADashboard.html" class="lg-request-access lg-va-dashboard-link">VA Dashboard Login</a>
-        <div class="lg-role-select lg-role-select-sub" id="trainingSubRoleWrap" style="display:none">
-          <select id="loginTrainingRole" aria-label="Select your training role">
-            <option value="" disabled selected>Select your role...</option>
-            <option value="training-manager">Training Manager</option>
-            <option value="training-team">Training Team</option>
-          </select>
-        </div>
-        <div class="lg-field" id="googleLoginWrap" style="display:none">
-          <label>Sign in with your LAVA Automation Google account <b>*</b></label>
-          <div id="googleSignInBtn" style="margin-top:8px"></div>
+<div class="login-overlay vlt" id="loginOverlay">
+  <!-- Robot login (Andy's "Volt" design, face redrawn as the LAVA logo).
+       The head frame is the logo traced from "LAVA Icon (2).png" at its own
+       480px scale (viewBox below); the eyes are HTML so they can follow the
+       cursor, blink and change shape with the robot's mood. Every id the
+       sign-in code uses (#loginRole, #googleSignInBtn, #unlockBtn,
+       #loginErr, #loginFootTxt, #requestAccessBtn ...) is kept. Behavior
+       lives in initLoginRobot() next to the login wiring. -->
+  <div class="v-topbar"><img src="LAVA Wordmark Text.png" alt="LAVA Automation" class="v-wordmark"></div>
+  <div class="v-scene">
+    <main class="v-stage" id="vStage">
+      <div class="v-robot" id="vRobot" data-mood="idle">
+        <div class="v-bubble" id="vBubble" role="status" aria-live="polite"><span id="vBubbleText">Hi! I'm the LAVA bot. I guard this door.</span></div>
+        <svg class="v-antenna" viewBox="180 0 112 146" aria-hidden="true">
+          <rect class="v-stem" x="220" y="62" width="31" height="84"/>
+          <ellipse class="v-tip" cx="236" cy="40" rx="48" ry="37"/>
+        </svg>
+        <div class="v-head3d" aria-hidden="true">
+          <div class="v-head">
+            <div class="v-face v-face--front">
+              <svg class="v-frame" viewBox="2 108 475 372">
+                <path class="v-fill" d="M112 162H368A40 40 0 0 1 408 202V378A45 45 0 0 1 363 423H72V202A40 40 0 0 1 112 162Z"/>
+                <path class="v-line" d="M251 108H102A100 100 0 0 0 2.5 198H72.2A40 40 0 0 1 112 162H251Z"/>
+                <path class="v-line" d="M281 108H377A100 100 0 0 1 477 208V370A110 110 0 0 1 367 480H254V423H363A45 45 0 0 0 408 378V202A40 40 0 0 0 368 162H250V138Z"/>
+                <path class="v-line" d="M2 234H72V423H203V480H8A6 6 0 0 1 2 474Z"/>
+              </svg>
+              <div class="v-eyes" id="vEyes"><span class="v-eye"></span><span class="v-eye"></span></div>
+              <span class="v-cheek v-cheek--l"></span><span class="v-cheek v-cheek--r"></span>
+              <span class="v-mouth"></span>
+            </div>
+            <div class="v-face v-face--back">
+              <svg class="v-frame" viewBox="2 108 475 372">
+                <path class="v-fill" d="M112 162H368A40 40 0 0 1 408 202V378A45 45 0 0 1 363 423H72V202A40 40 0 0 1 112 162Z"/>
+                <path class="v-line" d="M251 108H102A100 100 0 0 0 2.5 198H72.2A40 40 0 0 1 112 162H251Z"/>
+                <path class="v-line" d="M281 108H377A100 100 0 0 1 477 208V370A110 110 0 0 1 367 480H254V423H363A45 45 0 0 0 408 378V202A40 40 0 0 0 368 162H250V138Z"/>
+                <path class="v-line" d="M2 234H72V423H203V480H8A6 6 0 0 1 2 474Z"/>
+              </svg>
+              <div class="v-panel"><span class="v-lights"><i></i><i></i><i></i></span><p class="v-panel-label">NOT LOOKING</p></div>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="login-err" id="loginErr"></div>
-      <button type="button" class="lgx-btn" id="unlockBtn" aria-label="Login">
-        <svg class="lgx-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.090L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.090-3.090L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.090 3.090L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.090 3.090ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z"/></svg>
-        <span class="lgx-txt" aria-hidden="true">
-          <span class="lgx-txt-1"><span class="lgx-letter">L</span><span class="lgx-letter">o</span><span class="lgx-letter">g</span><span class="lgx-letter">i</span><span class="lgx-letter">n</span></span>
-          <span class="lgx-txt-2"><span class="lgx-letter">C</span><span class="lgx-letter">h</span><span class="lgx-letter">e</span><span class="lgx-letter">c</span><span class="lgx-letter">k</span><span class="lgx-letter">i</span><span class="lgx-letter">n</span><span class="lgx-letter">g</span><span class="lgx-letter">&hellip;</span></span>
-        </span>
-      </button>
-    </div>
+
+      <div class="v-card" id="vCard">
+        <span class="v-hand v-hand--l" aria-hidden="true"></span>
+        <span class="v-hand v-hand--r" aria-hidden="true"></span>
+        <h1 class="v-title">Beep boop. Who goes there?</h1>
+        <div id="lgFields">
+          <label class="v-field">
+            <svg class="v-field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7l6-4 6 4v3h6v11H3Zm2-2h2v-2H5v2Zm0-4h2v-2H5v2Zm0-4h2V9H5v2Zm4 8h2v-2H9v2Zm0-4h2v-2H9v2Zm0-4h2V9H9v2Zm4 8h2v-2h-2v2Zm0-4h2v-2h-2v2Zm4 4h2v-2h-2v2Zm0-4h2v-2h-2v2Z"/></svg>
+            <select id="loginRole" aria-label="Select your portal">
+              <option value="" disabled selected>Select your portal...</option>
+              <option value="account-directors">Customer Success Team</option>
+              <option value="training">Training department</option>
+              <option value="fst">Fulfillment Service Team</option>
+              <option value="accounting">Accounting and Finance</option>
+              <option value="rd">R&amp;D</option>
+              <option value="sales">Sales</option>
+              <option value="it">IT</option>
+              <option value="phd">PH Director</option>
+              <option value="ft">Fulfillment Team</option>
+              <option value="hr">HR</option>
+              <option value="marketing">Marketing Team</option>
+              <option value="aatd">Agency Automate/TD</option>
+              <option value="dd">Department Directors</option>
+            </select>
+            <svg class="v-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </label>
+          <label class="v-field" id="trainingSubRoleWrap" style="display:none">
+            <svg class="v-field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2c-3.9 0-8 2-8 5v1.5h16V19c0-3-4.1-5-8-5Z"/></svg>
+            <select id="loginTrainingRole" aria-label="Select your training role">
+              <option value="" disabled selected>Select your role...</option>
+              <option value="training-manager">Training Manager</option>
+              <option value="training-team">Training Team</option>
+            </select>
+            <svg class="v-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </label>
+          <div class="v-google" id="googleLoginWrap" style="display:none">
+            <p class="v-google-lbl">Use your LAVA Automation Google account</p>
+            <div id="googleSignInBtn"></div>
+          </div>
+        </div>
+        <div class="login-err" id="loginErr"></div>
+        <button type="button" class="v-btn" id="unlockBtn">
+          <svg class="v-bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>
+          <span class="lg-lbl">Log me in</span>
+        </button>
+        <div class="v-links">
+          <button type="button" class="v-link" id="requestAccessBtn">Request access</button>
+          <a href="VADashboard.html" class="v-link">VA Dashboard login</a>
+        </div>
+        <span class="v-foot v-foot--l" aria-hidden="true"></span>
+        <span class="v-foot v-foot--r" aria-hidden="true"></span>
+      </div>
+      <p class="v-note" id="loginFootTxt">Access is limited to approved LAVA Automation team members.</p>
+    </main>
   </div>
   <div class="ar-scrim" id="arScrim"></div>
   <aside class="ar-panel" id="arPanel" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Request for an Access">
-    <span class="xt-corner xt-corner-tl" aria-hidden="true"></span>
-    <span class="xt-corner xt-corner-bl" aria-hidden="true"></span>
     <div class="ar-head">
       <h3>Request for an Access</h3>
       <button type="button" class="icon-btn" id="arCloseBtn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
@@ -4925,7 +5093,11 @@ function sha256(ascii){
   return result;
 }
 window.lavaHash = sha256;
-function showLoginError(msg){ const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); }
+function showLoginError(msg){ const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); if(window.lavaVolt) lavaVolt.error(msg); }
+/* The login robot's success spin + confetti (initLoginRobot). Awaited
+   right before a successful sign-in leaves the login screen, so it gets
+   to play; resolves at once if the robot isn't there. */
+function loginCelebrate(){ return window.lavaVolt ? lavaVolt.celebrate() : Promise.resolve(); }
 function clearLoginError(){ const el=document.getElementById('loginErr'); el.textContent=''; el.classList.remove('show'); }
 function setBtnBusy(id,busy,labelBusy,labelIdle){
   const b=document.getElementById(id); if(!b) return;
@@ -4933,8 +5105,7 @@ function setBtnBusy(id,busy,labelBusy,labelIdle){
   const lbl=b.querySelector('.lg-lbl');
   if(b.querySelector('.lgx-txt')) b.setAttribute('aria-label',busy?labelBusy:labelIdle); // letter-by-letter Login button: .busy swaps its two prebuilt labels in CSS
   else if(lbl) lbl.textContent=busy?labelBusy:labelIdle; else b.textContent=busy?labelBusy:labelIdle;
-  const st=document.getElementById('loginStatusTxt');
-  if(st) st.textContent=busy?'Verifying credentials…':'System armed · select your portal';
+  if(id==='unlockBtn' && window.lavaVolt) lavaVolt.busy(busy);
 }
 function unlock(){
   const role = document.getElementById('loginRole').value;
@@ -4977,7 +5148,9 @@ async function initGoogleLogin(){
   }
   google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential });
   const el=document.getElementById('googleSignInBtn');
-  if(el) google.accounts.id.renderButton(el, { theme:'filled_black', size:'large', shape:'pill', text:'signin_with', width:280 });
+  // Fits the robot card's inner width (GIS allows 200-400px).
+  const w = Math.max(220, Math.min(300, (el && el.parentElement && el.parentElement.clientWidth) || 280));
+  if(el) google.accounts.id.renderButton(el, { theme:'filled_black', size:'large', shape:'rectangular', text:'signin_with', width:w });
   _googleLoginRendered=true;
 }
 async function onGoogleCredential(response){
@@ -4992,6 +5165,7 @@ async function onGoogleCredential(response){
       const data = await r.json().catch(()=>({}));
       if(data && data.ok){
         try{ localStorage.setItem('lava_auth_' + effectiveRole, data.token); }catch(e){}
+        await loginCelebrate();
         window.location.href = ROLE_CONFIG[effectiveRole].redirect;
       } else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
       return;
@@ -5001,6 +5175,7 @@ async function onGoogleCredential(response){
       const data = await r.json().catch(()=>({}));
       if(data && data.ok){
         try{ localStorage.setItem('lava_auth_team-leaders', data.token); }catch(e){}
+        await loginCelebrate();
         window.location.href = ROLE_CONFIG['team-leaders'].redirect;
       } else showLoginError((data && data.error) || 'Could not sign you in with that Google account.');
       return;
@@ -5018,6 +5193,7 @@ async function onGoogleCredential(response){
           localStorage.setItem('lava_auth_phd', data.token);
           localStorage.setItem('lava_vv_identity', JSON.stringify({ email: data.email, token: data.token }));
         }catch(e){}
+        await loginCelebrate();
         window.location.href = ROLE_CONFIG['phd'].redirect;
       } else showLoginError((data && data.error) || 'This Google account isn’t authorized for this portal.');
       return;
@@ -5030,6 +5206,7 @@ async function onGoogleCredential(response){
       const data = await r.json().catch(()=>({}));
       if(data && data.ok && data.token){
         try{ localStorage.setItem('lava_auth_ft', data.token); }catch(e){}
+        await loginCelebrate();
         window.location.href = ROLE_CONFIG['ft'].redirect;
       } else showLoginError((data && data.error) || 'This Google account isn’t authorized for this portal.');
       return;
@@ -5040,7 +5217,7 @@ async function onGoogleCredential(response){
       // "coming soon" page with nothing further to protect.
       const r = await fetch('/api/google-login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: response.credential, branch: role }) });
       const data = await r.json().catch(()=>({}));
-      if(data && data.ok) window.location.href = PLACEHOLDER_BRANCHES[role];
+      if(data && data.ok){ await loginCelebrate(); window.location.href = PLACEHOLDER_BRANCHES[role]; }
       else showLoginError((data && data.error) || 'This Google account isn’t authorized for this portal.');
       return;
     }
@@ -5049,6 +5226,7 @@ async function onGoogleCredential(response){
     if(data && data.ok){
       myEmail = data.email||'';
       try{ localStorage.setItem(AUTH_FLAG, data.token); }catch(e){}
+      const party = loginCelebrate(); // plays while the Supabase session below is set up
       // Establishes a REAL Supabase Auth session from the same Google
       // credential our own allowlist just approved — this is what lets
       // Row Level Security actually tell a signed-in team member apart
@@ -5060,6 +5238,7 @@ async function onGoogleCredential(response){
         const sc=ensureSupa();
         if(sc) await sc.auth.signInWithIdToken({ provider:'google', token:response.credential });
       }catch(e){ console.error('Supabase auth session could not be established', e); toast('Signed in, but the data connection needs a retry.'); }
+      await party;
       enterApp();
       // enterApp() -> boot() -> ensureSupabaseAuthSession() will already
       // catch this and show the persistent reconnect banner if the above
@@ -11866,6 +12045,179 @@ document.getElementById('loginTrainingRole').addEventListener('change',function(
   clearLoginError();
   applyLoginModeUI();
 });
+/* ---------- Robot login: the LAVA bot (#vRobot in #loginOverlay) ----------
+   Andy's "Volt" robot, wired to the real sign-in instead of the demo
+   name/email/password form (sign-in here is portal + Google, there is no
+   password): it watches the portal picker, gets excited over the Google
+   and Login buttons, turns around ("NOT LOOKING") while the Google account
+   chooser has focus, shakes the card on an error (lavaVolt.error, called
+   from showLoginError) and spins with confetti on success
+   (lavaVolt.celebrate, awaited by onGoogleCredential before it moves on).
+   Its eyes follow the cursor and blink, as in the original. */
+(function initLoginRobot(){
+  const ov=document.getElementById('loginOverlay');
+  const robot=document.getElementById('vRobot');
+  if(!ov||!robot) return;
+  const eyes=document.getElementById('vEyes');
+  const head3d=robot.querySelector('.v-head3d');
+  const bubble=document.getElementById('vBubble');
+  const bubbleText=document.getElementById('vBubbleText');
+  const card=document.getElementById('vCard');
+  const scene=ov.querySelector('.v-scene');
+  const roleSel=document.getElementById('loginRole');
+  const subSel=document.getElementById('loginTrainingRole');
+  const gWrap=document.getElementById('googleLoginWrap');
+  const btn=document.getElementById('unlockBtn');
+  const reduce=!!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  let done=false, busy=false, lastSaid='', pressTimer=0, backTimer=0;
+  const shown=()=>!ov.classList.contains('hidden');
+  const setMood=m=>{ if(!done) robot.dataset.mood=m; };
+  const restMood=()=>currentEffectiveRole() ? 'happy' : 'idle';
+  function say(t){
+    if(t===lastSaid) return;
+    lastSaid=t; bubbleText.textContent=t;
+    bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
+  }
+  function look(x,y){ if(eyes){ eyes.style.setProperty('--lx',x+'px'); eyes.style.setProperty('--ly',y+'px'); } }
+  function tilt(ry,rx){ if(head3d){ head3d.style.setProperty('--ry',ry+'deg'); head3d.style.setProperty('--rx',rx+'deg'); } }
+  const turnAway=on=>robot.classList.toggle('is-turned',on);
+
+  roleSel.addEventListener('focus',()=>{
+    if(done||busy) return;
+    turnAway(false); setMood('watching');
+    say(pick(['Which team are you on?',"Pick your portal. I'll wait."]));
+    look(0,6); tilt(0,-8);
+  });
+  roleSel.addEventListener('blur',()=>{ if(!done&&!busy) setMood(restMood()); tilt(0,0); });
+  roleSel.addEventListener('change',()=>{
+    if(roleSel.value==='training'){ setMood('watching'); say('Training! Manager or team member?'); return; }
+    const label=((roleSel.selectedOptions[0]||{}).textContent||'').trim();
+    setMood('happy'); say(label+'. Nice. Now sign in with Google.');
+  });
+  subSel.addEventListener('change',()=>{ setMood('happy'); say('Got it. Google sign-in is right below.'); });
+
+  function hype(on,lines){
+    if(done||busy) return;
+    if(on && robot.classList.contains('is-pressed')) return;
+    robot.classList.toggle('is-hyped',on);
+    if(on){ turnAway(false); setMood('excited'); say(pick(lines)); }
+    else setMood(restMood());
+  }
+  const gLines=["That's the Google button. Go on, press it.",'Ooh. This is my favorite part.'];
+  const bLines=['Ooh. Do it. Press it.','This is my favorite part.'];
+  gWrap.addEventListener('mouseenter',()=>hype(true,gLines));
+  gWrap.addEventListener('mouseleave',()=>hype(false));
+  btn.addEventListener('mouseenter',()=>hype(true,bLines));
+  btn.addEventListener('mouseleave',()=>hype(false));
+  btn.addEventListener('focus',()=>hype(true,bLines));
+  btn.addEventListener('blur',()=>hype(false));
+  btn.addEventListener('pointerdown',()=>{
+    if(done) return;
+    clearTimeout(pressTimer); robot.classList.add('is-pressed'); robot.dataset.mood='pressed';
+  });
+  function releasePress(){
+    clearTimeout(pressTimer);
+    pressTimer=setTimeout(()=>{
+      robot.classList.remove('is-pressed');
+      if(robot.dataset.mood==='pressed') robot.dataset.mood=done?'success':'excited';
+    },340);
+  }
+  btn.addEventListener('pointerup',releasePress);
+  btn.addEventListener('pointercancel',releasePress);
+  btn.addEventListener('pointerleave',()=>{ if(robot.classList.contains('is-pressed')) releasePress(); });
+
+  // Clicking Google's button moves focus into its iframe (the page blurs);
+  // that's the moment the account chooser opens, so the robot looks away.
+  window.addEventListener('blur',()=>{ setTimeout(()=>{
+    if(!shown()||done||busy) return;
+    const a=document.activeElement;
+    if(a && a.tagName==='IFRAME' && gWrap.contains(a)){
+      clearTimeout(backTimer); robot.classList.remove('is-hyped');
+      setMood('idle'); look(0,0); tilt(0,0); turnAway(true);
+      say("Pick your Google account. I won't peek.");
+    }
+  },0); });
+  window.addEventListener('focus',()=>{
+    if(!robot.classList.contains('is-turned')) return;
+    clearTimeout(backTimer);
+    backTimer=setTimeout(()=>{
+      if(busy||done) return;
+      turnAway(false); setMood(restMood()); say('Back already? The Google button is still here.');
+    },600);
+  });
+
+  function confetti(){
+    if(!scene) return;
+    const colors=['#E23B36','#2ec4b6','#ffc53d','#23252d','#fffdf8'];
+    const src=(gWrap.offsetParent?gWrap:card).getBoundingClientRect(), host=scene.getBoundingClientRect();
+    const ox=src.left-host.left+src.width/2, oy=src.top-host.top;
+    for(let i=0;i<70;i++){
+      const bit=document.createElement('span');
+      bit.className='v-confetti'; bit.style.background=pick(colors);
+      if(Math.random()>.5) bit.style.borderRadius='50%';
+      scene.appendChild(bit);
+      const ang=-Math.PI/2+(Math.random()-.5)*1.6, sp=240+Math.random()*380;
+      const tx=Math.cos(ang)*sp, ty=Math.sin(ang)*sp, spin=540*(Math.random()>.5?1:-1);
+      bit.animate([
+        { transform:`translate(${ox}px,${oy}px) rotate(0deg) scale(1)`, opacity:1 },
+        { transform:`translate(${ox+tx}px,${oy+ty+320}px) rotate(${spin}deg) scale(.6)`, opacity:0 }
+      ],{ duration:1100+Math.random()*700, easing:'cubic-bezier(.15,.6,.35,1)' }).onfinish=()=>bit.remove();
+    }
+  }
+
+  window.lavaVolt={
+    busy(on){
+      busy=on;
+      if(!on||done) return;
+      clearTimeout(backTimer); turnAway(false); robot.classList.remove('is-hyped');
+      setMood('watching'); look(0,0); tilt(0,0); say('Checking your badge…');
+    },
+    error(msg){
+      if(!shown()||done) return;
+      clearTimeout(backTimer); turnAway(false); robot.classList.remove('is-hyped');
+      setMood('worried');
+      say(/portal first/i.test(msg) ? "Pick your portal first, then I'll open up."
+        : /Training Manager or Training Team/.test(msg) ? 'Manager or team member? Pick one first.'
+        : /sign in with Google/i.test(msg) ? "Use the Google button. That's the way in."
+        : pick(["Hmm. That didn't go through. Details below.","Beep. Something's off. See the note below."]));
+      if(card && !reduce){ card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+    },
+    celebrate(){
+      if(done) return Promise.resolve();
+      clearTimeout(backTimer); turnAway(false); robot.classList.remove('is-hyped','is-pressed');
+      robot.dataset.mood='success'; done=true; look(0,0); tilt(0,0);
+      say('Access granted. Welcome back!');
+      if(reduce) return new Promise(r=>setTimeout(r,350));
+      robot.classList.add('is-spinning'); setTimeout(()=>robot.classList.remove('is-spinning'),950);
+      confetti();
+      return new Promise(r=>setTimeout(r,1100));
+    }
+  };
+
+  (function blinkLoop(){
+    setTimeout(()=>{
+      if(shown() && eyes && robot.dataset.mood!=='success' && !robot.classList.contains('is-turned')){
+        eyes.classList.add('blink'); setTimeout(()=>eyes.classList.remove('blink'),150);
+      }
+      blinkLoop();
+    },2600+Math.random()*2600);
+  })();
+
+  let raf=0, mx=0, my=0;
+  document.addEventListener('mousemove',e=>{
+    if(done||!shown()) return;
+    mx=e.clientX; my=e.clientY;
+    if(raf) return;
+    raf=requestAnimationFrame(()=>{
+      raf=0;
+      const r=robot.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
+      const dx=Math.max(-1,Math.min(1,(mx-cx)/260)), dy=Math.max(-1,Math.min(1,(my-cy)/260));
+      look(dx*9,dy*7);
+      if(!robot.classList.contains('is-turned')) tilt(dx*12,-dy*9);
+    });
+  },{passive:true});
+})();
 /* ---------- "Request for an Access" slide-in panel ---------- */
 function openAccessRequestPanel(){
   document.getElementById('arScrim').classList.add('open');
