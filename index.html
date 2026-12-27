@@ -873,6 +873,22 @@
   .amd-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 22px;margin-top:18px}
   .amd-field-label{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ash-dim)}
   .amd-field-val{font-size:13px;color:var(--snow);margin-top:3px}
+  .amd-recent{margin-top:18px}
+  .amd-recent-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+  .amd-recent-actions{display:flex;gap:6px}
+  .btn.amd-mini{padding:5px 10px;font-size:12px;gap:6px}
+  .btn.amd-mini svg{width:14px;height:14px}
+  .amd-note-row{display:flex;gap:14px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);background:var(--basalt-2,var(--basalt));color:var(--snow);font:inherit;cursor:pointer;margin-bottom:6px;transition:border-color .15s,background .15s}
+  .amd-note-row:hover{border-color:var(--fissure);background:var(--basalt-3,var(--basalt-2))}
+  .amd-note-row:focus-visible{outline:2px solid var(--magma);outline-offset:2px}
+  .amd-note-date{flex:none;width:86px;font-family:var(--mono);font-size:12px;color:var(--ash);padding-top:1px}
+  .amd-note-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .amd-note-line{font-size:13px}
+  .amd-note-tag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;border:1px solid var(--fissure);font-size:11px;color:var(--ash)}
+  .amd-note-tag.concern{border-color:var(--red);color:var(--red)}
+  .amd-note-snip{font-size:12px;color:var(--ash-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .amd-note-empty{font-size:12.5px;color:var(--ash-dim);padding:8px 0}
+  .em-agency-find{min-width:180px}
   .amd-notes-block{margin-top:18px;padding:13px 15px;border-radius:var(--r-sm);background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft)}
   .amd-notes-block .amd-field-val{color:var(--ash);line-height:1.5;white-space:pre-wrap}
   .amd-va-section{margin-top:20px}
@@ -8035,6 +8051,7 @@ function amdBuildDetailHtml(sel){
       <div class="amd-field-label">Notes</div>
       <div class="amd-field-val">${sel.notes?esc(sel.notes):'<span style="color:var(--ash-dim)">—</span>'}</div>
     </div>
+    ${agencyRecentNotesHTML(sel)}
     <div class="amd-va-section">${renderVaSubtable(sel)}</div>
   `;
 }
@@ -8046,6 +8063,49 @@ function amdBindDetailHandlers(container){
   container.querySelectorAll('[data-va-add]').forEach(b=>b.onclick=()=>openVaDrawer(b.dataset.vaAdd,null));
   container.querySelectorAll('[data-va-edit]').forEach(b=>b.onclick=()=>{ const v=store.vas.find(x=>x.id===b.dataset.vaEdit); if(v) openVaDrawer(v.agency_id,v.id); });
   container.querySelectorAll('[data-va-del]').forEach(b=>b.onclick=e=>confirmDeleteVa(b.dataset.vaDel,e));
+  container.querySelectorAll('[data-open-note]').forEach(b=>b.onclick=()=>{ _quickNoteReturnTab=tab; tab='notes'; openDrawer(+b.dataset.openNote); });
+  container.querySelectorAll('[data-view-emails]').forEach(b=>b.onclick=()=>openAgencyEmails(b.dataset.viewEmails));
+  container.querySelectorAll('[data-all-notes]').forEach(b=>b.onclick=()=>{
+    const ag=agencyById(b.dataset.allNotes); if(!ag) return;
+    setTab('notes'); filters={agency:ag.agency||''}; myAccountsOff.accountManager=true;
+    buildFilters(); renderStats(); render(); updateFiltersUI();
+  });
+}
+/* The agency record's own history (review item 43): its five most recent
+   client notes, newest first, each opening the note itself, plus a jump to
+   every email with the agency in Reports > Email. */
+function agencyRecentNotesHTML(ag){
+  const key=accLc(ag.agency);
+  const all=key ? (store.notes||[]).map((r,i)=>({r,i})).filter(x=>accLc(x.r.agency)===key)
+    .sort((a,b)=>((parseAnyDate(b.r.date)||0)-(parseAnyDate(a.r.date)||0))) : [];
+  const rows=all.slice(0,5).map(({r,i})=>`<button type="button" class="amd-note-row" data-open-note="${i}">
+      <span class="amd-note-date">${fmtDisp(r.date)||'—'}</span>
+      <span class="amd-note-main">
+        <span class="amd-note-line"><b>${esc(r.va||'Agency')}</b>${r.checkinType?` · ${esc(r.checkinType)}`:''}${r.status?` <span class="amd-note-tag">${esc(r.status)}</span>`:''}${r.isConcern==='Yes'?' <span class="amd-note-tag concern">Concern</span>':''}</span>
+        ${(r.notes||'').trim()?`<span class="amd-note-snip">${esc(String(r.notes).trim().slice(0,160))}</span>`:''}
+      </span>
+    </button>`).join('');
+  return `<div class="amd-recent">
+    <div class="amd-recent-head">
+      <span class="amd-field-label">Recent client notes${all.length>5?` (5 of ${all.length})`:''}</span>
+      <span class="amd-recent-actions">
+        ${all.length>5?`<button type="button" class="btn ghost amd-mini" data-all-notes="${esc(ag.id)}">See all notes</button>`:''}
+        <button type="button" class="btn ghost amd-mini" data-view-emails="${esc(ag.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>View emails</button>
+      </span>
+    </div>
+    ${rows||'<div class="amd-note-empty">No client notes for this agency yet.</div>'}
+  </div>`;
+}
+/* Opens Reports > Email on this agency, in its Account Manager's mailbox
+   when the viewer can open it. */
+function goReportsSub(sub){
+  const vs=document.getElementById('viewSelect'); if(vs) vs.value='reports';
+  setView('reports');
+  const b=document.querySelector(`#reportsSubnav [data-repsub="${sub}"]`); if(b) b.click();
+}
+function openAgencyEmails(agId){
+  emailState.pendingAgencyId=String(agId);
+  goReportsSub('email');
 }
 /* Changing which agency is selected only toggles .on on the EXISTING
    list-item nodes (so the CSS border/margin/radius transition actually
@@ -12855,23 +12915,36 @@ function renderEmailPage(){
   if(!emailState.configured){ note(`Gmail isn't set up on the server yet (GOOGLE_CLIENT_SECRET).`); return; }
   const conn=boxes.filter(b=>b.connected);
   if(!conn.length){ note(boxes.map(b=>`<b>${esc(b.amName)}</b>'s Gmail isn't connected yet. ${esc(b.amName.split(' ')[0])} can connect it once on <b>Reports &gt; KPI</b> (Connect Gmail), and her mail shows up here.`).join('<br>')); return; }
+  if(emailState.pendingAgencyId){
+    const pid=emailState.pendingAgencyId; emailState.pendingAgencyId='';
+    const pag=(store.agency||[]).find(a=>String(a.id)===pid);
+    const pbox=pag && conn.find(b=>b.am===(pag.poc||'').trim());
+    if(pbox) emailState.am=pbox.am;
+    emailState.agencyId=pid; emailState.threads=[]; emailState.openId=''; emailState.thread=null;
+    setTimeout(()=>emLoadList(false),0);
+  }
   const box=emBox();
   const mine=box && String(myEmail||'').toLowerCase()===String(box.email||'').toLowerCase();
   // the AM's own accounts first, then everyone else's (a client can email any AM)
   const ags=(store.agency||[]).filter(a=>(a.agency||'').trim()).slice().sort((x,y)=>String(x.agency).localeCompare(String(y.agency)));
   const optFor=a=>`<option value="${esc(a.id)}"${String(a.id)===String(emailState.agencyId)?' selected':''}>${esc(a.agency)}${/@/.test(a.mustContact||'')?'':' (no contact email)'}</option>`;
   const own=ags.filter(a=>box && (a.poc||'').trim()===box.am), rest=ags.filter(a=>!(box && (a.poc||'').trim()===box.am));
+  // The search box narrows this list as you type (own accounts stay first).
+  const agencyOpts=q=>{
+    const m=a=>!q || String(a.agency||'').toLowerCase().includes(q);
+    const o=own.filter(m), r=rest.filter(m);
+    return `<option value="">${q && !o.length && !r.length ? 'No agency matches' : 'Pick an agency…'}</option>`
+      + (o.length?`<optgroup label="${esc(box.am)}'s accounts">${o.map(optFor).join('')}</optgroup>`:'')
+      + (r.length?`<optgroup label="${own.length?'Other accounts':'All accounts'}">${r.map(optFor).join('')}</optgroup>`:'');
+  };
   host.innerHTML=intro+`
     <div class="rep-filters">
       ${conn.length>1
         ? `<select class="filter" id="emBoxSel" aria-label="Mailbox">${conn.map(b=>`<option value="${esc(b.am)}"${b.am===emailState.am?' selected':''}>Mailbox: ${esc(b.amName)}</option>`).join('')}</select>`
         : `<span class="rep-filters-lbl">Mailbox</span><span style="font-size:13px;color:var(--snow)">${esc(box.amName)}${mine?' (you)':''}</span>`}
       <span class="rep-filters-lbl">Agency</span>
-      <select class="filter" id="emAgencySel" aria-label="Agency">
-        <option value="">Pick an agency…</option>
-        ${own.length?`<optgroup label="${esc(box.am)}'s accounts">${own.map(optFor).join('')}</optgroup>`:''}
-        ${rest.length?`<optgroup label="${own.length?'Other accounts':'All accounts'}">${rest.map(optFor).join('')}</optgroup>`:''}
-      </select>
+      <input type="search" class="filter em-agency-find" id="emAgencyFind" placeholder="Search agencies…" aria-label="Search agencies" autocomplete="off">
+      <select class="filter" id="emAgencySel" aria-label="Agency">${agencyOpts('')}</select>
       <button type="button" class="btn ghost" id="emRefresh"${emailState.agencyId?'':' disabled'}>Refresh</button>
       ${box.error?`<span style="font-size:12px;color:var(--amber)">${esc(box.error)}</span>`:''}
     </div>
@@ -12883,6 +12956,15 @@ function renderEmailPage(){
   if(bs) bs.onchange=()=>{ emailState.am=bs.value; emailState.seq++; emailState.tseq++; emailState.threads=[]; emailState.openId=''; emailState.thread=null; renderEmailPage(); if(emailState.agencyId) emLoadList(false); };
   const as=document.getElementById('emAgencySel');
   as.onchange=()=>{ emailState.agencyId=as.value; document.getElementById('emRefresh').disabled=!as.value; emLoadList(false); };
+  const af=document.getElementById('emAgencyFind');
+  const firstMatch=()=>[...as.options].map(o=>o.value).filter(Boolean);
+  af.oninput=()=>{
+    as.innerHTML=agencyOpts(af.value.trim().toLowerCase());
+    const vals=firstMatch();
+    if(vals.includes(String(emailState.agencyId))) as.value=String(emailState.agencyId);
+    else if(vals.length===1){ as.value=vals[0]; as.onchange(); }
+  };
+  af.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const v=firstMatch()[0]; if(v && v!==String(emailState.agencyId)){ as.value=v; as.onchange(); } } };
   document.getElementById('emRefresh').onclick=()=>emLoadList(false);
   emRenderList(); emRenderRead();
 }
