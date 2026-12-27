@@ -419,7 +419,7 @@
   .lb-avatar-wrap{position:relative}
   button.lb-avatar{border:0;padding:0;cursor:pointer}
   button.lb-avatar:focus-visible{outline:2px solid var(--snow);outline-offset:3px}
-  .avatar-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:220px;padding:6px;border-radius:12px;background:var(--basalt);border:1px solid var(--fissure);box-shadow:0 18px 40px -16px rgba(0,0,0,.55)}
+  .avatar-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:220px;padding:6px;border-radius:12px;background:var(--basalt);-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);border:1px solid var(--fissure);box-shadow:0 18px 40px -16px rgba(0,0,0,.55)}
   .avatar-menu[hidden]{display:none}
   .avatar-menu-access{margin:4px 10px 8px;padding-bottom:8px;border-bottom:1px solid var(--fissure-soft);font-size:12px;line-height:1.45;color:var(--ash)}
   .avatar-menu-access:empty{display:none}
@@ -5104,6 +5104,7 @@ function myPocValue(){
    hand it stays that way for the session. Admins who aren't an AM keep
    seeing everything. */
 function applyMyAccountsDefaults(first){
+  if(myAccess.admin) return; // admins start on every account, even if Internal Data also lists them as an AM
   const p=myPocValue(); if(!p) return;
   if(tab==='agency' && !myAccountsOff.poc && filters.poc===undefined) filters.poc=p;
   if(tab==='notes' && !myAccountsOff.accountManager && filters.accountManager===undefined) filters.accountManager=p;
