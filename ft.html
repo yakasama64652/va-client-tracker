@@ -169,6 +169,7 @@ body::before{
 .arq-meta{font-size:11.5px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arq-actions{display:flex;gap:8px;flex:none}
 .im-ea-note{font-size:10.5px;color:var(--ash-dim);margin-top:3px}
+.im-ea-note.im-ea-missing{color:#E5484D;font-weight:600}
 .im-chip-rail{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 14px;scrollbar-width:thin}
 .im-chip-rail::-webkit-scrollbar{height:5px}
 .im-chip-rail::-webkit-scrollbar-thumb{background:var(--fissure);border-radius:10px}
@@ -816,11 +817,21 @@ function acceptAccessRequest(id, e){
   const teamLabel=ACCESS_REQUEST_TEAM_LABELS[r.team]||r.team;
   showConfirm(e, `Grant ${accessRequestFullName(r)} Level 1 access to ${teamLabel}?`, async ()=>{
     const internalKey=ACCESS_REQUEST_TEAM_TO_INTERNAL_KEY[r.team]||'';
-    internalMemberAdd({ team:internalKey, name:accessRequestFullName(r), email:r.email, designation:r.designation, securityLevel:1, allowedBranches:[r.team] });
-    if(CLOUD && supa){ try{ await dbFrom(TABLES.accessRequests).update({status:'approved', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ console.error(err); } }
+    const added=internalMemberAdd({ team:internalKey, name:accessRequestFullName(r), email:r.email, designation:r.designation, securityLevel:1, allowedBranches:[r.team] });
+    let marked=true;
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.accessRequests).update({status:'approved', decided_at:new Date().toISOString()}).eq('id', r.id); }catch(err){ marked=false; console.error(err); } }
     accessRequests=accessRequests.filter(x=>x.id!==id);
     renderInternalDataArea();
-    toast(accessRequestFullName(r)+' added to Internal Data with Level 1 access');
+    if(!marked){ toast('⚠ '+accessRequestFullName(r)+' was added, but the request could not be marked approved in the cloud. It may show up again after a reload.'); }
+    else toast(accessRequestFullName(r)+' added to Internal Data with Level 1 access');
+    /* An Executive Assistant only gets mailbox access (Reports > Email)
+       once "Supports" names the Account Manager they work for, and the
+       request form doesn't ask for that, so open their record right away
+       to fill it in. */
+    if(added && r.designation==='Executive Assistant'){
+      openInternalMemberDrawer(added.team, added.id);
+      toast('Choose who '+accessRequestFullName(r)+' supports, then save.');
+    }
   }, {confirmLabel:'Yes', cancelLabel:'No', danger:false});
 }
 function denyAccessRequest(id, e){
@@ -974,7 +985,9 @@ function vaDashboardAdminBadgeHTML(m){
 }
 function internalCardHTML(m){
   const desigText = m.designation==='Others' ? (m.designationOther||'Others') : m.designation;
-  const eaNote = (m.designation==='Executive Assistant' && m.eaFor) ? `<div class="im-ea-note">Supports ${esc(m.eaFor)}</div>` : '';
+  const eaNote = m.designation!=='Executive Assistant' ? ''
+    : m.eaFor ? `<div class="im-ea-note">Supports ${esc(m.eaFor)}</div>`
+    : `<div class="im-ea-note im-ea-missing">Supports: not set yet</div>`;
   const photoInner = m.photoUrl
     ? `<img src="${esc(m.photoUrl)}" alt="">`
     : `<div class="im-photo-placeholder">${esc(internalInitials(m.name))}</div>`;
@@ -1287,6 +1300,7 @@ function saveInternalMemberDrawer(){
     if(!email){ alert('VA Dashboard admin access grants it by e-mail — please enter this person\'s e-mail first.'); return; }
     allowedBranches=allowedBranches.concat('va-dashboard');
   }
+  if(designation==='Executive Assistant' && !eaFor){ alert('Choose who this Executive Assistant supports. Their mailbox access in Reports > Email depends on it.'); const sel=document.getElementById('imEaFor'); if(sel) sel.focus(); return; }
   const rec={ status, team, name, email, designation, designationOther: designation==='Others'?designationOther:'', eaFor: designation==='Executive Assistant'?eaFor:'', securityLevel, allowedBranches };
   if(_imEditId) internalMemberSet(_imEditId, rec); else internalMemberAdd(rec);
   const wasEdit=!!_imEditId;

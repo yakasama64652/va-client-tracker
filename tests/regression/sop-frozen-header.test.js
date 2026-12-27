@@ -21,6 +21,11 @@ module.exports = async function run() {
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto(`${BASE_URL}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(800);
+    // Wait for the Google web fonts before rendering the SOP view. If they
+    // land after it, the filter <select>s re-measure 1px shorter on the next
+    // scroll and the header appears to "move" - a font-timing race, not a
+    // pinning bug (it made this test flaky depending on network speed).
+    await page.evaluate(() => (document.fonts ? document.fonts.ready : null)).catch(() => {});
     await page.evaluate(() => { const ov = document.getElementById('loginOverlay'); if (ov) ov.style.display = 'none'; });
 
     await page.evaluate(() => {

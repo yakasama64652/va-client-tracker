@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>LAVA Automation · Tracker Console</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0B0C10">
@@ -322,8 +322,10 @@
   .lb-sidebar .brand{padding:2px 6px 20px}
   .lb-sidebar .brand--video{flex-direction:column;align-items:center;gap:8px;text-align:center}
   .sidebar-media{position:relative;width:100%;max-width:190px}
-  .sidebar-media video{width:100%;height:auto;display:block;border-radius:10px}
-  .sidebar-media-fallback{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:10px}
+  /* A still frame of the logo animation (LAVA Logo Still.png, 15 KB) - the
+     sidebar used to autoplay a second copy of the 2.9 MB video, which loaded
+     before sign-in and kept decoding even when nobody was looking at it. */
+  .sidebar-media .sidebar-logo{width:100%;height:auto;display:block;border-radius:10px}
   .lb-sidebar .brand--video .brand-txt span{font-size:10px;letter-spacing:3px}
   .lb-sidebar select.view-select{width:100%;margin-bottom:18px;background:var(--glass);border:1px solid var(--glass-border);border-radius:10px;padding:9px 10px}
   /* Light-gray card (var(--basalt-2)) behind the four primary record
@@ -410,6 +412,27 @@
   .lb-icon-btn.danger:hover{color:var(--red)}
   .lb-icon-btn svg{width:16px;height:16px}
   .lb-avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--magma),var(--gold));color:#1a0d05;font-family:var(--display);font-weight:700;font-size:13px;display:grid;place-items:center;margin-left:4px}
+  /* Avatar = the Data tools menu (Import a backup / Restore original
+     data). Both replace the shared cloud data for the whole team, so they
+     live here behind a typed confirmation (typedConfirm) instead of as
+     one-click icons in the top bar. */
+  .lb-avatar-wrap{position:relative}
+  button.lb-avatar{border:0;padding:0;cursor:pointer}
+  button.lb-avatar:focus-visible{outline:2px solid var(--snow);outline-offset:3px}
+  .avatar-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:220px;padding:6px;border-radius:12px;background:var(--basalt);border:1px solid var(--fissure);box-shadow:0 18px 40px -16px rgba(0,0,0,.55)}
+  .avatar-menu[hidden]{display:none}
+  .avatar-menu-lbl{margin:4px 10px 6px;font-size:11px;font-weight:600;color:var(--ash-dim)}
+  .avatar-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--snow);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+  .avatar-menu button svg{width:16px;height:16px;flex:none;color:var(--ash)}
+  .avatar-menu button:hover,.avatar-menu button:focus-visible{background:var(--basalt-2);outline:none}
+  .avatar-menu button.danger,.avatar-menu button.danger svg{color:var(--red)}
+  .tconfirm-scrim{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.5)}
+  .tconfirm{width:min(440px,100%);padding:22px;border-radius:14px;background:var(--basalt);border:1px solid var(--fissure);color:var(--snow);box-shadow:0 30px 70px -20px rgba(0,0,0,.6)}
+  .tconfirm h3{margin:0 0 8px;font-family:var(--display);font-size:17px}
+  .tconfirm p{margin:0 0 14px;font-size:13px;line-height:1.55;color:var(--ash)}
+  .tconfirm label{display:block;margin-bottom:6px;font-size:12.5px;color:var(--ash)}
+  .tconfirm input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--fissure);background:var(--basalt-2);color:var(--snow);font:inherit;font-family:var(--mono);letter-spacing:1px}
+  .tconfirm .row{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   .cmdk-trigger-btn{width:auto;height:38px;border-radius:20px;padding:0 12px;display:inline-flex;align-items:center;gap:7px}
   .cmdk-trigger-btn kbd{font-family:var(--mono);font-size:10.5px;color:var(--ash-dim);border:1px solid var(--fissure-soft,rgba(255,255,255,.14));border-radius:5px;padding:1px 5px}
   .cmdk-trigger-btn:hover kbd{color:var(--snow)}
@@ -1049,11 +1072,19 @@
   .when.soon{color:var(--amber);background:rgba(255,176,46,.14)}
   .when.up{color:var(--gold);background:rgba(255,193,94,.13)}
   .alert .poc{font-size:10.5px;color:var(--ash-dim);margin-top:6px}
-  .alert .pulse{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none;animation:ring 1.8s infinite}
-  @keyframes ring{0%{box-shadow:0 0 0 0 rgba(255,77,94,.5)}70%{box-shadow:0 0 0 7px rgba(255,77,94,0)}100%{box-shadow:0 0 0 0 rgba(255,77,94,0)}}
+  /* The ring is a scaled/faded ::after (runs on the compositor, no style
+     recalcs), and it only runs while the alerts panel is open: the panel
+     is merely slid off-screen when closed, so every dot used to keep
+     animating all day. */
+  .alert .pulse{position:relative;width:7px;height:7px;border-radius:50%;background:var(--red);flex:none}
+  .alert .pulse::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(255,77,94,.5);animation:ring 1.8s infinite;will-change:transform,opacity}
+  .sidebar:not(.show) .alert .pulse::after{animation:none;opacity:0}
+  @keyframes ring{0%{transform:scale(1);opacity:1}70%{transform:scale(3);opacity:0}100%{transform:scale(3);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.alert .pulse::after{animation:none;opacity:0}}
   .alert{position:relative}
   .alert.read{opacity:.5}
-  .alert.read .pulse{animation:none;background:var(--ash-dim)}
+  .alert.read .pulse{background:var(--ash-dim)}
+  .alert.read .pulse::after{animation:none;opacity:0}
   .alert.read .name{color:var(--ash)}
   .alert .mark{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--fissure);background:var(--basalt);color:var(--ash-dim);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .alert .mark:hover{color:var(--green);border-color:var(--green)}
@@ -1091,6 +1122,12 @@
   .drawer-foot .btn{flex:1;justify-content:center}
   .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--basalt-3);border:1px solid var(--fissure);border-left:3px solid var(--magma);padding:12px 18px;border-radius:var(--r-sm);font-size:13px;box-shadow:var(--shadow);z-index:200;opacity:0;transition:transform .3s,opacity .3s;max-width:90vw}
   .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+  .toast-undo{margin-left:10px;padding:3px 10px;border-radius:6px;border:1px solid var(--fissure);background:var(--basalt-2);color:var(--snow);font:inherit;font-weight:600;cursor:pointer}
+  .toast-undo:hover{background:var(--basalt)}
+  .drawer .field.field-invalid :is(input,select,textarea){border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+  .drawer .field.field-invalid label{color:var(--red)}
+  /* The scratch-notepad button would sit on top of the drawer's Save button */
+  body:has(#drawer.open) #noteFab,body:has(.tconfirm-scrim) #noteFab{display:none}
   .toast.toast-error{border-color:rgba(255,77,94,.55);border-left:3px solid var(--red);max-width:min(520px,90vw);line-height:1.45}
   html:not([data-theme]) .toast.toast-error{border:1px solid rgba(255,77,94,.6);box-shadow:0 0 0 1px rgba(255,77,94,.18),0 14px 34px -12px rgba(255,77,94,.45);border-radius:18px}
   /* Unlike .toast (a few seconds, then gone), this stays up until the
@@ -3116,6 +3153,13 @@
     #mainPanel[data-tab="agency"] .tbl-scroll > table:has(.amd-wrap) > thead{display:none}
     #mainPanel[data-tab="agency"] .amd-wrap{height:100%;min-height:0}
   }
+  /* Pinch-zoom is allowed again (the viewport no longer sets
+     user-scalable=no). iPhones auto-zoom into any field whose text is under
+     16px when it gets focus - that's why zoom was locked before - so on
+     phones the fields themselves are 16px instead. */
+  @media (max-width:768px) and (pointer:coarse){
+    input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px !important}
+  }
 </style>
 </head>
 <body>
@@ -3127,7 +3171,7 @@
       Check-in Alerts
       <span class="ct zero" id="alertCount">0</span>
     </div>
-    <div class="sb-sub">Upcoming VA check-ins</div>
+    <div class="sb-sub" id="alertSummary">Upcoming VA check-ins</div>
     <div class="sb-win" id="alertWin">
       <button data-d="7">7d</button>
       <button data-d="14" class="on">14d</button>
@@ -3297,11 +3341,8 @@
 </div>
 <div class="post-login-loader" id="postLoginLoader" hidden aria-hidden="true">
   <div class="pll-inner">
-    <video class="pll-media" id="pllMedia" autoplay loop muted playsinline preload="metadata" poster="LAVA Icon (2).png" aria-hidden="true"
-           onerror="this.style.display='none';var f=this.parentElement.querySelector('.pll-media-fallback');if(f)f.style.display='block'">
-      <source src="LAVA Logo Animation.mp4" type="video/mp4">
-      <source src="https://raw.githubusercontent.com/yakasama64652/va-client-tracker/main/LAVA%20Logo%20Animation.mp4" type="video/mp4">
-    </video>
+    <video class="pll-media" id="pllMedia" loop muted playsinline preload="none" poster="LAVA Icon (2).png" aria-hidden="true"
+           data-srcs="LAVA Logo Animation.mp4|https://raw.githubusercontent.com/yakasama64652/va-client-tracker/main/LAVA%20Logo%20Animation.mp4"></video>
     <img class="pll-media pll-media-fallback" src="LAVA Icon (2).png" alt="" aria-hidden="true">
     <h1 class="pll-wordmark">LAVA AUTOMATION</h1>
     <p class="pll-caption">We Automate the Repetitive and Staff You for the Rest</p>
@@ -3316,12 +3357,7 @@
     <aside class="lb-sidebar">
       <div class="brand brand--video">
         <div class="sidebar-media">
-          <video autoplay loop muted playsinline preload="auto" poster="LAVA Icon (2).png"
-                 onerror="this.style.display='none';var f=this.parentElement.querySelector('.sidebar-media-fallback');if(f)f.style.display='block'">
-            <source src="LAVA Logo Animation.mp4" type="video/mp4">
-            <source src="https://raw.githubusercontent.com/yakasama64652/va-client-tracker/main/LAVA%20Logo%20Animation.mp4" type="video/mp4">
-          </video>
-          <img class="sidebar-media-fallback" src="LAVA Icon (2).png" alt="LAVA Automation">
+          <img class="sidebar-logo" src="LAVA Logo Still.png" width="480" height="270" alt="LAVA Automation" decoding="async">
         </div>
         <div class="brand-txt">
           <span>Tracker Console</span>
@@ -3432,17 +3468,12 @@
           <option value="winter">Accent: Winter</option>
           <option value="spring">Accent: Spring</option>
         </select>
-        <button class="lb-icon-btn" id="importBtn" title="Import JSON backup">
+        <button class="lb-icon-btn" id="exportJson" title="Download full backup (JSON)" aria-label="Download full backup (JSON)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
-        <input type="file" id="importFile" accept="application/json">
-        <button class="lb-icon-btn" id="exportJson" title="Download full backup (JSON)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg></button>
         <button class="lb-icon-btn" id="guideBtn" title="App Guide">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M9 7h7M9 11h7"/></svg></button>
         <button class="lb-icon-btn" id="exportCsv" title="Export current view to CSV">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></button>
-        <button class="lb-icon-btn danger" id="resetBtn" title="Restore original spreadsheet data">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg></button>
         <div class="topbar-music" id="topbarMusicWidget" style="display:none">
           <div class="topbar-music-row1">
             <div class="topbar-music-viz" id="topbarMusicViz"><i></i><i></i><i></i></div>
@@ -3462,7 +3493,15 @@
             <button type="button" class="icon-btn topbar-music-skip-btn" id="topbarMusicFwdBtn" title="Forward 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 7l5 5-5 5"/><path d="M6 7l5 5-5 5"/></svg></button>
           </div>
         </div>
-        <div class="lb-avatar" id="lbAvatar" title="Signed in">LA</div>
+        <div class="lb-avatar-wrap">
+          <button type="button" class="lb-avatar" id="lbAvatar" title="Account and data tools" aria-haspopup="menu" aria-expanded="false" aria-controls="avatarMenu">LA</button>
+          <div class="avatar-menu" id="avatarMenu" role="menu" hidden>
+            <p class="avatar-menu-lbl">Data tools</p>
+            <button type="button" role="menuitem" id="importBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg>Import a backup…</button>
+            <button type="button" role="menuitem" class="danger" id="resetBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>Restore original data…</button>
+            <input type="file" id="importFile" accept="application/json">
+          </div>
+        </div>
       </div>
       <div class="lb-page-title" id="lbPageTitle">
         <h2>Agency Accountability <span>Team Performance</span></h2>
@@ -5257,8 +5296,26 @@ function showPostLoginLoader(){
   if(dot){ dot.classList.remove('complete'); dot.style.left='0px'; }
   if(pct) pct.classList.remove('complete');
   if(num) num.textContent='0';
+  /* The logo video only downloads once the loader is actually on screen
+     (it has no <source> until now), so the sign-in page never pays for it.
+     If both copies fail, swap in the static icon. */
   const media=document.getElementById('pllMedia');
-  if(media){ try{ media.currentTime=0; media.play(); }catch(e){} }
+  if(media){
+    try{
+      if(!media.dataset.loaded){
+        media.dataset.loaded='1';
+        const fallback=()=>{ media.style.display='none'; const f=media.parentElement.querySelector('.pll-media-fallback'); if(f) f.style.display='block'; };
+        const srcs=(media.dataset.srcs||'').split('|').filter(Boolean);
+        srcs.forEach((u,i)=>{
+          const so=document.createElement('source'); so.src=u; so.type='video/mp4';
+          if(i===srcs.length-1) so.addEventListener('error', fallback);
+          media.appendChild(so);
+        });
+        media.load();
+      } else { media.currentTime=0; }
+      const p=media.play(); if(p&&p.catch) p.catch(()=>{});
+    }catch(e){}
+  }
 }
 function updatePostLoginLoader(done,total){
   const pct = total>0 ? Math.min(100, Math.round(done/total*100)) : 100;
@@ -5272,7 +5329,7 @@ function updatePostLoginLoader(done,total){
 function hidePostLoginLoader(){
   const el=document.getElementById('postLoginLoader'); if(!el) return;
   el.classList.add('leaving');
-  setTimeout(()=>{ el.hidden=true; }, 1150);
+  setTimeout(()=>{ el.hidden=true; const m=document.getElementById('pllMedia'); if(m){ try{ m.pause(); }catch(e){} } }, 1150);
 }
 function enterApp(){
   const who=document.getElementById('whoami'); if(who) who.textContent=myEmail||'Team access';
@@ -5381,7 +5438,21 @@ function refreshUI(){
   if(typeof appView!=='undefined' && appView==='sop') renderSopArea();
   renderAlerts();
 }
-async function dbSelect(t){ const {data,error}=await supa.from(TABLES[t]).select('*').order('pos',{ascending:true}); if(error) throw error; return data||[]; }
+/* Reads a whole table in pages of 1,000. Supabase caps a single select at
+   its "Max rows" setting (1,000 by default), so a plain select('*') would
+   silently drop every row past that (notes and activity grow past it).
+   Ordered by pos, then id, so the pages never overlap or skip rows. */
+async function dbSelect(t){
+  const PAGE=1000, out=[];
+  for(let from=0;;from+=PAGE){
+    const {data,error}=await supa.from(TABLES[t]).select('*').order('pos',{ascending:true}).order('id',{ascending:true}).range(from, from+PAGE-1);
+    if(error) throw error;
+    const rows=data||[];
+    out.push(...rows);
+    if(rows.length<PAGE) break;
+  }
+  return out;
+}
 async function dbSelectSafe(t){ try{ return await dbSelect(t); }catch(e){ console.warn('Optional table '+TABLES[t]+' unavailable; using local-only for now.', e); return []; } }
 async function insertChunked(t,rows){ for(let i=0;i<rows.length;i+=200){ const {error}=await dbFrom(TABLES[t]).insert(rows.slice(i,i+200)); if(error) throw error; } }
 async function deleteAll(t){ const {error}=await dbFrom(TABLES[t]).delete().not('id','is',null); if(error) throw error; }
@@ -5893,9 +5964,10 @@ function todayDateKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d
 async function loadHealthSnapshots(){
   if(!(CLOUD && supa)) return;
   try{
-    const { data, error } = await supa.from(TABLES.healthTrend).select('*').order('snapshot_date', { ascending:true }).limit(180);
+    // newest 180 days, then put back in date order for the chart
+    const { data, error } = await supa.from(TABLES.healthTrend).select('*').order('snapshot_date', { ascending:false }).limit(180);
     if(error) throw error;
-    healthSnapshots = data || [];
+    healthSnapshots = (data || []).slice().reverse();
   }catch(e){ console.warn('Could not load agency health trend history', e); }
 }
 /* ============ Useful links/templates (sidebar) ============
@@ -9743,6 +9815,17 @@ function toast(msg){
   t.textContent=msg; t.classList.add('show');
   clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>t.classList.remove('show'),2600);
 }
+/* A toast with an Undo button, held for 10 seconds. */
+function toastUndo(msg, onUndo){
+  const t=$('#toast'); if(!t) return;
+  t.classList.remove('toast-error'); t.removeAttribute('role');
+  t.textContent=msg+' ';
+  const b=document.createElement('button'); b.type='button'; b.className='toast-undo'; b.textContent='Undo';
+  b.onclick=()=>{ clearTimeout(_toastTimer); t.classList.remove('show'); b.disabled=true; onUndo(); };
+  t.appendChild(b); t.classList.add('show');
+  _toastHoldUntil=Date.now()+9500; // a quick follow-up toast() must not bury the Undo button
+  clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>t.classList.remove('show'),10000);
+}
 function syncTopScroll(){
   const top=document.getElementById('tblScrollTop'), inner=document.getElementById('tblScrollTopInner'), scroll=document.getElementById('tblScroll');
   if(!top||!inner||!scroll) return;
@@ -9793,6 +9876,21 @@ function goToAgencyRecord(agencyId){
   const idx=list.findIndex(r=>r.id===ag.id);
   if(idx>=0) agencyPage=Math.floor(idx/AGENCY_PAGE_SIZE)+1;
   render();
+  /* The Agency tab is a master/detail list now: open the record on the
+     right and bring its row into view in the list. The old wide-table
+     path below stays as a fallback for views that still render it. */
+  if(document.querySelector('.amd-list')){
+    selectAgencyDetail(ag.id);
+    requestAnimationFrame(()=>{
+      const item=document.querySelector(`.amd-list [data-amd-select="${CSS.escape(ag.id)}"]`);
+      if(item){
+        item.scrollIntoView({block:'nearest'});
+        item.classList.add('amh-row-flash');
+        setTimeout(()=>item.classList.remove('amh-row-flash'), 1800);
+      }
+    });
+    return;
+  }
   requestAnimationFrame(()=>{
     const cell=document.querySelector(`[data-expand="${CSS.escape(ag.id)}"]`);
     const row=cell ? cell.closest('tr') : null;
@@ -10904,10 +11002,19 @@ function renderAlerts(){
     if(alertPoc!=='all' && poc!==alertPoc) return;
     const days=Math.round((d.getTime()-TODAY)/86400000);
     if(days>alertWindow) return;
-    items.push({v, ag, poc, days, dt:d, read:!!rd['va:'+v.id]});
+    // "Done" is remembered per VA *and* check-in date, so ticking off this
+    // check-in never hides the VA's next one once its date moves on.
+    const doneKey='va:'+v.id+'@'+(toISO(v.nextCheckin)||'');
+    items.push({v, ag, poc, days, dt:d, doneKey, read:!!rd[doneKey]});
   });
   items.sort((a,b)=>a.days-b.days);
-  const count=items.filter(i=>!i.read).length;
+  // The badge counts only what needs action now (overdue or due today);
+  // the panel's summary line spells out the rest.
+  const open=items.filter(i=>!i.read);
+  const nOver=open.filter(i=>i.days<0).length, nToday=open.filter(i=>i.days===0).length, nSoon=open.length-nOver-nToday;
+  const count=nOver+nToday;
+  const sum=document.getElementById('alertSummary');
+  if(sum) sum.textContent = open.length ? [nOver?nOver+' overdue':'', nToday?nToday+' due today':'', nSoon?nSoon+' coming up':''].filter(Boolean).join(' · ') : 'Upcoming VA check-ins';
   const ac=document.getElementById('alertCount'); if(ac){ ac.textContent=count; ac.classList.toggle('zero',count===0); }
   const bd=document.getElementById('bellDot'); if(bd){ bd.textContent=count; bd.classList.toggle('zero',count===0); }
   if(!items.length){
@@ -10920,7 +11027,7 @@ function renderAlerts(){
     const dt=z(i.dt.getMonth()+1)+'/'+z(i.dt.getDate())+'/'+i.dt.getFullYear();
     return `<div class="alert ${u} ${i.read?'read':''}" data-va="${esc(i.v.id)}">
       <div class="name">${i.read?'':'<span class="pulse"></span>'}${esc(i.v.name||'(unnamed VA)')}</div>
-      <button class="mark ${i.read?'done':''}" data-mark="${esc(i.v.id)}" title="Mark as done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg></button>
+      <button class="mark ${i.read?'done':''}" data-mark="${esc(i.doneKey)}" title="${i.read?'Mark as not done':'Mark this check-in as done'}" aria-label="${i.read?'Mark as not done':'Mark this check-in as done'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg></button>
       <div class="meta"><span class="dt">${dt}</span><span class="when ${u}">${whenLabel(i.days)}</span></div>
       <div class="poc">${esc(i.ag?i.ag.agency:'')}${i.poc?' · '+esc(i.poc):''}</div>
     </div>`;
@@ -10928,7 +11035,7 @@ function renderAlerts(){
   list.querySelectorAll('[data-mark]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
     const id=b.dataset.mark; const isDone=b.classList.contains('done');
-    setRead('va:'+id, !isDone); renderAlerts();
+    setRead(id, !isDone); renderAlerts();
   });
   list.querySelectorAll('.alert[data-va]').forEach(el=>el.onclick=()=>{
     const v=(store.vas||[]).find(x=>x.id===el.dataset.va); if(!v) return;
@@ -11105,8 +11212,25 @@ function openDrawer(index, prefill){
     const agencySel = document.querySelector('#drawerBody select[data-k="agency"]');
     const vaSel = document.querySelector('#drawerBody select[data-va-dependent="1"]');
     if(agencySel && vaSel){
-      agencySel.addEventListener('change', ()=>{ rebuildVaDropdown(vaSel, agencySel.value, ''); });
+      /* Picking an agency fills in what's already known about it: its
+         Account Manager (the agency's POC) and, when it has only one VA,
+         that VA. Both stay editable. */
+      agencySel.addEventListener('change', ()=>{
+        rebuildVaDropdown(vaSel, agencySel.value, '');
+        const names=vaNamesForAgencyName(agencySel.value);
+        if(names.length===1) vaSel.value=names[0];
+        const ag=(store.agency||[]).find(a=>(a.agency||'').trim()===agencySel.value.trim());
+        const amSel=document.querySelector('#drawerBody select[data-k="accountManager"]');
+        const poc=ag?(ag.poc||'').trim():'';
+        if(amSel && poc && [...amSel.options].some(o=>o.value===poc)) amSel.value=poc;
+        agencySel.closest('.field').classList.remove('field-invalid');
+        vaSel.closest('.field').classList.remove('field-invalid');
+      });
+      vaSel.addEventListener('change', ()=>vaSel.closest('.field').classList.remove('field-invalid'));
     }
+    // A new note starts on today's date.
+    const dateInp=document.querySelector('#drawerBody input[data-k="date"]');
+    if(editIndex==null && dateInp && !dateInp.value) dateInp.value=scTodayISO();
     /* Severity/Concern Details only make sense once "Is this a concern?"
        is Yes — same live-toggle pattern as the checkinType->tasks field
        right below. */
@@ -11259,6 +11383,23 @@ function readDrawerValues(){
 async function saveDrawer(){
   if(drawerMode==='va') return saveVa();
   const vals=readDrawerValues();
+  /* A client note needs at least a date and an agency, plus the VA when
+     that agency has VAs on record — otherwise it can't show up on the
+     agency, the VA or any report. */
+  if(tab==='notes'){
+    const missing=[];
+    const mark=k=>{ const f=document.querySelector(`#drawerBody [data-field-key="${k}"]`); if(f) f.classList.add('field-invalid'); };
+    document.querySelectorAll('#drawerBody .field-invalid').forEach(f=>f.classList.remove('field-invalid'));
+    if(!vals.date){ missing.push('Date'); mark('date'); }
+    if(!(vals.agency||'').trim()){ missing.push('Agency'); mark('agency'); }
+    else if(!(vals.va||'').trim() && vaNamesForAgencyName(vals.agency).length){ missing.push('VA'); mark('va'); }
+    if(missing.length){
+      toastError('Add the '+missing.join(' and ')+' before saving this note.');
+      const first=document.querySelector('#drawerBody .field-invalid select, #drawerBody .field-invalid input');
+      if(first) first.focus();
+      return;
+    }
+  }
   SCHEMA[tab].fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
   if(editIndex==null){
     const rec={...vals, id:genId()};
@@ -11618,13 +11759,39 @@ function showConfirm(e, message, onYes, opts){
 }
 async function confirmDelete(index, e){
   const rec=store[tab][index]; if(!rec) return;
-  showConfirm(e, 'Delete this '+SCHEMA[tab].label+'?', async ()=>{
+  const delTab=tab;
+  const agVas = delTab==='agency' ? (store.vas||[]).filter(v=>v.agency_id===rec.id) : [];
+  const msg = delTab==='agency'
+    ? `Delete “${rec.agency||'this agency'}”${agVas.length?` and its ${agVas.length} VA${agVas.length===1?'':'s'}`:''}?`
+    : 'Delete this '+SCHEMA[delTab].label+'?';
+  showConfirm(e, msg, async ()=>{
     const id=rec.id;
-    store[tab].splice(index,1);
-    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).delete().eq('id',id); }catch(err){ console.error(err); toastError(CLOUD_DELETE_FAILED); save(); } }
+    const vasBefore=agVas.map(v=>({...v}));
+    store[delTab].splice(index,1);
+    let cloudOk=true;
+    if(CLOUD && supa){ try{ await dbFrom(TABLES[delTab]).delete().eq('id',id); }catch(err){ cloudOk=false; console.error(err); toastError(CLOUD_DELETE_FAILED); save(); } }
     else save();
-    toast(SCHEMA[tab].label+' deleted');
-    if(tab==='agency') logActivity({type:'account-deleted', entity:rec.agency||'(unnamed agency)', detail:`Agency account “${rec.agency||'—'}” deleted`});
+    /* Undo puts the record back exactly as it was (same id and position).
+       For an agency it also re-saves its VAs, in case the database removed
+       them along with the agency. */
+    if(cloudOk) toastUndo(SCHEMA[delTab].label+' deleted.', async ()=>{
+      const pos=Math.min(index, store[delTab].length);
+      if(!store[delTab].some(r=>r.id===id)) store[delTab].splice(pos,0,rec);
+      if(delTab==='agency') vasBefore.forEach(v=>{ if(!(store.vas||[]).some(x=>x.id===v.id)) store.vas.push(v); });
+      if(CLOUD && supa){
+        try{
+          await dbFrom(TABLES[delTab]).upsert({...fieldsOnly(delTab,rec), id:rec.id, pos}, {onConflict:'id'});
+          if(delTab==='agency') for(const v of vasBefore){
+            const row={}; VA_SCHEMA.fields.forEach(f=>row[f.k]=v[f.k]||'');
+            await dbFrom(TABLES.vas).upsert({...row, id:v.id, agency_id:v.agency_id, pos:v.pos||0}, {onConflict:'id'});
+          }
+        }catch(err){ console.error(err); toastError(CLOUD_SAVE_FAILED); }
+      }
+      save();
+      if(delTab==='agency') logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`Agency account “${rec.agency||'—'}” restored (undo)`});
+      refreshUI(); toast(SCHEMA[delTab].label+' restored');
+    });
+    if(delTab==='agency') logActivity({type:'account-deleted', entity:rec.agency||'(unnamed agency)', detail:`Agency account “${rec.agency||'—'}” deleted`});
     else if(tab==='notes') logActivity({type:'note-deleted', entity:(rec.agency||rec.va||'Client note'), detail:`Client note deleted${rec.agency?` for ${rec.agency}`:''}`});
     refreshUI();
   });
@@ -11674,11 +11841,43 @@ function exportJson(){
   toast('Backup downloaded');
 }
 function stamp(){ const d=new Date(); const z=n=>('0'+n).slice(-2); return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate()); }
+/* Typed confirmation for actions that replace the team's shared data.
+   Resolves true only when the person types `word` exactly and confirms. */
+function typedConfirm({title, body, word, confirmLabel}){
+  return new Promise(resolve=>{
+    const prev=document.activeElement;
+    const scrim=document.createElement('div'); scrim.className='tconfirm-scrim';
+    scrim.innerHTML=`<div class="tconfirm" role="dialog" aria-modal="true" aria-labelledby="tcTitle">
+      <h3 id="tcTitle">${esc(title)}</h3><p>${esc(body)}</p>
+      <label for="tcInput">Type <b>${esc(word)}</b> to continue</label>
+      <input id="tcInput" type="text" autocomplete="off" spellcheck="false">
+      <div class="row"><button type="button" class="btn ghost" data-no>Cancel</button><button type="button" class="btn danger" data-yes disabled>${esc(confirmLabel)}</button></div>
+    </div>`;
+    document.body.appendChild(scrim);
+    const inp=scrim.querySelector('#tcInput'), yes=scrim.querySelector('[data-yes]');
+    const done=ok=>{ scrim.remove(); document.removeEventListener('keydown',onKey,true); try{ prev&&prev.focus(); }catch(e){} resolve(ok); };
+    const onKey=e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(false); } };
+    document.addEventListener('keydown',onKey,true);
+    inp.oninput=()=>{ yes.disabled=inp.value.trim()!==word; };
+    inp.onkeydown=e=>{ if(e.key==='Enter' && !yes.disabled) done(true); };
+    yes.onclick=()=>done(true);
+    scrim.querySelector('[data-no]').onclick=()=>done(false);
+    scrim.addEventListener('mousedown',e=>{ if(e.target===scrim) done(false); });
+    setTimeout(()=>inp.focus(),30);
+  });
+}
 function importJson(file){
   const r=new FileReader();
-  r.onload=()=>{
+  r.onload=async ()=>{
+    let obj;
+    try{ obj=JSON.parse(r.result); }catch(e){ console.error(e); toast('That file could not be read as a backup'); return; }
+    const ok=await typedConfirm({
+      title:'Replace all data with this backup?',
+      body:'This replaces every agency and client record in the cloud, for everyone on the team, with the contents of “'+file.name+'”. Download a backup first if you might need the current data.',
+      word:'REPLACE', confirmLabel:'Replace all data'
+    });
+    if(!ok) return;
     try{
-      const obj=JSON.parse(r.result);
       store=normalize(obj);
       saveScorecards(); save();
       if(CLOUD && supa){ replaceCloud(store).then(()=>{ toast('Imported & synced'); }).catch(err=>{ console.error(err); toastError("Imported on this screen only. The cloud sync failed, so it will be lost when the page reloads. Check your connection and import again."); }); }
@@ -11720,17 +11919,33 @@ document.getElementById('drawerCancel').onclick=closeDrawer;
 document.getElementById('drawerSave').onclick=saveDrawer;
 document.getElementById('drawerLaunchOB').onclick=launchOBSheet;
 document.getElementById('scrim').onclick=closeDrawer;
-document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+/* Avatar → Data tools menu */
+function setAvatarMenu(open){
+  const m=document.getElementById('avatarMenu'), b=document.getElementById('lbAvatar'); if(!m||!b) return;
+  m.hidden=!open; b.setAttribute('aria-expanded', open?'true':'false');
+  if(open){ const first=m.querySelector('[role="menuitem"]'); if(first) first.focus(); }
+}
+document.getElementById('lbAvatar').onclick=e=>{ e.stopPropagation(); setAvatarMenu(document.getElementById('avatarMenu').hidden); };
+document.addEventListener('click', e=>{ if(!e.target.closest('.lb-avatar-wrap')) setAvatarMenu(false); });
+document.getElementById('avatarMenu').addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ setAvatarMenu(false); document.getElementById('lbAvatar').focus(); }
+});
+document.getElementById('importBtn').onclick=()=>{ setAvatarMenu(false); document.getElementById('importFile').click(); };
 document.getElementById('importFile').onchange=e=>{ if(e.target.files[0]) importJson(e.target.files[0]); e.target.value=''; };
 document.getElementById('exportJson').onclick=exportJson;
 document.getElementById('exportCsv').onclick=exportCsv;
-document.getElementById('resetBtn').onclick=e=>{
-  showConfirm(e,'Restore original data? This clears current records.', async ()=>{
-    store=normalize(clone(SEED));
-    saveScorecards(); save();
-    if(CLOUD && supa){ try{ await replaceCloud(store); }catch(err){ console.error(err); } }
-    refreshUI(); toast('Data reset');
+document.getElementById('resetBtn').onclick=async ()=>{
+  setAvatarMenu(false);
+  const ok=await typedConfirm({
+    title:'Restore the original spreadsheet data?',
+    body:'This deletes every agency and client record in the cloud, for everyone on the team, and puts back the original starter data. Download a backup first if you might need the current data.',
+    word:'RESTORE', confirmLabel:'Delete and restore'
   });
+  if(!ok) return;
+  store=normalize(clone(SEED));
+  saveScorecards(); save();
+  if(CLOUD && supa){ try{ await replaceCloud(store); }catch(err){ console.error(err); toastError("Couldn't restore the cloud data. Check your connection and try again."); } }
+  refreshUI(); toast('Original data restored');
 };
 document.getElementById('signOutBtn').onclick=signOut;
 document.getElementById('usefulLinksAddBtn').onclick=()=>usefulLinkAdd(); // wrapped so the click event itself is never passed through as folderId
@@ -13996,13 +14211,19 @@ function showRateBucket(rows, typeRe){
    average of each Account Manager's own rate (AMs with no check-ins that
    week are left out of the average). */
 function showRateAmNames(){ return (picklists.accountManager||[]).map(a=>(a||'').trim()).filter(Boolean); }
-function showRateReportData(weekKey, am){
+// agencyQuery (optional): the page's "Search agency" text. The report card
+// then covers only matching agencies, so it agrees with the panels below
+// it; Copy report copies that filtered version. The emailed report is
+// built on the server for all agencies, so Email to me is turned off
+// while a search is active (see showRateReportHTML).
+function showRateReportData(weekKey, am, agencyQuery){
   const pocByName=agencyPocByNameMap();
+  const q=(agencyQuery||'').trim().toLowerCase();
   // weekKey may be a month key (YYYY-MM) too; see srInPeriod()
-  const inWeek=(store.notes||[]).filter(n=>srInPeriod(n, weekKey));
+  const inWeek=(store.notes||[]).filter(n=>srInPeriod(n, weekKey) && (!q || (n.agency||'').toLowerCase().includes(q)));
   const amOf=n=>(pocByName.get((n.agency||'').trim())||'').trim();
   const cad=list=>({ weekly:showRateAccountCounts(list.filter(n=>/^week\s/i.test((n.checkinType||'').trim()))), monthly:showRateAccountCounts(list.filter(n=>/^month\s/i.test((n.checkinType||'').trim()))) });
-  const base={weekKey, weekLabel:srPeriodLabel(weekKey), isMonth:srIsMonthKey(weekKey), am:am||''};
+  const base={weekKey, weekLabel:srPeriodLabel(weekKey), isMonth:srIsMonthKey(weekKey), am:am||'', agencyQuery:(agencyQuery||'').trim()};
   if(am) return Object.assign(base, cad(inWeek.filter(n=>amOf(n)===am)));
   const perAm=showRateAmNames().map(name=>Object.assign({am:name}, cad(inWeek.filter(n=>amOf(n)===name))));
   const team=c=>{
@@ -14017,7 +14238,7 @@ function showRateReportData(weekKey, am){
 function showRateReportText(r){
   const pct=v=>v==null?'n/a (no check-ins)':v+'%';
   const block=(title,b)=>[title,'Total check-ins: '+b.total,'Showed: '+b.show,'No show: '+b.noShow,'Average show rate: '+pct(b.rate)].join('\n');
-  const lines=['Show Rate Report: '+(r.am||'All Account Managers'),(r.isMonth?'Month: ':'Week: ')+r.weekLabel,'',block('WEEKLY CHECK-INS',r.weekly),'',block('MONTHLY CHECK-INS',r.monthly)];
+  const lines=['Show Rate Report: '+(r.am||'All Account Managers'),(r.isMonth?'Month: ':'Week: ')+r.weekLabel,...(r.agencyQuery?['Agencies matching: '+r.agencyQuery]:[]),'',block('WEEKLY CHECK-INS',r.weekly),'',block('MONTHLY CHECK-INS',r.monthly)];
   if(!r.am && r.perAm && r.perAm.length){
     lines.push('','BY ACCOUNT MANAGER (weekly / monthly show rate)');
     r.perAm.forEach(p=>lines.push(p.am+': '+pct(p.weekly.rate)+' / '+pct(p.monthly.rate)));
@@ -14032,7 +14253,10 @@ function showRateReportHTML(r){
       <div><dt>Total check-ins</dt><dd>${b.total}</dd></div>
       <div><dt>Showed</dt><dd>${b.show}</dd></div>
       <div><dt>No show</dt><dd>${b.noShow}</dd></div>
-      <div class="sr-rep-rate"><dt>Average show rate</dt><dd>${pct(b.rate)}</dd></div>
+      ${r.am
+        ? `<div class="sr-rep-rate"><dt>Average show rate</dt><dd>${pct(b.rate)}</dd></div>`
+        : `<div class="sr-rep-rate"><dt>Average of AM rates</dt><dd>${pct(b.rate)}</dd></div>
+           <div><dt>Overall (showed ÷ total)</dt><dd>${b.total?Math.round(b.show/b.total*100)+'%':'—'}</dd></div>`}
     </dl></div>`;
   const amRate=b=>pct(b.rate)+(b.total?` <span class="sr-rep-dim">(${b.show} of ${b.total})</span>`:'');
   const perAm=!r.am && r.perAm && r.perAm.length ? `<div class="sr-rep-am"><h4>Each Account Manager's own rate</h4><ul>${r.perAm.map(p=>`<li><span class="sr-rep-am-name">${esc(p.am)}</span><span>Weekly ${amRate(p.weekly)}</span><span>Monthly ${amRate(p.monthly)}</span></li>`).join('')}</ul></div>` : '';
@@ -14041,12 +14265,12 @@ function showRateReportHTML(r){
   const lastBtn=r.weekKey!==lastKey ? `<button type="button" class="btn ghost" id="srLastWeekBtn">Use last ${unit}</button>` : '';
   return `<div class="panel sr-rep">
     <div class="sr-rep-head">
-      <div><h3>Show rate report: ${esc(r.am||'All Account Managers')}</h3><p>${r.isMonth?'':'Week of '}${esc(r.weekLabel)}${r.weekKey===lastKey?' (last '+unit+')':''}</p></div>
-      <div class="sr-rep-actions">${lastBtn}<button type="button" class="btn ghost" id="srCopyBtn">Copy report</button><button type="button" class="btn" id="srEmailBtn"${myEmail?'':' disabled'}>Email to me</button></div>
+      <div><h3>Show rate report: ${esc(r.am||'All Account Managers')}${r.agencyQuery?' · agencies matching “'+esc(r.agencyQuery)+'”':''}</h3><p>${r.isMonth?'':'Week of '}${esc(r.weekLabel)}${r.weekKey===lastKey?' (last '+unit+')':''}</p></div>
+      <div class="sr-rep-actions">${lastBtn}<button type="button" class="btn ghost" id="srCopyBtn">Copy report</button><button type="button" class="btn" id="srEmailBtn"${myEmail && !r.agencyQuery?'':' disabled'}${r.agencyQuery?' title="Clear the agency search to email the full report"':''}>Email to me</button></div>
     </div>
     <div class="sr-rep-grid">${col('Weekly check-ins',r.weekly)}${col('Monthly check-ins',r.monthly)}</div>
     ${perAm}
-    <p class="sr-rep-note">Counted once per account per day. Skip and Rescheduled are not included.${r.am?'':' The average show rate is the average of each Account Manager\'s own rate.'}${myEmail?' Email to me sends this report to '+esc(myEmail)+'.':''}</p>
+    <p class="sr-rep-note">Counted once per account per day. Skip and Rescheduled are not included.${r.am?'':' "Average of AM rates" averages each Account Manager\'s own rate; "Overall" divides all shows by all check-ins.'}${myEmail?' Email to me sends this report to '+esc(myEmail)+'.':''}</p>
   </div>`;
 }
 function bindShowRateReport(r){
@@ -14076,13 +14300,12 @@ function bindShowRateReport(r){
       if(!res.ok || j.error) throw new Error(j.error==='Invalid credential.'?'Your sign-in has expired. Sign in again to send the report.':(j.error||'Could not send the report right now.'));
       toast('Report sent to '+j.data.to);
     }catch(e){ toast(e.message||'Could not send the report right now.'); }
-    em.disabled=!myEmail; em.textContent=label;
+    em.disabled=!myEmail || !!r.agencyQuery; em.textContent=label;
   };
 }
 /* agencyQuery: the "Search agency" box — a case-insensitive part of the
-   agency name. It narrows the Weekly/Monthly panels and the check-in
-   table; the report card above them stays per Account Manager, since
-   that's what Copy report / Email to me send. */
+   agency name. It narrows the Weekly/Monthly panels, the check-in
+   table and the report card above them (see showRateReportData). */
 function showRateStatsFor(weekKey, amFilter, agencyQuery){
   const pocByName = amFilter ? agencyPocByNameMap() : null;
   const q=(agencyQuery||'').trim().toLowerCase();
@@ -14194,7 +14417,7 @@ function renderShowRateBody(){
     showRateCadenceFilter==='monthly' ? '' : showRatePanelHTML('Weekly check-ins', stats.weekly, unit),
     showRateCadenceFilter==='weekly' ? '' : showRatePanelHTML('Monthly check-ins', stats.monthly, unit),
   ].filter(Boolean);
-  const report=showRateReportData(key, showRateAmFilter);
+  const report=showRateReportData(key, showRateAmFilter, showRateAgencyQuery);
   body.innerHTML = `
     ${showRateReportHTML(report)}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
