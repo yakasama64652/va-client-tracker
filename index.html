@@ -421,6 +421,14 @@
   button.lb-avatar:focus-visible{outline:2px solid var(--snow);outline-offset:3px}
   .avatar-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:220px;padding:6px;border-radius:12px;background:var(--basalt);border:1px solid var(--fissure);box-shadow:0 18px 40px -16px rgba(0,0,0,.55)}
   .avatar-menu[hidden]{display:none}
+  .avatar-menu-access{margin:4px 10px 8px;padding-bottom:8px;border-bottom:1px solid var(--fissure-soft);font-size:12px;line-height:1.45;color:var(--ash)}
+  .avatar-menu-access:empty{display:none}
+  /* View-only accounts (see applyDrawerAccess / the agency detail pane) */
+  .drawer-ro-note,.amd-ro-note{padding:10px 12px;border-radius:10px;border:1px solid var(--fissure-soft);background:var(--basalt-3,rgba(127,127,127,.08));color:var(--snow);font-size:12.5px;line-height:1.45}
+  .drawer-ro-note{margin:14px 22px 0}
+  .amd-ro-note{margin:0 0 14px}
+  .amd-detail:has(.amd-ro-note) [data-del], .amd-detail:has(.amd-ro-note) [data-va-add], .amd-detail:has(.amd-ro-note) [data-va-del]{display:none !important}
+  .amd-detail:has(.amd-ro-note) [data-inline-kind]{pointer-events:none}
   .avatar-menu-lbl{margin:4px 10px 6px;font-size:11px;font-weight:600;color:var(--ash-dim)}
   .avatar-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--snow);font:inherit;font-size:13px;text-align:left;cursor:pointer}
   .avatar-menu button svg{width:16px;height:16px;flex:none;color:var(--ash)}
@@ -3496,6 +3504,7 @@
         <div class="lb-avatar-wrap">
           <button type="button" class="lb-avatar" id="lbAvatar" title="Account and data tools" aria-haspopup="menu" aria-expanded="false" aria-controls="avatarMenu">LA</button>
           <div class="avatar-menu" id="avatarMenu" role="menu" hidden>
+            <p class="avatar-menu-access" id="avatarAccess"></p>
             <p class="avatar-menu-lbl">Data tools</p>
             <button type="button" role="menuitem" id="importBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg>Import a backup…</button>
             <button type="button" role="menuitem" class="danger" id="resetBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>Restore original data…</button>
@@ -4166,6 +4175,7 @@ async function commitInlineEdit(fieldKind, recordId, newVal){
   if(cfg.kind==='va'){
     const rec=(store.vas||[]).find(v=>v.id===recordId); if(!rec) return;
     if(newVal===(rec[cfg.key]||'')) return;
+    if(!guardVa(rec)){ render(); return; }
     if(cfg.key==='retention' && (newVal==='Terminated' || newVal==='Resigned')){
       openVaDrawer(rec.agency_id, rec.id);
       requestAnimationFrame(()=>{
@@ -4179,6 +4189,7 @@ async function commitInlineEdit(fieldKind, recordId, newVal){
   } else {
     const rec=(store.agency||[]).find(a=>a.id===recordId); if(!rec) return;
     if(newVal===(rec[cfg.key]||'')) return;
+    if(!guardAgency(rec)){ render(); return; }
     if(cfg.key==='status' && newVal==='Cancelled'){
       const idx=store.agency.findIndex(a=>a.id===recordId); if(idx<0) return;
       openDrawer(idx);
@@ -4193,6 +4204,7 @@ async function commitInlineEdit(fieldKind, recordId, newVal){
   }
 }
 async function inlineSaveVaField(rec, key, newVal){
+  if(!canEditVa(rec)) return; // callers check first (guardVa); this is the backstop
   const _before={...rec};
   rec[key]=newVal;
   if(CLOUD && supa){ try{ await dbFrom(TABLES.vas).update({[key]:newVal}).eq('id',rec.id); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
@@ -4212,6 +4224,7 @@ async function inlineSaveVaField(rec, key, newVal){
   refreshUI();
 }
 async function inlineSaveAgencyField(rec, key, newVal){
+  if(!canEditAgency(rec)) return; // callers check first (guardAgency); this is the backstop
   const _before={...rec};
   rec[key]=newVal;
   if(CLOUD && supa){ try{ await dbFrom(TABLES.agency).update({[key]:newVal}).eq('id',rec.id); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
@@ -5048,6 +5061,101 @@ function ensureSupa(){
 }
 /* ============ login gate (shared team passcode) ============ */
 const AUTH_FLAG    = 'lava_auth_ok';
+/* ===================== Account edit rights =====================
+   Everyone signed in can read every account. Only the account's Account
+   Manager (its POC), the Executive Assistant whose "Supports" names her,
+   and admins can change it. api/_access.js decides and api/write.js
+   refuses everything else; myAccess (op 'myAccess', loaded at sign-in)
+   only lets the page say so up front instead of after a failed save.
+   While the server isn't enforcing (ACCOUNT_ADMIN_EMAILS not set in
+   Vercel) everything stays editable, as before. */
+let myAccess={loaded:false, enforced:false, admin:false, amNames:[]};
+const myAccountsOff={}; // "My accounts" filters the user changed by hand this session
+const accLc=s=>String(s||'').trim().toLowerCase();
+function amNameMatches(poc, fullName){ const a=accLc(poc), n=accLc(fullName); return !!a && (a===n || a===n.split(/\s+/)[0]); }
+function canAdmin(){ return !myAccess.enforced || myAccess.admin; }
+function canEditPoc(poc){ return canAdmin() || myAccess.amNames.some(n=>amNameMatches(poc,n)); }
+function canEditAgency(ag){ return canAdmin() || !!(ag && canEditPoc(ag.poc)); }
+function canEditAgencyId(id){ return canAdmin() || canEditAgency((store.agency||[]).find(a=>a.id===id)); }
+function canEditAgencyName(name){ if(canAdmin()) return true; const n=accLc(name); return !!n && (store.agency||[]).some(a=>accLc(a.agency)===n && canEditAgency(a)); }
+function canEditVa(va){ return canAdmin() || !!(va && canEditAgencyId(va.agency_id)); }
+function agencyForName(name){ const n=accLc(name); return (store.agency||[]).find(a=>accLc(a.agency)===n) || {agency:name||'', poc:''}; }
+function viewOnlyMsg(ag){
+  const name=ag&&ag.agency?ag.agency:'this account', poc=String(ag&&ag.poc||'').trim();
+  return (poc && !/^(unassigned|cancelled)$/i.test(poc))
+    ? `Only ${poc} and their Executive Assistant can change ${name}.`
+    : `${name} has no Account Manager yet, so only an admin can change it.`;
+}
+function guardAgency(ag){ if(canEditAgency(ag)) return true; toastError(viewOnlyMsg(ag)); return false; }
+function guardAgencyId(id){ return guardAgency((store.agency||[]).find(a=>a.id===id) || {agency:'', poc:''}); }
+function guardAgencyName(name){ if(canEditAgencyName(name)) return true; toastError(viewOnlyMsg(agencyForName(name))); return false; }
+function guardVa(va){ return guardAgencyId(va && va.agency_id); }
+function guardAdmin(){ if(canAdmin()) return true; toastError('Only an admin can do this.'); return false; }
+/* The dashboard's POC value for the signed-in AM (or the AM her EA
+   supports): "Alicia" for Internal Data's "Alicia Almanza". */
+function myPocValue(){
+  if(!myAccess.amNames.length) return '';
+  const opts=(picklists && picklists.accountManager)||[];
+  for(const n of myAccess.amNames){ const p=opts.find(o=>amNameMatches(o,n)); if(p) return p; }
+  return (store.agency||[]).map(a=>a.poc).find(p=>myAccess.amNames.some(n=>amNameMatches(p,n))) || '';
+}
+/* "My accounts" (review item 44): an AM or EA lands on her own accounts.
+   Each filter can still be set to All or anyone else, and once changed by
+   hand it stays that way for the session. Admins who aren't an AM keep
+   seeing everything. */
+function applyMyAccountsDefaults(first){
+  const p=myPocValue(); if(!p) return;
+  if(tab==='agency' && !myAccountsOff.poc && filters.poc===undefined) filters.poc=p;
+  if(tab==='notes' && !myAccountsOff.accountManager && filters.accountManager===undefined) filters.accountManager=p;
+  if(first){
+    if(!scrFilters.am) scrFilters.am=p;
+    if(!showRateAmFilter) showRateAmFilter=p;
+    if(!kpiFilters.am) kpiFilters.am=p;
+    if(!repFilters.poc) repFilters.poc=p;
+  }
+}
+async function loadMyAccess(){
+  try{
+    const d=await kpiCall('myAccess');
+    myAccess={loaded:true, enforced:!!(d&&d.enforced), admin:!!(d&&d.admin), amNames:Array.isArray(d&&d.amNames)?d.amNames:[]};
+  }catch(e){ console.warn('Could not check account access; the server still checks it on every save.', e); myAccess.loaded=true; }
+  renderAccessSummary();
+  applyMyAccountsDefaults(true);
+  try{ refreshUI(); }catch(e){ console.error(e); }
+}
+function renderAccessSummary(){
+  const el=document.getElementById('avatarAccess');
+  if(el){
+    const mine=myPocValue();
+    el.textContent = myAccess.admin ? 'Admin: you can change every account.'
+      : !myAccess.enforced ? 'Everyone can change every account for now.'
+      : mine ? `You can change ${mine}'s accounts. Everyone else's are view-only.`
+      : 'You can view every account. Only its Account Manager and their EA can change it.';
+  }
+  const admin=canAdmin();
+  ['importBtn','resetBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=admin?'':'none'; });
+  const lbl=document.querySelector('#avatarMenu .avatar-menu-lbl'); if(lbl) lbl.style.display=admin?'':'none';
+}
+/* Opening a record you can't change shows it read-only: every field
+   disabled, no Save, and a line saying who can change it. */
+function applyDrawerAccess(){
+  let msg='';
+  if(drawerMode==='va'){ const ag=agencyById(vaAgencyId); if(!canEditAgency(ag)) msg=viewOnlyMsg(ag||{agency:'',poc:''}); }
+  else if(editIndex!=null && (tab==='agency'||tab==='notes')){
+    const rec=store[tab][editIndex];
+    if(tab==='agency' && !canEditAgency(rec)) msg=viewOnlyMsg(rec);
+    if(tab==='notes' && rec && !canEditAgencyName(rec.agency)) msg=viewOnlyMsg(agencyForName(rec.agency));
+  }
+  const ro=!!msg;
+  document.getElementById('drawer').classList.toggle('drawer-ro', ro);
+  let note=document.getElementById('drawerRoNote');
+  if(!note){ note=document.createElement('div'); note.id='drawerRoNote'; note.className='drawer-ro-note'; note.setAttribute('role','note'); const body=document.getElementById('drawerBody'); body.parentNode.insertBefore(note, body); }
+  note.style.display=ro?'':'none'; note.textContent=ro?('View only. '+msg):'';
+  if(ro) document.querySelectorAll('#drawerBody input, #drawerBody select, #drawerBody textarea, #drawerBody button').forEach(el=>{ el.disabled=true; });
+  const save=document.getElementById('drawerSave'); if(save) save.style.display=ro?'none':'';
+  const ob=document.getElementById('drawerLaunchOB'); if(ob && ro) ob.style.display='none';
+  const cancel=document.getElementById('drawerCancel'); if(cancel) cancel.textContent=ro?'Close':'Cancel';
+}
 let myEmail = ''; // the verified Google email of whoever is currently logged in — used to attribute "last viewed by"
 /* dbId maps a legacy passcode portal to its app_access row. account-
    directors, training-manager, training-team, AND team-leaders all
@@ -5339,6 +5447,7 @@ function enterApp(){
     showPostLoginLoader();
     setTab('agency'); renderAlerts(); moveSeam();
     loadInternalTeam();
+    loadMyAccess();
     loadVaAccountEmails();
     scoutStart();
     /* The percentage tracks boot()'s real Supabase fetches (see
@@ -5687,7 +5796,7 @@ function renderLbPageTitle(t){
 }
 function setTab(t){
   _viewTransitionGen++; // invalidates any still-pending Ember Beam transition — see runEmberBeamTransition()
-  tab=t; sortKey=null; search=''; filters={}; notesPage=1; agencyPage=1;
+  tab=t; sortKey=null; search=''; filters={}; notesPage=1; agencyPage=1; applyMyAccountsDefaults();
   agencyVaViewMode='grouped'; agencyVaNameSort='default';
   toggleFiltersPanel(false);
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
@@ -6622,6 +6731,7 @@ async function mergeDuplicateAgencies(sig){
   const keep=dupeKeepCandidate(members);
   const others=members.filter(m=>m.id!==keep.id);
   if(!others.length) return;
+  if(!members.every(canEditAgency)){ toastError('You can only merge accounts that are all yours.'); return; }
   const vaCount=others.reduce((s,o)=>s+amhVasFor(o.id).length,0);
   const msg=`Merge ${others.length} record${others.length===1?'':'s'} into “${keep.agency||'(unnamed agency)'}”?\n\n`+
     `${vaCount} VA${vaCount===1?'':'s'} will move over, any filled-in field the other record${others.length===1?'':'s'} `+
@@ -6795,6 +6905,7 @@ function amhWireCompleteness(){
 function amhDeleteAgency(agencyId, e){
   const idx=(store.agency||[]).findIndex(a=>a.id===agencyId); if(idx<0) return;
   const rec=store.agency[idx];
+  if(!guardAgency(rec)) return;
   showConfirm(e, 'Delete this agency account? This also removes it from Agency Accountability.', async ()=>{
     store.agency.splice(idx,1);
     if(CLOUD && supa){ try{ await dbFrom(TABLES.agency).delete().eq('id',rec.id); }catch(err){ console.error(err); toastError(CLOUD_DELETE_FAILED); save(); } }
@@ -6964,6 +7075,7 @@ function amhWireConcerns(){
     sel.onchange=async ()=>{
       const id=sel.dataset.concernResolved;
       const rec=(store.notes||[]).find(n=>n.id===id); if(!rec) return;
+      if(!guardAgencyName(rec.agency)){ sel.value=rec.resolved||''; return; }
       const newVal=sel.value;
       rec.resolved=newVal;
       if(CLOUD && supa){ try{ await dbFrom(TABLES.notes).update({resolved:newVal}).eq('id',rec.id); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
@@ -6975,6 +7087,7 @@ function amhWireConcerns(){
     btn.onclick=(e)=>{
       const id=btn.dataset.concernDelete;
       const idx=(store.notes||[]).findIndex(n=>n.id===id); if(idx<0) return;
+      if(!guardAgencyName(store.notes[idx].agency)) return;
       showConfirm(e, 'Delete this concern? This removes the underlying client note entirely.', async ()=>{
         const rec=store.notes[idx];
         store.notes.splice(idx,1);
@@ -7273,7 +7386,7 @@ function buildFilters(){
         const lbl=(o && typeof o==='object')?o.label:o;
         return `<option value="${esc(val)}"${filters[key]===val?' selected':''}>${esc(lbl)}</option>`;
       }).join('');
-    sel.onchange=()=>{ filters[key]=sel.value; if(tab==='notes'){ notesPage=1; renderStats(); } else if(tab==='agency'){ agencyPage=1; } render(); updateFiltersUI(); };
+    sel.onchange=()=>{ filters[key]=sel.value; if(key==='poc'||key==='accountManager') myAccountsOff[key]=true; if(tab==='notes'){ notesPage=1; renderStats(); } else if(tab==='agency'){ agencyPage=1; } render(); updateFiltersUI(); };
     box.appendChild(sel);
   });
   const segBox=document.getElementById('agencyViewSeg'); if(segBox) segBox.innerHTML='';
@@ -7856,7 +7969,9 @@ function amdBuildDetailHtml(sel){
   };
   const emailAddr=(sel.mustContact||'').trim();
   const mailIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
-  return `
+  // Not yours: say who can change it; CSS hides the delete/add buttons.
+  const ro=!canEditAgency(sel);
+  return `${ro?`<div class="amd-ro-note" role="note">View only. ${esc(viewOnlyMsg(sel))}</div>`:''}
     <div class="amd-detail-head">
       <h2>${esc(sel.agency||'(unnamed agency)')}</h2>
       ${inlineFieldHTML('agency-status', sel.id, sel.status)}
@@ -8106,6 +8221,7 @@ document.addEventListener('click', e=>{
   if(box){
     const vaId=box.dataset.vaPhotoBox;
     const rec=(store.vas||[]).find(v=>v.id===vaId);
+    if(rec && !guardVa(rec)) return;
     if(rec && rec.photoUrl) openPhotoMenu(box, vaId);
     else { const input=box.parentElement.querySelector('[data-va-photo-input]'); if(input) input.click(); }
   }
@@ -8448,6 +8564,7 @@ function renderVaScorecardAllForAgency(agencyName){
 /* Delete a single saved scorecard record. Now also removes it from Supabase. */
 function confirmDeleteScorecard(id, e){
   const rec=(store.scorecards||[]).find(r=>r.id===id); if(!rec) return;
+  if(!guardAgencyId(rec.agencyId)) return;
   const label=(rec.type==='weekly'?'weekly':'monthly')+' scorecard'+(rec.date?(' from '+rec.date):'');
   showConfirm(e, 'Delete this '+label+'? This cannot be undone.', ()=>{
     store.scorecards = (store.scorecards||[]).filter(r=>r.id!==id);
@@ -8464,6 +8581,7 @@ function confirmDeleteScorecard(id, e){
 /* Edit a saved scorecard's component scores directly. */
 function openScorecardEdit(id){
   const rec=(store.scorecards||[]).find(r=>r.id===id); if(!rec) return;
+  if(!guardAgencyId(rec.agencyId)) return;
   scEditId=id; scType=rec.type; scVaId=rec.vaId; scAgencyId=rec.agencyId;
   const va=(store.vas||[]).find(v=>v.id===rec.vaId)||null;
   const agency=agencyById(rec.agencyId)||(va?agencyById(va.agency_id):null)||null;
@@ -9383,6 +9501,7 @@ function openQuickNoteFromScorecard(){
 /* Persist the submission locally AND to Supabase so teammates can see it. */
 function scSubmit(){
   const scope=document.getElementById('scBody'); if(!scope) return;
+  if(!guardAgencyId(scAgencyId)) return;
   const missing=[...scope.querySelectorAll('[required]')].some(el=>{
     if(el.type==='radio'){ const grp=scope.querySelectorAll(`input[name="${el.name}"]`); return ![...grp].some(r=>r.checked); }
     return !String(el.value||'').trim();
@@ -10196,6 +10315,7 @@ function scoutFieldLabel(kind, k){
 async function scoutApplyFix(f){
   const rec=f.kind==='va'?(store.vas||[]).find(x=>x.id===f.rec.id):(store.agency||[]).find(x=>x.id===f.rec.id);
   if(!rec){ toast('That record is gone. Nothing changed.'); return false; }
+  if(!(f.kind==='va'?guardVa(rec):guardAgency(rec))) return false;
   const before={...rec};
   Object.keys(f.changes).forEach(k=>{ rec[k]=f.changes[k]; });
   if(f.kind==='agency' && f.changes.teamLeader) delete rec._tlVacated;
@@ -11361,6 +11481,7 @@ function openVaDrawer(agencyId, vaId){
   openDrawerEl();
 }
 function openDrawerEl(){
+  applyDrawerAccess();
   document.getElementById('scrim').classList.add('open');
   document.getElementById('drawer').classList.add('open');
   document.getElementById('drawer').setAttribute('aria-hidden','false');
@@ -11383,6 +11504,16 @@ function readDrawerValues(){
 async function saveDrawer(){
   if(drawerMode==='va') return saveVa();
   const vals=readDrawerValues();
+  {
+    const cur=editIndex!=null ? store[tab][editIndex] : null;
+    if(tab==='agency'){
+      if(cur && !guardAgency(cur)) return;
+      if(!cur && !canEditPoc(vals.poc)){ toastError('Set yourself as the POC to add this account. Only an admin can add accounts for someone else.'); return; }
+    } else if(tab==='notes'){
+      if(cur && !guardAgencyName(cur.agency)) return;
+      if((vals.agency||'').trim() && !guardAgencyName(vals.agency)) return;
+    } else if(!guardAdmin()) return;
+  }
   /* A client note needs at least a date and an agency, plus the VA when
      that agency has VAs on record — otherwise it can't show up on the
      agency, the VA or any report. */
@@ -11519,6 +11650,7 @@ document.addEventListener('keydown', e=>{
    explicit save/cancel mode. */
 async function launchOBSheet(){
   if(tab!=='agency') return;
+  if(editIndex!=null && !guardAgency(store.agency[editIndex])) return;
   const vals=readDrawerValues();
   SCHEMA[tab].fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
   let agencyId;
@@ -11612,6 +11744,7 @@ function closeCancelModal(revert){
 async function commitAgencyCancellation(){
   const dateInput=document.getElementById('cancelDateInput');
   if(!dateInput || !dateInput.value){ alert('Please choose a cancellation date.'); return; }
+  if(editIndex!=null && !guardAgency(store.agency[editIndex])) return;
   const vals=readDrawerValues();
   SCHEMA.agency.fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
   vals.status='Cancelled';
@@ -11649,6 +11782,7 @@ async function commitAgencyCancellation(){
    resignation/termination date before persisting. Fires when Retention is
    changed to "Resigned" or "Terminated" in the VA drawer. */
 async function commitVaRetention(){
+  if(!guardAgencyId(vaAgencyId)) return;
   const dateInput=document.getElementById('cancelDateInput');
   if(!dateInput || !dateInput.value){ alert('Please choose a date.'); return; }
   const vals=readDrawerValues();
@@ -11694,6 +11828,7 @@ async function commitVaRetention(){
 }
 function fmtDispPlain(s){ const d=parseAnyDate(s); if(!d) return s||''; const z=n=>('0'+n).slice(-2); return z(d.getMonth()+1)+'/'+z(d.getDate())+'/'+d.getFullYear(); }
 async function saveVa(){
+  if(!guardAgencyId(vaAgencyId)) return;
   const vals=readDrawerValues();
   VA_SCHEMA.fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
   store.vas = store.vas || [];
@@ -11760,6 +11895,9 @@ function showConfirm(e, message, onYes, opts){
 async function confirmDelete(index, e){
   const rec=store[tab][index]; if(!rec) return;
   const delTab=tab;
+  if(delTab==='agency'){ if(!guardAgency(rec)) return; }
+  else if(delTab==='notes'){ if(!guardAgencyName(rec.agency)) return; }
+  else if(!guardAdmin()) return;
   const agVas = delTab==='agency' ? (store.vas||[]).filter(v=>v.agency_id===rec.id) : [];
   const msg = delTab==='agency'
     ? `Delete “${rec.agency||'this agency'}”${agVas.length?` and its ${agVas.length} VA${agVas.length===1?'':'s'}`:''}?`
@@ -11798,6 +11936,7 @@ async function confirmDelete(index, e){
 }
 async function confirmDeleteVa(id, e){
   const rec=(store.vas||[]).find(v=>v.id===id); if(!rec) return;
+  if(!guardVa(rec)) return;
   showConfirm(e, 'Remove this VA?', async ()=>{
     store.vas = store.vas.filter(v=>v.id!==id);
     if(CLOUD && supa){ try{ await dbFrom(TABLES.vas).delete().eq('id',id); }catch(err){ console.error(err); toastError(CLOUD_DELETE_FAILED); save(); } }
@@ -11867,6 +12006,7 @@ function typedConfirm({title, body, word, confirmLabel}){
   });
 }
 function importJson(file){
+  if(!guardAdmin()) return;
   const r=new FileReader();
   r.onload=async ()=>{
     let obj;
@@ -11909,7 +12049,7 @@ document.getElementById('searchClearBtn').onclick=()=>{
 document.getElementById('addBtn').onclick=()=>openDrawer(null);
 document.getElementById('filtersTriggerBtn').onclick=()=>toggleFiltersPanel();
 document.getElementById('filtersClearBtn').onclick=()=>{
-  filters={};
+  filters={}; myAccountsOff.poc=true; myAccountsOff.accountManager=true;
   if(tab==='notes') notesPage=1; else if(tab==='agency') agencyPage=1;
   buildFilters(); render();
 };
@@ -11936,6 +12076,7 @@ document.getElementById('exportJson').onclick=exportJson;
 document.getElementById('exportCsv').onclick=exportCsv;
 document.getElementById('resetBtn').onclick=async ()=>{
   setAvatarMenu(false);
+  if(!guardAdmin()) return;
   const ok=await typedConfirm({
     title:'Restore the original spreadsheet data?',
     body:'This deletes every agency and client record in the cloud, for everyone on the team, and puts back the original starter data. Download a backup first if you might need the current data.',
@@ -17346,6 +17487,7 @@ async function sopCloudLoad(){
 }
 /* Save a patch for one VA — local immediately, cloud (debounced) if available. */
 function sopSet(vaId, patch){
+  { const va=(store.vas||[]).find(v=>v.id===vaId); if(va && !guardVa(va)) return; }
   const cur=sopFor(vaId);
   sopData[vaId]={...cur, ...patch};
   saveSopsLocal();
@@ -17699,6 +17841,7 @@ async function carrierCloudLoadOne(agencyId){
 /* Read the current modal inputs, persist locally, then (debounced) to cloud. */
 function carrierCollect(){
   if(!_carrierAgencyId) return;
+  if(!guardAgencyId(_carrierAgencyId)) return;
   const body=document.getElementById('carBody'); if(!body) return;
   const carriers=[...body.querySelectorAll('input[name="carCarrier"]:checked')].map(c=>c.value);
   const training=[...body.querySelectorAll('input[name="carTraining"]:checked')].map(c=>c.value);

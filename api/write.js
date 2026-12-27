@@ -9,6 +9,7 @@
    service-role key. Only this endpoint (and the Supabase SQL editor) can
    write to these tables — the public anon key cannot. */
 const { verifyToken, verifyFtToken } = require('./_session');
+const access = require('./_access'); // who may change which account
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 
@@ -317,6 +318,17 @@ module.exports = async function handler(req, res) {
     await handleKpi(op, body, me, serviceKey, res);
     return;
   }
+  // The signed-in person's edit rights, so the page can show their own
+  // accounts first and mark everyone else's as view-only (see _access.js).
+  if (!isFt && op === 'myAccess') {
+    const me = await verifyToken(credentialHash);
+    if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
+    try {
+      const acc = await access.accessFor(SUPABASE_URL, serviceKey, me);
+      res.status(200).json({ data: { enforced: acc.enforced, admin: acc.admin, amNames: acc.amNames }, error: null });
+    } catch (e) { console.error('myAccess failed', e); res.status(200).json({ data: null, error: 'Could not check your access right now.' }); }
+    return;
+  }
   if (!isFt && MAIL_OPS.has(op)) {
     const me = await verifyToken(credentialHash);
     if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
@@ -352,6 +364,20 @@ module.exports = async function handler(req, res) {
 
   const email = isFt ? await verifyFtToken(credentialHash) : await verifyToken(credentialHash);
   if (!email) { res.status(403).json({ error: 'Invalid credential.' }); return; }
+
+  // Everyone can read every account; only its Account Manager, her EA and
+  // admins can change it (api/_access.js).
+  if (!isFt) {
+    try {
+      const acc = await access.accessFor(SUPABASE_URL, serviceKey, email);
+      const denied = await access.checkWrite(acc, { table, op, payload, match, matchNot, onConflict, fn, args });
+      if (denied) { res.status(403).json({ data: null, error: denied }); return; }
+    } catch (e) {
+      console.error('access check failed', e);
+      res.status(500).json({ data: null, error: 'Could not check your access right now. Try again.' });
+      return;
+    }
+  }
 
   try {
     const headers = {
