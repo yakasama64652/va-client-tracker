@@ -958,6 +958,37 @@
   .eval-email-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--fissure-soft)}
   .va-card-main{flex:1;min-width:0}
   .va-card-top{display:flex;align-items:center;gap:10px}
+  /* Today page (review item 41) */
+  #todayView{max-width:1240px}
+  .td-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:4px 0 18px}
+  .td-greet{margin:0;font-family:var(--display);font-size:22px;font-weight:700;color:var(--snow)}
+  .td-date{margin:4px 0 0;font-size:13px;color:var(--ash)}
+  .td-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+  .td-tile{display:flex;flex-direction:column;gap:3px;padding:14px 16px;border-radius:var(--r-sm);border:1px solid var(--fissure-soft);background:var(--basalt-2,var(--basalt))}
+  .td-tile b{font-family:var(--display);font-size:26px;line-height:1.1;color:var(--snow);font-variant-numeric:tabular-nums}
+  .td-tile span{font-size:12.5px;color:var(--ash)}
+  .td-tile small{font-size:11.5px;color:var(--ash-dim)}
+  .td-cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:980px){ .td-cols{grid-template-columns:1fr} }
+  .td-panel{padding:16px 18px}
+  .td-group + .td-group{margin-top:18px}
+  .td-group h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-family:var(--display);font-size:14px;font-weight:700;color:var(--snow)}
+  .td-count{min-width:22px;padding:1px 7px;border-radius:999px;background:var(--basalt-3,var(--basalt));border:1px solid var(--fissure-soft);font-size:11.5px;font-weight:600;color:var(--ash);text-align:center;font-variant-numeric:tabular-nums}
+  .td-row{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:var(--r-sm);border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s}
+  .td-row + .td-row{border-top-color:var(--fissure-soft)}
+  .td-row:hover{background:var(--basalt-2,var(--basalt));border-color:var(--fissure-soft)}
+  .td-row:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
+  .td-when{flex:none;min-width:84px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;text-align:center;white-space:nowrap;border:1px solid var(--fissure);color:var(--ash)}
+  .td-when.ov{color:var(--red);border-color:var(--red)}
+  .td-when.today{color:var(--orange);border-color:var(--orange)}
+  .td-when.soon{color:var(--amber);border-color:var(--amber)}
+  .td-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  .td-main b{font-size:13px;font-weight:600;color:var(--snow);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .td-main span{font-size:12px;color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .td-none{margin:0;padding:6px 10px;font-size:12.5px;color:var(--ash-dim)}
+  .td-more{margin:6px 0 0 10px;padding:0;border:0;background:none;color:var(--magma);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+  .td-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--fissure-soft)}
+  @media (max-width:520px){ .td-row .log-ci-btn span{display:none} .td-row .log-ci-btn{padding:6px} .td-when{min-width:0} }
   .log-ci-btn{display:inline-flex;align-items:center;gap:6px;flex:none;padding:5px 10px;border-radius:999px;border:1px solid var(--fissure);background:var(--basalt-2);color:var(--snow);font:inherit;font-size:12px;font-weight:600;line-height:1.2;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s}
   .log-ci-btn:hover{border-color:var(--magma);background:var(--basalt-3)}
   .log-ci-btn:focus-visible{outline:2px solid var(--magma);outline-offset:2px}
@@ -3408,6 +3439,7 @@
       </div>
       <button type="button" class="lb-icon-btn sidebar-rail-btn" id="railViewBtn" data-rail="view" title="Switch view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></button>
       <select class="view-select" id="viewSelect" title="Switch view">
+        <option value="today">Today</option>
         <option value="dashboard">Main Dashboard</option>
         <option value="reports">Reports</option>
         <option value="sop">SOP</option>
@@ -3628,6 +3660,7 @@
   </div>
   <div class="panel" id="activityPanel" style="display:none;"></div>
   <div id="reportsView" style="display:none;"></div>
+  <div id="todayView" style="display:none;"></div>
   <div id="sopView" style="display:none;"></div>
   <div id="sopPortalView" style="display:none;">
     <div class="sop-portal-header">
@@ -5482,6 +5515,7 @@ function enterApp(){
     _dashStarted=true;
     showPostLoginLoader();
     setTab('agency'); renderAlerts(); moveSeam();
+    goToday(); // Today is the home page (review item 41)
     loadInternalTeam();
     loadMyAccess();
     loadVaAccountEmails();
@@ -5568,6 +5602,7 @@ function refreshUI(){
   if (tab === 'va-scorecard') { renderVaScorecard(); }
   else if (tab === 'activity') { renderActivity(); }
   else { buildFilters(); renderStats(); render(); if(tab==='agency'){ renderLbWidgets(); } }
+  if(typeof appView!=='undefined' && appView==='today') renderToday();
   if(typeof appView!=='undefined' && appView==='reports'){
     // Must branch on all three Reports sub-views, not just Accounts Hub vs.
     // "everything else" — a live update used to always re-render Overview
@@ -5810,6 +5845,7 @@ async function boot(onProgress){
 const $ = s=>document.querySelector(s);
 const tbody=$('#tbody'), thead=$('#thead');
 const LB_TAB_TITLES = {
+  today: ['Today', 'Check-ins, concerns and this week'],
   agency: ['Agency Accountability', 'Team Performance'],
   notes: ['Client Notes/Records', 'Check-ins &amp; Meetings'],
   activity: ['Activity History', 'Audit Trail'],
@@ -7159,6 +7195,116 @@ function openAddConcernFromAmHub(){
   _quickNoteReturnTab = tab;
   tab = 'notes';
   openDrawer(null, { date: scTodayISO(), isConcern:'Yes' });
+}
+/* ===================== Today (review item 41) =====================
+   The home page after sign-in: what needs doing now, on one screen.
+   Check-ins overdue / due today / coming up this week (each with Log
+   check-in), open concerns, and this week's numbers. An AM or EA sees her
+   own accounts; admins and everyone else see all of them, and anyone can
+   switch the Account Manager picker. Re-drawn by refreshUI() on any change. */
+let todayAm=null;            // null = default scope (see todayScopeAm)
+const todayExpanded={};      // which lists show every row
+function goToday(){ const vs=document.getElementById('viewSelect'); if(vs) vs.value='today'; setView('today'); }
+function todayScopeAm(){ return todayAm!=null ? todayAm : (myAccess.admin ? '' : myPocValue()); }
+function todayGreeting(){
+  const h=new Date().getHours(), part=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  const me=(internalTeamMembers||[]).find(m=>accLc(m.email)===accLc(myEmail) && m.name);
+  return part+(me?', '+String(me.name).trim().split(/\s+/)[0]:'');
+}
+function renderToday(){
+  const host=document.getElementById('todayView'); if(!host) return;
+  const am=todayScopeAm();
+  const agMap=agencyMap();
+  const agByName=new Map((store.agency||[]).map(a=>[accLc(a.agency),a]));
+  const inScope=ag=>!am || !!(ag && String(ag.poc||'').trim()===am);
+  const DAY=86400000;
+
+  const ci=[];
+  (store.vas||[]).forEach(v=>{
+    if(isRetiredRetention(v.retention)) return;
+    const d=parseAnyDate(v.nextCheckin); if(!d) return;
+    const ag=agMap.get(v.agency_id); if(!inScope(ag)) return;
+    const days=Math.round((d.getTime()-TODAY)/DAY); if(days>7) return;
+    ci.push({v, ag, days, d});
+  });
+  ci.sort((a,b)=>a.days-b.days || String(a.v.name||'').localeCompare(String(b.v.name||'')));
+  const over=ci.filter(x=>x.days<0), due=ci.filter(x=>x.days===0), soon=ci.filter(x=>x.days>0);
+
+  const concerns=(store.notes||[]).map((r,i)=>({r,i}))
+    .filter(({r})=>r.isConcern==='Yes' && r.resolved!=='Yes' && inScope(agByName.get(accLc(r.agency))))
+    .sort((a,b)=>((parseAnyDate(b.r.date)||0)-(parseAnyDate(a.r.date)||0)));
+
+  const ws=TODAY-((new Date(TODAY).getDay()+6)%7)*DAY, we=ws+7*DAY; // Monday..Sunday
+  const inWeek=x=>{ const d=parseAnyDate(x); return !!d && d.getTime()>=ws && d.getTime()<we; };
+  const weekNotes=(store.notes||[]).filter(r=>inWeek(r.date) && inScope(agByName.get(accLc(r.agency))));
+  const shows=weekNotes.filter(r=>r.status==='Show').length, noShows=weekNotes.filter(r=>r.status==='No show').length;
+  const vaById=new Map((store.vas||[]).map(v=>[v.id,v]));
+  const weekCards=(store.scorecards||[]).filter(sc=>inWeek(sc.date) && inScope(scrCardAgency(sc,vaById)));
+  const activeAccounts=(store.agency||[]).filter(a=>inScope(a) && a.status!=='Cancelled' && String(a.agency||'').trim()).length;
+
+  const tile=(num,label,hint)=>`<div class="td-tile"><b>${num}</b><span>${label}</span>${hint?`<small>${hint}</small>`:''}</div>`;
+  const fmtShort=d=>d.toLocaleDateString([], {month:'short', day:'numeric'});
+  const ciRow=x=>`<div class="td-row" data-td-agency="${esc(x.v.agency_id||'')}" tabindex="0" role="button" aria-label="Open ${esc(x.ag?x.ag.agency:'the agency')}">
+      <span class="td-when ${urgency(x.days)}">${esc(whenLabel(x.days))}</span>
+      <span class="td-main"><b>${esc(x.v.name||'(unnamed VA)')}</b><span>${esc(x.ag?x.ag.agency:'')}${x.ag&&x.ag.poc?' · '+esc(x.ag.poc):''} · ${fmtShort(x.d)}</span></span>
+      <button type="button" class="log-ci-btn" data-log-checkin="${esc(x.v.id)}" title="Log a check-in for ${esc(x.v.name||'this VA')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><path d="M9 14l2 2 4-4"/></svg><span>Log check-in</span></button>
+    </div>`;
+  const list=(key,title,rows,render,emptyText)=>{
+    const LIMIT=6, all=todayExpanded[key], shown=all?rows:rows.slice(0,LIMIT);
+    return `<section class="td-group">
+      <h3>${title} <span class="td-count">${rows.length}</span></h3>
+      ${rows.length ? shown.map(render).join('') : `<p class="td-none">${emptyText}</p>`}
+      ${rows.length>LIMIT ? `<button type="button" class="td-more" data-td-more="${key}">${all?'Show fewer':'Show all '+rows.length}</button>` : ''}
+    </section>`;
+  };
+  const concernRow=({r,i})=>`<div class="td-row" data-td-note="${i}" tabindex="0" role="button" aria-label="Open this concern">
+      <span class="td-when ${r.severity==='High'?'ov':r.severity==='Medium'?'soon':'up'}">${esc(r.severity||'Concern')}</span>
+      <span class="td-main"><b>${esc(r.agency||'—')}${r.va?' · '+esc(r.va):''}</b><span>${fmtDisp(r.date)}${(r.concernDetails||r.notes)?' · '+esc(String(r.concernDetails||r.notes).trim().slice(0,120)):''}</span></span>
+    </div>`;
+
+  const amOpts=(picklists.accountManager||[]);
+  host.innerHTML=`
+    <div class="td-head">
+      <div>
+        <p class="td-greet">${esc(todayGreeting())}</p>
+        <p class="td-date">${new Date(TODAY).toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</p>
+      </div>
+      <select class="filter" id="todayAmSel" aria-label="Whose accounts">
+        <option value=""${am===''?' selected':''}>All Account Managers</option>
+        ${amOpts.map(o=>`<option value="${esc(o)}"${o===am?' selected':''}>${esc(o)}${o===myPocValue()?' (you)':''}</option>`).join('')}
+      </select>
+    </div>
+    <div class="td-tiles">
+      ${tile(over.length+due.length, 'Check-ins due now', over.length?over.length+' overdue':'none overdue')}
+      ${tile(weekNotes.length, 'Notes logged this week')}
+      ${tile((shows+noShows)?Math.round(shows/(shows+noShows)*100)+'%':'—', 'Show rate this week', (shows+noShows)?shows+' of '+(shows+noShows)+' showed':'no check-ins yet')}
+      ${tile(weekCards.length, 'Scorecards this week')}
+      ${tile(concerns.length, 'Open concerns')}
+      ${tile(activeAccounts, 'Accounts', am?am+"'s":'all Account Managers')}
+    </div>
+    <div class="td-cols">
+      <div class="panel td-panel">
+        ${list('over','Overdue check-ins',over,ciRow,'Nothing overdue.')}
+        ${list('due','Due today',due,ciRow,'Nothing due today.')}
+        ${list('soon','Coming up this week',soon,ciRow,'Nothing else this week.')}
+      </div>
+      <div class="panel td-panel">
+        ${list('concerns','Open concerns',concerns,concernRow,'No open concerns.')}
+        <div class="td-links">
+          <button type="button" class="btn ghost" data-td-go="kpi">KPI report</button>
+          <button type="button" class="btn ghost" data-td-go="showrate">Show Rate report</button>
+          <button type="button" class="btn ghost" data-td-go="accounts">Accounts Hub</button>
+        </div>
+      </div>
+    </div>`;
+  const sel=document.getElementById('todayAmSel'); if(sel) sel.onchange=()=>{ todayAm=sel.value; renderToday(); };
+  const open=el=>{
+    if(el.dataset.tdAgency){ const vs=document.getElementById('viewSelect'); if(vs) vs.value='dashboard'; setView('dashboard'); goToAgencyRecord(el.dataset.tdAgency); }
+    else if(el.dataset.tdNote!=null){ _quickNoteReturnTab=tab; tab='notes'; openDrawer(+el.dataset.tdNote); }
+  };
+  host.querySelectorAll('.td-row').forEach(el=>{ el.onclick=()=>open(el); el.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(el); } }; });
+  host.querySelectorAll('[data-td-more]').forEach(b=>b.onclick=()=>{ todayExpanded[b.dataset.tdMore]=!todayExpanded[b.dataset.tdMore]; renderToday(); });
+  host.querySelectorAll('[data-td-go]').forEach(b=>b.onclick=()=>goReportsSub(b.dataset.tdGo));
 }
 /* One-click "Log check-in" (review item 42), on every VA card, VA header
    and bell alert: opens the Client Note drawer already filled in with
@@ -13158,11 +13304,13 @@ function renderSopArea(){
 }
 function setView(v){
   _viewTransitionGen++; // invalidates any still-pending Ember Beam transition — see runEmberBeamTransition()
-  appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : (v==='team-lead') ? 'team-lead' : 'dashboard';
+  appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : (v==='team-lead') ? 'team-lead' : (v==='today') ? 'today' : 'dashboard';
+  const isToday = appView==='today';
+  const tdv=document.getElementById('todayView'); if(tdv) tdv.style.display=isToday?'block':'none';
   const isRep = appView==='reports';
   const isSop = appView==='sop';
   const isTeamLead = appView==='team-lead';
-  const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=(isRep||isSop||isTeamLead)?'none':'flex';
+  const tabsEl=document.querySelector('.tabs'); if(tabsEl) tabsEl.style.display=(isRep||isSop||isTeamLead||isToday)?'none':'flex';
   const rv=document.getElementById('reportsView'); if(rv) rv.style.display=isRep?'block':'none';
   const sv=document.getElementById('sopView'); if(sv) sv.style.display=isSop?'block':'none';
   /* sopSubView is forced back to 'tracker' below whenever isSop (so the
@@ -13199,6 +13347,10 @@ function setView(v){
     updateTeamLeadSubnav();
     renderLbPageTitle('team-lead');
     renderTeamLeadArea();
+  } else if(isToday){
+    ['stats','mainToolbar','mainPanel','agencyDetailsPanel','vaScorecardPanel','activityPanel','lbWidgets'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    renderLbPageTitle('today');
+    renderToday();
   } else {
     loadVaAccountEmails();
     setTab(tab);
