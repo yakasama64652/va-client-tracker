@@ -284,6 +284,7 @@
     body.sidebar-collapsed .lb-sidebar{width:64px;padding:2px 10px 16px;overflow:visible}
     body.sidebar-collapsed .lb-sidebar .brand-txt,
     body.sidebar-collapsed .lb-sidebar .tab span,
+    body.sidebar-collapsed .lb-sidebar .main-nav-btn span,
     body.sidebar-collapsed .lb-sidebar .reports-subnav span,
     body.sidebar-collapsed .lb-sidebar .sop-subnav span,
     body.sidebar-collapsed .lb-sidebar .lb-sidebar-foot .lbl-txt,
@@ -302,6 +303,12 @@
     body.sidebar-collapsed .lb-sidebar .reports-subnav button,
     body.sidebar-collapsed .lb-sidebar .sop-subnav button{width:40px;justify-content:center;padding-left:0;padding-right:0}
     body.sidebar-collapsed .lb-sidebar .seam{display:none}
+    body.sidebar-collapsed .lb-sidebar .main-nav{align-items:center}
+    body.sidebar-collapsed .lb-sidebar .main-nav-btn{width:40px;justify-content:center;padding-left:0;padding-right:0}
+    body.sidebar-collapsed .lb-sidebar .main-nav > .tabs,
+    body.sidebar-collapsed .lb-sidebar .main-nav > .reports-subnav,
+    body.sidebar-collapsed .lb-sidebar .main-nav > .sop-subnav{margin-left:0;padding-left:0;border-left:0}
+    body.sidebar-collapsed .lb-sidebar .main-nav > :is(.reports-subnav,.sop-subnav){padding:3px;border-radius:14px;background:var(--glass)}
     body.sidebar-collapsed .lb-sidebar .lb-sidebar-foot{justify-content:center}
     /* .lb-icon-btn.sidebar-rail-btn (2 classes), not just .sidebar-rail-btn,
        so this reliably beats .lb-icon-btn's own display:grid regardless of
@@ -364,6 +371,20 @@
      by setTab()'s active-state loop and moveSeam(), and this nav isn't a
      dashboard tab. */
   .reports-subnav,.sop-subnav{display:flex;flex-direction:column;gap:3px;margin-top:16px}
+  /* Grouped main menu (review item 46): sections, with the open one's pages
+     nested under it behind a thin guide line. */
+  .main-nav{display:flex;flex-direction:column;gap:2px;margin:4px 0 6px}
+  .main-nav-btn{display:flex;align-items:center;gap:11px;width:100%;padding:9px 12px;border:0;border-radius:10px;background:none;color:var(--ash);font-family:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer;transition:background .14s,color .14s}
+  .main-nav-btn svg{width:17px;height:17px;flex:none;color:var(--ash-dim)}
+  .main-nav-btn:hover{background:var(--glass);color:var(--snow)}
+  .main-nav-btn:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
+  .main-nav-btn.active{color:var(--snow)}
+  .main-nav-btn.active svg{color:var(--magma)}
+  .main-nav-btn[data-nav-view="today"].active{background:var(--glass)}
+  .main-nav > .tabs,.main-nav > .reports-subnav,.main-nav > .sop-subnav{margin:2px 0 8px 20px;padding-left:8px;border-left:1px solid var(--fissure-soft)}
+  .main-nav > .tabs{border-left:1px solid var(--fissure-soft)}
+  .main-nav > .reports-subnav button,.main-nav > .sop-subnav button{padding:8px 10px;font-size:13px}
+  #railViewBtn{display:none!important}
   .reports-subnav button,.sop-subnav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:13.5px;background:none;border:0;color:var(--ash);cursor:pointer;font-family:inherit;transition:background .14s,color .14s}
   .reports-subnav button svg,.sop-subnav button svg{width:16px;height:16px;flex:none;color:var(--ash-dim)}
   .reports-subnav button:hover,.sop-subnav button:hover{background:var(--glass)}
@@ -429,7 +450,10 @@
   .amd-ro-note{margin:0 0 14px}
   .amd-detail:has(.amd-ro-note) [data-del], .amd-detail:has(.amd-ro-note) [data-va-add], .amd-detail:has(.amd-ro-note) [data-va-del]{display:none !important}
   .amd-detail:has(.amd-ro-note) [data-inline-kind]{pointer-events:none}
-  .avatar-menu-lbl{margin:4px 10px 6px;font-size:11px;font-weight:600;color:var(--ash-dim)}
+  .avatar-menu-lbl{margin:10px 10px 6px;font-size:11px;font-weight:600;color:var(--ash-dim)}
+  .avatar-menu{min-width:250px}
+  .avatar-menu-field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 10px;font-size:13px;color:var(--snow)}
+  .avatar-menu-field select.theme-select{width:150px;padding:6px 8px}
   .avatar-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--snow);font:inherit;font-size:13px;text-align:left;cursor:pointer}
   .avatar-menu button svg{width:16px;height:16px;flex:none;color:var(--ash)}
   .avatar-menu button:hover,.avatar-menu button:focus-visible{background:var(--basalt-2);outline:none}
@@ -3437,20 +3461,48 @@
           <span>Tracker Console</span>
         </div>
       </div>
-      <button type="button" class="lb-icon-btn sidebar-rail-btn" id="railViewBtn" data-rail="view" title="Switch view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></button>
-      <select class="view-select" id="viewSelect" title="Switch view">
+      <button type="button" class="lb-icon-btn sidebar-rail-btn" id="railViewBtn" data-rail="view" title="Switch view" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></button>
+      <!-- One grouped menu (review item 46): each section, with its pages
+           nested under it while it is open. #viewSelect stays (hidden) as
+           the record of the current view; code and tests still read and
+           set it, and the section buttons drive setView() the same way. -->
+      <nav class="main-nav" id="mainNav" aria-label="Main">
+        <button type="button" class="main-nav-btn" data-nav-view="today" title="Today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M8.5 14.5l2.5 2.5 4.5-4.5"/></svg><span>Today</span></button>
+        <button type="button" class="main-nav-btn" data-nav-view="dashboard" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
+        <div class="tabs" id="tabs">
+          <button class="tab curved active" data-tab="agency" title="Agency Accountability"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></i><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
+          <button class="tab curved" data-tab="notes" title="Client Notes/Records"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></i><span>Client Notes/Records</span><span class="count" id="cnt-notes">0</span></button>
+          <button class="tab curved" data-tab="activity" title="Activity History"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></i><span>Activity History</span><span class="count" id="cnt-activity">0</span></button>
+          <div class="seam" id="seam"></div>
+        </div>
+        <button type="button" class="main-nav-btn" data-nav-view="reports" title="Reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="5" rx=".5"/><rect x="12" y="8" width="3" height="9" rx=".5"/><rect x="17" y="5" width="3" height="12" rx=".5"/></svg><span>Reports</span></button>
+        <div class="reports-subnav" id="reportsSubnav" style="display:none">
+          <button type="button" data-repsub="kpi" title="KPI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span>KPI</span></button>
+          <button type="button" data-repsub="overview" class="active" title="Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Overview</span></button>
+          <button type="button" data-repsub="scorecard" title="Scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Scorecard</span></button>
+          <button type="button" data-repsub="accounts" title="Accounts Hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Accounts Hub</span></button>
+          <button type="button" data-repsub="showrate" title="Show Rate Report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg><span>Show Rate Report</span></button>
+          <button type="button" data-repsub="email" title="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Email</span></button>
+          <button type="button" data-repsub="office" title="Office View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="6" rx="1"/><path d="M5 17v4M19 17v4"/><rect x="8" y="4" width="8" height="5" rx="1"/><path d="M12 9v2"/></svg><span>Office View</span></button>
+        </div>
+        <button type="button" class="main-nav-btn" data-nav-view="sop" title="SOP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg><span>SOP</span></button>
+        <div class="sop-subnav" id="sopSubnav" style="display:none">
+          <button type="button" data-sopsub="tracker" class="active" title="SOP Tracker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>SOP Tracker</span></button>
+          <button type="button" data-sopsub="portal" title="SOP Portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a15.3 15.3 0 010 20"/><path d="M12 2a15.3 15.3 0 000 20"/><path d="M2 12h20"/><circle cx="12" cy="12" r="10"/></svg><span>SOP Portal</span></button>
+        </div>
+        <button type="button" class="main-nav-btn" data-nav-view="team-lead" title="Team Lead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 3.5a3.5 3.5 0 010 7M21.5 20a6.5 6.5 0 00-4-6"/></svg><span>Team Lead</span></button>
+        <div class="reports-subnav" id="teamLeadSubnav" style="display:none">
+          <button type="button" data-tlsub="overview" class="active" title="Team Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Team Overview</span></button>
+          <button type="button" data-tlsub="raw" title="Raw Data (All VAs)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>Raw Data (All VAs)</span></button>
+        </div>
+      </nav>
+      <select class="view-select" id="viewSelect" title="Switch view" hidden>
         <option value="today">Today</option>
         <option value="dashboard">Main Dashboard</option>
         <option value="reports">Reports</option>
         <option value="sop">SOP</option>
         <option value="team-lead">Team Lead Performance</option>
       </select>
-      <div class="tabs" id="tabs">
-        <button class="tab curved active" data-tab="agency" title="Agency Accountability"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></i><span>Agency Accountability</span><span class="count" id="cnt-agency">0</span></button>
-        <button class="tab curved" data-tab="notes" title="Client Notes/Records"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></i><span>Client Notes/Records</span><span class="count" id="cnt-notes">0</span></button>
-        <button class="tab curved" data-tab="activity" title="Activity History"><i class="tab-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></i><span>Activity History</span><span class="count" id="cnt-activity">0</span></button>
-        <div class="seam" id="seam"></div>
-      </div>
       <div class="lb-sidebar-foot">
         <span class="who-chip" id="whoami" title="Signed in"></span>
         <button class="btn ghost" id="signOutBtn" title="Sign out">
@@ -3483,23 +3535,6 @@
         <div id="musicPlayerBar" class="music-player-bar" style="display:none"></div>
         <div id="musicYtHost" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden"></div>
       </div>
-      <div class="reports-subnav" id="reportsSubnav" style="display:none">
-        <button type="button" data-repsub="kpi" title="KPI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span>KPI</span></button>
-        <button type="button" data-repsub="overview" class="active" title="Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Overview</span></button>
-        <button type="button" data-repsub="scorecard" title="Scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Scorecard</span></button>
-        <button type="button" data-repsub="accounts" title="Accounts Hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Accounts Hub</span></button>
-        <button type="button" data-repsub="showrate" title="Show Rate Report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg><span>Show Rate Report</span></button>
-        <button type="button" data-repsub="email" title="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Email</span></button>
-        <button type="button" data-repsub="office" title="Office View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="6" rx="1"/><path d="M5 17v4M19 17v4"/><rect x="8" y="4" width="8" height="5" rx="1"/><path d="M12 9v2"/></svg><span>Office View</span></button>
-      </div>
-      <div class="sop-subnav" id="sopSubnav" style="display:none">
-        <button type="button" data-sopsub="tracker" class="active" title="SOP Tracker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>SOP Tracker</span></button>
-        <button type="button" data-sopsub="portal" title="SOP Portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a15.3 15.3 0 010 20"/><path d="M12 2a15.3 15.3 0 000 20"/><path d="M2 12h20"/><circle cx="12" cy="12" r="10"/></svg><span>SOP Portal</span></button>
-      </div>
-      <div class="reports-subnav" id="teamLeadSubnav" style="display:none">
-        <button type="button" data-tlsub="overview" class="active" title="Team Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Team Overview</span></button>
-        <button type="button" data-tlsub="raw" title="Raw Data (All VAs)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>Raw Data (All VAs)</span></button>
-      </div>
       <button type="button" class="lb-icon-btn sidebar-rail-btn" id="railStatsBtn" data-rail="stats" title="Dashboard Stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></button>
       <div class="lb-widgets" id="lbWidgets"></div>
       <div class="sidebar-rail-flyout" id="sidebarRailFlyout">
@@ -3529,24 +3564,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>
           <span class="dot zero" id="bellDot">0</span>
         </button>
-        <select class="theme-select" id="themeSelect" title="Select Theme">
-          <option value="dark">Dark (Default)</option>
-          <option value="liquid-glass">Liquid Glass</option>
-          <option value="light">Light</option>
-          <option value="ledger">Ledger</option>
-          <option value="nebula">Nebula</option>
-          <option value="galaxy">Galaxy (moving galaxy)</option>
-        </select>
-        <select class="theme-select" id="accentSelect" title="Seasonal accent — layers on top of any theme above">
-          <option value="">Accent: Default</option>
-          <option value="autumn">Accent: Autumn</option>
-          <option value="winter">Accent: Winter</option>
-          <option value="spring">Accent: Spring</option>
-        </select>
-        <button class="lb-icon-btn" id="exportJson" title="Download full backup (JSON)" aria-label="Download full backup (JSON)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
-        <button class="lb-icon-btn" id="guideBtn" title="App Guide">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M9 7h7M9 11h7"/></svg></button>
         <button class="lb-icon-btn" id="exportCsv" title="Export current view to CSV">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></button>
         <div class="topbar-music" id="topbarMusicWidget" style="display:none">
@@ -3569,10 +3586,30 @@
           </div>
         </div>
         <div class="lb-avatar-wrap">
-          <button type="button" class="lb-avatar" id="lbAvatar" title="Account and data tools" aria-haspopup="menu" aria-expanded="false" aria-controls="avatarMenu">LA</button>
-          <div class="avatar-menu" id="avatarMenu" role="menu" hidden>
+          <button type="button" class="lb-avatar" id="lbAvatar" title="Account, settings and data tools" aria-haspopup="dialog" aria-expanded="false" aria-controls="avatarMenu">LA</button>
+          <div class="avatar-menu" id="avatarMenu" role="dialog" aria-label="Account and settings" hidden>
             <p class="avatar-menu-access" id="avatarAccess"></p>
-            <p class="avatar-menu-lbl">Data tools</p>
+            <p class="avatar-menu-lbl">Appearance</p>
+            <label class="avatar-menu-field"><span>Theme</span>
+              <select class="theme-select" id="themeSelect">
+              <option value="dark">Dark (Default)</option>
+              <option value="liquid-glass">Liquid Glass</option>
+              <option value="light">Light</option>
+              <option value="ledger">Ledger</option>
+              <option value="nebula">Nebula</option>
+              <option value="galaxy">Galaxy (moving galaxy)</option>
+              </select></label>
+            <label class="avatar-menu-field"><span>Accent</span>
+              <select class="theme-select" id="accentSelect" title="Seasonal accent, layered on top of any theme">
+                <option value="">Default</option>
+                <option value="autumn">Autumn</option>
+                <option value="winter">Winter</option>
+                <option value="spring">Spring</option>
+              </select></label>
+            <p class="avatar-menu-lbl">Help and backup</p>
+            <button type="button" role="menuitem" id="guideBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M9 7h7M9 11h7"/></svg>App guide</button>
+            <button type="button" role="menuitem" id="exportJson"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download a full backup</button>
+            <p class="avatar-menu-lbl" id="avatarDataLbl">Data tools</p>
             <button type="button" role="menuitem" id="importBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg>Import a backup…</button>
             <button type="button" role="menuitem" class="danger" id="resetBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>Restore original data…</button>
             <input type="file" id="importFile" accept="application/json">
@@ -5203,7 +5240,7 @@ function renderAccessSummary(){
   }
   const admin=canAdmin();
   ['importBtn','resetBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=admin?'':'none'; });
-  const lbl=document.querySelector('#avatarMenu .avatar-menu-lbl'); if(lbl) lbl.style.display=admin?'':'none';
+  const lbl=document.getElementById('avatarDataLbl'); if(lbl) lbl.style.display=admin?'':'none';
 }
 /* Opening a record you can't change shows it read-only: every field
    disabled, no Save, and a line saying who can change it. */
@@ -12325,6 +12362,9 @@ function setAvatarMenu(open){
 }
 document.getElementById('lbAvatar').onclick=e=>{ e.stopPropagation(); setAvatarMenu(document.getElementById('avatarMenu').hidden); };
 document.addEventListener('click', e=>{ if(!e.target.closest('.lb-avatar-wrap')) setAvatarMenu(false); });
+// Choosing an action closes the menu; changing Theme/Accent leaves it open
+// so you can try a few.
+document.getElementById('avatarMenu').addEventListener('click', e=>{ if(e.target.closest('button[role="menuitem"]')) setAvatarMenu(false); });
 document.getElementById('avatarMenu').addEventListener('keydown', e=>{
   if(e.key==='Escape'){ setAvatarMenu(false); document.getElementById('lbAvatar').focus(); }
 });
@@ -13306,6 +13346,7 @@ function setView(v){
   _viewTransitionGen++; // invalidates any still-pending Ember Beam transition — see runEmberBeamTransition()
   appView = (v==='reports') ? 'reports' : (v==='sop') ? 'sop' : (v==='team-lead') ? 'team-lead' : (v==='today') ? 'today' : 'dashboard';
   const isToday = appView==='today';
+  document.querySelectorAll('#mainNav [data-nav-view]').forEach(b=>{ const on=b.dataset.navView===appView; b.classList.toggle('active',on); if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   const tdv=document.getElementById('todayView'); if(tdv) tdv.style.display=isToday?'block':'none';
   const isRep = appView==='reports';
   const isSop = appView==='sop';
@@ -17264,6 +17305,11 @@ function runEmberBeamTransition(apply){
   }, 170);
 }
 if(_viewSelEl) _viewSelEl.onchange=(e)=>runEmberBeamTransition(()=>setView(e.target.value));
+document.querySelectorAll('#mainNav [data-nav-view]').forEach(b=>b.onclick=()=>{
+  const v=b.dataset.navView;
+  if(v===appView){ if(v==='dashboard') runEmberBeamTransition(()=>setTab('agency')); return; }
+  runEmberBeamTransition(()=>{ if(_viewSelEl) _viewSelEl.value=v; setView(v); });
+});
 document.querySelectorAll('#reportsSubnav [data-repsub]').forEach(b=>b.onclick=()=>runEmberBeamTransition(()=>{
   reportsSubView=b.dataset.repsub;
   scrDetailVaId=null;
