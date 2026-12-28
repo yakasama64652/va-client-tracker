@@ -10,6 +10,7 @@
    write to these tables — the public anon key cannot. */
 const { verifyToken, verifyFtToken } = require('./_session');
 const access = require('./_access'); // who may change which account
+const retentionSched = require('./_retention'); // scheduled Terminated/Resigned dates
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 
@@ -256,7 +257,13 @@ async function handleGmailCron(req, res) {
   const secret = process.env.CRON_SECRET;
   if (secret ? req.headers.authorization !== `Bearer ${secret}` : !/vercel-cron/i.test(String(req.headers['user-agent'] || ''))) { res.status(401).json({ error: 'Unauthorized' }); return; }
   if (!process.env.SUPABASE_SERVICE_KEY) { res.status(500).json({ error: 'SUPABASE_SERVICE_KEY is not configured yet on the server.' }); return; }
-  try { res.status(200).json({ results: await gmail.syncAll(SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, null) }); }
+  // Same daily run (22:00 UTC = 6:00 AM in the Philippines) also makes any
+  // Terminated/Resigned change that was scheduled for today (_retention.js).
+  // Vercel Hobby allows only a few cron jobs, so it rides along here.
+  let retention = null;
+  try { const r = await retentionSched.applyDue(process.env.SUPABASE_SERVICE_KEY); retention = { setup: r.setup, applied: r.vas.length }; }
+  catch (e) { console.error('scheduled retention failed', e && e.message); retention = { error: 'failed' }; }
+  try { res.status(200).json({ retention, results: await gmail.syncAll(SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, null) }); }
   catch (e) { console.error('gmail cron failed', e && e.message); res.status(200).json({ error: 'sync failed' }); }
 }
 
@@ -316,6 +323,17 @@ module.exports = async function handler(req, res) {
     const me = await verifyToken(credentialHash);
     if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
     await handleKpi(op, body, me, serviceKey, res);
+    return;
+  }
+  // Makes any Terminated/Resigned change scheduled for today or earlier
+  // (_retention.js). Called by the dashboard when it loads, so the change
+  // happens on the day even before the 6:00 AM cron. Takes no input, only
+  // applies what was already saved, so any signed-in user may trigger it.
+  if (!isFt && op === 'applyDueRetention') {
+    const me = await verifyToken(credentialHash);
+    if (!me) { res.status(403).json({ error: 'Invalid credential.' }); return; }
+    try { res.status(200).json({ data: await retentionSched.applyDue(serviceKey), error: null }); }
+    catch (e) { console.error('applyDueRetention failed', e && e.message); res.status(200).json({ data: null, error: 'Could not apply scheduled changes right now.' }); }
     return;
   }
   // The signed-in person's edit rights, so the page can show their own

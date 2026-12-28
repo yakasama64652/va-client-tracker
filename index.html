@@ -461,6 +461,12 @@
   /* View-only accounts (see applyDrawerAccess / the agency detail pane) */
   .drawer-ro-note,.amd-ro-note{padding:10px 12px;border-radius:10px;border:1px solid var(--fissure-soft);background:var(--basalt-3,rgba(127,127,127,.08));color:var(--snow);font-size:var(--fs-sm);line-height:1.45}
   .drawer-ro-note{margin:14px 22px 0}
+  /* scheduled Terminated/Resigned (see scheduleVaRetention) */
+  .pending-ret-chip{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;border:1px dashed color-mix(in srgb,var(--st-warn) 65%,transparent);color:var(--st-warn);font-size:var(--fs-2xs);font-weight:600;white-space:nowrap;vertical-align:middle}
+  .pending-ret-chip svg{width:11px;height:11px;flex:none}
+  .drawer-sched-note{display:flex;gap:10px;align-items:flex-start;margin:0 0 16px;padding:10px 12px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--st-warn) 60%,transparent);background:color-mix(in srgb,var(--st-warn) 8%,transparent);color:var(--snow);font-size:var(--fs-sm);line-height:1.5}
+  .drawer-sched-note > svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--st-warn)}
+  .drawer-sched-note .btn{display:flex;width:max-content;margin-top:8px;padding:6px 10px;font-size:var(--fs-xs)}
   .amd-ro-note{margin:0 0 14px}
   .amd-detail:has(.amd-ro-note) [data-del], .amd-detail:has(.amd-ro-note) [data-va-add], .amd-detail:has(.amd-ro-note) [data-va-del]{display:none !important}
   .amd-detail:has(.amd-ro-note) [data-inline-kind]{pointer-events:none}
@@ -5887,6 +5893,7 @@ async function boot(onProgress){
     }
     subscribeRealtime();
     refreshUI();
+    applyDueRetention(); // any Terminated/Resigned scheduled for today
     toast('Synced with Supabase — changes are shared live');
     if(onProgress) onProgress(1,1);
   }catch(e){ console.error(e); toastError("Couldn't reach the database, so you're seeing the copy saved in this browser. Changes you make now won't be saved to the cloud. Reload when your connection is back."); if(onProgress) onProgress(1,1); }
@@ -8095,7 +8102,7 @@ function renderAgencyFlatVaList(){
   const detailHtml = `
     <div class="amd-detail-head">
       <h2 class="va-name-hover" data-tip-title="${esc((v.name||'(unnamed VA)')+' — Tasks')}" data-tip-items="${esc(JSON.stringify(taskItems))}">${esc(v.name||'(unnamed VA)')}</h2>${vaReproTagHTML(v)}
-      ${inlineFieldHTML('va-retention', v.id, v.retention)}
+      ${inlineFieldHTML('va-retention', v.id, v.retention)}${pendingRetentionChip(v)}
       <span class="amd-detail-agency" style="font-size:12px;color:var(--ash-dim)">${esc(agencyName)}</span>
       <div style="flex-grow:1"></div>
       <button type="button" class="log-ci-btn" data-log-checkin="${esc(v.id)}" title="Log a check-in for ${esc(v.name||'this VA')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><path d="M9 14l2 2 4-4"/></svg><span>Log check-in</span></button>
@@ -8441,7 +8448,7 @@ function vaDashAccountStatusHTML(v){
    so every inline edit, tooltip, and scorecard button behaves
    identically in both places. */
 function vaCardHtml(v, agencyId){
-  const ret=inlineFieldHTML('va-retention', v.id, v.retention);
+  const ret=inlineFieldHTML('va-retention', v.id, v.retention)+pendingRetentionChip(v);
   const st=inlineFieldHTML('va-status', v.id, v.status);
   const cs=inlineFieldHTML('va-checkinStatus', v.id, v.checkinStatus);
   const em=v.email?esc(v.email):'<span style="color:var(--ash-dim)">—</span>';
@@ -11774,8 +11781,10 @@ function openVaDrawer(agencyId, vaId){
   else { const lv=document.getElementById('drawerLastViewed'); if(lv) lv.textContent=''; }
   document.getElementById('drawerSub').textContent = vaId?'Edit VA':'New VA';
   document.getElementById('drawerTitle').textContent = (ag?ag.agency+' · ':'')+'Virtual Assistant';
-  document.getElementById('drawerBody').innerHTML = VA_SCHEMA.fields.map(f=>`
+  const _sched = vaId && pendingLeaveISO(va) ? `<div class="drawer-sched-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${esc(va.pendingRetention)} on ${esc(va.retentionDate)}.</b> ${esc(va.name||'This VA')} stays ${esc(va.retention||'Active')} until then, and changes automatically that day.${canEditVa(va)?` <button type="button" class="btn ghost" id="cancelSchedBtn">Cancel scheduled change</button>`:''}</div></div>` : '';
+  document.getElementById('drawerBody').innerHTML = _sched + VA_SCHEMA.fields.map(f=>`
     <div class="field"><label>${esc(f.label)}</label>${fieldInputHTML(f, va[f.k])}</div>`).join('');
+  const _csb=document.getElementById('cancelSchedBtn'); if(_csb) _csb.onclick=()=>cancelScheduledRetention(vaId);
   const retSel=document.querySelector('#drawerBody select[data-k="retention"]');
   if(retSel){
     _lastVaRetention = retSel.value;
@@ -12086,6 +12095,87 @@ async function commitAgencyCancellation(){
   closeCancelModal(false);
   closeDrawer(); refreshUI();
 }
+/* ===== Scheduled leaving dates =====
+   Terminated/Resigned with a date after today doesn't change Retention yet:
+   the VA keeps their current Retention (so check-in alerts, reports and
+   their VA Dashboard sign-in carry on as normal) and the change is saved in
+   pendingRetention, with the date in retentionDate. On that date
+   api/_retention.js makes it: the daily 6:00 AM (Philippines) cron, or
+   applyDueRetention() below when someone opens the dashboard. Needs the
+   pendingRetention column (scripts/sql/va_pending_retention.sql). */
+const PENDING_SETUP_MSG="Scheduling a future date needs a one-time database setup first (run scripts/sql/va_pending_retention.sql in Supabase). Nothing was changed. To end it today instead, pick today's date.";
+function pendingLeaveISO(v){ return v && isRetiredRetention(v.pendingRetention) ? toISO(v.retentionDate) : ''; }
+function pendingLeaveLabel(v){
+  const d=parseAnyDate(pendingLeaveISO(v)); if(!d) return '';
+  return d.toLocaleDateString([], d.getFullYear()===new Date().getFullYear() ? {month:'short',day:'numeric'} : {month:'short',day:'numeric',year:'numeric'});
+}
+function pendingRetentionChip(v){
+  if(!pendingLeaveISO(v)) return '';
+  return `<span class="pending-ret-chip" title="${esc((v.name||'This VA')+' stays '+(v.retention||'Active')+' until then. Open the VA to cancel or change it.')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${esc(v.pendingRetention)} on ${esc(pendingLeaveLabel(v))}</span>`;
+}
+async function scheduleVaRetention(vals){
+  const pick=vals.retention;
+  const keep=(_lastVaRetention && !isRetiredRetention(_lastVaRetention)) ? _lastVaRetention : 'Active';
+  vals.retention=keep; vals.pendingRetention=pick;
+  store.vas=store.vas||[];
+  const isNew=!vaEditId;
+  const rec=isNew ? {...vals, id:genId(), agency_id:vaAgencyId, pos:store.vas.filter(v=>v.agency_id===vaAgencyId).length} : store.vas.find(v=>v.id===vaEditId);
+  if(!rec) return;
+  const before=isNew ? null : {...rec};
+  if(CLOUD && supa){
+    try{
+      if(isNew) await dbFrom(TABLES.vas).insert({...vals, id:rec.id, agency_id:vaAgencyId, pos:rec.pos});
+      else await dbFrom(TABLES.vas).update(vals).eq('id',vaEditId);
+    }catch(e){
+      console.error(e);
+      toastError(/pendingRetention/i.test(String(e && e.message)) ? PENDING_SETUP_MSG : "Couldn't save to the cloud, so nothing was changed. Check your connection and try again.");
+      return; // the confirm window stays open so it can be retried
+    }
+  }
+  if(isNew) store.vas.push(rec); else Object.assign(rec, vals);
+  save();
+  _lastVaRetention=keep;
+  const nm=rec.name||'(unnamed VA)', _ag=agencyById(rec.agency_id);
+  const what=pick==='Terminated'?'Termination':'Resignation';
+  const others=before ? diffFields(VA_SCHEMA.fields, before, rec).filter(c=>c.k!=='retentionDate' && c.k!=='notes') : [];
+  logActivity({type:isNew?'va-added':'va-updated', entity:nm, detail:`VA “${nm}”${_ag?` (${_ag.agency})`:''} — ${what} scheduled for ${vals.retentionDate}; stays ${keep} until then${others.length?'; '+changeSummary(others):''}`});
+  await reprofileFloatingFor(rec, before);
+  toast(`${nm} stays ${keep} until ${vals.retentionDate}, then becomes ${pick}.`);
+  if(vaAgencyId) expandedAgencies.add(vaAgencyId);
+  closeCancelModal(false);
+  closeDrawer(); refreshUI();
+}
+async function cancelScheduledRetention(vaId){
+  const rec=(store.vas||[]).find(v=>v.id===vaId); if(!rec || !rec.pendingRetention) return;
+  if(!guardVa(rec)) return;
+  const was=rec.pendingRetention, when=rec.retentionDate;
+  const patch={pendingRetention:null, retentionDate:''};
+  if(CLOUD && supa){ try{ await dbFrom(TABLES.vas).update(patch).eq('id',rec.id); }catch(e){ console.error(e); toastError("Couldn't save to the cloud, so the scheduled change is still on. Check your connection and try again."); return; } }
+  Object.assign(rec, patch); save();
+  const nm=rec.name||'(unnamed VA)', _ag=agencyById(rec.agency_id);
+  logActivity({type:'va-updated', entity:nm, detail:`VA “${nm}”${_ag?` (${_ag.agency})`:''} — scheduled ${was==='Terminated'?'termination':'resignation'} (${when}) cancelled; stays ${rec.retention||'Active'}`});
+  toast(`Cancelled: ${nm} stays ${rec.retention||'Active'}.`);
+  closeDrawer(); refreshUI();
+}
+let _dueRetentionBusy=false;
+async function applyDueRetention(){
+  if(_dueRetentionBusy || !(CLOUD && supa)) return;
+  _dueRetentionBusy=true;
+  try{
+    const d=await kpiCall('applyDueRetention');
+    if(d && Array.isArray(d.vas) && d.vas.length){
+      d.vas.forEach(row=>{ const v=(store.vas||[]).find(x=>x.id===row.id); if(v) Object.assign(v,row); });
+      store.activity=store.activity||[];
+      (d.activity||[]).forEach(a=>{ if(!store.activity.some(x=>x.id===a.id)) store.activity.unshift(a); });
+      saveActivityLocal(); save(); refreshUI();
+      toast(d.vas.length===1 ? `${d.vas[0].name||'A VA'} is now ${d.vas[0].retention}, as scheduled.` : `${d.vas.length} scheduled Terminated/Resigned changes were made today.`);
+    }
+  }catch(e){ console.warn('Scheduled retention check skipped', e); }
+  finally{ _dueRetentionBusy=false; }
+}
+// For a tab left open past midnight: check every 30 minutes, and only call
+// the server when a scheduled date has actually arrived.
+setInterval(()=>{ if(!_dashStarted) return; const t=scTodayISO(); if((store.vas||[]).some(v=>{ const i=pendingLeaveISO(v); return i && i<=t; })) applyDueRetention(); }, 30*60*1000);
 /* Mirrors saveVa()'s create/update logic, injecting the confirmed
    resignation/termination date before persisting. Fires when Retention is
    changed to "Resigned" or "Terminated" in the VA drawer. */
@@ -12098,6 +12188,11 @@ async function commitVaRetention(){
   vals.retentionDate=fmtDispPlain(dateInput.value);
   const reasonInput=document.getElementById('cancelReasonInput');
   if(reasonInput) vals.notes=reasonInput.value;
+  // A date after today: keep the VA as they are and make the change on the
+  // day (scheduleVaRetention / api/_retention.js).
+  if(isRetiredRetention(vals.retention) && dateInput.value > scTodayISO()){ await scheduleVaRetention(vals); return; }
+  // Today or earlier: change now, and drop any change that was scheduled.
+  if(vaEditId){ const r0=(store.vas||[]).find(v=>v.id===vaEditId); if(r0 && r0.pendingRetention) vals.pendingRetention=null; }
   _lastVaRetention=vals.retention;
   store.vas = store.vas || [];
   if(!vaEditId){
@@ -18382,7 +18477,7 @@ const GUIDE_SECTIONS = [
       <li><b>Weekly</b> / <b>Monthly</b> buttons on a VA card open that VA's scorecard for logging a new performance check-in.</li>
       <li><span class="guide-btn">+ Add VA</span> adds a new Virtual Assistant under that agency.</li>
     </ul>
-    <div class="guide-note">Setting a VA's Retention to Terminated/Resigned (or an agency's Status to Cancelled) always asks for a date and a reason first — that reason is what shows up later in the Retention hover tip and in Reports &gt; Accounts Hub &gt; Cancelled.</div>
+    <div class="guide-note">Setting a VA's Retention to Terminated/Resigned (or an agency's Status to Cancelled) always asks for a date and a reason first. Pick a future date for a VA and they stay as they are until that day, then change automatically (it shows as a dated chip beside their Retention). That reason is what shows up later in the Retention hover tip and in Reports &gt; Accounts Hub &gt; Cancelled.</div>
   `},
   { key:'notes', group:'Main Dashboard', title:'Client Notes/Records', icon:'notes', keywords:['check-in note','meeting','show','no show','skip','rescheduled'], html:`
     <div class="guide-kicker">Main Dashboard</div>
