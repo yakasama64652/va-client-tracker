@@ -1641,6 +1641,9 @@
      in from the right (480px) never overlaps it. */
   .sc-overlay.paired{justify-content:flex-start}
   .sc-overlay.paired .sc-panel{margin-left:max(24px,4vw)}
+  /* Shrink to the space left of the 480px drawer, so on a ~1280px screen the
+     drawer never covers the scorecard's right edge or its close button. */
+  @media (min-width:900px){ .sc-overlay.paired .sc-panel{width:min(760px,calc(100vw - 480px - max(24px,4vw) - 40px))} }
   .sc-panel{width:min(760px,100%);background:var(--basalt);border:1px solid var(--fissure);border-radius:var(--r);box-shadow:var(--shadow);animation:lgCardIn .25s cubic-bezier(.2,.7,.2,1) both;}
   .sc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 26px 16px;border-bottom:1px solid var(--fissure-soft)}
   .sc-head .sc-sub{font-family:var(--mono);font-size:var(--fs-2xs);letter-spacing:2px;text-transform:uppercase;color:var(--magma);margin-bottom:6px}
@@ -7386,27 +7389,30 @@ function renderToday(){
   host.querySelectorAll('[data-td-go]').forEach(b=>b.onclick=()=>goReportsSub(b.dataset.tdGo));
 }
 /* One-click "Log check-in" (review item 42), on every VA card, VA header
-   and bell alert: opens the Client Note drawer already filled in with
-   today's date, the VA, the agency, its Account Manager and the next
-   check-in label in sequence, so logging one is: click, pick a status,
-   Save. Same borrowed-tab pattern as openAddConcernFromAmHub(), so it saves
-   through the usual saveDrawer() path (including the next check-in date). */
-function checkinTypeForVa(v, ag){
+   and bell alert: opens the VA's Score Card (weekly in the first 6 weeks,
+   monthly after) docked on the left with the Client Note drawer beside it,
+   the same pair the scorecard's own "+ Add Client Note/Record" button
+   makes. The note comes filled in with today's date, the VA, the agency,
+   its Account Manager, the next check-in label in sequence and the
+   scorecard's live Total Percentage. Each saves through its usual path
+   (scSubmit / saveDrawer, including the next check-in date); closing the
+   scorecard leaves the note open for a note-only check-in. */
+function isWeeklyCheckin(v){
   const cs=String(v.checkinStatus||'').trim().toLowerCase();
-  let weekly;
-  if(/^week\b/.test(cs)) weekly=true;
-  else if(/^month\b/.test(cs)) weekly=false;
-  else { const start=parseAnyDate(v.startDate||v.onboardDate); weekly = start ? (TODAY-start.getTime()) < 42*86400000 : true; }
-  return nextCheckinTypeFor(v.name||'', (ag&&ag.agency)||'', weekly);
+  if(/^week\b/.test(cs)) return true;
+  if(/^month\b/.test(cs)) return false;
+  const start=parseAnyDate(v.startDate||v.onboardDate);
+  return start ? (TODAY-start.getTime()) < 42*86400000 : true;
+}
+function checkinTypeForVa(v, ag){
+  return nextCheckinTypeFor(v.name||'', (ag&&ag.agency)||'', isWeeklyCheckin(v));
 }
 function logCheckinFor(vaId){
   const v=(store.vas||[]).find(x=>String(x.id)===String(vaId)); if(!v) return;
   if(!guardVa(v)) return;
-  const ag=agencyById(v.agency_id)||{};
   if(document.getElementById('sidebar') && document.getElementById('sidebar').classList.contains('show')) closeSidebar();
-  _quickNoteReturnTab=tab; tab='notes';
-  openDrawer(null,{date:scTodayISO(), agency:ag.agency||'', va:v.name||'', accountManager:ag.poc||'', checkinType:checkinTypeForVa(v, ag)});
-  requestAnimationFrame(()=>{ const st=document.querySelector('#drawerBody select[data-k="status"]'); if(st) st.focus(); });
+  openScorecard(isWeeklyCheckin(v)?'weekly':'monthly', v.id, v.agency_id);
+  openQuickNoteFromScorecard();
 }
 // Capture phase, so the click never also opens the card/alert underneath.
 document.addEventListener('click', e=>{
