@@ -478,6 +478,7 @@
   .avatar-menu{min-width:250px}
   .avatar-menu-field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 10px;font-size:var(--fs-md);color:var(--snow)}
   .avatar-menu-field select.theme-select{width:150px;padding:6px 8px}
+  .avatar-menu-hint{margin:0 10px 6px;font-size:var(--fs-xs);line-height:1.4;color:var(--ash-dim)}
   .avatar-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--snow);font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer}
   .avatar-menu button svg{width:16px;height:16px;flex:none;color:var(--ash)}
   .avatar-menu button:hover,.avatar-menu button:focus-visible{background:var(--basalt-2);outline:none}
@@ -3743,6 +3744,12 @@
                 <option value="winter">Winter</option>
                 <option value="spring">Spring</option>
               </select></label>
+            <label class="avatar-menu-field"><span>Look</span>
+              <select class="theme-select" id="lookSelect" title="Workbench: outlined buttons, one number strip and new fonts">
+                <option value="">Classic</option>
+                <option value="workbench">Workbench (new)</option>
+              </select></label>
+            <p class="avatar-menu-hint" id="lookHint" hidden>Workbench only shows on the Light and Dark (Default) themes.</p>
             <p class="avatar-menu-lbl">Help and backup</p>
             <button type="button" role="menuitem" id="guideBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M9 7h7M9 11h7"/></svg>App guide</button>
             <button type="button" role="menuitem" id="exportJson"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download a full backup</button>
@@ -13272,10 +13279,31 @@ document.getElementById('arBody').addEventListener('keydown', e=>{ if(e.key==='E
   applyTheme(saved);
   if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; applyTheme(v); try{ localStorage.setItem('lava_theme',v); }catch(e){} }; }
 })();
-/* "Volt's Workbench" look (Batch B) - a preview switch, off by default.
-   Opening the app once with ?look=workbench turns it on for this browser;
-   ?look=classic turns it off again. Its two fonts are only fetched while it's on. */
+/* "Volt's Workbench" look (Batch B) - off by default, picked per browser
+   from Look in the avatar menu (saved as lava_look). ?look=workbench /
+   ?look=classic in the URL do the same thing. It only styles the Light and
+   Dark themes, so the menu says so when another theme is active. Its two
+   fonts are only fetched while it's on. */
 (function(){
+  const sel=document.getElementById('lookSelect'), hint=document.getElementById('lookHint'), themeSel=document.getElementById('themeSelect');
+  function applyLook(v){
+    const root=document.documentElement;
+    if(v!=='workbench'){ root.removeAttribute('data-look'); }
+    else{
+      root.setAttribute('data-look','workbench');
+      if(!document.getElementById('workbenchFonts')){
+        const l=document.createElement('link'); l.id='workbenchFonts'; l.rel='stylesheet';
+        l.href='https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..800&family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap';
+        document.head.appendChild(l);
+      }
+    }
+    syncHint();
+  }
+  function syncHint(){
+    if(!hint) return;
+    const t=themeSel?themeSel.value:'dark';
+    hint.hidden=!(document.documentElement.getAttribute('data-look')==='workbench' && t!=='light' && t!=='dark');
+  }
   let look='';
   try{
     const q=new URLSearchParams(location.search).get('look');
@@ -13283,13 +13311,12 @@ document.getElementById('arBody').addEventListener('keydown', e=>{ if(e.key==='E
     else if(q==='classic') localStorage.removeItem('lava_look');
     look=localStorage.getItem('lava_look')||'';
   }catch(e){}
-  if(look!=='workbench') return;
-  document.documentElement.setAttribute('data-look','workbench');
-  if(!document.getElementById('workbenchFonts')){
-    const l=document.createElement('link'); l.id='workbenchFonts'; l.rel='stylesheet';
-    l.href='https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..800&family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap';
-    document.head.appendChild(l);
+  applyLook(look);
+  if(sel){
+    sel.value=look==='workbench'?'workbench':'';
+    sel.onchange=()=>{ const v=sel.value; applyLook(v); try{ if(v==='workbench') localStorage.setItem('lava_look',v); else localStorage.removeItem('lava_look'); }catch(e){} };
   }
+  if(themeSel) themeSel.addEventListener('change',syncHint);
 })();
 /* Seasonal accent — a thin skin independent of the theme picker above.
    Only overrides --magma/--ember/--gold via inline style on <html>, which
