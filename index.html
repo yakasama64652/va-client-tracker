@@ -3304,6 +3304,90 @@
   @media (max-width:768px) and (pointer:coarse){
     input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px !important}
   }
+  /* ===== "Volt's Workbench" look (review R2, Batch B) =====
+     Only active while <html data-look="workbench">, and only on Light (not
+     Ledger) and Dark (not Liquid Glass) - Nebula, Galaxy, Liquid Glass and
+     Ledger keep their own look. Three rules carry it, taken from the Volt
+     login screen:
+       1. an ink edge means you can press it (buttons only, never read-only boxes)
+       2. a red notch means "you are here" (current page in the menu)
+       3. everything you only read is flat paper on hairlines (no blur, glow, wash) */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])){
+    --display:'Archivo','Segoe UI',system-ui,sans-serif;
+    --body:'Atkinson Hyperlegible Next','Segoe UI',system-ui,sans-serif;
+    --volt:#D42A22; --volt-dk:#B0201A;
+    --r:10px; --r-sm:8px;
+  }
+  html[data-look="workbench"][data-theme="light"]:not([data-skin]){
+    --obsidian:#ECEEF1; --basalt:#FFFFFF; --basalt-2:#F6F7F8; --basalt-3:#E9EBEE;
+    --fissure:#C9CDD3; --fissure-soft:#DDE0E4;
+    --snow:#23252D; --ash:#3A3F4A;
+    --magma:#D42A22; --ember:#B0201A; --gold:#B0201A;
+    --glass:#FFFFFF; --glass-border:#DDE0E4; --shadow:none;
+    --edge:#23252D; --edge-shadow:#23252D; --nav-on:#FFFFFF;
+  }
+  html[data-look="workbench"]:not([data-theme]):not([data-wall]){
+    --edge:rgba(237,237,239,.7); --edge-shadow:rgba(237,237,239,.38); --nav-on:var(--basalt-3);
+  }
+  /* Wide Archivo for names, titles and counts */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.lb-page-title h2,.td-greet,.amd-detail-head h2,.tlp-lc-name,.stat .num,.rep-kpi .rk-num,.td-tile b,.tlp-lc-stat .v,.sc-head h2,.drawer-head h2){font-stretch:112%;font-weight:800;letter-spacing:-.01em}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .lb-page-title h2 span{font-family:var(--body);font-stretch:100%;font-weight:400;font-size:var(--fs-lg);letter-spacing:0}
+
+  /* 3. Flat read surfaces */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.panel,.lb-card,.stat,.rep-kpi,.td-tile,.tlp-lead-card){backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.panel,.lb-card){border-radius:10px}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .rep-kpi::after{display:none}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) body::before{background:none}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .brand-txt span{font-size:var(--fs-sm);letter-spacing:0;text-transform:none;font-weight:600}
+
+  /* 1. Actions carry Volt's ink edge: 1.5px outline + hard 2px offset that presses in */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.btn,.log-ci-btn,.lb-icon-btn,.note-fab){
+    border:1.5px solid var(--edge)!important;box-shadow:2px 2px 0 var(--edge-shadow)!important;border-radius:8px!important;
+    transition:transform .12s ease,box-shadow .12s ease,background .12s ease,color .12s ease}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.btn,.log-ci-btn,.lb-icon-btn,.note-fab):not(:disabled):hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--edge-shadow)!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.btn,.log-ci-btn,.lb-icon-btn,.note-fab):not(:disabled):active{transform:translate(2px,2px);box-shadow:0 0 0 transparent!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.btn,.log-ci-btn,.lb-icon-btn):disabled{box-shadow:none!important;border-style:dashed!important}
+  html[data-look="workbench"][data-theme="light"]:not([data-skin]) :is(.btn,.log-ci-btn,.lb-icon-btn){background:#FFFFFF;color:#23252D}
+  html[data-look="workbench"][data-theme="light"]:not([data-skin]) :is(.btn,.log-ci-btn,.lb-icon-btn):not(:disabled):hover{background:#F6F7F8}
+  html[data-look="workbench"][data-theme="light"]:not([data-skin]) .btn.danger{color:var(--red)}
+  /* the primary action is Volt red in both themes, whatever the seasonal accent */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.btn.primary,.note-fab){background:var(--volt)!important;color:#FFFFFF!important;filter:none!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.btn.primary,.note-fab):not(:disabled):hover{background:var(--volt-dk)!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .note-fab{border-radius:14px!important}
+  @media (prefers-reduced-motion:reduce){
+    html[data-look="workbench"] :is(.btn,.log-ci-btn,.lb-icon-btn,.note-fab){transition:none!important}
+    html[data-look="workbench"] :is(.btn,.log-ci-btn,.lb-icon-btn,.note-fab):is(:hover,:active){transform:none!important}
+  }
+
+  /* 2. Location = a red notch on the page you're on */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .lb-sidebar .tab.curved.active{margin:0!important;border-color:transparent!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.lb-sidebar .tab.active,.reports-subnav button.active,.sop-subnav button.active,.main-nav-btn[data-nav-view="today"].active){
+    background:var(--nav-on)!important;color:var(--snow)!important;box-shadow:inset 3px 0 0 var(--magma)!important;border-radius:0 8px 8px 0!important;font-weight:700}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .main-nav-btn.active{font-weight:700}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .seam{display:none!important}
+
+  /* One count strip instead of separate big-number tiles */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.td-tiles,.stats,.rep-kpis){gap:0!important;background:var(--basalt);border:1px solid var(--fissure-soft);border-radius:10px;overflow:hidden}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.td-tile,.stat,.rep-kpi){
+    border:0!important;border-radius:0!important;background:var(--basalt)!important;box-shadow:1px 0 0 var(--fissure-soft),0 1px 0 var(--fissure-soft)!important;
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center;padding:12px 16px!important;margin:0!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.td-tile span,.stat .lbl,.rep-kpi .rk-lbl){grid-column:1;grid-row:1;margin:0!important;font-size:var(--fs-md)!important;font-weight:600!important;color:var(--snow)!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.td-tile small,.rep-kpi .rk-sub){grid-column:1;grid-row:2;margin:0!important;color:var(--ash-dim)}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.td-tile b,.stat .num,.rep-kpi .rk-num){grid-column:2;grid-row:1 / span 2;font-size:var(--fs-2xl)!important;line-height:1;text-align:right}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .stat::before{display:none}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .rep-kpi.warn{box-shadow:inset 3px 0 0 var(--st-bad),1px 0 0 var(--fissure-soft),0 1px 0 var(--fissure-soft)!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .rep-kpi.warn .rk-num{color:var(--st-bad)!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .rep-zoom{display:none}
+  /* clickable count cells: the edge, turned inward (an ink underline) */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .rep-kpi.rep-clickable{box-shadow:inset 0 -2px 0 var(--edge),1px 0 0 var(--fissure-soft),0 1px 0 var(--fissure-soft)!important;cursor:pointer}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .rep-kpi.warn.rep-clickable{box-shadow:inset 3px 0 0 var(--st-bad),inset 0 -2px 0 var(--edge),1px 0 0 var(--fissure-soft),0 1px 0 var(--fissure-soft)!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .rep-kpi.rep-clickable:hover{transform:none;background:var(--basalt-2)!important}
+
+  /* No decorative gradients or glows */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .rep-h .rep-dot{background:var(--magma)!important;box-shadow:none!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.lb-avatar,.tlp-lc-avatar){background:var(--snow)!important;color:var(--basalt)!important;box-shadow:none!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .tlp-rank-badge.r1{background:var(--volt)!important;color:#FFFFFF!important;box-shadow:none!important}
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .view-transition-beam{background:var(--volt)!important;box-shadow:none!important}
 </style>
 </head>
 <body>
@@ -13181,6 +13265,25 @@ document.getElementById('arBody').addEventListener('keydown', e=>{ if(e.key==='E
   if(sel && !Array.from(sel.options).some(o=>o.value===saved)) saved='dark';
   applyTheme(saved);
   if(sel){ sel.value=saved; sel.onchange=()=>{ const v=sel.value; applyTheme(v); try{ localStorage.setItem('lava_theme',v); }catch(e){} }; }
+})();
+/* "Volt's Workbench" look (Batch B) - a preview switch, off by default.
+   Opening the app once with ?look=workbench turns it on for this browser;
+   ?look=classic turns it off again. Its two fonts are only fetched while it's on. */
+(function(){
+  let look='';
+  try{
+    const q=new URLSearchParams(location.search).get('look');
+    if(q==='workbench') localStorage.setItem('lava_look','workbench');
+    else if(q==='classic') localStorage.removeItem('lava_look');
+    look=localStorage.getItem('lava_look')||'';
+  }catch(e){}
+  if(look!=='workbench') return;
+  document.documentElement.setAttribute('data-look','workbench');
+  if(!document.getElementById('workbenchFonts')){
+    const l=document.createElement('link'); l.id='workbenchFonts'; l.rel='stylesheet';
+    l.href='https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..800&family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap';
+    document.head.appendChild(l);
+  }
 })();
 /* Seasonal accent — a thin skin independent of the theme picker above.
    Only overrides --magma/--ember/--gold via inline style on <html>, which
