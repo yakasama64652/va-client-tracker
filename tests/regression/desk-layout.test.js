@@ -6,6 +6,9 @@
 // 3. Today: the week strip filters the run sheet; Mark done moves a row to
 //    "Marked done" and lowers the bell count (same store as the bell);
 //    Undo brings it back; Log check-in still opens scorecard + note.
+//    Part 2: that pair shows the step bar with the note's identity folded;
+//    a VA name opens the VA home with one action bar, and its retention pill
+//    opens Edit VA on Retention and comes back to the VA home.
 // 4. Turning it off again restores the classic layout without a reload.
 const { withPage, assert, BASE_URL } = require('../helpers');
 
@@ -93,7 +96,28 @@ module.exports = async function run() {
     await page.waitForTimeout(400);
     const c4 = await page.evaluate(() => [document.getElementById('scOverlay').classList.contains('open'), document.getElementById('drawer').classList.contains('open')]);
     assert(c4[0] && c4[1], 'Log check-in from the run sheet should open scorecard + note, got: ' + JSON.stringify(c4));
+    // part 2: the pair is one workspace (step bar, folded identity, no duplicate add button)
+    const p1 = await page.evaluate(() => ({ bar: !document.getElementById('dkPair').hidden, who: document.querySelector('.dk-pair-who').textContent,
+      folded: document.querySelectorAll('#drawerBody .dk-pf-hide').length, addBtn: !!document.getElementById('scAddNoteBtn').offsetParent }));
+    assert(p1.bar && /Tina Today/.test(p1.who) && p1.folded >= 3 && !p1.addBtn, 'Desk Log check-in should show the step bar and fold the note identity, got: ' + JSON.stringify(p1));
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const p2 = await page.evaluate(() => ({ bar: !document.getElementById('dkPair').hidden, paired: document.body.classList.contains('dk-paired'), folded: document.querySelectorAll('.dk-pf-hide').length }));
+    assert(!p2.bar && !p2.paired && p2.folded === 0, 'Closing the pair should clear the step bar, got: ' + JSON.stringify(p2));
+
+    // part 2: the VA home, one action bar, retention pill into the Edit VA drawer and back
+    await page.click('#todayView [data-dk-va="v1"]');
+    await page.waitForTimeout(400);
+    const h1 = await page.evaluate(() => ({ open: document.getElementById('vaProfileOverlay').classList.contains('open'),
+      bar: [...document.querySelectorAll('.dkv-bar > .btn')].map(b => b.textContent.trim()), ret: !!document.getElementById('dkvRet') }));
+    assert(h1.open && h1.bar.join('|') === 'Log check-in|+ Weekly|+ Monthly|Edit VA' && h1.ret, 'VA home should open with the action bar, got: ' + JSON.stringify(h1));
+    await page.click('#dkvRet');
+    await page.waitForTimeout(400);
+    const h2 = await page.evaluate(() => ({ drawer: document.getElementById('drawer').classList.contains('open'), focus: document.activeElement && document.activeElement.dataset.k }));
+    assert(h2.drawer && h2.focus === 'retention', 'Retention pill should open Edit VA focused on Retention, got: ' + JSON.stringify(h2));
+    await page.click('#drawerCancel');
+    await page.waitForTimeout(300);
+    assert(await page.evaluate(() => document.getElementById('vaProfileOverlay').classList.contains('open')), 'Closing Edit VA should return to the VA home');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
     // 4. back to classic without a reload
