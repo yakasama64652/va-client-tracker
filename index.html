@@ -3395,6 +3395,137 @@
   html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) :is(.lb-avatar,.tlp-lc-avatar){background:var(--snow)!important;color:var(--basalt)!important;box-shadow:none!important}
   html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .tlp-rank-badge.r1{background:var(--volt)!important;color:#FFFFFF!important;box-shadow:none!important}
   html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .view-transition-beam{background:var(--volt)!important;box-shadow:none!important}
+  /* ===== "Check-in desk" layout (review R2 arrangement, Batch C part 1) =====
+     Only active while <html data-layout="desk">; picked per browser from
+     Layout in the avatar menu. Works with every theme and with both Looks.
+     The classic #mainNav stays in the DOM (hidden) so setView()/tests and
+     every existing handler keep working; #deskNav drives them. */
+  .dk-nav,.dk-bottombar,.dk-scrim,.dk-lbl{display:none}
+  html[data-layout="desk"] #mainNav{display:none!important}
+  html[data-layout="desk"] .dk-nav{display:flex;flex-direction:column;gap:1px;margin:4px 0 10px}
+  html[data-layout="desk"] .lb-sidebar-foot{display:none!important}
+  .dk-nav-h{margin:14px 12px 4px;font-size:var(--fs-xs);font-weight:700;color:var(--ash-dim);letter-spacing:0;text-transform:none}
+  .dk-nav-h:first-child{margin-top:2px}
+  .dk-nav-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 12px;border:0;border-radius:8px;background:none;color:var(--ash);font:inherit;font-size:var(--fs-md);font-weight:600;text-align:left;cursor:pointer;transition:background .12s,color .12s}
+  .dk-nav-item svg{width:16px;height:16px;flex:none;color:var(--ash-dim)}
+  .dk-nav-item span:not(.dk-nav-count){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dk-nav-item:hover{background:var(--glass);color:var(--snow)}
+  .dk-nav-item:focus-visible{outline:2px solid var(--magma);outline-offset:1px}
+  .dk-nav-item.active{background:var(--glass);color:var(--snow);box-shadow:inset 3px 0 0 var(--magma);border-radius:0 8px 8px 0}
+  .dk-nav-item.active svg{color:var(--magma)}
+  .dk-nav-count{flex:none;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--basalt-3);color:var(--snow);font-size:var(--fs-xs);font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  .dk-nav-count.hot{background:var(--st-bad);color:#fff}
+  .dk-nav-toggle{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 12px);border:0;background:none;cursor:pointer;font:inherit;padding:0}
+  .dk-nav-toggle svg{width:14px;height:14px;transition:transform .15s}
+  .dk-nav-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+  .dk-nav-toggle:focus-visible{outline:2px solid var(--magma);outline-offset:2px;border-radius:4px}
+  /* Workbench look: the notch rule for the classic nav applies to the desk nav too */
+  html[data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .dk-nav-item.active{background:var(--nav-on)!important;font-weight:700}
+
+  /* labelled tools in the top bar */
+  html[data-layout="desk"] .dk-lbl{display:inline;font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+  html[data-layout="desk"] #exportCsv{width:auto;padding:0 12px;gap:7px;display:inline-flex;border-radius:20px}
+  html[data-layout="desk"] #cmdkOpenBtn .dk-lbl{color:var(--ash)}
+  /* the notepad is a tool, not the main action */
+  html[data-layout="desk"] .note-fab.note-fab.note-fab.note-fab.note-fab{width:44px;height:44px;background:var(--basalt)!important;color:var(--snow)!important;border:1px solid var(--fissure)!important;box-shadow:0 2px 8px -2px rgba(0,0,0,.25)!important}
+  html[data-layout="desk"][data-look="workbench"]:is([data-theme="light"]:not([data-skin]),:not([data-theme]):not([data-wall])) .note-fab.note-fab.note-fab.note-fab.note-fab{border:1.5px solid var(--edge)!important;box-shadow:2px 2px 0 var(--edge-shadow)!important}
+  html[data-layout="desk"] .note-fab svg{width:20px;height:20px}
+
+  /* ---- Today: the check-in desk ---- */
+  .dk-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dk-range{display:inline-flex;border:1px solid var(--fissure);border-radius:999px;overflow:hidden;background:var(--basalt-2)}
+  .dk-range button{border:0;background:none;color:var(--ash);font:inherit;font-size:var(--fs-sm);font-weight:600;padding:6px 11px;cursor:pointer}
+  .dk-range button[aria-pressed="true"]{background:var(--snow);color:var(--basalt)}
+  .dk-range button:focus-visible{outline:2px solid var(--magma);outline-offset:-2px}
+  .dk-sum{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 16px;padding:0}
+  .dk-sum button{display:inline-flex;align-items:baseline;gap:6px;padding:6px 12px;border:1px solid var(--fissure-soft);border-radius:999px;background:var(--basalt-2);color:var(--ash);font:inherit;font-size:var(--fs-sm);cursor:pointer}
+  .dk-sum button b{font-family:var(--display);font-size:var(--fs-lg);color:var(--snow);font-variant-numeric:tabular-nums}
+  .dk-sum button.hot b{color:var(--st-bad)}
+  .dk-sum button:hover{border-color:var(--fissure);color:var(--snow)}
+  .dk-sum button:focus-visible{outline:2px solid var(--magma);outline-offset:2px}
+  .dk-week{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;margin:0 0 16px;border:1px solid var(--fissure-soft);border-radius:10px;overflow:hidden;background:var(--basalt)}
+  .dk-day{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;min-height:96px;padding:10px 12px;border:0;border-right:1px solid var(--fissure-soft);background:none;color:var(--snow);font:inherit;text-align:left;cursor:pointer}
+  .dk-day:last-child{border-right:0}
+  .dk-day:hover{background:var(--basalt-2)}
+  .dk-day:focus-visible{outline:2px solid var(--magma);outline-offset:-2px}
+  .dk-day[aria-pressed="true"]{background:var(--basalt-2);box-shadow:inset 0 -3px 0 var(--magma)}
+  .dk-day .dk-dname{font-size:var(--fs-sm);font-weight:700;color:var(--snow)}
+  .dk-day .dk-ddate{font-size:var(--fs-xs);color:var(--ash-dim)}
+  .dk-day .dk-dn{margin-top:4px;font-family:var(--display);font-size:var(--fs-xl);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  .dk-day .dk-dwho{font-size:var(--fs-xs);color:var(--ash);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .dk-day.dk-empty .dk-dn{color:var(--ash-dim)}
+  .dk-day.over .dk-dname,.dk-day.over .dk-dn{color:var(--st-bad)}
+  .dk-day.today .dk-dname::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--magma);vertical-align:middle}
+  .dk-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:16px;align-items:start}
+  .dk-side{display:flex;flex-direction:column;gap:16px}
+  .dk-run{padding:16px 18px}
+  .dk-run-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
+  .dk-h2{margin:0;font-family:var(--display);font-size:var(--fs-lg);font-weight:700;color:var(--snow)}
+  .dk-filter-note{font-size:var(--fs-sm);color:var(--ash)}
+  .dk-filter-note button{margin-left:6px;border:0;background:none;color:var(--magma);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
+  .dk-grp{margin:14px 0 4px;font-size:var(--fs-sm);font-weight:700;color:var(--ash)}
+  .dk-grp span{margin-left:6px;color:var(--ash-dim);font-weight:600}
+  .dk-row{display:flex;align-items:center;gap:12px;padding:9px 6px;border-top:1px solid var(--fissure-soft)}
+  .dk-grp + .dk-row{border-top-color:transparent}
+  .dk-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+  .dk-link{border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dk-link:hover{text-decoration:underline}
+  .dk-link:focus-visible{outline:2px solid var(--magma);outline-offset:2px;border-radius:3px}
+  .dk-va{font-size:var(--fs-md);font-weight:700;color:var(--snow)}
+  .dk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:var(--fs-sm);color:var(--ash-dim);min-width:0}
+  .dk-meta .dk-link{color:var(--ash)}
+  .dk-am{display:inline-flex;align-items:center;padding:0 7px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--fissure);color:var(--ash);font-size:var(--fs-xs);font-weight:600;line-height:18px}
+  .dk-acts{display:flex;align-items:center;gap:8px;flex:none}
+  .dk-done-btn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--fissure);background:var(--basalt-2);color:var(--ash);cursor:pointer}
+  .dk-done-btn svg{width:15px;height:15px}
+  .dk-done-btn:hover{color:var(--st-good);border-color:var(--st-good)}
+  .dk-done-btn:focus-visible{outline:2px solid var(--magma);outline-offset:2px}
+  .dk-viewonly{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-sm);color:var(--ash-dim);white-space:nowrap}
+  .dk-viewonly svg{width:13px;height:13px}
+  .dk-row.done .dk-va{text-decoration:line-through;color:var(--ash-dim)}
+  .dk-donebox{margin-top:12px;border-top:1px solid var(--fissure-soft);padding-top:8px}
+  .dk-donebox summary{cursor:pointer;font-size:var(--fs-sm);font-weight:700;color:var(--ash);padding:4px 0}
+  .dk-undo{border:0;background:none;color:var(--magma);font:inherit;font-size:var(--fs-sm);font-weight:600;cursor:pointer;text-decoration:underline}
+  .dk-none{margin:6px 0 2px;color:var(--ash-dim);font-size:var(--fs-sm)}
+  .dk-card{padding:16px 18px}
+  .dk-card p{margin:4px 0 12px;color:var(--ash);font-size:var(--fs-sm);line-height:1.5}
+  .dk-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .dk-big{font-family:var(--display);font-size:var(--fs-2xl);font-weight:700;color:var(--snow);font-variant-numeric:tabular-nums}
+  .dk-btnrow{display:flex;flex-wrap:wrap;gap:8px}
+  .dk-concern{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--fissure-soft);cursor:pointer}
+  .dk-concern:first-of-type{border-top:0}
+  .dk-concern:hover .dk-va{text-decoration:underline}
+  .dk-concern:focus-visible{outline:2px solid var(--magma);outline-offset:2px;border-radius:6px}
+  .dk-concern .td-when{min-width:70px}
+  .dk-concern-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .dk-concern-txt span{font-size:var(--fs-sm);color:var(--ash-dim);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  @media (max-width:1180px){ .dk-grid{grid-template-columns:minmax(0,1fr)} .dk-week{grid-template-columns:repeat(4,minmax(0,1fr))} .dk-day:nth-child(4n){border-right:0} .dk-day:nth-child(-n+4){border-bottom:1px solid var(--fissure-soft)} }
+
+  /* ---- phone: the work first, the menu in a drawer, a bottom bar ---- */
+  @media (max-width:980px){
+    html[data-layout="desk"] .lb-sidebar,
+    html[data-layout="desk"] body.sidebar-collapsed .lb-sidebar{position:fixed!important;top:0;left:0;bottom:0;z-index:170;width:min(86vw,320px)!important;max-height:none!important;
+      overflow-y:auto!important;opacity:1!important;pointer-events:auto!important;padding:18px 14px 90px!important;background:var(--obsidian);
+      transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+    html[data-layout="desk"] body.dk-drawer-open .lb-sidebar{transform:none;visibility:visible}
+    html[data-layout="desk"] body.dk-drawer-open .dk-scrim{display:block;position:fixed;inset:0;z-index:165;background:rgba(0,0,0,.45)}
+    html[data-layout="desk"] .dk-bottombar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:150;justify-content:space-around;gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--basalt);border-top:1px solid var(--fissure)}
+    html[data-layout="desk"] .dk-bottombar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:48px;padding:4px 2px;border:0;border-radius:8px;background:none;color:var(--ash);font:inherit;font-size:var(--fs-xs);font-weight:600;cursor:pointer}
+    html[data-layout="desk"] .dk-bottombar button svg{width:20px;height:20px}
+    html[data-layout="desk"] .dk-bottombar button.active{color:var(--snow);box-shadow:inset 0 3px 0 var(--magma)}
+    html[data-layout="desk"] .dk-bottombar button:focus-visible{outline:2px solid var(--magma);outline-offset:-2px}
+    html[data-layout="desk"] .wrap--lb{padding-bottom:96px}
+    html[data-layout="desk"] .note-fab{bottom:80px!important}
+    html[data-layout="desk"] #cmdkOpenBtn .dk-lbl,html[data-layout="desk"] #exportCsv .dk-lbl{display:none}
+    html[data-layout="desk"] #exportCsv{display:none}
+    .dk-week{grid-template-columns:repeat(8,minmax(92px,1fr));overflow-x:auto}
+    .dk-day,.dk-day:nth-child(4n){border-right:1px solid var(--fissure-soft)}
+    .dk-day:nth-child(-n+4){border-bottom:0}
+    .dk-row{flex-wrap:wrap}
+    .dk-acts{width:100%;justify-content:flex-end}
+  }
+  @media (prefers-reduced-motion:reduce){ html[data-layout="desk"] .lb-sidebar{transition:none} }
+  .avatar-menu button[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -3695,6 +3826,7 @@
         </div>
         <button type="button" class="lb-icon-btn cmdk-trigger-btn" id="cmdkOpenBtn" title="Jump to any agency, VA, or action">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span class="dk-lbl">Find agency or VA</span>
           <kbd>&#8984;K</kbd>
         </button>
         <span class="topbar-spacer"></span>
@@ -3703,7 +3835,7 @@
           <span class="dot zero" id="bellDot">0</span>
         </button>
         <button class="lb-icon-btn" id="exportCsv" title="Export current view to CSV">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></button>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg><span class="dk-lbl">Export</span></button>
         <div class="topbar-music" id="topbarMusicWidget" style="display:none">
           <div class="topbar-music-row1">
             <div class="topbar-music-viz" id="topbarMusicViz"><i></i><i></i><i></i></div>
@@ -3750,12 +3882,18 @@
                 <option value="workbench">Workbench (new)</option>
               </select></label>
             <p class="avatar-menu-hint" id="lookHint" hidden>Workbench only shows on the Light and Dark (Default) themes.</p>
+            <label class="avatar-menu-field"><span>Layout</span>
+              <select class="theme-select" id="layoutSelect" title="Check-in desk: Today as a check-in desk and a menu grouped by job">
+                <option value="">Classic</option>
+                <option value="desk">Check-in desk (new)</option>
+              </select></label>
             <p class="avatar-menu-lbl">Help and backup</p>
             <button type="button" role="menuitem" id="guideBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M9 7h7M9 11h7"/></svg>App guide</button>
             <button type="button" role="menuitem" id="exportJson"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download a full backup</button>
             <p class="avatar-menu-lbl" id="avatarDataLbl">Data tools</p>
             <button type="button" role="menuitem" id="importBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5-5 5 5M12 5v10"/></svg>Import a backup…</button>
             <button type="button" role="menuitem" class="danger" id="resetBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>Restore original data…</button>
+            <button type="button" role="menuitem" id="avatarSignOutBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button>
             <input type="file" id="importFile" accept="application/json">
           </div>
         </div>
@@ -5803,6 +5941,7 @@ function refreshUI(){
   else if (tab === 'activity') { renderActivity(); }
   else { buildFilters(); renderStats(); render(); if(tab==='agency'){ renderLbWidgets(); } }
   if(typeof appView!=='undefined' && appView==='today') renderToday();
+  deskNavSync();
   if(typeof appView!=='undefined' && appView==='reports'){
     // Must branch on all three Reports sub-views, not just Accounts Hub vs.
     // "everything else" — a live update used to always re-render Overview
@@ -7422,6 +7561,7 @@ function todayGreeting(){
 }
 function renderToday(){
   const host=document.getElementById('todayView'); if(!host) return;
+  if(document.documentElement.getAttribute('data-layout')==='desk'){ renderTodayDesk(host); return; }
   const am=todayScopeAm();
   const agMap=agencyMap();
   const agByName=new Map((store.agency||[]).map(a=>[accLc(a.agency),a]));
@@ -13333,6 +13473,356 @@ document.getElementById('arBody').addEventListener('keydown', e=>{ if(e.key==='E
   }
   if(themeSel) themeSel.addEventListener('change',syncHint);
 })();
+/* ===================== "Check-in desk" layout (Batch C part 1) =====================
+   Off by default; picked per browser from Layout in the avatar menu (saved
+   as lava_layout; ?layout=desk / ?layout=classic in the URL do the same).
+   Nothing here changes data or saving: every button calls the same
+   function the classic layout uses (setView/setTab/goReportsSub,
+   logCheckinFor via data-log-checkin, the bell's own Mark done store,
+   openDrawer, openVaProfile, goToAgencyRecord).
+   - Sidebar: one menu grouped by job (Work, Office, Insights, Library,
+     Housekeeping). The classic #mainNav stays in the page, hidden, so
+     setView() and the tests keep using it; each desk item drives it.
+   - Today: a week strip, one run sheet with the bell's range and Mark done,
+     and a side column (concerns, no next check-in, Office View, reports).
+   - Phone: the menu becomes a drawer, with a bottom bar for the main jobs.
+   State vars are `var` on purpose: renderToday() can run during boot before
+   this block has executed, and a `let` would throw there. */
+var dkRange, dkDay=null, dkNavBuilt=false;
+function dkIsOn(){ return document.documentElement.getAttribute('data-layout')==='desk'; }
+const DK_SVG={
+  flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 22V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>',
+  quality:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+  cancelled:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>',
+  menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+  find:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  log:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><path d="M9 14l2 2 4-4"/></svg>'
+};
+/* [key, label, where to copy the icon from (a classic nav button) or a DK_SVG key] */
+const DK_NAV=[
+  ['Work',[
+    ['today','Today','#mainNav [data-nav-view="today"]'],
+    ['accounts','Accounts','#tabs [data-tab="agency"]'],
+    ['log','Check-in log','#tabs [data-tab="notes"]'],
+    ['concerns','Concerns','flag'],
+    ['mail','Mailbox','#reportsSubnav [data-repsub="email"]']]],
+  ['Office',[
+    ['office','Office View','#reportsSubnav [data-repsub="office"]']]],
+  ['Insights',[
+    ['showrate','Show Rate report','#reportsSubnav [data-repsub="showrate"]'],
+    ['kpi','KPI','#reportsSubnav [data-repsub="kpi"]'],
+    ['scorecards','Scorecards','#reportsSubnav [data-repsub="scorecard"]'],
+    ['overview','Company overview','#reportsSubnav [data-repsub="overview"]'],
+    ['hub','Accounts Hub','#reportsSubnav [data-repsub="accounts"]'],
+    ['teamleads','Team Leads','#teamLeadSubnav [data-tlsub="overview"]'],
+    ['allvas','All VAs','#teamLeadSubnav [data-tlsub="raw"]']]],
+  ['Library',[
+    ['sop','SOP Tracker','#sopSubnav [data-sopsub="tracker"]'],
+    ['portal','SOP Portal','#sopSubnav [data-sopsub="portal"]']]],
+  ['Housekeeping',[
+    ['activity','Activity history','#tabs [data-tab="activity"]'],
+    ['quality','Data quality','quality'],
+    ['cancelled','Cancelled accounts','cancelled']]]
+];
+const DK_FOLD='Housekeeping'; // collapsed unless one of its pages is open
+function dkView(v){ const vs=document.getElementById('viewSelect'); if(vs) vs.value=v; if(appView!==v) setView(v); }
+function dkDash(t){ dkView('dashboard'); setTab(t); }
+function dkSub(view, sel){ dkView(view); const b=document.querySelector(sel); if(b) b.click(); }
+function dkHub(mode){ runEmberBeamTransition(cmdPaletteGoToAccountsHub(mode)); }
+const DK_ACT={
+  today:()=>goToday(),
+  accounts:()=>runEmberBeamTransition(()=>dkDash('agency')),
+  log:()=>runEmberBeamTransition(()=>dkDash('notes')),
+  activity:()=>runEmberBeamTransition(()=>dkDash('activity')),
+  concerns:()=>dkHub('concerns'), quality:()=>dkHub('quality'), cancelled:()=>dkHub('cancelled'), hub:()=>dkHub('accounts'),
+  mail:()=>goReportsSub('email'), office:()=>goReportsSub('office'), showrate:()=>goReportsSub('showrate'),
+  kpi:()=>goReportsSub('kpi'), scorecards:()=>goReportsSub('scorecard'), overview:()=>goReportsSub('overview'),
+  sop:()=>dkSub('sop','#sopSubnav [data-sopsub="tracker"]'), portal:()=>dkSub('sop','#sopSubnav [data-sopsub="portal"]'),
+  teamleads:()=>dkSub('team-lead','#teamLeadSubnav [data-tlsub="overview"]'), allvas:()=>dkSub('team-lead','#teamLeadSubnav [data-tlsub="raw"]')
+};
+function deskGo(key){ const f=DK_ACT[key]; if(!f) return; dkCloseDrawer(); f(); setTimeout(deskNavSync,260); }
+function deskNavKey(){
+  if(appView==='today') return 'today';
+  if(appView==='dashboard') return tab==='notes'?'log':tab==='activity'?'activity':'accounts';
+  if(appView==='reports'){
+    if(reportsSubView==='accounts') return amHubMode==='concerns'?'concerns':amHubMode==='quality'?'quality':amHubMode==='cancelled'?'cancelled':'hub';
+    return ({email:'mail',office:'office',showrate:'showrate',kpi:'kpi',scorecard:'scorecards',overview:'overview'})[reportsSubView]||'overview';
+  }
+  if(appView==='sop') return sopSubView==='portal'?'portal':'sop';
+  if(appView==='team-lead') return teamLeadSubView==='raw'?'allvas':'teamleads';
+  return '';
+}
+function dkIcon(src){
+  if(DK_SVG[src]) return DK_SVG[src];
+  const b=document.querySelector(src); const s=b&&b.querySelector('svg');
+  return s ? s.outerHTML.replace('<svg','<svg aria-hidden="true"') : '';
+}
+function buildDeskNav(){
+  if(dkNavBuilt) return; dkNavBuilt=true;
+  const old=document.getElementById('mainNav'); if(!old) return;
+  const nav=document.createElement('nav');
+  nav.className='dk-nav'; nav.id='deskNav'; nav.setAttribute('aria-label','Main');
+  nav.innerHTML=DK_NAV.map(([group,items])=>{
+    const list=items.map(([k,label,ic])=>`<button type="button" class="dk-nav-item" data-dk-nav="${k}" title="${esc(label)}">${dkIcon(ic)}<span>${esc(label)}</span>${k==='concerns'?'<span class="dk-nav-count" id="dkConcernCount" hidden></span>':''}</button>`).join('');
+    if(group===DK_FOLD) return `<h2 class="dk-nav-h"><button type="button" class="dk-nav-toggle dk-nav-h" style="margin:0" aria-expanded="false" aria-controls="dkFold">${group}${DK_SVG.chev}</button></h2><div id="dkFold" hidden>${list}</div>`;
+    return `<h2 class="dk-nav-h">${group}</h2>${list}`;
+  }).join('');
+  old.parentNode.insertBefore(nav, old.nextSibling);
+  nav.addEventListener('click', e=>{
+    const t=e.target.closest('.dk-nav-toggle');
+    if(t){ const open=t.getAttribute('aria-expanded')!=='true'; t.setAttribute('aria-expanded',open); document.getElementById('dkFold').hidden=!open; return; }
+    const b=e.target.closest('[data-dk-nav]'); if(b) deskGo(b.dataset.dkNav);
+  });
+  // phone bottom bar + drawer scrim
+  const bar=document.createElement('nav');
+  bar.className='dk-bottombar'; bar.setAttribute('aria-label','Quick links');
+  bar.innerHTML=[['today','Today',dkIcon('#mainNav [data-nav-view="today"]')],['accounts','Accounts',dkIcon('#tabs [data-tab="agency"]')],['find','Find',DK_SVG.find],['concerns','Concerns',DK_SVG.flag],['menu','Menu',DK_SVG.menu]]
+    .map(([k,l,ic])=>`<button type="button" data-dk-bar="${k}"${k==='menu'?' aria-expanded="false" aria-controls="deskNav"':''}>${ic}<span>${l}</span></button>`).join('');
+  document.body.appendChild(bar);
+  bar.addEventListener('click', e=>{
+    const b=e.target.closest('[data-dk-bar]'); if(!b) return;
+    const k=b.dataset.dkBar;
+    if(k==='menu') return dkToggleDrawer();
+    if(k==='find'){ dkCloseDrawer(); const c=document.getElementById('cmdkOpenBtn'); if(c) c.click(); return; }
+    deskGo(k);
+  });
+  // The scrim sits next to the sidebar, inside the same stacking context (.wrap has z-index:1),
+  // so the drawer can stack above it; on <body> it would cover the drawer too.
+  const scrim=document.createElement('div'); scrim.className='dk-scrim'; scrim.addEventListener('click',dkCloseDrawer);
+  const sbar=document.querySelector('.lb-sidebar'); if(sbar) sbar.parentNode.insertBefore(scrim,sbar); else document.body.appendChild(scrim);
+  // re-sync the highlight whenever the classic nav or the Accounts Hub tabs change state
+  let q=0; const later=()=>{ if(q) return; q=requestAnimationFrame(()=>{ q=0; deskNavSync(); }); };
+  const mo=new MutationObserver(later);
+  mo.observe(old,{subtree:true,attributes:true,attributeFilter:['class']});
+  const hub=document.getElementById('amHubNav'); if(hub) mo.observe(hub,{subtree:true,attributes:true,attributeFilter:['class']});
+}
+function deskNavSync(){
+  if(!dkNavBuilt) return;
+  let key='', nConc=0;
+  try{
+    key=deskNavKey();
+    const am=todayScopeAm(), agByName=new Map((store.agency||[]).map(a=>[accLc(a.agency),a]));
+    nConc=(store.notes||[]).filter(r=>r.isConcern==='Yes' && r.resolved!=='Yes' && (!am || String((agByName.get(accLc(r.agency))||{}).poc||'').trim()===am)).length;
+  }catch(e){ return; } // still booting
+  document.querySelectorAll('#deskNav [data-dk-nav]').forEach(b=>{ const on=b.dataset.dkNav===key; b.classList.toggle('active',on); if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  document.querySelectorAll('.dk-bottombar [data-dk-bar]').forEach(b=>b.classList.toggle('active', b.dataset.dkBar===key));
+  const c=document.getElementById('dkConcernCount'); if(c){ c.hidden=!nConc; c.textContent=nConc; c.classList.toggle('hot',nConc>0); }
+  if(['activity','quality','cancelled'].includes(key)){ const t=document.querySelector('#deskNav .dk-nav-toggle'); if(t && t.getAttribute('aria-expanded')!=='true'){ t.setAttribute('aria-expanded','true'); document.getElementById('dkFold').hidden=false; } }
+}
+/* ---- phone drawer ---- */
+const dkPhone=window.matchMedia('(max-width:980px)');
+function dkSyncDrawerInert(){
+  const sb=document.querySelector('.lb-sidebar'); if(!sb) return;
+  sb.inert = dkIsOn() && dkPhone.matches && !document.body.classList.contains('dk-drawer-open');
+}
+function dkToggleDrawer(force){
+  const open = force!=null ? force : !document.body.classList.contains('dk-drawer-open');
+  document.body.classList.toggle('dk-drawer-open', open);
+  const m=document.querySelector('.dk-bottombar [data-dk-bar="menu"]'); if(m) m.setAttribute('aria-expanded',open);
+  dkSyncDrawerInert();
+  if(open){ const f=document.querySelector('#deskNav .dk-nav-item.active')||document.querySelector('#deskNav .dk-nav-item'); if(f) f.focus(); }
+}
+function dkCloseDrawer(){ if(document.body.classList.contains('dk-drawer-open')){ dkToggleDrawer(false); const m=document.querySelector('.dk-bottombar [data-dk-bar="menu"]'); if(m && dkPhone.matches) m.focus(); } }
+if(dkPhone.addEventListener) dkPhone.addEventListener('change',()=>{ if(!dkPhone.matches) document.body.classList.remove('dk-drawer-open'); dkSyncDrawerInert(); });
+// On a phone the hamburger opens the drawer instead of collapsing the (desktop) rail.
+document.addEventListener('click', e=>{
+  if(!dkIsOn() || !dkPhone.matches) return;
+  if(!e.target.closest('#sidebarToggleBtn')) return;
+  e.preventDefault(); e.stopPropagation(); dkToggleDrawer();
+}, true);
+window.addEventListener('keydown', e=>{
+  if(e.key==='Escape' && document.body.classList.contains('dk-drawer-open')){ e.stopPropagation(); e.preventDefault(); dkCloseDrawer(); }
+}, true);
+// Mark done ticked in the bell drawer keeps Today's run sheet in step.
+document.addEventListener('click', e=>{
+  if(dkIsOn() && e.target.closest('#alertList [data-mark]')) setTimeout(()=>{ if(appView==='today') renderToday(); },0);
+});
+/* ---- the layout switch ---- */
+function applyLayout(v){
+  const on=v==='desk', root=document.documentElement;
+  if(on){ root.setAttribute('data-layout','desk'); buildDeskNav(); } else root.removeAttribute('data-layout');
+  const so=document.getElementById('avatarSignOutBtn'); if(so) so.hidden=!on;
+  if(!on) document.body.classList.remove('dk-drawer-open');
+  dkSyncDrawerInert();
+  setTimeout(()=>{ try{ if(appView==='today') renderToday(); }catch(e){} deskNavSync(); },0);
+}
+(function(){
+  const sel=document.getElementById('layoutSelect');
+  let v='';
+  try{
+    const q=new URLSearchParams(location.search).get('layout');
+    if(q==='desk') localStorage.setItem('lava_layout','desk');
+    else if(q==='classic') localStorage.removeItem('lava_layout');
+    v=localStorage.getItem('lava_layout')||'';
+  }catch(e){}
+  applyLayout(v);
+  if(sel){
+    sel.value=v==='desk'?'desk':'';
+    sel.onchange=()=>{ const n=sel.value; applyLayout(n); try{ if(n==='desk') localStorage.setItem('lava_layout',n); else localStorage.removeItem('lava_layout'); }catch(e){} };
+  }
+  const so=document.getElementById('avatarSignOutBtn');
+  if(so) so.onclick=()=>{ const b=document.getElementById('signOutBtn'); if(b) b.click(); };
+})();
+/* ---- Today as the check-in desk ---- */
+function renderTodayDesk(host){
+  if(!dkRange){ dkRange=7; try{ const r=+localStorage.getItem('lava_today_range'); if([7,14,30,60].includes(r)) dkRange=r; }catch(e){} }
+  const am=todayScopeAm(), agMap=agencyMap();
+  const agByName=new Map((store.agency||[]).map(a=>[accLc(a.agency),a]));
+  const inScope=ag=>!am || !!(ag && String(ag.poc||'').trim()===am);
+  const DAY=86400000, rd=reads(), horizon=Math.max(dkRange,6);
+  const all=[];
+  (store.vas||[]).forEach(v=>{
+    if(isRetiredRetention(v.retention)) return;
+    const d=parseAnyDate(v.nextCheckin); if(!d) return;
+    const ag=agMap.get(v.agency_id); if(!inScope(ag)) return;
+    const days=Math.round((d.getTime()-TODAY)/DAY); if(days>horizon) return;
+    const doneKey='va:'+v.id+'@'+(toISO(v.nextCheckin)||'');
+    all.push({v, ag, days, d, doneKey, done:!!rd[doneKey]});
+  });
+  all.sort((a,b)=>a.days-b.days || String(a.v.name||'').localeCompare(String(b.v.name||'')));
+  const open=all.filter(x=>!x.done), doneList=all.filter(x=>x.done);
+  const over=open.filter(x=>x.days<0), due=open.filter(x=>x.days===0);
+  const concerns=(store.notes||[]).map((r,i)=>({r,i}))
+    .filter(({r})=>r.isConcern==='Yes' && r.resolved!=='Yes' && inScope(agByName.get(accLc(r.agency))))
+    .sort((a,b)=>((parseAnyDate(b.r.date)||0)-(parseAnyDate(a.r.date)||0)));
+  const ws=TODAY-((new Date(TODAY).getDay()+6)%7)*DAY, we=ws+7*DAY;
+  const inWeek=x=>{ const d=parseAnyDate(x); return !!d && d.getTime()>=ws && d.getTime()<we; };
+  const weekNotes=(store.notes||[]).filter(r=>inWeek(r.date) && inScope(agByName.get(accLc(r.agency))));
+  const shows=weekNotes.filter(r=>r.status==='Show').length, noShows=weekNotes.filter(r=>r.status==='No show').length;
+  const vaById=new Map((store.vas||[]).map(v=>[v.id,v]));
+  const weekCards=(store.scorecards||[]).filter(sc=>inWeek(sc.date) && inScope(scrCardAgency(sc,vaById)));
+  const activeAccounts=(store.agency||[]).filter(a=>inScope(a) && a.status!=='Cancelled' && String(a.agency||'').trim()).length;
+  const stale=noNextCheckinList().filter(i=>!am || String(i.poc||'').trim()===am);
+  const fmtShort=d=>d.toLocaleDateString([], {month:'short', day:'numeric'});
+  const first=n=>String(n||'').trim().split(/\s+/)[0]||'?';
+
+  // week strip: overdue, then today and the next six days
+  const cells=[{key:'over', name:'Overdue', date:'before today', items:over, cls:'over'}];
+  for(let i=0;i<7;i++){
+    const dt=new Date(TODAY+i*DAY);
+    cells.push({key:String(i), name:i===0?'Today':dt.toLocaleDateString([], {weekday:'short'}), date:fmtShort(dt), items:open.filter(x=>x.days===i), cls:i===0?'today':''});
+  }
+  const cellHTML=c=>{
+    const n=c.items.length, names=c.items.slice(0,3).map(x=>first(x.v.name)).join(', ')+(n>3?' +'+(n-3):'');
+    const pressed=String(dkDay)===c.key;
+    return `<button type="button" class="dk-day ${c.cls}${n?'':' dk-empty'}" data-dk-day="${c.key}" aria-pressed="${pressed}" aria-label="${esc(c.name)}, ${esc(c.date)}: ${n} check-in${n===1?'':'s'}${pressed?', showing only these':''}">
+      <span class="dk-dname">${esc(c.name)}</span><span class="dk-ddate">${esc(c.date)}</span>
+      <span class="dk-dn">${n}</span>${n?`<span class="dk-dwho">${esc(names)}</span>`:''}
+    </button>`;
+  };
+  const row=x=>{
+    const nm=x.v.name||'(unnamed VA)', can=canEditVa(x.v);
+    const acts = x.done
+      ? `<button type="button" class="dk-undo" data-dk-undo="${esc(x.doneKey)}" aria-label="Undo done for ${esc(nm)}">Undo</button>`
+      : (can ? `<button type="button" class="log-ci-btn" data-log-checkin="${esc(x.v.id)}" title="Log a check-in for ${esc(nm)}">${DK_SVG.log}<span class="lbl-txt">Log check-in</span></button>`
+             : `<span class="dk-viewonly" title="${esc(x.ag&&x.ag.poc?x.ag.poc+"'s account":'Not your account')}">${DK_SVG.lock}View only</span>`)
+        + `<button type="button" class="dk-done-btn" data-dk-done="${esc(x.doneKey)}" title="Mark this check-in as done" aria-label="Mark ${esc(nm)}'s check-in as done">${DK_SVG.check}</button>`;
+    return `<div class="dk-row${x.done?' done':''}">
+      <span class="td-when ${urgency(x.days)}">${esc(whenLabel(x.days))}</span>
+      <span class="dk-who">
+        <button type="button" class="dk-link dk-va" data-dk-va="${esc(x.v.id)}" title="Open ${esc(nm)}'s profile">${esc(nm)}</button>
+        <span class="dk-meta">${x.ag?`<button type="button" class="dk-link" data-dk-agency="${esc(x.ag.id)}" title="Open the agency record">${esc(x.ag.agency||'')}</button>`:''}${x.ag&&x.ag.poc?`<span class="dk-am">${esc(x.ag.poc)}</span>`:''}<span>${fmtShort(x.d)}</span><span>${isWeeklyCheckin(x.v)?'Weekly':'Monthly'}</span></span>
+      </span>
+      <span class="dk-acts">${acts}</span>
+    </div>`;
+  };
+  let runRows=open.filter(x=>x.days<=dkRange);
+  let filterNote='';
+  if(dkDay!=null){
+    const c=cells.find(c=>c.key===String(dkDay));
+    runRows = dkDay==='over' ? over : open.filter(x=>String(x.days)===String(dkDay));
+    filterNote=`<span class="dk-filter-note">Showing ${esc(c?c.name+(c.key==='over'?'':' '+c.date):'')} only<button type="button" data-dk-clear>Show all</button></span>`;
+  }
+  const grp=(title,list)=>list.length?`<p class="dk-grp">${title}<span>${list.length}</span></p>${list.map(row).join('')}`:'';
+  const runHTML = runRows.length
+    ? grp('Overdue',runRows.filter(x=>x.days<0)) + grp('Today',runRows.filter(x=>x.days===0)) + grp(dkDay!=null?'That day':'Coming up, next '+dkRange+' days',runRows.filter(x=>x.days>0))
+    : `<p class="dk-none">${dkDay!=null?'Nothing on this day.':'Nothing due in the next '+dkRange+' days.'}</p>`;
+  const doneHTML = doneList.length ? `<details class="dk-donebox"><summary>Marked done (${doneList.length})</summary>${doneList.map(row).join('')}</details>` : '';
+  const concernHTML = concerns.length
+    ? concerns.slice(0,5).map(({r,i})=>`<div class="dk-concern" data-td-note="${i}" tabindex="0" role="button" aria-label="Open the concern for ${esc(r.agency||'')}">
+        <span class="td-when ${r.severity==='High'?'ov':r.severity==='Medium'?'soon':'up'}">${esc(r.severity||'Concern')}</span>
+        <span class="dk-concern-txt"><b class="dk-va">${esc(r.agency||'—')}${r.va?', '+esc(r.va):''}</b><span>${fmtDisp(r.date)}${(r.concernDetails||r.notes)?': '+esc(String(r.concernDetails||r.notes).trim().slice(0,140)):''}</span></span>
+      </div>`).join('')
+    : `<p class="dk-none">No open concerns.</p>`;
+  const amOpts=(picklists.accountManager||[]);
+  const showRate=(shows+noShows)?Math.round(shows/(shows+noShows)*100)+'%':'—';
+  host.innerHTML=`
+    <div class="td-head">
+      <div>
+        <p class="td-greet">${esc(todayGreeting())}</p>
+        <p class="td-date">${new Date(TODAY).toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</p>
+      </div>
+      <div class="dk-controls">
+        <select class="filter" id="todayAmSel" aria-label="Whose accounts">
+          <option value=""${am===''?' selected':''}>All Account Managers</option>
+          ${amOpts.map(o=>`<option value="${esc(o)}"${o===am?' selected':''}>${esc(o)}${o===myPocValue()?' (you)':''}</option>`).join('')}
+        </select>
+        <span class="dk-range" role="group" aria-label="How far ahead the run sheet looks">
+          ${[7,14,30,60].map(n=>`<button type="button" data-dk-range="${n}" aria-pressed="${n===dkRange}">${n}d</button>`).join('')}
+        </span>
+      </div>
+    </div>
+    <p class="dk-sum">
+      <button type="button" class="${over.length?'hot':''}" data-dk-go="due"><b>${over.length+due.length}</b> due now${over.length?', '+over.length+' overdue':''}</button>
+      <button type="button" data-dk-go="log"><b>${weekNotes.length}</b> notes this week</button>
+      <button type="button" data-dk-go="showrate">Show rate <b>${showRate}</b></button>
+      <button type="button" data-dk-go="scorecards"><b>${weekCards.length}</b> scorecards this week</button>
+      <button type="button" class="${concerns.length?'hot':''}" data-dk-go="concerns"><b>${concerns.length}</b> open concern${concerns.length===1?'':'s'}</button>
+      <button type="button" data-dk-go="accounts"><b>${activeAccounts}</b> accounts</button>
+    </p>
+    <div class="dk-week" role="group" aria-label="Check-ins by day. Pick a day to show only its check-ins">${cells.map(cellHTML).join('')}</div>
+    <div class="dk-grid">
+      <section class="panel dk-run" aria-labelledby="dkRunH">
+        <div class="dk-run-head"><h2 class="dk-h2" id="dkRunH" tabindex="-1">Run sheet</h2>${filterNote}</div>
+        ${runHTML}${doneHTML}
+      </section>
+      <div class="dk-side">
+        <section class="panel dk-card" aria-labelledby="dkConcH">
+          <div class="dk-card-head"><h2 class="dk-h2" id="dkConcH">Open concerns <span class="td-count">${concerns.length}</span></h2><button type="button" class="btn ghost amd-mini" data-dk-go="concerns">All concerns</button></div>
+          ${concernHTML}
+        </section>
+        <section class="panel dk-card" aria-labelledby="dkStaleH">
+          <div class="dk-card-head"><h2 class="dk-h2" id="dkStaleH">No next check-in</h2><span class="dk-big">${stale.length}</span></div>
+          <p>VAs with no next check-in date and nothing logged for ${NO_NEXT_CHECKIN_STALE_DAYS}+ days.</p>
+          <button type="button" class="btn ghost amd-mini" data-dk-go="stale"${stale.length?'':' disabled'}>Review the list</button>
+        </section>
+        <section class="panel dk-card" aria-labelledby="dkOfficeH">
+          <h2 class="dk-h2" id="dkOfficeH">Office View</h2>
+          <p>Watch check-ins happen live at the robot desks, or put it on the office TV.</p>
+          <button type="button" class="btn ghost amd-mini" data-dk-go="office">Open Office View</button>
+        </section>
+        <section class="panel dk-card" aria-labelledby="dkRepH">
+          <h2 class="dk-h2" id="dkRepH">Weekly reports</h2>
+          <div class="dk-btnrow" style="margin-top:10px">
+            <button type="button" class="btn ghost amd-mini" data-dk-go="showrate">Show Rate report</button>
+            <button type="button" class="btn ghost amd-mini" data-dk-go="kpi">KPI report</button>
+            <button type="button" class="btn ghost amd-mini" data-dk-go="hub">Accounts Hub</button>
+          </div>
+        </section>
+      </div>
+    </div>`;
+  const sel=document.getElementById('todayAmSel'); if(sel) sel.onchange=()=>{ todayAm=sel.value; renderToday(); deskNavSync(); };
+  host.querySelectorAll('[data-dk-range]').forEach(b=>b.onclick=()=>{ dkRange=+b.dataset.dkRange; try{ localStorage.setItem('lava_today_range',dkRange); }catch(e){} renderToday(); const f=host.querySelector(`[data-dk-range="${dkRange}"]`); if(f) f.focus(); });
+  host.querySelectorAll('[data-dk-day]').forEach(b=>b.onclick=()=>{ const k=b.dataset.dkDay; dkDay = String(dkDay)===k ? null : k; renderToday(); const f=host.querySelector(`[data-dk-day="${k}"]`); if(f) f.focus(); });
+  const clr=host.querySelector('[data-dk-clear]'); if(clr) clr.onclick=()=>{ dkDay=null; renderToday(); const h=document.getElementById('dkRunH'); if(h) h.focus(); };
+  host.querySelectorAll('[data-dk-va]').forEach(b=>b.onclick=()=>openVaProfile(b.dataset.dkVa));
+  host.querySelectorAll('[data-dk-agency]').forEach(b=>b.onclick=()=>{ dkView('dashboard'); goToAgencyRecord(b.dataset.dkAgency); setTimeout(deskNavSync,0); });
+  const mark=(key,val)=>{ setRead(key,val); renderAlerts(); renderToday(); const h=document.getElementById('dkRunH'); if(h) h.focus(); };
+  host.querySelectorAll('[data-dk-done]').forEach(b=>b.onclick=()=>mark(b.dataset.dkDone,true));
+  host.querySelectorAll('[data-dk-undo]').forEach(b=>b.onclick=()=>mark(b.dataset.dkUndo,false));
+  const openNote=el=>{ _quickNoteReturnTab=tab; tab='notes'; openDrawer(+el.dataset.tdNote); };
+  host.querySelectorAll('.dk-concern').forEach(el=>{ el.onclick=()=>openNote(el); el.onkeydown=e=>{ if(e.target!==el) return; if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openNote(el); } }; });
+  host.querySelectorAll('[data-dk-go]').forEach(b=>b.onclick=()=>{
+    const g=b.dataset.dkGo;
+    if(g==='due'){ dkDay=null; renderToday(); const h=document.getElementById('dkRunH'); if(h){ h.scrollIntoView({block:'start',behavior:'smooth'}); h.focus({preventScroll:true}); } return; }
+    if(g==='stale'){ openStaleCheckinModal(); if(am){ staleCheckinPoc=am; renderStaleCheckinModalBody(); } return; }
+    deskGo(g);
+  });
+  deskNavSync();
+}
 /* Seasonal accent — a thin skin independent of the theme picker above.
    Only overrides --magma/--ember/--gold via inline style on <html>, which
    always wins the cascade over any [data-theme] block, so it layers onto
