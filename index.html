@@ -4731,8 +4731,17 @@ Object.defineProperty(picklists, 'teamLeader', {
     // has loaded at all; once it lists any active Team Lead, it's the
     // whole truth.
     const derived=activeTeamLeadMembers().map(m=>TEAM_LEAD_SHORT_NAME[m.name]||m.name);
-    const list=derived.length ? derived : _picklistsTeamLeaderLegacy;
-    return [...new Set(list)].sort((a,b)=>a.localeCompare(b));
+    if(derived.length) return [...new Set(derived)].sort((a,b)=>a.localeCompare(b));
+    // Internal Data has no active Team Lead for this session: not loaded
+    // yet, or this account can't read the directory (some EA/AM sign-ins
+    // get an empty list back). The legacy names alone would leave out
+    // anyone appointed since (e.g. Mark Caballes), so the agency's saved
+    // Team Leader couldn't be picked or even shown in a scorecard. Add
+    // every Team Leader already on an agency record: those were picked
+    // from the live list by someone who could read it.
+    let onRecords=[];
+    try{ onRecords=((store&&store.agency)||[]).map(a=>a&&String(a.teamLeader||'').trim()).filter(Boolean); }catch(e){ /* store not declared yet during boot */ }
+    return [...new Set([..._picklistsTeamLeaderLegacy, ...onRecords])].sort((a,b)=>a.localeCompare(b));
   },
   set(){ console.warn('picklists.teamLeader is now derived from Internal Data and can\'t be assigned to directly.'); }
 });
@@ -9292,6 +9301,12 @@ function scSplitName(full){
   if(parts.length===1) return {first:parts[0],last:''};
   return {first:parts[0], last:parts.slice(1).join(' ')};
 }
+function scTeamLeaderList(agency){
+  const list=picklists.teamLeader.slice();
+  const cur=agency?String(agency.teamLeader||'').trim():'';
+  if(cur && !list.includes(cur)) list.push(cur);
+  return list;
+}
 function scOptions(list, selected, blankLabel){
   return (blankLabel?`<option value="">${esc(blankLabel)}</option>`:'') + list.map(o=>`<option value="${esc(o)}"${o===selected?' selected':''}>${esc(o)}</option>`).join('');
 }
@@ -9348,7 +9363,7 @@ function scWeeklyFormHTML(va, agency){
   ${scBasicInfoHTML(va, agency)}
   <div class="sc-field">
     <label>Team Leader assigned<span class="sc-req">*</span></label>
-    <select id="scTeamLeader" required>${scOptions(picklists.teamLeader, agency?agency.teamLeader||'':'', '-- Select --')}</select>
+    <select id="scTeamLeader" required>${scOptions(scTeamLeaderList(agency), agency?agency.teamLeader||'':'', '-- Select --')}</select>
   </div>
   <h3 class="sc-section-title sc-first">Agency Questions</h3>
   ${scYesNo('agency_feedback','Is the agency providing feedback or coaching regularly?',{group:'agency',points:1})}
@@ -9405,7 +9420,7 @@ function scMonthlyFormHTML(va, agency){
   ${scBasicInfoHTML(va, agency)}
   <div class="sc-field">
     <label>Team Leader assigned</label>
-    <select id="scTeamLeader">${scOptions(picklists.teamLeader, agency?agency.teamLeader||'':'', '-- Select --')}</select>
+    <select id="scTeamLeader">${scOptions(scTeamLeaderList(agency), agency?agency.teamLeader||'':'', '-- Select --')}</select>
   </div>
   <h3 class="sc-section-title sc-first">Pre-work (TL check-in with VA)</h3>
   ${scYesNo('prework_gaps',"Is there time in the day for additional tasks for the VA? Are there gaps in the VA's productivity in Hubstaff (idle time)?",{}).replace('<span class="sc-req">*</span>','').replace(' required','')}
@@ -13808,8 +13823,15 @@ async function loadInternalTeam(){
   try{
     const {data,error}=await supa.from(TABLES.internalTeam).select('*').order('pos',{ascending:true});
     if(error) throw error;
-    internalTeamMembers=(data||[]).map(normalizeInternalTeamRow).sort((a,b)=>(a.pos||0)-(b.pos||0));
-    saveInternalTeamLocal();
+    // An empty answer while a cached copy exists almost always means this
+    // sign-in can't read the directory, not that everyone was deleted, so
+    // keep the cached copy (and its Team Lead list) rather than wiping it.
+    if(!(data||[]).length && internalTeamMembers.length){
+      console.warn('internal_team_members returned no rows; keeping the cached copy.');
+    } else {
+      internalTeamMembers=(data||[]).map(normalizeInternalTeamRow).sort((a,b)=>(a.pos||0)-(b.pos||0));
+      saveInternalTeamLocal();
+    }
   }catch(e){ console.warn('Optional table internal_team_members unavailable; using local copy.', e); }
   internalTeamLoaded=true;
   // A Team Lead marked Inactive/removed leaves the dropdowns and their
