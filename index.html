@@ -466,6 +466,7 @@
   .drawer-ro-note,.amd-ro-note{padding:10px 12px;border-radius:10px;border:1px solid var(--fissure-soft);background:var(--basalt-3,rgba(127,127,127,.08));color:var(--snow);font-size:var(--fs-sm);line-height:1.45}
   .drawer-ro-note{margin:14px 22px 0}
   /* scheduled Terminated/Resigned (see scheduleVaRetention) */
+  .cancel-date-hint{margin-top:6px;font-size:var(--fs-xs);color:var(--ash-dim);line-height:1.4}
   .pending-ret-chip{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;border:1px dashed color-mix(in srgb,var(--st-warn) 65%,transparent);color:var(--st-warn);font-size:var(--fs-2xs);font-weight:600;white-space:nowrap;vertical-align:middle}
   .pending-ret-chip svg{width:11px;height:11px;flex:none}
   .drawer-sched-note{display:flex;gap:10px;align-items:flex-start;margin:0 0 16px;padding:10px 12px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--st-warn) 60%,transparent);background:color-mix(in srgb,var(--st-warn) 8%,transparent);color:var(--snow);font-size:var(--fs-sm);line-height:1.5}
@@ -4244,6 +4245,7 @@
       <div class="field">
         <label id="cancelDateLabel">Cancellation Date</label>
         <input type="date" id="cancelDateInput" class="mono">
+        <div class="cancel-date-hint" id="cancelDateHint" style="display:none"></div>
       </div>
       <div class="field" id="cancelReasonField" style="display:none">
         <label id="cancelReasonLabel">Reason</label>
@@ -4541,7 +4543,7 @@ const VA_SCHEMA = {
        VA off the active roster (RETIRED_RETENTION_SET); unlike them it isn't
        a red flag, and Team Lead retention % leaves it out. */
     {k:'retention',label:'Retention',type:'select',opts:['','Red Flag','Resigned','Terminated','Buyout','AWOL','Floating','Active','Reprofiled']},
-    {k:'retentionDate',label:'Resignation / Termination / Buyout Date',type:'date'},
+    {k:'retentionDate',label:'Retention Change Date',type:'date'},
     {k:'status',label:'Status',type:'select',opts:['','Email','Cancelled','Zoom','Phone call','VA Concern']},
     {k:'notes',label:'Notes',type:'textarea'},
   ]
@@ -4690,7 +4692,7 @@ async function commitInlineEdit(fieldKind, recordId, newVal){
     const rec=(store.vas||[]).find(v=>v.id===recordId); if(!rec) return;
     if(newVal===(rec[cfg.key]||'')) return;
     if(!guardVa(rec)){ render(); return; }
-    if(cfg.key==='retention' && isRetiredRetention(newVal)){
+    if(cfg.key==='retention' && isDatedRetention(newVal)){
       openVaDrawer(rec.agency_id, rec.id);
       requestAnimationFrame(()=>{
         const retSel=document.querySelector('#drawerBody select[data-k="retention"]');
@@ -6412,7 +6414,12 @@ function isRetiredRetention(r){ return RETIRED_RETENTION_SET.indexOf((r||'').tri
    is still working, so they keep their check-ins until that day. */
 function checkinDate(v){ return (!v || isRetiredRetention(v.retention)) ? null : parseAnyDate(v.nextCheckin); }
 // words for the date/reason prompt, notes and Activity History
-const LEAVE_WORDS = { Terminated:{noun:'termination', reason:'Reason for Termination'}, Resigned:{noun:'resignation', reason:'Reason for Resignation'}, Buyout:{noun:'buyout', reason:'Buyout Details'} };
+const LEAVE_WORDS = { Terminated:{noun:'termination', reason:'Reason for Termination'}, Resigned:{noun:'resignation', reason:'Reason for Resignation'}, Buyout:{noun:'buyout', reason:'Buyout Details'}, Floating:{noun:'floating status', reason:'Notes'} };
+/* Retention values that ask for a date when picked, and can be scheduled for
+   a later date (pendingRetention). Floating isn't "left": a Floating VA stays
+   on the roster, so it's not in RETIRED_RETENTION_SET. */
+const DATED_RETENTION_SET = RETIRED_RETENTION_SET.concat(['Floating']);
+function isDatedRetention(r){ return DATED_RETENTION_SET.indexOf((r||'').trim())!==-1; }
 function leaveNoun(r){ return (LEAVE_WORDS[r]||LEAVE_WORDS.Resigned).noun; }
 function amhRetentionRank(v){
   const obj = (v && typeof v==='object');
@@ -12211,7 +12218,7 @@ function openVaDrawer(agencyId, vaId){
   if(retSel){
     _lastVaRetention = retSel.value;
     retSel.addEventListener('change', ()=>{
-      if(isRetiredRetention(retSel.value)) openCancelModal('va');
+      if(isDatedRetention(retSel.value)) openCancelModal('va');
       else _lastVaRetention = retSel.value;
     });
   }
@@ -12447,20 +12454,27 @@ function openCancelModal(ctx){
   if(_cancelModalCtx==='va'){
     if(sub) sub.textContent='Confirm Retention Change';
     const _pick=(document.querySelector('#drawerBody select[data-k="retention"]')||{}).value||'';
-    if(dateLabel) dateLabel.textContent = _pick==='Buyout' ? 'Buyout Date' : 'Resignation / Termination Date';
+    const _fl=_pick==='Floating';
+    if(dateLabel) dateLabel.textContent = _pick==='Buyout' ? 'Buyout Date' : _fl ? 'Floating starts on' : 'Resignation / Termination Date';
+    const _hint=document.getElementById('cancelDateHint');
+    if(_hint){ _hint.style.display=_fl?'':'none'; _hint.textContent='Pick a later date to keep them as they are until then. They become Floating that morning.'; }
     if(closeBtn) closeBtn.textContent="Don't change";
     const rec = vaEditId ? (store.vas||[]).find(v=>v.id===vaEditId) : {};
     const nameEl=document.querySelector('#drawerBody [data-k="name"]');
     if(title) title.textContent = (nameEl && nameEl.value) || (rec && rec.name) || '(unnamed VA)';
-    if(dateInput) dateInput.value = toISO(rec && rec.retentionDate) || toISO(new Date().toISOString());
+    // Floating: today, unless a Floating start is already scheduled (an old
+    // resignation date on the record isn't a sensible default for it).
+    const _oldDate = _fl ? (rec && rec.pendingRetention==='Floating' ? rec.retentionDate : '') : (rec && rec.retentionDate);
+    if(dateInput) dateInput.value = toISO(_oldDate) || toISO(new Date().toISOString());
     const retSel=document.querySelector('#drawerBody select[data-k="retention"]');
     const retVal=(retSel && retSel.value) || '';
-    if(reasonField) reasonField.style.display='';
+    if(reasonField) reasonField.style.display=_fl?'none':'';
     if(reasonLabel) reasonLabel.textContent = (LEAVE_WORDS[retVal]||LEAVE_WORDS.Resigned).reason;
     if(reasonInput){ const notesEl=document.querySelector('#drawerBody [data-k="notes"]'); reasonInput.value = (notesEl && notesEl.value) || (rec && rec.notes) || ''; }
   } else {
     if(sub) sub.textContent='Confirm Cancellation';
     if(dateLabel) dateLabel.textContent='Cancellation Date';
+    { const _hint=document.getElementById('cancelDateHint'); if(_hint) _hint.style.display='none'; }
     if(closeBtn) closeBtn.textContent="Don't cancel";
     const rec = editIndex==null ? {} : store.agency[editIndex];
     const nameEl=document.querySelector('#drawerBody [data-k="agency"]');
@@ -12523,8 +12537,8 @@ async function commitAgencyCancellation(){
   closeCancelModal(false);
   closeDrawer(); refreshUI();
 }
-/* ===== Scheduled leaving dates =====
-   Terminated/Resigned with a date after today doesn't change Retention yet:
+/* ===== Scheduled leaving dates (and Floating start dates) =====
+   Terminated/Resigned/Buyout/Floating with a date after today doesn't change Retention yet:
    the VA keeps their current Retention (so check-in alerts, reports and
    their VA Dashboard sign-in carry on as normal) and the change is saved in
    pendingRetention, with the date in retentionDate. On that date
@@ -12532,7 +12546,7 @@ async function commitAgencyCancellation(){
    applyDueRetention() below when someone opens the dashboard. Needs the
    pendingRetention column (scripts/sql/va_pending_retention.sql). */
 const PENDING_SETUP_MSG="Scheduling a future date needs a one-time database setup first (run scripts/sql/va_pending_retention.sql in Supabase). Nothing was changed. To end it today instead, pick today's date.";
-function pendingLeaveISO(v){ return v && isRetiredRetention(v.pendingRetention) ? toISO(v.retentionDate) : ''; }
+function pendingLeaveISO(v){ return v && isDatedRetention(v.pendingRetention) ? toISO(v.retentionDate) : ''; }
 function pendingLeaveLabel(v){
   const d=parseAnyDate(pendingLeaveISO(v)); if(!d) return '';
   return d.toLocaleDateString([], d.getFullYear()===new Date().getFullYear() ? {month:'short',day:'numeric'} : {month:'short',day:'numeric',year:'numeric'});
@@ -12543,7 +12557,7 @@ function pendingRetentionChip(v){
 }
 async function scheduleVaRetention(vals){
   const pick=vals.retention;
-  const keep=(_lastVaRetention && !isRetiredRetention(_lastVaRetention)) ? _lastVaRetention : 'Active';
+  const keep=(_lastVaRetention && !isRetiredRetention(_lastVaRetention) && _lastVaRetention!==pick) ? _lastVaRetention : 'Active';
   vals.retention=keep; vals.pendingRetention=pick;
   store.vas=store.vas||[];
   const isNew=!vaEditId;
@@ -12615,10 +12629,11 @@ async function commitVaRetention(){
   VA_SCHEMA.fields.forEach(f=>{ if(f.type==='date' && vals[f.k]) vals[f.k]=fmtDispPlain(vals[f.k]); });
   vals.retentionDate=fmtDispPlain(dateInput.value);
   const reasonInput=document.getElementById('cancelReasonInput');
-  if(reasonInput) vals.notes=reasonInput.value;
+  const reasonField=document.getElementById('cancelReasonField');
+  if(reasonInput && !(reasonField && reasonField.style.display==='none')) vals.notes=reasonInput.value;
   // A date after today: keep the VA as they are and make the change on the
   // day (scheduleVaRetention / api/_retention.js).
-  if(isRetiredRetention(vals.retention) && dateInput.value > scTodayISO()){ await scheduleVaRetention(vals); return; }
+  if(isDatedRetention(vals.retention) && dateInput.value > scTodayISO()){ await scheduleVaRetention(vals); return; }
   // Today or earlier: change now, and drop any change that was scheduled.
   if(vaEditId){ const r0=(store.vas||[]).find(v=>v.id===vaEditId); if(r0 && r0.pendingRetention) vals.pendingRetention=null; }
   _lastVaRetention=vals.retention;

@@ -18,12 +18,16 @@
    where the team works. Called from api/write.js: the daily cron, and the
    'applyDueRetention' action the dashboard calls when it loads.
 
+   A Floating start date is scheduled the same way (pendingRetention
+   'Floating'). A Floating VA hasn't left, so their photo is kept.
+
    Needs the pendingRetention column (scripts/sql/va_pending_retention.sql).
    Until it exists, applyDue() returns { setup:false } and does nothing. */
 const crypto = require('crypto');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
 const LEAVING = new Set(['Terminated', 'Resigned', 'Buyout']);
+const SCHEDULABLE = new Set([...LEAVING, 'Floating']);
 
 function phNow() { return new Date(Date.now() + 8 * 3600e3); }
 function phToday() { return phNow().toISOString().slice(0, 10); }
@@ -39,7 +43,7 @@ function toIso(s) {
 }
 
 function isDue(v, today) {
-  if (!v || !LEAVING.has(v.pendingRetention)) return false;
+  if (!v || !SCHEDULABLE.has(v.pendingRetention)) return false;
   const d = toIso(v.retentionDate);
   return !!d && d <= today;
 }
@@ -74,7 +78,7 @@ async function applyDue(serviceKey, today) {
     const pr = await fetch(`${SUPABASE_URL}/rest/v1/agency_vas?id=eq.${encodeURIComponent(v.id)}&pendingRetention=eq.${encodeURIComponent(next)}`, {
       method: 'PATCH',
       headers: { ...h, Prefer: 'return=representation' },
-      body: JSON.stringify({ retention: next, pendingRetention: null, photoUrl: '' })
+      body: JSON.stringify(LEAVING.has(next) ? { retention: next, pendingRetention: null, photoUrl: '' } : { retention: next, pendingRetention: null })
     });
     if (!pr.ok) { console.error('scheduled retention update failed for', v.id, pr.status); continue; }
     const rows = await pr.json();
