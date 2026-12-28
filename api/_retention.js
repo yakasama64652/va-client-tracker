@@ -23,7 +23,7 @@
 const crypto = require('crypto');
 
 const SUPABASE_URL = 'https://esjxzcmfxtestkettdyp.supabase.co';
-const LEAVING = new Set(['Terminated', 'Resigned']);
+const LEAVING = new Set(['Terminated', 'Resigned', 'Buyout']);
 
 function phNow() { return new Date(Date.now() + 8 * 3600e3); }
 function phToday() { return phNow().toISOString().slice(0, 10); }

@@ -257,7 +257,8 @@ async function vaAccountApproved(email) {
 // deliberately: that gate gets stricter by default since its whole job is
 // keeping unapproved people out, while this one's risk runs the other
 // way (wrongly locking out someone this check was never meant to cover).
-const INACTIVE_RETENTION = new Set(['Terminated', 'Resigned', 'AWOL']);
+// Buyout: the agency bought the VA out of LAVA, so they no longer work here either.
+const INACTIVE_RETENTION = new Set(['Terminated', 'Resigned', 'Buyout', 'AWOL']);
 async function vaStillActive(email) {
   const serviceKey = process.env.SUPABASE_SERVICE_KEY;
   const e = String(email || '').trim().toLowerCase();

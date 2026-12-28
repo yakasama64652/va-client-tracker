@@ -367,7 +367,7 @@ module.exports = async function handler(req, res) {
   // own profile display, per findVaProfile() in api/va-session.js, so
   // clearing it here clears it everywhere at once — there's only the one
   // column, not a separate copy per app).
-  const INACTIVE_RETENTION = new Set(['Terminated', 'Resigned', 'AWOL']);
+  const INACTIVE_RETENTION = new Set(['Terminated', 'Resigned', 'Buyout', 'AWOL']);
   if (table === 'agency_vas' && (op === 'update' || op === 'upsert') && payload && !Array.isArray(payload) && INACTIVE_RETENTION.has(payload.retention)) {
     payload.photoUrl = '';
   }
