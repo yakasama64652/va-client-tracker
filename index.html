@@ -7796,7 +7796,7 @@ function isWeeklyCheckin(v){
   return start ? (TODAY-start.getTime()) < 42*86400000 : true;
 }
 function checkinTypeForVa(v, ag){
-  return nextCheckinTypeFor(v.name||'', (ag&&ag.agency)||'', isWeeklyCheckin(v));
+  return nextCheckinTypeFor(v.name||'', (ag&&ag.agency)||'', isWeeklyCheckin(v), v.checkinStatus);
 }
 function logCheckinFor(vaId){
   const v=(store.vas||[]).find(x=>String(x.id)===String(vaId)); if(!v) return;
@@ -10197,14 +10197,20 @@ let _quickNoteReturnTab = null;
    existing notes already used a Week N/Month N label of the matching
    cadence. Monthly starts at Month 3 since weekly already covers the
    first 6 weeks, matching how the option list itself is laid out. */
-function nextCheckinTypeFor(vaName, agencyName, isWeekly){
+/* The VA's own Check-in Status ("Week 4") also counts: it's the check-in
+   that's due now (the note drawer moves it on after each check-in), so the
+   label is never behind it even when earlier check-ins weren't logged as
+   notes. Whichever is further along wins. */
+function nextCheckinTypeFor(vaName, agencyName, isWeekly, checkinStatus){
   const pattern = isWeekly ? /^week (\d+) check-in$/i : /^month (\d+) check-in$/i;
+  const stM = (isWeekly ? /^week (\d+)$/i : /^month (\d+)$/i).exec(String(checkinStatus||'').trim());
+  const statusN = stM ? parseInt(stM[1],10) : 0;
   const nums=(store.notes||[])
     .filter(n=>(n.va||'')===vaName && (n.agency||'')===agencyName)
     .map(n=>{ const m=pattern.exec((n.checkinType||'').trim()); return m?parseInt(m[1],10):null; })
     .filter(n=>n!=null);
   const maxSeen = nums.length?Math.max(...nums):0;
-  const next = isWeekly ? Math.min(maxSeen+1, 6) : Math.min(Math.max(maxSeen,2)+1, 12);
+  const next = isWeekly ? Math.min(Math.max(maxSeen+1, statusN), 6) : Math.min(Math.max(Math.max(maxSeen,2)+1, statusN), 12);
   return isWeekly ? `Week ${next} check-in` : `Month ${next} check-in`;
 }
 function openQuickNoteFromScorecard(){
@@ -10218,7 +10224,7 @@ function openQuickNoteFromScorecard(){
     agency: agency?agency.agency:'',
     va: va?va.name:'',
     accountManager: agency?(agency.poc||''):'',
-    checkinType: (va && agency && scType) ? nextCheckinTypeFor(va.name, agency.agency, scType==='weekly') : '',
+    checkinType: (va && agency && scType) ? nextCheckinTypeFor(va.name, agency.agency, scType==='weekly', va.checkinStatus) : '',
     score: scoreNow
   };
   openDrawer(null, prefill);
