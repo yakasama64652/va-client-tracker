@@ -2519,6 +2519,11 @@
   .sop-link-cell .icon-btn.del{color:var(--ash-dim)}
   .sop-link-row{display:flex;align-items:center;gap:4px;margin-bottom:6px}
   .sop-add-link{font-size:var(--fs-xs);padding:5px 10px;white-space:nowrap}
+  .sop-cert-btn{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--fs-xs);padding:5px 10px;white-space:nowrap}
+  .sop-cert-btn svg{width:14px;height:14px}
+  .cert-name-input{text-transform:uppercase;letter-spacing:.02em}
+  .cert-note{font-size:var(--fs-xs);color:var(--ash-dim);margin:-4px 0 12px;line-height:1.45}
+  .cert-preview{display:block;width:100%;height:auto;aspect-ratio:2000/1414;border-radius:6px;border:1px solid var(--fissure);background:#fff}
   /* ---------- Agency carriers & training modal (NEW) ---------- */
   .amh-name-link{cursor:pointer;border-bottom:1px dotted transparent;transition:color .15s,border-color .15s}
   .amh-name-link:hover{color:var(--magma);border-bottom-color:var(--magma)}
@@ -4255,6 +4260,29 @@
     <div class="sc-foot">
       <button class="btn ghost" id="cancelModalCloseBtn">Don't cancel</button>
       <button class="btn primary" id="cancelModalSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+<div class="sc-overlay" id="certOverlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="certTitle">
+  <div class="sc-panel" style="width:min(760px,100%)">
+    <div class="sc-head">
+      <div>
+        <div class="sc-sub">SOP Certificate of Completion</div>
+        <h2 id="certTitle">VA</h2>
+      </div>
+      <button class="icon-btn" id="certClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sc-body">
+      <div class="field">
+        <label for="certNameInput">Name on the certificate</label>
+        <input type="text" id="certNameInput" class="cert-name-input" maxlength="60" autocomplete="off" spellcheck="false">
+      </div>
+      <p class="cert-note" id="certNote"></p>
+      <canvas id="certCanvas" class="cert-preview" width="2000" height="1414" role="img" aria-label="Certificate preview"></canvas>
+    </div>
+    <div class="sc-foot">
+      <button class="btn ghost" id="certCancelBtn">Close</button>
+      <button class="btn primary" id="certDownloadBtn">Download PNG</button>
     </div>
   </div>
 </div>
@@ -19604,6 +19632,124 @@ function sopRows(){
   list.sort((a,b)=>(a.v.name||'').localeCompare(b.v.name||''));
   return list;
 }
+/* ===== SOP Certificate of Completion =====
+   "Certificate" button on a VA whose SOP Status is Done. The design is the
+   team's own Canva certificate: certificates/sop-certificate-template.png
+   is that exact 2000x1414 artwork with the name and date taken out (built
+   from 22 issued certificates, so the LAVA watermark behind the name is
+   the original). Only the name and today's date are drawn on, in the fonts
+   and positions measured from the originals:
+     name  Tinos Bold (metric twin of Times New Roman Bold) 90px, tracked
+           -4.55px, centred on x=1000, baseline y=770; shrinks to fit the
+           underline (x 256-1743) for long names
+     date  Playfair Display Bold Italic 35.5px, centred, baseline y=1039 */
+const CERT_TEMPLATE_SRC='certificates/sop-certificate-template.png';
+const CERT_FONTS_HREF='https://fonts.googleapis.com/css2?family=Tinos:wght@700&family=Playfair+Display:ital,wght@1,700&display=swap';
+const CERT_NAME={size:90, track:-4.55, cx:1000, base:770, maxW:1440};
+const CERT_DATE={font:'italic 700 35.5px "Playfair Display"', cx:1000, base:1039};
+let _certAssets=null, _certImg=null, _certVaId=null, _certRaf=0;
+function certAssets(){
+  if(_certAssets) return _certAssets;
+  _certAssets=(async()=>{
+    let link=document.getElementById('certFontsLink');
+    if(!link){
+      link=document.createElement('link'); link.id='certFontsLink'; link.rel='stylesheet'; link.href=CERT_FONTS_HREF;
+      const ready=new Promise((ok,bad)=>{ link.onload=ok; link.onerror=()=>bad(new Error('certificate fonts')); });
+      document.head.appendChild(link); await ready;
+    }
+    const img=new Image(); img.src=CERT_TEMPLATE_SRC; await img.decode();
+    await Promise.all([document.fonts.load('700 90px Tinos','ABCDEFGHIJKLMNOPQRSTUVWXYZ.'), document.fonts.load(CERT_DATE.font,'AWARDED THIS 0123456789')]);
+    if(!document.fonts.check('700 90px Tinos') || !document.fonts.check(CERT_DATE.font)) throw new Error('certificate fonts');
+    return img;
+  })();
+  _certAssets.catch(()=>{ _certAssets=null; }); // let the next click try again
+  return _certAssets;
+}
+function certDateLine(d){
+  const day=d.getDate(), t=day%100;
+  const suf=(t>=11&&t<=13) ? 'TH' : ({1:'ST',2:'ND',3:'RD'}[day%10]||'TH');
+  return 'AWARDED THIS '+day+suf+' DAY OF '+d.toLocaleString('en-US',{month:'long'}).toUpperCase()+', '+d.getFullYear()+'.';
+}
+function certNameText(){ return String((document.getElementById('certNameInput')||{}).value||'').replace(/\s+/g,' ').trim().toUpperCase(); }
+function drawSopCertificate(cv, img, name, when){
+  const g=cv.getContext('2d');
+  g.clearRect(0,0,cv.width,cv.height); g.drawImage(img,0,0,cv.width,cv.height);
+  g.fillStyle='#000'; g.textBaseline='alphabetic';
+  if('letterSpacing' in g) g.letterSpacing='0px';
+  // Name: drawn letter by letter so the tight tracking works in every
+  // browser; each letter goes where it sits in the kerned whole (text up to
+  // and including it, minus its own width), so pairs like "Y." stay tight.
+  const chars=[...name];
+  let size=CERT_NAME.size, track=CERT_NAME.track;
+  const widthAt=(sz,tr)=>{ g.font='700 '+sz+'px Tinos'; return g.measureText(name).width + Math.max(0,chars.length-1)*tr; };
+  let w=widthAt(size,track);
+  if(w>CERT_NAME.maxW){ const k=CERT_NAME.maxW/w; size*=k; track*=k; w=widthAt(size,track); }
+  g.textAlign='left';
+  const x0=CERT_NAME.cx-w/2;
+  for(let i=0;i<chars.length;i++) g.fillText(chars[i], x0+g.measureText(chars.slice(0,i+1).join('')).width-g.measureText(chars[i]).width+i*track, CERT_NAME.base);
+  g.font=CERT_DATE.font; g.textAlign='center';
+  g.fillText(certDateLine(when), CERT_DATE.cx, CERT_DATE.base);
+}
+function certRedraw(){
+  cancelAnimationFrame(_certRaf);
+  _certRaf=requestAnimationFrame(()=>{
+    const cv=document.getElementById('certCanvas'); if(!cv || !_certImg) return;
+    const name=certNameText();
+    drawSopCertificate(cv, _certImg, name, new Date());
+    const dl=document.getElementById('certDownloadBtn'); if(dl) dl.disabled=!name;
+  });
+}
+async function openSopCertificate(vaId){
+  const v=(store.vas||[]).find(x=>x.id===vaId); if(!v) return;
+  _certVaId=vaId;
+  const ov=document.getElementById('certOverlay'); if(!ov) return;
+  document.getElementById('certTitle').textContent=v.name||'(unnamed VA)';
+  const inp=document.getElementById('certNameInput'); inp.value=(v.name||'').toUpperCase();
+  document.getElementById('certNote').textContent='Dated today, '+new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})+'. Use the VA\u2019s full name as it should appear, including a middle name or initial.';
+  const dl=document.getElementById('certDownloadBtn'); dl.disabled=true; dl.textContent='Loading\u2026';
+  const cv=document.getElementById('certCanvas'); cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
+  ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  a11yModalOpened(ov, '#certNameInput');
+  try{
+    _certImg=await certAssets();
+    if(_certVaId!==vaId || !ov.classList.contains('open')) return;
+    dl.textContent='Download PNG';
+    certRedraw();
+  }catch(e){
+    console.error(e);
+    closeSopCertificate();
+    toastError("Couldn't load the certificate design or its fonts, so nothing was made. Check your connection and try again.");
+  }
+}
+function closeSopCertificate(){
+  const ov=document.getElementById('certOverlay'); if(!ov || !ov.classList.contains('open')) return;
+  ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  _certVaId=null;
+  a11yModalClosed();
+}
+function downloadSopCertificate(){
+  const name=certNameText(); if(!name || !_certImg) return;
+  const cv=document.getElementById('certCanvas');
+  drawSopCertificate(cv, _certImg, name, new Date());
+  const fileName='SOP CERTIFICATE OF COMPLETION - '+name.replace(/[\\/:*?"<>|]+/g,'').trim()+'.png';
+  cv.toBlob(blob=>{
+    if(!blob){ toastError("Couldn't make the certificate file. Try again."); return; }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+    toast('Certificate downloaded: '+fileName);
+  }, 'image/png');
+}
+(function(){
+  const inp=document.getElementById('certNameInput');
+  if(inp){ inp.addEventListener('input', certRedraw); inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); downloadSopCertificate(); } }); }
+  const x=document.getElementById('certClose'); if(x) x.onclick=closeSopCertificate;
+  const c=document.getElementById('certCancelBtn'); if(c) c.onclick=closeSopCertificate;
+  const d=document.getElementById('certDownloadBtn'); if(d) d.onclick=downloadSopCertificate;
+  const ov=document.getElementById('certOverlay');
+  if(ov) ov.addEventListener('click', e=>{ if(e.target.id==='certOverlay') closeSopCertificate(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeSopCertificate(); });
+})();
 function renderSop(){
   const host=document.getElementById('sopView'); if(!host) return;
   sopCloudLoad();
@@ -19665,6 +19811,7 @@ function renderSop(){
       ${ccBadge?`<div id="sopDetail-${esc(v.id)}" style="display:none">${sopContentCheckDetailHTML(s.contentCheck)}</div>`:''}
     </div>` : '';
     const statusBadge = s.status ? `<div style="margin-top:6px;"><span class="badge ${sopStatusBadge[s.status]||'b-ash'}">${esc(s.status)}</span></div>` : '';
+    const certBtn = s.status==='Done' ? `<button type="button" class="btn ghost sop-cert-btn" data-sop-cert="${esc(v.id)}" title="Make the SOP Certificate of Completion for ${esc(v.name||'this VA')}" onmousedown="event.preventDefault()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M8.5 13.9L7 22l5-3 5 3-1.5-8.1"/></svg>Certificate</button>` : '';
     const retentionBadge = sopRetentionBadge[v.retention] ? `<div style="margin-top:6px;"><span class="badge ${sopRetentionBadge[v.retention]}">${esc(v.retention)}</span></div>` : '';
     const sopReady = sopReadyInfo(v.checkinStatus);
     const vaTipItems = JSON.stringify([
@@ -19687,7 +19834,7 @@ function renderSop(){
           <option value="">— Select —</option>
           ${SOP_STATUS_OPTS.map(o=>`<option value="${esc(o)}"${s.status===o?' selected':''}>${esc(o)}</option>`).join('')}
         </select>
-        ${statusBadge}
+        ${statusBadge}${certBtn}
       </td>
       <td>
         <select class="filter sop-input" data-sop-training="${esc(v.id)}" style="width:100%;min-width:190px;">
@@ -19794,6 +19941,7 @@ function renderSop(){
   host.querySelectorAll('[data-sop-status]').forEach(sel=>{
     sel.onchange=()=>{ sopSet(sel.dataset.sopStatus, {status:sel.value}); renderSop(); };
   });
+  host.querySelectorAll('[data-sop-cert]').forEach(btn=>{ btn.onclick=()=>openSopCertificate(btn.dataset.sopCert); });
   host.querySelectorAll('[data-sop-training]').forEach(sel=>{
     sel.onchange=()=>{ sopSet(sel.dataset.sopTraining, {training:sel.value}); };
   });
