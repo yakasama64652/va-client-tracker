@@ -2522,6 +2522,8 @@
   .sop-cert-btn{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--fs-xs);padding:5px 10px;white-space:nowrap}
   .sop-cert-btn svg{width:14px;height:14px}
   .cert-name-input{text-transform:uppercase;letter-spacing:.02em}
+  .cert-fields{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px}
+  @media (max-width:560px){ .cert-fields{grid-template-columns:1fr} }
   .cert-note{font-size:var(--fs-xs);color:var(--ash-dim);margin:-4px 0 12px;line-height:1.45}
   .cert-preview{display:block;width:100%;height:auto;aspect-ratio:2000/1414;border-radius:6px;border:1px solid var(--fissure);background:#fff}
   /* ---------- Agency carriers & training modal (NEW) ---------- */
@@ -4273,9 +4275,15 @@
       <button class="icon-btn" id="certClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="sc-body">
-      <div class="field">
-        <label for="certNameInput">Name on the certificate</label>
-        <input type="text" id="certNameInput" class="cert-name-input" maxlength="60" autocomplete="off" spellcheck="false">
+      <div class="cert-fields">
+        <div class="field">
+          <label for="certNameInput">Name on the certificate</label>
+          <input type="text" id="certNameInput" class="cert-name-input" maxlength="60" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="certDateInput">Date awarded</label>
+          <input type="date" id="certDateInput" class="mono">
+        </div>
       </div>
       <p class="cert-note" id="certNote"></p>
       <canvas id="certCanvas" class="cert-preview" width="2000" height="1414" role="img" aria-label="Certificate preview"></canvas>
@@ -19670,6 +19678,11 @@ function certDateLine(d){
   const suf=(t>=11&&t<=13) ? 'TH' : ({1:'ST',2:'ND',3:'RD'}[day%10]||'TH');
   return 'AWARDED THIS '+day+suf+' DAY OF '+d.toLocaleString('en-US',{month:'long'}).toUpperCase()+', '+d.getFullYear()+'.';
 }
+// The picked "Date awarded" as a local date; today if it's empty or invalid.
+function certDateValue(){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String((document.getElementById('certDateInput')||{}).value||''));
+  return m ? new Date(+m[1], +m[2]-1, +m[3]) : new Date();
+}
 function certNameText(){ return String((document.getElementById('certNameInput')||{}).value||'').replace(/\s+/g,' ').trim().toUpperCase(); }
 function drawSopCertificate(cv, img, name, when){
   const g=cv.getContext('2d');
@@ -19695,7 +19708,7 @@ function certRedraw(){
   _certRaf=requestAnimationFrame(()=>{
     const cv=document.getElementById('certCanvas'); if(!cv || !_certImg) return;
     const name=certNameText();
-    drawSopCertificate(cv, _certImg, name, new Date());
+    drawSopCertificate(cv, _certImg, name, certDateValue());
     const dl=document.getElementById('certDownloadBtn'); if(dl) dl.disabled=!name;
   });
 }
@@ -19705,7 +19718,9 @@ async function openSopCertificate(vaId){
   const ov=document.getElementById('certOverlay'); if(!ov) return;
   document.getElementById('certTitle').textContent=v.name||'(unnamed VA)';
   const inp=document.getElementById('certNameInput'); inp.value=(v.name||'').toUpperCase();
-  document.getElementById('certNote').textContent='Dated today, '+new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})+'. Use the VA\u2019s full name as it should appear, including a middle name or initial.';
+  const di=document.getElementById('certDateInput');
+  { const t=new Date(), z=n=>('0'+n).slice(-2); di.value=t.getFullYear()+'-'+z(t.getMonth()+1)+'-'+z(t.getDate()); } // today, local
+  document.getElementById('certNote').textContent='Use the VA\u2019s full name as it should appear, including a middle name or initial. The date starts as today; change it if the certificate should show another day.';
   const dl=document.getElementById('certDownloadBtn'); dl.disabled=true; dl.textContent='Loading\u2026';
   const cv=document.getElementById('certCanvas'); cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
   ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
@@ -19730,7 +19745,7 @@ function closeSopCertificate(){
 function downloadSopCertificate(){
   const name=certNameText(); if(!name || !_certImg) return;
   const cv=document.getElementById('certCanvas');
-  drawSopCertificate(cv, _certImg, name, new Date());
+  drawSopCertificate(cv, _certImg, name, certDateValue());
   const fileName='SOP CERTIFICATE OF COMPLETION - '+name.replace(/[\\/:*?"<>|]+/g,'').trim()+'.png';
   cv.toBlob(blob=>{
     if(!blob){ toastError("Couldn't make the certificate file. Try again."); return; }
@@ -19743,6 +19758,7 @@ function downloadSopCertificate(){
 (function(){
   const inp=document.getElementById('certNameInput');
   if(inp){ inp.addEventListener('input', certRedraw); inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); downloadSopCertificate(); } }); }
+  const di=document.getElementById('certDateInput'); if(di){ di.addEventListener('input', certRedraw); di.addEventListener('change', certRedraw); }
   const x=document.getElementById('certClose'); if(x) x.onclick=closeSopCertificate;
   const c=document.getElementById('certCancelBtn'); if(c) c.onclick=closeSopCertificate;
   const d=document.getElementById('certDownloadBtn'); if(d) d.onclick=downloadSopCertificate;
