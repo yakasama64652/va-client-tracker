@@ -9607,6 +9607,23 @@ function scTeamLeaderList(agency){
   if(cur && !list.includes(cur)) list.push(cur);
   return list;
 }
+/* Sales Rep picker for the scorecards: the same Internal Data–derived list
+   the Agency "Sales Rep" column uses, plus the account's own rep if it's
+   not on that list, so the account default always shows as selected. */
+function scSalesRepList(agency){
+  const list=(picklists.salesRep||[]).slice();
+  const cur=agency?String(agency.salesRep||'').trim():'';
+  if(cur && !list.includes(cur)) list.push(cur);
+  return list;
+}
+/* Team Leader + Sales Rep side by side, both preselected from the account. */
+function scPeopleRowHTML(agency, tlRequired){
+  const req=tlRequired?'<span class="sc-req">*</span>':'';
+  return `<div class="sc-row">
+    <div class="sc-field"><label>Team Leader assigned${req}</label><select id="scTeamLeader"${tlRequired?' required':''}>${scOptions(scTeamLeaderList(agency), agency?agency.teamLeader||'':'', '-- Select --')}</select></div>
+    <div class="sc-field"><label>Sales Rep</label><select id="scSalesRep">${scOptions(scSalesRepList(agency), agency?String(agency.salesRep||'').trim():'', '-- Select --')}</select></div>
+  </div>`;
+}
 function scOptions(list, selected, blankLabel){
   return (blankLabel?`<option value="">${esc(blankLabel)}</option>`:'') + list.map(o=>`<option value="${esc(o)}"${o===selected?' selected':''}>${esc(o)}</option>`).join('');
 }
@@ -9661,10 +9678,7 @@ function scBasicInfoHTML(va, agency){
 function scWeeklyFormHTML(va, agency){
   return `
   ${scBasicInfoHTML(va, agency)}
-  <div class="sc-field">
-    <label>Team Leader assigned<span class="sc-req">*</span></label>
-    <select id="scTeamLeader" required>${scOptions(scTeamLeaderList(agency), agency?agency.teamLeader||'':'', '-- Select --')}</select>
-  </div>
+  ${scPeopleRowHTML(agency, true)}
   <h3 class="sc-section-title sc-first">Agency Questions</h3>
   ${scYesNo('agency_feedback','Is the agency providing feedback or coaching regularly?',{group:'agency',points:1})}
   ${scYesNo('agency_training_calls','Are daily training calls happening?',{group:'agency',points:1})}
@@ -9718,10 +9732,7 @@ function scWeeklyFormHTML(va, agency){
 function scMonthlyFormHTML(va, agency){
   return `
   ${scBasicInfoHTML(va, agency)}
-  <div class="sc-field">
-    <label>Team Leader assigned</label>
-    <select id="scTeamLeader">${scOptions(scTeamLeaderList(agency), agency?agency.teamLeader||'':'', '-- Select --')}</select>
-  </div>
+  ${scPeopleRowHTML(agency, false)}
   <h3 class="sc-section-title sc-first">Pre-work (TL check-in with VA)</h3>
   ${scYesNo('prework_gaps',"Is there time in the day for additional tasks for the VA? Are there gaps in the VA's productivity in Hubstaff (idle time)?",{}).replace('<span class="sc-req">*</span>','').replace(' required','')}
   ${scYesNo('prework_comm','Is the VA proactively communicating workload issues with the client? (overwhelmed with work or needing more work)',{extraOption:'sometimes'}).replace('<span class="sc-req">*</span>','').replace(' required','')}
@@ -9933,6 +9944,14 @@ function openScorecard(type, vaId, agencyId){
   if(type==='weekly'){ sub.textContent='Weekly Check-in'; title.textContent='VA Score Card (First 6-Week)'; body.innerHTML=scWeeklyFormHTML(va, agency); }
   else { sub.textContent='Monthly Check-in'; title.textContent='VA Score Card (Monthly)'; body.innerHTML=scMonthlyFormHTML(va, agency); scPopulatePrevious(); }
   scPrefillTasksFromHistory(vaId, type);
+  const agSel=document.getElementById('scAgency');
+  if(agSel) agSel.addEventListener('change', ()=>{
+    const ag=(store.agency||[]).find(a=>(a.agency||'')===agSel.value)||null;
+    const tlSel=document.getElementById('scTeamLeader');
+    if(tlSel) tlSel.innerHTML=scOptions(scTeamLeaderList(ag), ag?ag.teamLeader||'':'', '-- Select --');
+    const srSel=document.getElementById('scSalesRep');
+    if(srSel) srSel.innerHTML=scOptions(scSalesRepList(ag), ag?String(ag.salesRep||'').trim():'', '-- Select --');
+  });
   body.querySelectorAll('input,select,textarea').forEach(el=>{ el.addEventListener('change', scCalculate); });
   const submitBtn=document.getElementById('scSubmitBtn'); if(submitBtn) submitBtn.onclick=scSubmit;
   const saveBtn=document.getElementById('scSaveBtn'); if(saveBtn) saveBtn.onclick=scCalculate;
