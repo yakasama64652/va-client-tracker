@@ -940,6 +940,22 @@
   .amd-note-snip{font-size:var(--fs-sm);color:var(--ash-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .amd-note-empty{font-size:var(--fs-sm);color:var(--ash-dim);padding:8px 0}
   .em-agency-find{min-width:180px}
+  /* Agency contacts: editor rows in the agency drawer, cards in All Details. */
+  .ac-list{display:flex;flex-direction:column;gap:8px}
+  .ac-row{display:grid;grid-template-columns:minmax(0,1fr) 150px 34px;gap:8px;padding:10px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm)}
+  .ac-row .ac-phone{grid-column:2 / span 2}
+  .ac-row .ac-remove{align-self:center;justify-self:center}
+  .field .ac-add{width:auto;margin-top:8px}
+  .ac-hint{margin-top:6px;font-size:var(--fs-xs);color:var(--ash-dim)}
+  @media (max-width:520px){ .ac-row{grid-template-columns:minmax(0,1fr) 34px} .ac-row .ac-role{grid-column:1} .ac-row .ac-remove{grid-row:1;grid-column:2} .ac-row .ac-email,.ac-row .ac-phone{grid-column:1 / span 2} }
+  .ac-view{margin-top:18px}
+  .ac-view-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:6px}
+  .ac-card{min-width:0;padding:11px 13px;border:1px solid var(--fissure-soft);border-radius:var(--r-sm);display:flex;flex-direction:column;gap:5px}
+  .ac-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .ac-card-name{font-weight:600;color:var(--snow);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ac-card-line{display:flex;align-items:center;gap:6px;min-width:0;font-family:var(--mono);font-size:var(--fs-sm);color:var(--ash);background:none;border:0;padding:0;cursor:pointer;text-align:left;text-decoration:none;overflow-wrap:anywhere}
+  .ac-card-line:hover,.ac-card-line:focus-visible{color:var(--snow)}
+  .ac-card-line svg{width:13px;height:13px;flex:none}
   .amd-notes-block{margin-top:18px;padding:13px 15px;border-radius:var(--r-sm);background:var(--basalt-2,var(--basalt));border:1px solid var(--fissure-soft)}
   .amd-notes-block .amd-field-val{color:var(--ash);line-height:1.5;white-space:pre-wrap}
   .amd-va-section{margin-top:20px}
@@ -8172,7 +8188,7 @@ function rows(){
       });
     }
     data=data.filter(r=>{
-      const own=SCHEMA[tab].fields.some(f=>(r[f.k]||'').toLowerCase().includes(q));
+      const own=SCHEMA[tab].fields.some(f=>(r[f.k]||'').toLowerCase().includes(q)) || (tab==='agency' && agencyContactsSearchHit(r,q));
       if(tab!=='agency') return own;
       const vaHit=(store.vas||[]).some(v=>v.agency_id===r.id && VA_SEARCH_KEYS.some(k=>(v[k]||'').toLowerCase().includes(q)));
       if(vaHit) searchExpand.add(r.id);
@@ -8673,6 +8689,119 @@ function renderAgencyOrgChart(){
    wiring) as the wide table already did — nothing about how a record is
    actually edited, added, or removed changes, only how many are visible
    on screen at once. */
+/* Agency contacts. An agency can have several contacts, each tagged
+   Primary, Secondary or Point of Contact. The full list lives in the
+   agency's agencyContacts column (jsonb); the Primary contact is also
+   mirrored into the original contact / mustContact fields, which stay the
+   source of truth for that contact's name and e-mail — so scorecards,
+   the mail button, Cognito autofill and the 90-day e-mail keep working
+   unchanged, and an agency saved before this existed reads as one
+   Primary contact. Only one contact can be Primary. */
+const AGENCY_CONTACT_ROLES=['Primary','Secondary','Point of Contact'];
+const AGENCY_CONTACT_BADGE={'Primary':'b-green','Secondary':'b-poc','Point of Contact':'b-blue'};
+function agencyContactsOf(ag){
+  if(!ag) return [];
+  let raw=ag.agencyContacts;
+  if(typeof raw==='string'){ try{ raw=JSON.parse(raw); }catch(e){ raw=null; } }
+  const list=Array.isArray(raw) ? raw.filter(c=>c && typeof c==='object').map(c=>({
+    name:String(c.name||'').trim(), email:String(c.email||'').trim(), phone:String(c.phone||'').trim(),
+    role:AGENCY_CONTACT_ROLES.includes(c.role)?c.role:'Secondary'
+  })) : [];
+  let seen=false; list.forEach(c=>{ if(c.role==='Primary'){ if(seen) c.role='Secondary'; seen=true; } });
+  const name=String(ag.contact||'').trim(), email=String(ag.mustContact||'').trim();
+  const p=list.find(c=>c.role==='Primary');
+  if(p){ p.name=name; p.email=email; }
+  else if(name||email) list.unshift({name, email, phone:'', role:'Primary'});
+  return list.filter(c=>c.name||c.email||c.phone);
+}
+function agencyContactsSearchHit(ag, q){
+  return agencyContactsOf(ag).some(c=>(c.name+' '+c.email+' '+c.phone).toLowerCase().includes(q));
+}
+/* What goes in the agencyContacts column: nothing when the list says no
+   more than the original fields already do (one Primary, no phone), so
+   agencies without extra contacts never touch the new column. */
+function agencyContactsPayload(list){
+  list=Array.isArray(list)?list:[];
+  return (list.length>1 || list.some(c=>c.phone || c.role!=='Primary')) ? list : null;
+}
+function acRowHTML(c){
+  return `<div class="ac-row">
+    <input type="text" class="ac-name" placeholder="Name" value="${esc(c.name||'')}" aria-label="Contact name">
+    <select class="ac-role" aria-label="Contact role">${AGENCY_CONTACT_ROLES.map(r=>`<option value="${r}"${r===c.role?' selected':''}>${r}</option>`).join('')}</select>
+    <button type="button" class="icon-btn ac-remove" title="Remove contact" aria-label="Remove contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    <input type="email" class="ac-email mono" placeholder="E-mail" value="${esc(c.email||'')}" aria-label="Contact e-mail">
+    <input type="tel" class="ac-phone mono" placeholder="Phone" value="${esc(c.phone||'')}" aria-label="Contact phone">
+  </div>`;
+}
+function agencyContactsFieldHTML(rec){
+  let list=agencyContactsOf(rec);
+  if(!list.length) list=[{name:'',email:'',phone:'',role:'Primary'}];
+  return `<div class="field" data-field-key="contacts"><label>Agency Contacts</label>
+    <div class="ac-list" id="acList">${list.map(acRowHTML).join('')}</div>
+    <button type="button" class="btn ghost ac-add" id="acAddBtn">+ Add contact</button>
+    <div class="ac-hint">Scorecards and the mail button use the Primary contact's e-mail.</div>
+  </div>`;
+}
+function wireAgencyContactsEditor(){
+  const list=document.getElementById('acList'); if(!list) return;
+  const blank=role=>acRowHTML({name:'',email:'',phone:'',role});
+  document.getElementById('acAddBtn').onclick=()=>{
+    const hasPrimary=[...list.querySelectorAll('.ac-role')].some(x=>x.value==='Primary');
+    list.insertAdjacentHTML('beforeend', blank(hasPrimary?'Secondary':'Primary'));
+    list.lastElementChild.querySelector('.ac-name').focus();
+  };
+  // Making one contact Primary moves the previous Primary to Secondary.
+  list.addEventListener('change', e=>{
+    const sel=e.target.closest('.ac-role'); if(!sel || sel.value!=='Primary') return;
+    list.querySelectorAll('.ac-role').forEach(o=>{ if(o!==sel && o.value==='Primary') o.value='Secondary'; });
+  });
+  list.addEventListener('click', e=>{
+    const btn=e.target.closest('.ac-remove'); if(!btn) return;
+    const row=btn.closest('.ac-row');
+    const wasPrimary=row.querySelector('.ac-role').value==='Primary';
+    row.remove();
+    if(!list.children.length) list.insertAdjacentHTML('beforeend', blank('Primary'));
+    else if(wasPrimary) list.querySelector('.ac-role').value='Primary';
+  });
+}
+/* Empty rows are dropped; with no Primary left, the first contact becomes it. */
+function readAgencyContactsEditor(){
+  const out=[...document.querySelectorAll('#acList .ac-row')].map(r=>({
+    name:r.querySelector('.ac-name').value.trim(),
+    email:r.querySelector('.ac-email').value.trim(),
+    phone:r.querySelector('.ac-phone').value.trim(),
+    role:r.querySelector('.ac-role').value
+  })).filter(c=>c.name||c.email||c.phone);
+  if(out.length && !out.some(c=>c.role==='Primary')) out[0].role='Primary';
+  return out;
+}
+/* Saves the contact list on its own, after the agency row itself, so a
+   database without the agencyContacts column yet can't fail the main save. */
+let _acColumnWarned=false;
+async function syncAgencyContactsCloud(rec, before){
+  if(!(CLOUD && supa) || !rec || !rec.id || rec.agencyContacts===undefined) return;
+  const next=agencyContactsPayload(rec.agencyContacts);
+  const prev=agencyContactsPayload(agencyContactsOf(before?{...before, contact:rec.contact, mustContact:rec.mustContact}:{}));
+  if(JSON.stringify(next)===JSON.stringify(prev)) return;
+  try{ await dbFrom(TABLES.agency).update({agencyContacts:next}).eq('id',rec.id); }
+  catch(e){
+    console.error(e); save();
+    if(/agencyContacts/i.test(String(e&&e.message||''))){
+      if(!_acColumnWarned){ _acColumnWarned=true; toastError('Account saved, but the extra contacts need a one-time database update before they can be saved to the cloud.'); }
+    } else toastError("Account saved, but the extra contacts couldn't be saved to the cloud. Check your connection and save again.");
+  }
+}
+function agencyContactsViewHTML(ag){
+  const list=agencyContactsOf(ag);
+  const mail='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
+  const phone='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z"/></svg>';
+  const body=list.length ? `<div class="ac-view-list">${list.map(c=>`<div class="ac-card">
+      <div class="ac-card-top"><span class="ac-card-name">${c.name?esc(c.name):'<span style="color:var(--ash-dim)">No name</span>'}</span><span class="badge ${AGENCY_CONTACT_BADGE[c.role]||'b-poc'}">${esc(c.role)}</span></div>
+      ${c.email?`<button type="button" class="ac-card-line mail-trigger" data-mail-to="${esc(c.email)}" title="E-mail ${esc(c.email)}">${mail}${esc(c.email)}</button>`:''}
+      ${c.phone?`<a class="ac-card-line" href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}">${phone}${esc(c.phone)}</a>`:''}
+    </div>`).join('')}</div>` : '<div class="amd-field-val"><span style="color:var(--ash-dim)">—</span></div>';
+  return `<div class="ac-view"><div class="amd-field-label">Agency Contacts</div>${body}</div>`;
+}
 let amdSelectedId=null;
 function amdBuildDetailHtml(sel){
   if(!sel){
@@ -8708,15 +8837,14 @@ function amdBuildDetailHtml(sel){
       <button class="icon-btn del" data-del="${sel._i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg></button>
     </div>
     <div class="amd-grid">
-      ${fieldRow('contact','Agency Contact')}
       ${fieldRow('number','Agency Number')}
       ${fieldRow('state','Agency State')}
       ${fieldRow('poc','POC')}
       ${fieldRow('projectManager','Project Manager')}
       ${fieldRow('teamLeader','Team Leader')}
       ${fieldRow('salesRep','Sales Rep')}
-      ${fieldRow('mustContact','Agency Contact e-mail')}
     </div>
+    ${agencyContactsViewHTML(sel)}
     <div class="amd-notes-block">
       <div class="amd-field-label">Notes</div>
       <div class="amd-field-val">${sel.notes?esc(sel.notes):'<span style="color:var(--ash-dim)">—</span>'}</div>
@@ -10455,7 +10583,13 @@ function restoreActivityEntry(entryId){
   const info=activityRestoreInfo(entry); if(!info) return;
   const {fieldInfo, rec}=info;
   const fillField=()=>{
-    const sel=document.querySelector('#drawerBody [data-k="'+fieldInfo.key+'"]');
+    let sel=document.querySelector('#drawerBody [data-k="'+fieldInfo.key+'"]');
+    /* The agency's contact name / e-mail now live on the Primary row of the
+       contacts editor (see agencyContactsFieldHTML). */
+    if(!sel && fieldInfo.schema!=='va' && (fieldInfo.key==='contact'||fieldInfo.key==='mustContact')){
+      const row=[...document.querySelectorAll('#acList .ac-row')].find(r=>r.querySelector('.ac-role').value==='Primary');
+      if(row) sel=row.querySelector(fieldInfo.key==='contact'?'.ac-name':'.ac-email');
+    }
     if(!sel) return;
     if(sel.tagName==='SELECT'){
       sel.value=entry.prev;
@@ -12127,6 +12261,8 @@ function openDrawer(index, prefill){
   document.getElementById('drawerSub').textContent = editIndex==null?'New':'Edit';
   document.getElementById('drawerTitle').textContent = SCHEMA[tab].label;
   document.getElementById('drawerBody').innerHTML = SCHEMA[tab].fields.map(f=>{
+    if(tab==='agency' && f.k==='mustContact') return '';
+    if(tab==='agency' && f.k==='contact') return agencyContactsFieldHTML(rec);
     const taskHidden = (tab==='notes' && f.k==='tasks' && rec.checkinType!=='Onboarding');
     const concernHidden = (tab==='notes' && (f.k==='severity'||f.k==='concernDetails') && rec.isConcern!=='Yes');
     const hidden = taskHidden || concernHidden;
@@ -12176,6 +12312,7 @@ function openDrawer(index, prefill){
     }
   }
   if(tab==='agency'){
+    wireAgencyContactsEditor();
     const statusSel = document.querySelector('#drawerBody select[data-k="status"]');
     if(statusSel){
       _lastAgencyStatus = statusSel.value;
@@ -12311,6 +12448,12 @@ function closeDrawer(){
 function readDrawerValues(){
   const o={};
   document.querySelectorAll('#drawerBody [data-k]').forEach(el=>{ o[el.dataset.k]=el.value; });
+  if(drawerMode==='record' && tab==='agency' && document.getElementById('acList')){
+    const list=readAgencyContactsEditor();
+    const p=list.find(c=>c.role==='Primary');
+    o.contact=p?p.name:''; o.mustContact=p?p.email:'';
+    o.agencyContacts=list;
+  }
   return o;
 }
 async function saveDrawer(){
@@ -12347,7 +12490,7 @@ async function saveDrawer(){
   if(editIndex==null){
     const rec={...vals, id:genId()};
     store[tab].push(rec);
-    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
+    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); if(tab==='agency') await syncAgencyContactsCloud(rec, null); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
     else save();
     toast(SCHEMA[tab].label+' added');
     if(tab==='notes') logActivity({type:'note-added', entity:(rec.agency||rec.va||'Client note'), detail:`New client note added${rec.agency?` for ${rec.agency}`:''}${rec.va?` · VA ${rec.va}`:''}${rec.checkinType?` · ${rec.checkinType}`:''}`});
@@ -12356,7 +12499,7 @@ async function saveDrawer(){
     const rec=store[tab][editIndex];
     const _before={...rec};
     Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
+    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); if(tab==='agency') await syncAgencyContactsCloud(rec, _before); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
     else save();
     toast(SCHEMA[tab].label+' updated');
     /* Log EVERY changed field. Status changes keep their dedicated type so the
@@ -12469,7 +12612,7 @@ async function launchOBSheet(){
   if(editIndex==null){
     const rec={...vals, id:genId()};
     store[tab].push(rec);
-    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
+    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).insert({...fieldsOnly(tab,rec), id:rec.id, pos:store[tab].length-1}); await syncAgencyContactsCloud(rec, null); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
     else save();
     toast('Agency account added');
     logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`New agency account “${rec.agency||'—'}” added`});
@@ -12478,7 +12621,7 @@ async function launchOBSheet(){
     const rec=store[tab][editIndex];
     const _before={...rec};
     Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
+    if(CLOUD && supa){ try{ await dbFrom(TABLES[tab]).update(fieldsOnly(tab,rec)).eq('id',rec.id); await syncAgencyContactsCloud(rec, _before); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
     else save();
     toast('Agency account updated');
     const changes=diffFields(SCHEMA[tab].fields, _before, rec);
@@ -12575,7 +12718,7 @@ async function commitAgencyCancellation(){
   if(editIndex==null){
     const rec={...vals, id:genId()};
     store.agency.push(rec);
-    if(CLOUD && supa){ try{ await dbFrom(TABLES.agency).insert({...fieldsOnly('agency',rec), id:rec.id, pos:store.agency.length-1}); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.agency).insert({...fieldsOnly('agency',rec), id:rec.id, pos:store.agency.length-1}); await syncAgencyContactsCloud(rec, null); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
     else save();
     toast('Agency account added');
     logActivity({type:'account-added', entity:rec.agency||'(unnamed agency)', detail:`New agency account “${rec.agency||'—'}” added`});
@@ -12583,7 +12726,7 @@ async function commitAgencyCancellation(){
     const rec=store.agency[editIndex];
     const _before={...rec};
     Object.assign(rec, vals);
-    if(CLOUD && supa){ try{ await dbFrom(TABLES.agency).update(fieldsOnly('agency',rec)).eq('id',rec.id); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
+    if(CLOUD && supa){ try{ await dbFrom(TABLES.agency).update(fieldsOnly('agency',rec)).eq('id',rec.id); await syncAgencyContactsCloud(rec, _before); }catch(e){ console.error(e); toastError(CLOUD_SAVE_FAILED); save(); } }
     else save();
     toast('Agency account updated');
     const changes=diffFields(SCHEMA.agency.fields, _before, rec);

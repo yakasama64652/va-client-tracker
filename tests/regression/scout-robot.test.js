@@ -84,7 +84,7 @@ module.exports = async function run() {
     await page.waitForTimeout(500);
     const drawer = await page.evaluate(() => ({
       open: document.getElementById('drawer') ? document.getElementById('drawer').classList.contains('open') : null,
-      contact: (document.querySelector('#drawerBody [data-k="contact"]') || {}).value,
+      contact: (document.querySelector('#drawerBody #acList .ac-name') || {}).value, // Primary contact row
       agency: (document.querySelector('#drawerBody [data-k="agency"]') || {}).value,
       panelOpen: document.getElementById('scoutPanel').classList.contains('open'),
     }));

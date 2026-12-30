@@ -85,7 +85,7 @@ module.exports = async function run() {
     const afterSelect = await page.evaluate(() => ({
       detailTitle: document.querySelector('.amd-detail-head h2')?.textContent,
       selectedName: document.querySelector('.amd-list-item.on .amd-list-name')?.textContent,
-      contactField: document.querySelector('.amd-grid')?.textContent,
+      contactField: document.querySelector('.ac-view')?.textContent, // Agency Contacts block (contacts list)
     }));
     assert(afterSelect.detailTitle === 'Northbridge Underwriters', 'Expected selecting a row to update the detail panel, got: ' + afterSelect.detailTitle);
     assert(afterSelect.selectedName === 'Northbridge Underwriters', 'Expected the clicked row to become the highlighted one');
